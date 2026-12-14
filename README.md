@@ -1,7 +1,58 @@
 # Afterhours
 
-A personal browser-based music player. This public repository contains the frontend and original instrumental demo audio only.
+**Jai's personal listening room** — an installable, mobile-first web music player with encrypted private cloud streaming, built with HTML, CSS and vanilla JavaScript.
 
-Use **Add music** to import your legally acquired personal audio files and matching LRC lyrics. Imports are stored in your browser, not GitHub. For cloud storage, connect an HTTPS JSON library manifest with authorized media URLs, ideally backed by authenticated, short-lived streaming URLs. Do not store personal audio, lyric files, credentials or private manifest URLs in this public repository.
+[Open Afterhours](https://algo-nautic.github.io/afterhours/)
 
-Published via GitHub Pages. Audio is played without app-side transcoding; compatibility depends on codecs supported by the browser.
+## What you can do
+
+- Browse, search and filter the requested catalogue into available and unavailable tracks, with live counts.
+- Stream original lossless files when supported or verified 320 kbps MP3 streaming copies, using bounded encrypted audio segments and a compatibility playback fallback. A short toast reports the actual time until playback starts.
+- Play, pause, seek, skip, shuffle, repeat, favorite and queue songs. Import playlists and matching authorized LRC files for synchronized lyrics.
+- On mobile, use a thumb-friendly navigation bar, a playlist drawer, live rotating playback artwork and an expanded full-screen player. Supported browsers can expose lock-screen media controls.
+- Open **Mixes** to create local smart sessions: Fresh finds prioritizes unplayed tracks, Heavy rotation favors liked/most-played tracks, Lost in the stacks prioritizes least-recently-played tracks, and Wild card randomly selects tracks. Choose 8, 16 or 24 songs, reroll, play, queue or save the result as a playlist.
+- The Listening Journal records available-device listening minutes, track starts and most played songs locally. No analytics service or AI recommendation provider is involved.
+- The expanded mobile player includes a sleep timer (15, 30, 45, 60 minutes, or end of track). It pauses playback on expiry; mobile operating systems may suspend background tabs and delay timer events.
+
+## Install on iPhone
+
+1. Open the site in Safari and unlock the library. If prompted, use your vault passphrase and a fine-grained, read-only GitHub token with **Contents: Read-only** to both designated private media repositories.
+2. In Safari, tap **Share → Add to Home Screen**. Open the new Afterhours icon for a standalone app-like experience.
+3. Select **Remember this device** if desired. Remembering stores credentials encrypted on this browser/device; it does not sync them between devices. Never share the token or passphrase.
+4. If the site shows partial library access, ensure your token includes both private media repositories, then tap **Check again** or refresh.
+
+The app needs internet access for private cloud audio. It is not an offline music subscription and does not store the entire audio catalogue on your device.
+
+## Storage and security
+
+This **public** repository contains frontend code, app icons and original instrumental demo audio only. Do not commit private recordings, lyrics, passphrases, access tokens, or decrypted personal manifests here.
+
+The private media repositories hold AES-GCM authenticated encrypted audio parts and an encrypted vault index. The browsing device retrieves them using the read-only token and decrypts them locally. A passphrase is used with PBKDF2-SHA256 to derive the key; choose a strong unique passphrase. The current library uses a combined encrypted index to route each segment to its designated private repository. GitHub Pages hosts the app, not the private music. Never use write or broad account-level token permissions for playback.
+
+GitHub storage and bandwidth are subject to its policies and limits. Free hosting is not guaranteed forever. Keep account recovery and any legally required backup in a safe place. If you choose to delete original FLACs after uploading only their MP3 derivatives, the original lossless quality cannot be recovered from those derivatives.
+
+## Local development
+
+```sh
+python3 -m http.server 8766 --bind 127.0.0.1
+```
+
+Open `http://127.0.0.1:8766/` from the repository root. The public demo uses original instrumental audio; personal cloud content requires valid access. Check syntax with `node --check app.js`, `node --check mobile.js`, `node --check studio.js`, and `node --check vault.js`. Test the app in desktop and phone-sized browser viewports, particularly search, queue, lyrics, mix playback, sleep timer and remembered access. GitHub Pages automatically deploys changes pushed to `main`.
+
+## Project structure
+
+| File | Responsibility |
+| --- | --- |
+| `index.html`, `app.js` | Application shell, library, playback, playlists, queue and lyrics |
+| `mobile.css`, `mobile.js` | Mobile navigation, Now Playing, safe areas and supported media controls |
+| `studio.css`, `studio.js` | Orbit, smart mix sessions, local listening journal and sleep timer |
+| `vault.js`, `vault-stream-sw.js` | Authenticated encrypted media retrieval, bounded range streaming and fallback |
+| `device-vault.js` | Device-local encrypted remembered access |
+| `manifest.webmanifest`, `icon-*.png` | Standalone home-screen app metadata |
+| `vault-index.json`, demo files | Public original demo library, not the personal cloud index |
+
+## Private library maintenance (separate local workspace)
+
+The acquisition tracker records requested recordings, exact recording checks, incomplete/failed matches, audio quality and upload state. The cloud synchronizer prepares private encrypted streaming derivatives and confirms the remote commit before reporting an uploaded song. The cleanup worker can remove local source copies only after verifying the remote manifest, remote encrypted blob hashes and sizes, and the decrypted audio checksum; it records removals in a local ledger. In this operation the owner explicitly opted to remove originals when a verified 320 kbps derivative is uploaded, accepting the loss of any higher-quality original. Never enable destructive cleanup for other libraries without the owner's explicit approval. Private local worker configuration, credentials, audit logs, source audio and encrypted media repositories do not belong in this public frontend repository.
+
+If the cloud upload is paused, local source files must be retained. If a recording's artist, album, version, duration or audio integrity cannot be matched, it remains unavailable until verified. Streaming quality depends on source codec, browser and hardware.
