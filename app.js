@@ -76,7 +76,9 @@ $('serverImport').onclick=async()=>{let url=$('manifest').value.trim();$('import
   tokenInput.addEventListener('paste',e=>{const token=e.clipboardData?.getData('text')?.trim();if(token){e.preventDefault();tokenInput.value=token;status.textContent='Token pasted. Tap Unlock.';}});
   tokenInput.addEventListener('input',()=>{if(tokenInput.value.trim())status.textContent='Token entered. Tap Unlock.';});
   dialog.addEventListener('cancel',e=>e.preventDefault());
-  let saved=null,refreshTimer=null;
+  let saved=null,refreshTimer=null,refreshing=false;
+  const updateAccessNotice=(token)=>{$('vaultAccessNotice').classList.toggle('hide',!token||AfterhoursVault.getCatalogueRepo()!=='afterhours-media')};
+  async function refreshAccess(token,manual=false){if(refreshing||!token)return;refreshing=true;try{const wasLimited=AfterhoursVault.getCatalogueRepo()==='afterhours-media';const items=await AfterhoursVault.refresh();if(items){vaultTracks=mapped(items);rebuild();updateAccessNotice(token);if(wasLimited&&AfterhoursVault.getCatalogueRepo()==='afterhours-stream'){setDeviceStatus('Full private library connected.');toast('Full library connected • '+items.length+' tracks');}else if(manual)toast(wasLimited?'Still limited to the original vault. Update token access.':'Library updated • '+items.length+' tracks')}}catch{if(manual)toast('Could not refresh the library. Try again.')}finally{refreshing=false}}
   const setDeviceStatus=(message)=>{$('deviceStatus').textContent=message};
   const openDialog=()=>{if(!dialog.open)dialog.showModal()};
   const mapped=items=>items.map((t,i)=>({id:'vault-'+t.id,title:t.title,artist:t.artist,album:t.album,quality:t.quality,duration:t.duration,art:i%5,vault:t}));
@@ -91,12 +93,13 @@ $('serverImport').onclick=async()=>{let url=$('manifest').value.trim();$('import
     tokenInput.value='';$('vaultPassword').value='';if(dialog.open)dialog.close();
     if(token&&AfterhoursVault.getPlaylists().length)importMetadata({playlists:AfterhoursVault.getPlaylists()});rebuild();
     if(refreshTimer)clearInterval(refreshTimer);
-    if(token)refreshTimer=setInterval(async()=>{if(document.hidden)return;try{const items=await AfterhoursVault.refresh();if(items){vaultTracks=mapped(items);rebuild()}}catch{}},60000);
+    updateAccessNotice(token);$('refreshVaultAccess').onclick=()=>refreshAccess(token,true);if(token)refreshTimer=setInterval(()=>{if(!document.hidden)refreshAccess(token)},60000);
     if(token&&AfterhoursVault.getCatalogueRepo()==='afterhours-media'){setDeviceStatus('High-resolution vault connected. Add afterhours-stream to the read-only GitHub token to see all new songs.');toast('High-resolution vault connected; extend token access for new songs.')}else toast(automatic?'Remembered device unlocked':'Encrypted library unlocked');
     return true;
    }catch(e){openDialog();status.textContent=automatic?'Saved access could not be restored. Try again or enter a new token.':'Could not unlock. Check the passphrase and the read-only token for afterhours-media.';return false}
    finally{submit.disabled=false;$('vaultRetry').disabled=false}
   }
+  $('fixVaultAccess').onclick=()=>{$('reconnectVault').click()};
   $('reconnectVault').onclick=()=>{$('settings').close();tokenInput.value='';$('vaultPassword').value='';status.textContent='Enter the passphrase and a read-only token to update your library access.';openDialog()};
   $('forgetDevice').onclick=async()=>{
    try{await AfterhoursDevice.forget()}catch{toast('Could not clear saved access. Clear this website’s data in browser settings.');return}
