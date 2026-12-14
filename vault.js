@@ -1,7 +1,7 @@
 'use strict';
 (() => {
 const from64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)), enc=new TextEncoder(), dec=new TextDecoder();
-let key=null, catalogue=[], base=null, privateToken=null, vaultSalt=null, playlists=[], catalogueRepo='afterhours-media';
+let key=null, catalogue=[], base=null, privateToken=null, vaultSalt=null, playlists=[], requests=[], catalogueRepo='afterhours-media';
 const allowedRepos=new Set(['afterhours-media','afterhours-stream']);
 async function privateFetch(file,token,signal,repo='afterhours-media'){if(!allowedRepos.has(repo))throw Error('Unapproved private repository.');const mediaApi='https://api.github.com/repos/Algo-Nautic/'+repo+'/contents/';if(!/^(vault-index\.json|[a-f0-9]{32}-\d+\.bin)$/.test(file))throw Error('Invalid private media path.');return fetch(mediaApi+encodeURIComponent(file)+'?ref=main',{headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github.raw+json'},cache:'no-store',signal});}
 async function decrypt(k,iv,bytes,aad){return crypto.subtle.decrypt({name:'AES-GCM',iv:from64(iv),additionalData:enc.encode(aad)},k,bytes)}
@@ -16,7 +16,7 @@ async function unlock(indexUrl,password,token=null){
   const k=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:from64(v.salt),iterations:v.iterations},material,{name:'AES-GCM',length:256},false,['decrypt']);
   const plain=await decrypt(k,v.iv,from64(v.ciphertext),'afterhours-manifest-v1');
   const parsed=JSON.parse(dec.decode(plain));if(!Array.isArray(parsed.tracks))throw Error('Invalid vault manifest.');
-  key=k;base=u;privateToken=token;vaultSalt=v.salt;catalogueRepo=chosen;catalogue=parsed.tracks;playlists=Array.isArray(parsed.playlists)?parsed.playlists:[];return catalogue;
+  key=k;base=u;privateToken=token;vaultSalt=v.salt;catalogueRepo=chosen;catalogue=parsed.tracks;playlists=Array.isArray(parsed.playlists)?parsed.playlists:[];requests=Array.isArray(parsed.requests)?parsed.requests:[];return catalogue;
 }
 async function readChunk(t,i,signal){
   if(!key||!base||!catalogue.some(x=>x.id===t.id))throw Error('Unlock encrypted library first.');
@@ -70,9 +70,10 @@ async function openStream(t){
  if(!acknowledged||stream!==s){if(stream===s)closeStream();return null}
  return new URL('__vault_audio__/'+id,location.href).href;
 }
-async function refresh(){if(!privateToken||!key)return null;const r=await privateFetch('vault-index.json',privateToken,undefined,catalogueRepo);if(!r.ok)throw Error('Private library refresh failed');const v=await r.json();if(v.salt!==vaultSalt||v.version!==1||v.iterations!==600000)throw Error('Vault key changed; unlock again.');const parsed=JSON.parse(dec.decode(await decrypt(key,v.iv,from64(v.ciphertext),'afterhours-manifest-v1')));if(!Array.isArray(parsed.tracks))throw Error('Invalid catalogue');catalogue=parsed.tracks;playlists=Array.isArray(parsed.playlists)?parsed.playlists:[];return catalogue;}
-function lock(){closeStream();key=null;base=null;catalogue=[];privateToken=null;vaultSalt=null;playlists=[]}
+async function refresh(){if(!privateToken||!key)return null;const r=await privateFetch('vault-index.json',privateToken,undefined,catalogueRepo);if(!r.ok)throw Error('Private library refresh failed');const v=await r.json();if(v.salt!==vaultSalt||v.version!==1||v.iterations!==600000)throw Error('Vault key changed; unlock again.');const parsed=JSON.parse(dec.decode(await decrypt(key,v.iv,from64(v.ciphertext),'afterhours-manifest-v1')));if(!Array.isArray(parsed.tracks))throw Error('Invalid catalogue');catalogue=parsed.tracks;playlists=Array.isArray(parsed.playlists)?parsed.playlists:[];requests=Array.isArray(parsed.requests)?parsed.requests:[];return catalogue;}
+function lock(){closeStream();key=null;base=null;catalogue=[];privateToken=null;vaultSalt=null;playlists=[];requests=[]}
 function getPlaylists(){return playlists}
+function getRequests(){return requests}
 function getCatalogueRepo(){return catalogueRepo}
-window.AfterhoursVault=Object.freeze({unlock,audioBlob,openStream,closeStream,prepareStreaming,lock,refresh,getPlaylists,getCatalogueRepo});
+window.AfterhoursVault=Object.freeze({unlock,audioBlob,openStream,closeStream,prepareStreaming,lock,refresh,getPlaylists,getRequests,getCatalogueRepo});
 })();
