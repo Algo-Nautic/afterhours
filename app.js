@@ -45,17 +45,28 @@ $('serverImport').onclick=async()=>{let url=$('manifest').value.trim();$('import
   const vaultUrl=window.AFTERHOURS_VAULT_URL||'vault-index.json';
   const response=await fetch(vaultUrl,{method:'HEAD',cache:'no-store'});
   if(!response.ok)return;
-  const dialog=$('vaultDialog'),form=$('vaultForm');
+  const dialog=$('vaultDialog'),form=$('vaultForm'),tokenInput=$('vaultGitHubToken'),status=$('vaultStatus'),submit=$('vaultSubmit');
+  $('vaultReveal').onclick=()=>{const hidden=tokenInput.classList.toggle('masked');$('vaultReveal').textContent=hidden?'Show':'Hide';$('vaultReveal').setAttribute('aria-pressed',String(!hidden));};
+  $('vaultPaste').onclick=async()=>{
+   try{
+    if(!navigator.clipboard||!navigator.clipboard.readText)throw Error('Clipboard unavailable');
+    const token=(await navigator.clipboard.readText()).trim();
+    if(!/^github_pat_[A-Za-z0-9_]+$|^ghp_[A-Za-z0-9]+$/.test(token)){status.textContent='Clipboard does not appear to contain a GitHub token. Copy the token from GitHub first, then tap Paste.';return;}
+    tokenInput.value=token;status.textContent='Token pasted successfully. Tap Unlock.';
+   }catch(e){tokenInput.focus();tokenInput.select();status.textContent='Clipboard permission was unavailable. Touch and hold the token field, then choose Paste.';}
+  };
+  tokenInput.addEventListener('paste',e=>{const token=e.clipboardData?.getData('text')?.trim();if(token){e.preventDefault();tokenInput.value=token;status.textContent='Token pasted. Tap Unlock.';}});
+  tokenInput.addEventListener('input',()=>{if(tokenInput.value.trim())status.textContent='Token entered. Tap Unlock.';});
   dialog.addEventListener('cancel',e=>e.preventDefault());
   dialog.showModal();
   form.onsubmit=async e=>{
-   e.preventDefault();const key=$('vaultPassword').value;$('vaultStatus').textContent='Unlocking…';form.querySelector('button').disabled=true;
+   e.preventDefault();const key=$('vaultPassword').value;$('vaultStatus').textContent='Unlocking…';submit.disabled=true;
    try{
     const token=$('vaultGitHubToken').value.trim();const encrypted=await AfterhoursVault.unlock(vaultUrl,key,token||null);$('vaultGitHubToken').value='';
     vaultTracks=encrypted.map((t,i)=>({id:'vault-'+t.id,title:t.title,artist:t.artist,album:t.album,quality:t.quality,duration:t.duration,art:i%5,vault:t}));
     $('vaultPassword').value='';dialog.close();if(token&&AfterhoursVault.getPlaylists().length)importMetadata({playlists:AfterhoursVault.getPlaylists()});rebuild();if(token)setInterval(async()=>{if(document.hidden)return;try{const encrypted=await AfterhoursVault.refresh();if(encrypted){vaultTracks=encrypted.map((t,i)=>({id:'vault-'+t.id,title:t.title,artist:t.artist,album:t.album,quality:t.quality,duration:t.duration,art:i%5,vault:t}));rebuild()}}catch{}},60000);toast('Encrypted library unlocked');
-   }catch(e){$('vaultStatus').textContent='Incorrect passphrase or unavailable vault.'}
-   finally{form.querySelector('button').disabled=false}
+   }catch(e){$('vaultStatus').textContent='Could not unlock. Check the passphrase and the read-only token for afterhours-media.';}
+   finally{submit.disabled=false}
   }
  }catch{}
 })();
