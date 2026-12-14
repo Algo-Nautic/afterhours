@@ -18,21 +18,60 @@ async function unlock(indexUrl,password,token=null){
   const parsed=JSON.parse(dec.decode(plain));if(!Array.isArray(parsed.tracks))throw Error('Invalid vault manifest.');
   key=k;base=u;privateToken=token;vaultSalt=v.salt;catalogue=parsed.tracks;playlists=Array.isArray(parsed.playlists)?parsed.playlists:[];return catalogue;
 }
-async function audioBlob(t,signal){
+async function readChunk(t,i,signal){
   if(!key||!base||!catalogue.some(x=>x.id===t.id))throw Error('Unlock encrypted library first.');
-  const k=key,u=base,chunks=[];
-  for(const [i,p] of t.parts.entries()){
-    if(!/^[a-f0-9]{32}-\d+\.bin$/.test(p.file))throw Error('Invalid vault segment.');
-    if(signal?.aborted)throw new DOMException('Cancelled','AbortError');
-    const url=new URL(p.file,u);if(!trusted(url))throw Error('Untrusted segment source.');
-    const res=privateToken?await privateFetch(p.file,privateToken,signal):await fetch(url,{cache:'no-store',signal});if(!res.ok)throw Error('Encrypted track unavailable.');
-    chunks.push(await decrypt(k,p.iv,await res.arrayBuffer(),t.id+':'+i));
-    if(signal?.aborted)throw new DOMException('Cancelled','AbortError');
+  const k=key,p=t.parts[i],u=base;
+  if(!p||!/^[a-f0-9]{32}-\d+\.bin$/.test(p.file))throw Error('Invalid vault segment.');
+  if(signal?.aborted)throw new DOMException('Cancelled','AbortError');
+  const url=new URL(p.file,u);if(!trusted(url))throw Error('Untrusted segment source.');
+  const res=privateToken?await privateFetch(p.file,privateToken,signal):await fetch(url,{cache:'no-store',signal});if(!res.ok)throw Error('Encrypted track unavailable.');
+  const result=await decrypt(k,p.iv,await res.arrayBuffer(),t.id+':'+i);
+  if(signal?.aborted)throw new DOMException('Cancelled','AbortError');
+  return result;
+}
+async function audioBlob(t,signal){
+ const parts=[];for(const i of t.parts.keys())parts.push(await readChunk(t,i,signal));return new Blob(parts,{type:t.mime||'application/octet-stream'});
+}
+let stream=null,workerReady=null;
+function prepareStreaming(){
+ if(!('serviceWorker' in navigator))return Promise.resolve(false);
+ if(!workerReady)workerReady=(async()=>{try{
+   await navigator.serviceWorker.register('vault-stream-sw.js',{scope:'./',updateViaCache:'none'});
+   await navigator.serviceWorker.ready;
+   if(!navigator.serviceWorker.controller)await new Promise(resolve=>{const done=()=>{clearTimeout(timer);navigator.serviceWorker.removeEventListener('controllerchange',done);resolve()};const timer=setTimeout(done,1800);navigator.serviceWorker.addEventListener('controllerchange',done,{once:true})});
+   return !!navigator.serviceWorker.controller;
+ }catch{return false}})();
+ return workerReady;
+}
+if(typeof navigator!=='undefined'&&'serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',async e=>{
+ const d=e.data||{},port=e.ports[0],s=stream;
+ if(d.type!=='vault-stream-chunk'||!port)return;
+ if(!s||s.id!==d.id||!Number.isInteger(d.index)||d.index<0||d.index>=s.track.parts.length||e.source!==navigator.serviceWorker.controller){port.postMessage({ok:false});return}
+ try{
+  let data=s.cache.get(d.index);
+  if(!data){data=readChunk(s.track,d.index,s.abort.signal);s.cache.set(d.index,data);
+   while(s.cache.size>2)s.cache.delete(s.cache.keys().next().value);
   }
-  return new Blob(chunks,{type:t.mime||'application/octet-stream'});
+  const buf=await data;if(stream!==s)throw Error('Stream replaced');
+  const copy=buf.slice(0);port.postMessage({ok:true,buffer:copy},[copy]);
+ }catch{port.postMessage({ok:false})}
+});
+function closeStream(){
+ if(!stream)return;
+ stream.abort.abort();stream.cache.clear();
+ navigator.serviceWorker.controller?.postMessage({type:'vault-stream-close',id:stream.id});stream=null;
+}
+async function openStream(t){
+ if(!Number.isSafeInteger(t.bytes)||!Array.isArray(t.parts)||!t.parts.every(p=>Number.isSafeInteger(p.bytes)&&p.bytes>0)||t.parts.reduce((n,p)=>n+p.bytes,0)!==t.bytes)return null;
+ if(!await prepareStreaming())return null;closeStream();
+ const controller=navigator.serviceWorker.controller;if(!controller)return null;
+ const id=crypto.randomUUID(),s={id,track:t,abort:new AbortController(),cache:new Map()};stream=s;
+ const acknowledged=await new Promise(resolve=>{const channel=new MessageChannel(),timer=setTimeout(()=>{channel.port1.close();resolve(false)},1500);channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();resolve(e.data?.ok===true)};controller.postMessage({type:'vault-stream-open',id,bytes:t.bytes,parts:t.parts.map(p=>p.bytes),mime:t.mime},[channel.port2])});
+ if(!acknowledged||stream!==s){if(stream===s)closeStream();return null}
+ return new URL('__vault_audio__/'+id,location.href).href;
 }
 async function refresh(){if(!privateToken||!key)return null;const r=await privateFetch('vault-index.json',privateToken);if(!r.ok)throw Error('Private library refresh failed');const v=await r.json();if(v.salt!==vaultSalt||v.version!==1||v.iterations!==600000)throw Error('Vault key changed; unlock again.');const parsed=JSON.parse(dec.decode(await decrypt(key,v.iv,from64(v.ciphertext),'afterhours-manifest-v1')));if(!Array.isArray(parsed.tracks))throw Error('Invalid catalogue');catalogue=parsed.tracks;playlists=Array.isArray(parsed.playlists)?parsed.playlists:[];return catalogue;}
-function lock(){key=null;base=null;catalogue=[];privateToken=null;vaultSalt=null;playlists=[]}
+function lock(){closeStream();key=null;base=null;catalogue=[];privateToken=null;vaultSalt=null;playlists=[]}
 function getPlaylists(){return playlists}
-window.AfterhoursVault=Object.freeze({unlock,audioBlob,lock,refresh,getPlaylists});
+window.AfterhoursVault=Object.freeze({unlock,audioBlob,openStream,closeStream,prepareStreaming,lock,refresh,getPlaylists});
 })();
