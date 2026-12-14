@@ -74,7 +74,7 @@ $('serverImport').onclick=async()=>{let url=$('manifest').value.trim();$('import
     if(token&&AfterhoursVault.getPlaylists().length)importMetadata({playlists:AfterhoursVault.getPlaylists()});rebuild();
     if(refreshTimer)clearInterval(refreshTimer);
     if(token)refreshTimer=setInterval(async()=>{if(document.hidden)return;try{const items=await AfterhoursVault.refresh();if(items){vaultTracks=mapped(items);rebuild()}}catch{}},60000);
-    toast(automatic?'Remembered device unlocked':'Encrypted library unlocked');
+    if(token&&AfterhoursVault.getCatalogueRepo()==='afterhours-media'){setDeviceStatus('High-resolution vault connected. Add afterhours-stream to the read-only GitHub token to see all new songs.');toast('High-resolution vault connected; extend token access for new songs.')}else toast(automatic?'Remembered device unlocked':'Encrypted library unlocked');
     return true;
    }catch(e){openDialog();status.textContent=automatic?'Saved access could not be restored. Try again or enter a new token.':'Could not unlock. Check the passphrase and the read-only token for afterhours-media.';return false}
    finally{submit.disabled=false;$('vaultRetry').disabled=false}
