@@ -6,7 +6,7 @@
 
 ## What you can do
 
-- Browse, search and filter the requested catalogue into available and unavailable tracks, with live counts.
+- Browse, search and filter the requested catalogue into available, FLAC-only and unavailable tracks, with live counts.
 - Stream original lossless files when supported or verified 320 kbps MP3 streaming copies, using bounded encrypted audio segments and a compatibility playback fallback. A short toast reports the actual time until playback starts.
 - Play, pause, seek, skip, shuffle, repeat, favorite and queue songs. Import playlists and matching authorized LRC files for synchronized lyrics.
 - On mobile, use a thumb-friendly navigation bar, a playlist drawer, live rotating playback artwork and an expanded full-screen player. Supported browsers can expose lock-screen media controls.
