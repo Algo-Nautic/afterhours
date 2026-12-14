@@ -1,0 +1,31 @@
+'use strict';
+(() => {
+ const small=matchMedia('(max-width:720px)'), nav=$('mobileNav'), drawer=$('mobileLibraryDrawer'), scrim=$('drawerScrim'), right=$('right');
+ let searchFocused=false, drawerOpen=false, mediaTrack=null;
+ function focusView(){if(!small.matches)return;window.scrollTo({top:0,behavior:'instant'});}
+ function closeDrawer(){drawerOpen=false;drawer.classList.remove('drawer-open');document.body.classList.remove('drawer-screen-open');scrim.classList.remove('visible');nav.querySelector('[data-mobile-nav="playlists"]').setAttribute('aria-expanded','false');render();}
+ function openDrawer(){drawerOpen=true;drawer.classList.add('drawer-open');document.body.classList.add('drawer-screen-open');scrim.classList.add('visible');nav.querySelector('[data-mobile-nav="playlists"]').setAttribute('aria-expanded','true');render();$('closeLibraryDrawer').focus();}
+ function openNow(){if(!small.matches){right.classList.add('mobile-open');return;}closeDrawer();right.classList.add('mobile-open');document.body.classList.add('now-screen-open');$('mobileNow').setAttribute('aria-expanded','true');}
+ function closeNow(){right.classList.remove('mobile-open');document.body.classList.remove('now-screen-open');$('mobileNow').setAttribute('aria-expanded','false');}
+ function render(){
+  const total=requestedRows.length, available=requestedRows.filter(playable).length, percent=total?Math.round(available/total*100):0;
+  $('mobileLibraryProgress').classList.toggle('hide',!total);$('mobileAvailable').textContent=available;$('mobileTotal').textContent=total;$('mobilePercent').textContent=percent+'%';$('mobileProgressFill').style.width=percent+'%';
+  const selected=drawerOpen?'playlists':searchFocused||$('search').value.trim()?'search':view.startsWith('pl:')?'playlists':view==='home'?'home':view==='favorites'?'favorites':'requestAll';
+  nav.querySelectorAll('[data-mobile-nav]').forEach(b=>{const active=b.dataset.mobileNav===selected;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
+ }
+ function now(){const playing=!audio.paused,favorite=!!current&&favorites.has(current.id);$('expandedPlay').textContent=playing?'Ⅱ':'▶';$('expandedPlay').setAttribute('aria-label',playing?'Pause':'Play');$('expandedShuffle').setAttribute('aria-pressed',String(settings.shuffle));$('expandedRepeat').setAttribute('aria-pressed',String(settings.repeat));$('expandedFavorite').textContent=favorite?'♥ Liked':'♡ Favorite';$('expandedFavorite').setAttribute('aria-pressed',String(favorite));$('mobileMiniOpen').setAttribute('aria-label',current?'Expand Now Playing: '+current.title:'Expand Now Playing');$('expandedSource').textContent=current?.demo?'ORIGINAL DEMO':current?.vault?'PRIVATE STREAMING':current?'LOCAL LIBRARY':'AFTERHOURS';syncMediaSession();time();}
+ function syncMediaSession(){if(!('mediaSession' in navigator))return;try{if(mediaTrack!==current?.id){mediaTrack=current?.id;navigator.mediaSession.metadata=current?new MediaMetadata({title:current.title||'Afterhours',artist:current.artist||'',album:current.album||'Afterhours',artwork:[{src:new URL('icon-512.png',location.href).href,sizes:'512x512',type:'image/png'}]}):null;}navigator.mediaSession.playbackState=current?(audio.paused?'paused':'playing'):'none';}catch{}}
+ if('mediaSession' in navigator){const actions={play:()=>{if(current&&audio.paused)audio.play().catch(()=>{});else if(!current)toggle()},pause:()=>audio.pause(),previoustrack:previous,nexttrack:next,seekbackward:d=>{if(Number.isFinite(audio.duration))audio.currentTime=Math.max(0,audio.currentTime-(d.seekOffset||10))},seekforward:d=>{if(Number.isFinite(audio.duration))audio.currentTime=Math.min(audio.duration,audio.currentTime+(d.seekOffset||10))},seekto:d=>{if(Number.isFinite(audio.duration)&&Number.isFinite(d.seekTime))audio.currentTime=Math.max(0,Math.min(audio.duration,d.seekTime))}};for(const [action,handler] of Object.entries(actions))try{navigator.mediaSession.setActionHandler(action,handler)}catch{}}
+ function time(){$('expandedElapsed').textContent=fmt(audio.currentTime);$('expandedTotal').textContent=fmt(audio.duration);$('expandedSeek').value=Number.isFinite(audio.duration)&&audio.duration>0?audio.currentTime/audio.duration*1000:0;}
+ window.AfterhoursMobile={render,now,time};
+ nav.addEventListener('click',e=>{const b=e.target.closest('[data-mobile-nav]');if(!b)return;const selected=b.dataset.mobileNav;if(selected==='playlists'){drawerOpen?closeDrawer():openDrawer();return;}closeDrawer();closeNow();searchFocused=selected==='search';$('search').value='';if(selected==='search'){view=requestedRows.length?'requestAll':'all';}else view=selected==='requestAll'&&!requestedRows.length?'all':selected;window.render();focusView();if(selected==='search')$('search').focus();});
+ $('search').addEventListener('focus',()=>{if(small.matches){searchFocused=true;render()}});$('search').addEventListener('blur',()=>{if(! $('search').value.trim()){searchFocused=false;render()}});
+ $('availabilityTabs').addEventListener('click',()=>{searchFocused=false;render()});
+ drawer.addEventListener('click',e=>{if(small.matches&&(e.target.closest('[data-view]')||e.target.closest('#newPlaylist,#settingsBtn,#importBtn'))) {searchFocused=false;closeDrawer();focusView();}});
+ $('closeLibraryDrawer').onclick=closeDrawer;scrim.onclick=closeDrawer;
+ $('mobileNow').onclick=openNow;$('mobileMiniOpen').onclick=()=>{if(matchMedia('(max-width:860px)').matches)openNow()};$('closeRight').onclick=closeNow;
+ $('expandedPlay').onclick=toggle;$('expandedPrev').onclick=previous;$('expandedNext').onclick=next;$('expandedShuffle').onclick=()=>$('shuffle').click();$('expandedRepeat').onclick=()=>$('repeat').click();$('expandedFavorite').onclick=()=>fav(current);$('expandedSeek').oninput=()=>{if(Number.isFinite(audio.duration))audio.currentTime=+$('expandedSeek').value/1000*audio.duration;};
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(drawerOpen)closeDrawer();else if(right.classList.contains('mobile-open'))closeNow()}});small.addEventListener('change',()=>{if(!small.matches){closeDrawer();closeNow();}});
+ document.body.addEventListener('click',e=>{if(small.matches&&e.target.closest('#rows [data-id]')&&!e.target.closest('[data-action="fav"],[data-action="more"]'))searchFocused=false;});
+ render();now();
+})();
