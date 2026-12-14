@@ -11,7 +11,7 @@
 - Play, pause, seek, skip, shuffle, repeat, favorite and queue songs. Import playlists and matching authorized LRC files for synchronized lyrics.
 - On mobile, use a thumb-friendly navigation bar, a playlist drawer, live rotating playback artwork and an expanded full-screen player. Supported browsers can expose lock-screen media controls.
 - Open **Mixes** to create local smart sessions: Fresh finds prioritizes unplayed tracks, Heavy rotation favors liked/most-played tracks, Lost in the stacks prioritizes least-recently-played tracks, and Wild card randomly selects tracks. Choose 8, 16 or 24 songs, reroll, play, queue or save the result as a playlist.
-- The Listening Journal records available-device listening minutes, track starts and most played songs locally. No analytics service or AI recommendation provider is involved.
+- The Listening Journal synchronizes encrypted listening minutes, track starts, unique songs and daily activity between devices using a private Cloudflare Worker + D1 database. A seven-day rhythm chart, interactive artist constellation and personalized recommendations use the combined history. Artist Radio queues related artists and tracks from shared playlists. No external recommendation or tracking service is used.
 - The expanded mobile player includes a sleep timer (15, 30, 45, 60 minutes, or end of track). It pauses playback on expiry; mobile operating systems may suspend background tabs and delay timer events.
 
 ## Install on iPhone
@@ -21,13 +21,13 @@
 3. Select **Remember this device** if desired. Remembering stores credentials encrypted on this browser/device; it does not sync them between devices. Never share the token or passphrase.
 4. If the site shows partial library access, ensure your token includes both private media repositories, then tap **Check again** or refresh.
 
-The app needs internet access for private cloud audio. It is not an offline music subscription and does not store the entire audio catalogue on your device.
+The app needs internet access for private cloud audio. Listening stats continue locally when the sync server is unavailable and retry later. It is not an offline music subscription and does not store the entire audio catalogue on your device.
 
 ## Storage and security
 
 This **public** repository contains frontend code, app icons and original instrumental demo audio only. Do not commit private recordings, lyrics, passphrases, access tokens, or decrypted personal manifests here.
 
-The private media repositories hold AES-GCM authenticated encrypted audio parts and an encrypted vault index. The browsing device retrieves them using the read-only token and decrypts them locally. A passphrase is used with PBKDF2-SHA256 to derive the key; choose a strong unique passphrase. The current library uses a combined encrypted index to route each segment to its designated private repository. GitHub Pages hosts the app, not the private music. Never use write or broad account-level token permissions for playback.
+The private media repositories hold AES-GCM authenticated encrypted audio parts and an encrypted vault index. The browsing device retrieves them using the read-only token and decrypts them locally. A passphrase is used with PBKDF2-SHA256 to derive the key; choose a strong unique passphrase. The current library uses a combined encrypted index to route each segment to its designated private repository. A separate encrypted configuration distributes a random scoped stats-sync key to authorized devices, and all listening snapshots are encrypted client-side before being written to D1. The Worker accepts only its scoped bearer credential, not the GitHub token or vault passphrase. The database stores per-device encrypted snapshots with monotonic revisions, avoiding double-counting when multiple devices sync. GitHub Pages hosts the app, not the private music. Never use write or broad account-level token permissions for playback.
 
 GitHub storage and bandwidth are subject to its policies and limits. Free hosting is not guaranteed forever. Keep account recovery and any legally required backup in a safe place. If you choose to delete original FLACs after uploading only their MP3 derivatives, the original lossless quality cannot be recovered from those derivatives.
 
@@ -45,7 +45,8 @@ Open `http://127.0.0.1:8766/` from the repository root. The public demo uses ori
 | --- | --- |
 | `index.html`, `app.js` | Application shell, library, playback, playlists, queue and lyrics |
 | `mobile.css`, `mobile.js` | Mobile navigation, Now Playing, safe areas and supported media controls |
-| `studio.css`, `studio.js` | Orbit, smart mix sessions, local listening journal and sleep timer |
+| `studio.css`, `studio.js` | Orbit, smart mixes, graph, recommendations, artist radio, journal and sleep timer |
+| `stats.js`, `stats-worker/` | Client-side encrypted journal synchronization, authenticated Worker and D1 schema |
 | `vault.js`, `vault-stream-sw.js` | Authenticated encrypted media retrieval, bounded range streaming and fallback |
 | `device-vault.js` | Device-local encrypted remembered access |
 | `manifest.webmanifest`, `icon-*.png` | Standalone home-screen app metadata |
@@ -53,6 +54,10 @@ Open `http://127.0.0.1:8766/` from the repository root. The public demo uses ori
 
 ## Private library maintenance (separate local workspace)
 
-The acquisition tracker records requested recordings, exact recording checks, incomplete/failed matches, audio quality and upload state. The cloud synchronizer prepares private encrypted streaming derivatives and confirms the remote commit before reporting an uploaded song. The cleanup worker can remove local source copies only after verifying the remote manifest, remote encrypted blob hashes and sizes, and the decrypted audio checksum; it records removals in a local ledger. In this operation the owner explicitly opted to remove originals when a verified 320 kbps derivative is uploaded, accepting the loss of any higher-quality original. Never enable destructive cleanup for other libraries without the owner's explicit approval. Private local worker configuration, credentials, audit logs, source audio and encrypted media repositories do not belong in this public frontend repository.
+The acquisition tracker records requested recordings, exact recording checks, incomplete/failed matches, audio quality and upload state. The cloud synchronizer prepares private encrypted streaming derivatives and confirms the remote commit before reporting an uploaded song. The cleanup worker can remove local source copies only after verifying the remote manifest, remote encrypted blob hashes and sizes, and the decrypted audio checksum; it records removals in a local ledger. The current policy is FLAC-first: uploaded FLAC originals retain their source bytes, and cleanup only removes local source files when the cloud contains byte-identical audio. Earlier compact copies remain playable, but cannot be converted back to FLAC; genuine lossless upgrades require acquiring the original again. Never enable destructive cleanup for other libraries without the owner's explicit approval. Private local worker configuration, credentials, audit logs, source audio and encrypted media repositories do not belong in this public frontend repository.
 
 If the cloud upload is paused, local source files must be retained. If a recording's artist, album, version, duration or audio integrity cannot be matched, it remains unavailable until verified. Streaming quality depends on source codec, browser and hardware.
+
+### Statistics database
+
+The deployed Worker uses the D1 schema in `stats-worker/schema.sql`. To set up another authorized deployment, copy `stats-worker/wrangler.example.jsonc` to a local Wrangler configuration, create and bind a D1 database, execute the schema, deploy the Worker, and use a scoped secret via `wrangler secret put STATS_BEARER`. Distribute the matching random client key only through the encrypted private library index. Never commit the key, bearer secret or private configuration. Cloudflare D1 has a free tier with usage limits; the app retains local statistics if a daily quota or network limit is reached.
