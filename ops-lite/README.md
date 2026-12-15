@@ -1,6 +1,6 @@
 # Afterhours Lite — native, clone-free worker
 
-This is a low-disk publication and native supervision path for an **authorized, P2P-permitted Linux host**. Docker is unnecessary. The existing Mac pipeline remains the owner until an explicit single-writer cutover. No third-party free host has been provisioned or approved.
+This is a low-disk publication and native supervision path for an **authorized, P2P-permitted Linux host**. Docker is unnecessary. The existing Mac pipeline remains the owner until an explicit single-writer cutover. No third-party free host has been provisioned or approved. The Mac worker is now intentionally stopped; do not restart it.
 
 ## What is implemented
 
@@ -9,7 +9,7 @@ This is a low-disk publication and native supervision path for an **authorized, 
 - Clone-free publisher reads the encrypted private GitHub catalogue and both committed trees through the REST Git API. It does not read or write the public repository or need local music-vault clones.
 - One verified source per publishing cycle. Recheck exact source SHA-256; use first 512 KiB then at most 4 MiB per encrypted chunk; preserve source FLAC and qualifying 320 kbps MP3 bytes, no transcoding. Existing published FLAC is never replaced with MP3.
 - Stage immutable encrypted blobs, verify all staged audio by fetching and decrypting it from GitHub, compare plaintext SHA-256, preserve prior tree blobs, create a commit, then perform a non-force main ref advance. Recheck the published index at the verified commit.
-- Keep private encrypted per-recording progress in `lite-progress.json` (status, source checksum where known, last search time; no peer names, paths or credentials). It is a status snapshot, not a full substitute for the existing resumable local acquisition tracker.
+- Keep private encrypted per-recording progress in `lite-progress.json` (status, source checksum where known, last search time; no peer names, paths or credentials). The authenticated Render status dashboard can read and summarize this encrypted snapshot on demand, with a timestamp for the most recent state change. It is a status snapshot, not a full substitute for the existing resumable local acquisition tracker.
 - Optional cleanup verifies exact source bytes and committed remote identity. If interrupted after publication, the next cycle can re-verify a matching published source and remove it safely. Without `--cleanup`, retain all local audio. No local deletion during preflight.
 - Metadata-only commits cannot change audio or request linkage; prior entries and playback settings stay intact.
 
@@ -23,7 +23,7 @@ python3 ops-lite/run_lite.py --workspace /absolute/private/workspace --owner YOU
 node tests/lite-publisher.test.mjs
 ```
 
-The second command validates both private vaults, decrypts the index and checks committed chunk sizes. It does not upload, alter a ref, send plaintext metadata to GitHub, or delete files. It uses an existing `gh auth token` or `AFTERHOURS_GITHUB_TOKEN_FILE` (mode 600), `GH_TOKEN`, or `GITHUB_TOKEN`; credentials are never printed. The passphrase remains in the private workspace, never in the public source tree. Use only a scoped credential authorized for the designated private repositories.
+The second command validates both private vaults, decrypts the index and checks committed chunk sizes. It does not upload, alter a ref, send plaintext metadata to GitHub, or delete files. It uses an existing `gh auth token` or `AFTERHOURS_GITHUB_TOKEN_FILE` (mode 600), `GH_TOKEN`, or `GITHUB_TOKEN`; credentials are never printed. For a P2P-permitted cloud host use separate `AFTERHOURS_GITHUB_READ_TOKEN_FILE` and `AFTERHOURS_GITHUB_PUBLISH_TOKEN_FILE` secrets (read-only access to both private repositories and write access to only the streaming vault, respectively). Never put credentials in public source. The passphrase remains in the private workspace, never in the public source tree. Use only a scoped credential authorized for the designated private repositories.
 
 ## Deployment on the approved future host
 
