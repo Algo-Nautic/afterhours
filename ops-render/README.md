@@ -6,6 +6,12 @@ This is an **optional on-demand, authorized HTTPS audio source importer**, not a
 
 A no-card Hobby workspace currently includes 5 GB outbound bandwidth per month; overage suspends the service until next month if no payment method is linked. The prototype conservatively reserves at most 2.5 GB of raw audio per calendar month before uploading (base64 and API overhead use some remaining quota). This is **not** a billing meter or a guarantee of free service indefinitely. No long-running jobs, cron keep-alives, private peer networking, or public share service.
 
+## Alternative sources and connectivity
+
+- The importer can also accept a legally acquired local file through mobile Files/cloud-drive file selection. The browser calculates SHA-256, the server streams into a bounded temporary file and compares the digest before the same exact-recording checks. A file upload does not require a source host allowlist.
+- Bandcamp and Qobuz offer authorized FLAC downloads from their stores (where available); Jamendo has an official FLAC download API restricted to artist-enabled downloads. Only an exact authorized recording is eligible. Streaming-only subscriptions do not provide portable files.
+- The authenticated connection test performs one bounded TCP handshake with the documented Soulseek login server. It does not log in, search, contact peers, transfer music or test inbound reachability. The result cannot establish unattended Soulseek feasibility on Render.
+
 ## What it does
 
 - The user supplies an approved catalogue request number, a direct authorized HTTPS audio file link, its expected SHA-256, and the source-specific private-storage authorization. Only operator-allowlisted source hostnames are accepted; redirects and local/private addresses are refused.

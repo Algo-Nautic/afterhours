@@ -8,7 +8,7 @@ import {Transform} from 'node:stream';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {createHash,timingSafeEqual} from 'node:crypto';
-import {isIP} from 'node:net';
+import {isIP,createConnection} from 'node:net';
 import {qualityFor,hashFile} from '../ops-lite/publisher.mjs';
 
 const exec=promisify(execFile),SHA=/^[0-9a-f]{64}$/i,MAX_BYTES=100*1024*1024;
@@ -25,15 +25,27 @@ export function sourceURL(value,allowed){
  check(allowed.has(u.hostname.toLowerCase()),'Source host is not in the approved host allowlist');
  return u;
 }
-export function validateRequest(body,manifest,allowed){
+export function validateRequest(body,manifest,allowed,fileUpload=false){
  check(body&&Number.isSafeInteger(body.requestNumber)&&body.requestNumber>0,'Choose a known request number');
- check(body.licenseConfirmed===true&&body.licenseBasis==='authorized_https_audio_download_and_private_storage','Confirm permission for this exact source and private storage');
+ check(body.licenseConfirmed===true&&body.licenseBasis===(fileUpload?'authorized_file_upload_and_private_storage':'authorized_https_audio_download_and_private_storage'),'Confirm permission for this exact source and private storage');
  check(typeof body.expectedSha256==='string'&&SHA.test(body.expectedSha256),'Expected source SHA-256 is required');
  const req=manifest.requests.find(r=>Number(r.number)===body.requestNumber);check(req&&req.versions?.length,'Recording must be in the approved exact-request catalogue');
- const u=sourceURL(body.sourceUrl,allowed),old=manifest.tracks.find(t=>Number(t.requestNumber)===body.requestNumber);
+ const u=fileUpload?null:sourceURL(body.sourceUrl,allowed),old=manifest.tracks.find(t=>Number(t.requestNumber)===body.requestNumber);
  if(old&&old.sha256===body.expectedSha256.toLowerCase())return {request:req,url:u,sha:body.expectedSha256.toLowerCase(),already:true};
  check(!old||old.quality!=='FLAC','Existing lossless recording will not be replaced');
  return {request:req,url:u,sha:body.expectedSha256.toLowerCase(),already:false};
+}
+// One bounded outbound connection to the documented Soulseek service, never a peer search.
+export async function testSoulseekServer(){
+ const host='vps.slsknet.org',port=2271;
+ return new Promise(resolve=>{const socket=createConnection({host,port});let ended=false;const finish=(reachable)=>{if(ended)return;ended=true;socket.destroy();resolve({reachable,host,port,scope:'TCP handshake only; no login, search, transfers or inbound peer test'});};socket.setTimeout(5000,()=>finish(false));socket.once('connect',()=>finish(true));socket.once('error',()=>finish(false));});
+}
+export async function receiveExact(req,file,expected,{limit=MAX_BYTES}={}){
+ const declared=Number(req.headers['content-length']||0);check(!declared||Number.isSafeInteger(declared)&&declared<=limit,'Source exceeds file size cap');
+ let bytes=0;const hash=createHash('sha256');
+ const transform=new Transform({transform(chunk,_encoding,done){bytes+=chunk.length;if(bytes>limit)return done(Error('Source exceeds file size cap'));hash.update(chunk);done(null,chunk);}});
+ await pipeline(req,transform,createWriteStream(file,{flags:'wx',mode:0o600}));
+ check(bytes>0&&(!declared||bytes===declared),'Source transfer incomplete');check(hash.digest('hex')===expected,'Source SHA-256 differs from authorized file');return bytes;
 }
 export async function downloadExact(u,file,expected,{limit=MAX_BYTES,timeout=90000}={}){
  // Resolve, validate and pin one public IPv4 address. No redirects, credentials or non-HTTPS protocol.
