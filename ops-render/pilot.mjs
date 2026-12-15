@@ -18,11 +18,11 @@ export function eligibleCandidates(request,responses,peers){
    if(!Number.isSafeInteger(size)||size<=0||size>maximum)continue;
    const candidate=norm(fileName),flac=/\.flac$/i.test(fileName),mp3=/\.mp3$/i.test(fileName)&&Number(file.bitRate||file.bitrate||0)>=318;
    if(!flac&&!mp3)continue;
-   const exact=request.versions.some(v=>norm(v.title||request.title)&&candidate.includes(norm(v.title||request.title))&&norm(v.artist||request.artist)&&candidate.includes(norm(v.artist||request.artist))&&norm(v.album)&&candidate.includes(norm(v.album))&&Number.isFinite(Number(file.length))&&Math.abs(Number(file.length)-Number(v.duration))<=2);
-   if(exact)items.push({username:response.username,filename:fileName,size,quality:flac?2:1,free:!!response.hasFreeUploadSlot,speed:Number(response.uploadSpeed||0)});
+   const exact=request.versions.some(v=>norm(v.title||request.title)&&candidate.includes(norm(String(v.title||request.title).replace(/\s*[(\[]?\s*\b(?:feat\.?|ft\.?|featuring)\s+.*$/i,'')))&&norm(v.artist||request.artist)&&candidate.includes(norm(v.artist||request.artist))&&Number.isFinite(Number(file.length))&&Math.abs(Number(file.length)-Number(v.duration))<=2);
+   if(exact)items.push({username:response.username,filename:fileName,size,quality:flac?2:1,albumMatch:request.versions.some(v=>norm(v.album)&&candidate.includes(norm(v.album))),free:!!response.hasFreeUploadSlot,speed:Number(response.uploadSpeed||0)});
   }
  }
- return items.sort((a,b)=>b.quality-a.quality||Number(b.free)-Number(a.free)||b.speed-a.speed);
+ return items.sort((a,b)=>b.quality-a.quality||Number(b.albumMatch)-Number(a.albumMatch)||Number(b.free)-Number(a.free)||b.speed-a.speed);
 }
 async function walk(dir){let items=[];for(const entry of await fs.readdir(dir,{withFileTypes:true})){const p=path.join(dir,entry.name);if(entry.isDirectory())items.push(...await walk(p));else if(entry.isFile())items.push(p);}return items;}
 export async function runSoulseekPilot({request,tmp,stage,username,password,peers,binary='/slskd/slskd'}){
@@ -43,8 +43,8 @@ export async function runSoulseekPilot({request,tmp,stage,username,password,peer
   const searchPath='/searches/'+encodeURIComponent(search.id);
   await poll(async()=>{const x=await api(searchPath);return x?.isComplete;},Math.min(deadline,Date.now()+45000));
   const candidates=eligibleCandidates(request,await api(searchPath+'/responses'),peers);
-  check(candidates.length,'No exact authorized FLAC or 320 kbps MP3 candidate found');
-  const best=candidates[0];stage('queueing authorized peer transfer',{quality:best.quality===2?'FLAC':'MP3 320',bytes:best.size});
+  check(candidates.length,'No authorized FLAC or 320 kbps MP3 candidate with matching title, artist and duration found');
+  let lastError;for(const best of candidates.slice(0,3)){if(Date.now()>deadline-15000)break;try{stage('queueing authorized peer transfer',{quality:best.quality===2?'FLAC':'MP3 320',bytes:best.size});
   const transferBase='/transfers/downloads/'+encodeURIComponent(best.username),response=await api(transferBase,'POST',[{filename:best.filename,size:best.size}]);
   const transfer=response?.enqueued?.[0];check(transfer?.id,'Soulseek transfer was not enqueued');const transferPath=transferBase+'/'+encodeURIComponent(transfer.id);
   stage('downloading Soulseek recording',{transferPercent:0});
@@ -63,8 +63,9 @@ export async function runSoulseekPilot({request,tmp,stage,username,password,peer
   const name=best.filename.replaceAll('\\','/').split('/').at(-1);
   const matches=[];for(const f of await walk(downloads))if(path.basename(f)===name&&(await fs.stat(f)).size===best.size)matches.push(f);
   check(matches.length===1,'Soulseek completed file could not be located unambiguously');
-  const file=matches[0],h=await hashFile(file),candidate=await validateAudio(file,request,h.sha256);
+  const file=matches[0],h=await hashFile(file);let candidate;try{candidate=await validateAudio(file,request,h.sha256,{allowAlternateRelease:true});}catch(e){await fs.unlink(file).catch(()=>{});throw e;}
   return {file,bytes:h.bytes,sha:h.sha256,candidate};
+ }catch(e){lastError=e;stage('trying another candidate');}}throw lastError||Error('Soulseek pilot time budget exhausted');
  } finally{
   if(proc&&!exited){proc.kill('SIGTERM');for(let i=0;i<10&&!exited;i++)await sleep(100);if(!exited)proc.kill('SIGKILL');}
  }

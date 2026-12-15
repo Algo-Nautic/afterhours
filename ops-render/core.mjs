@@ -62,21 +62,26 @@ export async function downloadExact(u,file,expected,{limit=MAX_BYTES,timeout=900
   });req.on('error',reject);req.end();
  });return bytes;
 }
-export function matchRecording(info,request){
+const withoutFeaturing=s=>String(s||'').replace(/\s*[(\[]?\s*\b(?:feat\.?|ft\.?|featuring)\s+.*$/i,'').trim();
+const versionMarkers=s=>new Set((String(s||'').toLowerCase().match(/\b(?:live|remix|karaoke|cover|instrumental|radio edit|acoustic|sped up|slowed|clean|explicit)\b/g)||[]));
+function sameVersion(wanted,actual){const a=versionMarkers(wanted),b=versionMarkers(actual);return [...a].every(x=>b.has(x))&&[...b].every(x=>a.has(x));}
+function permittedArtist(expected,actual){const a=norm(expected),b=norm(actual);if(a===b)return !!a;const split=x=>String(x||'').split(/\s+(?:feat\.?|ft\.?|featuring|and|x)\s+|[&,;]/i).map(norm);if(split(actual).includes(a)||split(expected).includes(b))return true;const words=x=>String(x||'').toLowerCase().match(/[\p{L}\p{N}]+/gu)||[];const x=words(expected),y=words(actual),short=x.length<y.length?x:y,long=x.length<y.length?y:x;return short.length>=2&&short.join(' ')===long.slice(-short.length).join(' ');}
+export function matchRecording(info,request,{allowAlternateRelease=false}={}){
  const title=norm(info.title),artist=norm(info.artist),album=norm(info.album);
- // Deliberately strict: do not infer a recording version, album or artist from search results.
- return (request.versions||[]).find(v=>title===norm(v.title||request.title)&&artist===norm(v.artist||request.artist)&&album===norm(v.album)&&Number.isFinite(Number(v.duration))&&Math.abs(Number(info.duration)-Number(v.duration))<=2);
+ const exact=(request.versions||[]).find(v=>title===norm(v.title||request.title)&&artist===norm(v.artist||request.artist)&&album===norm(v.album)&&Number.isFinite(Number(v.duration))&&Math.abs(Number(info.duration)-Number(v.duration))<=2);
+ if(exact||!allowAlternateRelease)return exact;
+ return (request.versions||[]).find(v=>title&&norm(withoutFeaturing(info.title))===norm(withoutFeaturing(v.title||request.title))&&permittedArtist(v.artist||request.artist,info.artist)&&album&&Number.isFinite(Number(v.duration))&&Math.abs(Number(info.duration)-Number(v.duration))<=2&&sameVersion((v.title||request.title)+' '+v.album,info.title+' '+info.album));
 }
-export async function validateAudio(file,request,expected){
+export async function validateAudio(file,request,expected,options={}){
  const {stdout}=await exec('ffprobe',['-v','error','-show_entries','format=duration,bit_rate:format_tags=title,artist,album:stream=codec_name,codec_type,bit_rate','-of','json',file],{timeout:15000,maxBuffer:1024*1024});
  const p=JSON.parse(stdout),f=p.format||{},streams=(p.streams||[]).filter(x=>x.codec_type==='audio');check(streams.length===1,'Expected one audio stream');
  const stream=streams[0],tags={};for(const [k,v] of Object.entries(f.tags||{}))tags[k.toLowerCase()]=v;
  const info={...tags,codec:stream.codec_name,audio_bitrate:Number(stream.bit_rate||f.bit_rate||0),duration:Number(f.duration),valid:true};
  check(Number.isFinite(info.duration)&&info.duration>0&&info.duration<=7200,'Invalid recording duration');
  const q=qualityFor(info);check(q,'Only genuine FLAC or qualifying 320 kbps MP3 sources are accepted');
- const version=matchRecording(info,request);if(!version){const clip=x=>String(x||'').slice(0,180);const e=Error('Album, artist, title or recording duration differs from the exact approved request');e.recordingMismatch={observed:{title:clip(info.title),artist:clip(info.artist),album:clip(info.album),duration:info.duration},approved:(request.versions||[]).slice(0,6).map(v=>({title:clip(v.title||request.title),artist:clip(v.artist||request.artist),album:clip(v.album),duration:Number(v.duration)}))};throw e;}
+ const version=matchRecording(info,request,options);if(!version){const clip=x=>String(x||'').slice(0,180);const e=Error('Album, artist, title or recording duration differs from the exact approved request');e.recordingMismatch={observed:{title:clip(info.title),artist:clip(info.artist),album:clip(info.album),duration:info.duration},approved:(request.versions||[]).slice(0,6).map(v=>({title:clip(v.title||request.title),artist:clip(v.artist||request.artist),album:clip(v.album),duration:Number(v.duration)}))};throw e;}
  await exec('ffmpeg',['-nostdin','-threads','1','-v','error','-xerror','-i',file,'-map','0:a:0','-f','null','-'],{timeout:90000,maxBuffer:1024*1024});
  const h=await hashFile(file);check(h.sha256===expected,'Source changed during verification');
- return {number:Number(request.number),quality:q.quality,mime:q.mime,row:{status:'verified_local',verification:{...info,...h},catalogue_match:{title:version.title||request.title,artist:version.artist||request.artist,album:version.album,duration:Number(version.duration)}}};
+ return {number:Number(request.number),quality:q.quality,mime:q.mime,row:{status:'verified_local',verification:{...info,...h},catalogue_match:{title:version.title||request.title,artist:version.artist||request.artist,album:options.allowAlternateRelease?info.album:version.album,duration:Number(version.duration),matchType:norm(info.album)===norm(version.album)?'exact_release':'alternate_release'}}};
 }
 export const limits={maxBytes:MAX_BYTES,maxDurationSeconds:7200,concurrentRequests:1};
