@@ -1,5 +1,7 @@
 # Afterhours intelligence roadmap — December 2026 to November 2027
 
+> Two-year plan (Jan 2027 → Dec 2028), including the shipped "Instrument" release: [ROADMAP-2028.md](ROADMAP-2028.md).
+
 ## Product north star
 
 A private music operating system that learns from real listening, explains recommendations, improves playback and discovery, and never requires a subscription or external disclosure of personal history. Design: one compact listening surface with optional, deeper tools under ✦ Intelligence. Keep the music experience quick and familiar; the intelligence should be useful, explainable and reversible.
