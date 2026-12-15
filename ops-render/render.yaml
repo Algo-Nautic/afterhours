@@ -22,6 +22,12 @@ services:
         sync: false
       - key: INGEST_BEARER
         sync: false
+      - key: SOULSEEK_USERNAME
+        sync: false
+      - key: SOULSEEK_PASSWORD
+        sync: false
+      - key: SOULSEEK_APPROVED_PEERS
+        sync: false
       - key: SOURCE_HOSTS
         sync: false
       - key: GITHUB_STREAM_REPO

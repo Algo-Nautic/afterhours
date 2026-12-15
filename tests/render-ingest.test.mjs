@@ -5,6 +5,7 @@ import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {digest,encrypt,readWorkerProgress} from '../ops-lite/publisher.mjs';
 import {publicIPv4,sourceURL,validateRequest,validateAudio} from '../ops-render/core.mjs';
+import {eligibleCandidates} from '../ops-render/pilot.mjs';
 import {createServer,reserveUsage,ScopedVaultGitHub} from '../ops-render/server.mjs';
 for(const ip of ['127.0.0.1','10.1.1.1','172.16.0.1','192.168.0.1','169.254.169.254','100.64.0.1','198.18.0.1','192.0.2.1','::1','224.1.1.1'])assert.equal(publicIPv4(ip),false,ip);
 assert(publicIPv4('8.8.8.8'));
@@ -18,6 +19,11 @@ const progressKey=Buffer.alloc(32,4),envelope=encrypt(progressKey,Buffer.from(JS
 const progressBytes=Buffer.from(JSON.stringify({version:1,iv:envelope.iv,ciphertext:envelope.data.toString('base64')}));
 const summary=await readWorkerProgress({readBlob:async()=>progressBytes},{stream:'stream',key:progressKey,trees:{stream:new Map([['lite-progress.json',{sha:'test'}]])},manifest:{tracks:[{requestNumber:1}],requests:[{number:1},{number:2},{number:3}]}});
 assert.deepEqual(summary.counts,{downloading:1,failed:1});assert.equal(summary.pending,2);assert.equal(summary.updatedAt,'2026-12-15T00:00:00Z');
+const pilotReq={artist:'Test Artist',title:'Test Tone',versions:[{artist:'Test Artist',title:'Test Tone',album:'Test Album',duration:2}]};
+const files=[{filename:'Test Artist/Test Album/Test Tone.mp3',size:400,length:2,bitRate:320},{filename:'Test Artist/Test Album/Test Tone.flac',size:600,length:2},{filename:'Test Artist/Wrong Album/Test Tone.flac',size:600,length:2},{filename:'Test Artist/Test Album/Test Tone.flac',size:600,length:200}];
+assert.equal(eligibleCandidates(pilotReq,[{username:'approved',files}],new Set(['approved']))[0].quality,2);
+assert.equal(eligibleCandidates(pilotReq,[{username:'unapproved',files}],new Set(['approved'])).length,0);
+assert.equal(eligibleCandidates(pilotReq,[{username:'approved',files}],new Set(['approved'])).length,2);
 const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'render-ingest-test-'));const file=path.join(tmp,'tone.flac');
 try{
  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','sine=frequency=440:duration=2','-metadata','title=Test Tone','-metadata','artist=Test Artist','-metadata','album=Test Album','-c:a','flac',file]);

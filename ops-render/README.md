@@ -2,7 +2,7 @@
 
 ## Scope and limitations
 
-This is an **optional on-demand, authorized HTTPS audio source importer**, not a Soulseek client or search engine. Render public web services expose HTTP through their proxy, not a public raw TCP listener for Soulseek peers. Free compute can sleep or restart and has no persistent disk. Do not use fake pings or circumvention of provider restrictions. Official docs: [Render free limits](https://render.com/docs/free), [web service networking](https://render.com/docs/web-services), [outbound bandwidth](https://render.com/docs/outbound-bandwidth), [acceptable use](https://render.com/acceptable-use).
+This is an **on-demand authorized audio importer** with a single-transfer Soulseek pilot, not an unattended Soulseek worker. Render public web services expose HTTP through their proxy, not a public raw TCP listener for Soulseek peers. Free compute can sleep or restart and has no persistent disk. Do not use fake pings or circumvention of provider restrictions. Official docs: [Render free limits](https://render.com/docs/free), [web service networking](https://render.com/docs/web-services), [outbound bandwidth](https://render.com/docs/outbound-bandwidth), [acceptable use](https://render.com/acceptable-use).
 
 A no-card Hobby workspace currently includes 5 GB outbound bandwidth per month; overage suspends the service until next month if no payment method is linked. The prototype conservatively reserves at most 2.5 GB of raw audio per calendar month before uploading (base64 and API overhead use some remaining quota). This is **not** a billing meter or a guarantee of free service indefinitely. No long-running jobs, cron keep-alives, private peer networking, or public share service.
 
@@ -37,6 +37,10 @@ Never deploy a broad GitHub credential or expose private keys in the frontend. R
 ## Progress dashboard and credential preflight
 
 Use `/status` with the importer access key for the current import stage and the latest verified catalogue count. A user-triggered refresh also reads encrypted `lite-progress.json` from the native worker when available, reporting status totals and snapshot time without exposing peer identities or the private worker API. No worker is inferred to be live from an old snapshot. Session state is ephemeral; no artificial keep-alive requests are made. The authenticated preflight verifies both vaults and, if a scoped publisher credential is configured, writes and reads one small encrypted synthetic Git object without advancing any branch or altering the catalogue. A successful credential probe is not a completed audio import.
+
+## One bounded Soulseek pilot
+
+The Render image includes the pinned official slskd 0.26.2 distribution. Set `SOULSEEK_USERNAME` and `SOULSEEK_PASSWORD` as private environment values. Set `SOULSEEK_APPROVED_PEERS` to comma-separated peers whose distribution is authorized, or `ANY_LICENSED_PEER` only when your licences explicitly permit downloading the exact requested recordings through any peer. The user selects one missing approved recording, attests authorization and starts a pilot. The local-only slskd client has a fresh isolated empty share, no exposed control API, one search, one capped candidate (FLAC preferred), and a total seven-minute transfer deadline. Temporary data is discarded; only verified media is published if the single-writer cutover is enabled. No repeated wakeups, persistent connection or background batch. The first real transfer has not yet been demonstrated on Render.
 
 ## Testing
 

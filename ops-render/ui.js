@@ -2,11 +2,12 @@
 const form=document.getElementById('form'),result=document.getElementById('result');
 const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
 form.addEventListener('submit',async e=>{
- e.preventDefault();const d=new FormData(form),buttons=form.querySelectorAll('button'),publish=e.submitter?.value==='publish',preflight=e.submitter?.value==='preflight',audio=d.get('audio'),local=audio instanceof File&&audio.size>0;for(const b of buttons)b.disabled=true;
+ e.preventDefault();const d=new FormData(form),buttons=form.querySelectorAll('button'),publish=e.submitter?.value==='publish',preflight=e.submitter?.value==='preflight',pilot=e.submitter?.value==='soulseek',audio=d.get('audio'),local=audio instanceof File&&audio.size>0;for(const b of buttons)b.disabled=true;
  try{
   const authorization={Authorization:'Bearer '+d.get('key')};
   let r;
   if(preflight){result.textContent='Verifying GitHub and testing Soulseek TCP reachability…';r=await fetch('/v1/preflight',{method:'POST',headers:authorization});}
+  else if(pilot){result.textContent='Starting one authorized Soulseek transfer. Track progress in the status page.';r=await fetch('/v1/soulseek-pilot',{method:'POST',headers:{...authorization,'Content-Type':'application/json'},body:JSON.stringify({requestNumber:Number(d.get('number')),licenseConfirmed:d.get('license')==='on',licenseBasis:'authorized_soulseek_download_and_private_storage',publish:true})});}
   else if(local){
    if(audio.size>100*1024*1024)throw Error('The file exceeds the 100 MiB import limit.');
    if(!d.get('license'))throw Error('Confirm authorization for this recording.');
