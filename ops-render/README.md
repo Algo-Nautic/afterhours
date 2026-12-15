@@ -1,0 +1,58 @@
+# Afterhours on-demand HTTPS import on Render
+
+## Scope and limitations
+
+This is an **on-demand authorized audio importer** with a single-transfer Soulseek pilot, not an unattended Soulseek worker. Render public web services expose HTTP through their proxy, not a public raw TCP listener for Soulseek peers. Free compute can sleep or restart and has no persistent disk. Do not use fake pings or circumvention of provider restrictions. Official docs: [Render free limits](https://render.com/docs/free), [web service networking](https://render.com/docs/web-services), [outbound bandwidth](https://render.com/docs/outbound-bandwidth), [acceptable use](https://render.com/acceptable-use).
+
+A no-card Hobby workspace currently includes 5 GB outbound bandwidth per month; overage suspends the service until next month if no payment method is linked. The prototype conservatively reserves at most 2.5 GB of raw audio per calendar month before uploading (base64 and API overhead use some remaining quota). This is **not** a billing meter or a guarantee of free service indefinitely. No long-running jobs, cron keep-alives, private peer networking, or public share service.
+
+## Alternative sources and connectivity
+
+- The importer can also accept a legally acquired local file through mobile Files/cloud-drive file selection. The browser calculates SHA-256, the server streams into a bounded temporary file and compares the digest before the same exact-recording checks. A file upload does not require a source host allowlist.
+- Bandcamp and Qobuz offer authorized FLAC downloads from their stores (where available); Jamendo has an official FLAC download API restricted to artist-enabled downloads. Only an exact authorized recording is eligible. Streaming-only subscriptions do not provide portable files.
+- The authenticated connection test performs one bounded TCP handshake with the documented Soulseek login server. It does not log in, search, contact peers, transfer music or test inbound reachability. The result cannot establish unattended Soulseek feasibility on Render.
+
+## What it does
+
+- The user supplies an approved catalogue request number, a direct authorized HTTPS audio file link, its expected SHA-256, and the source-specific private-storage authorization. Only operator-allowlisted source hostnames are accepted; redirects and local/private addresses are refused.
+- Download at most 100 MiB into a temporary file, check expected SHA-256, exact title/artist/album/duration, genuine FLAC or qualifying 320 kbps MP3, and fully decode audio with FFmpeg.
+- Validation is the default, with no remote writes. On a separately approved single-writer cutover, the clone-free Lite publisher encrypts chunks and publishes directly to the private GitHub repository, verifies the immutable tree and decrypted audio checksum, then confirms the remote branch. Requests already published with the same source hash are idempotent. Existing FLAC cannot be downgraded.
+- The service retains no lasting local audio. On restart, a client may repeat a legitimate request; committed items are detected. It does not download songs from MusicBrainz, streaming playlists, or unapproved recommendations.
+
+## Deployment
+
+Use the root of the public frontend source repository as the build context and `ops-render/Dockerfile` as the Dockerfile, on Render's Free web service plan. Optional Blueprint path: `ops-render/render.yaml`. Docker is used here only because it installs the FFmpeg native binary reliably in the Render environment; the application itself is Node with no package dependencies.
+
+The initial app can run unconfigured, serving its UI and health endpoint. To validate a real user-provided source, privately configure the server's environment variables in Render:
+- `INGEST_BEARER`: a new private operator credential, not the user's GitHub token.
+- `GITHUB_OWNER`, `GITHUB_STREAM_REPO`, `GITHUB_MEDIA_REPO`: both designated private vaults.
+- `GITHUB_READ_TOKEN`: existing fine-grained read-only token scoped to both private vaults.
+- `GITHUB_PUBLISH_TOKEN`: separate expiring fine-grained token with Contents read/write access to **only** the stream vault. Never expand the read-only playback token. The original-media vault is accessed only with the read token.
+- `VAULT_PASSPHRASE`: private existing vault passphrase, supplied only as a secret, never in Git.
+- `SOURCE_HOSTS`: comma-separated exact hostnames that the owner is entitled to access for direct audio files. Never allow all hostnames or proxy services.
+- `ENABLE_PUBLISH=false` and `CUTOVER_CONFIRMED=not-confirmed` initially. Only after stopping the previous publisher and verifying the approved service configuration, separately enable actual publication (`ENABLE_PUBLISH=true`, `CUTOVER_CONFIRMED=previous-publisher-stopped`).
+
+Never deploy a broad GitHub credential or expose private keys in the frontend. Render is not a replacement for acquisition from arbitrary Soulseek peers, and the owner must supply a source that supports direct authorized HTTPS downloads and an expected checksum.
+
+## Progress dashboard and credential preflight
+
+Use `/status` with the importer access key for the current import stage and the latest verified catalogue count. A user-triggered refresh also reads encrypted `lite-progress.json` from the native worker when available, reporting status totals and snapshot time without exposing peer identities or the private worker API. No worker is inferred to be live from an old snapshot. Session state is ephemeral; no artificial keep-alive requests are made. The authenticated preflight verifies both vaults and, if a scoped publisher credential is configured, writes and reads one small encrypted synthetic Git object without advancing any branch or altering the catalogue. A successful credential probe is not a completed audio import.
+
+## One bounded Soulseek pilot
+
+The Render image includes the pinned official slskd 0.26.2 distribution. Set `SOULSEEK_USERNAME` and `SOULSEEK_PASSWORD` as private environment values. Set `SOULSEEK_APPROVED_PEERS` to comma-separated peers whose distribution is authorized, or `ANY_LICENSED_PEER` only when your licences explicitly permit downloading the exact requested recordings through any peer. The user selects one missing approved recording, attests authorization and starts a pilot. The local-only slskd client has a fresh isolated empty share, no exposed control API, one search, one capped candidate (FLAC preferred), and a total seven-minute transfer deadline. Temporary data is discarded; only verified media is published if the single-writer cutover is enabled. No repeated wakeups, persistent connection or background batch. The first real transfer has not yet been demonstrated on Render.
+
+## Testing
+
+```sh
+node tests/render-ingest.test.mjs
+node tests/lite-publisher.test.mjs
+```
+
+The tests create a synthetic FLAC tone and mock publication: validate-source, auth, private-address rejection, metadata mismatch, hash mismatch, disabled writes, quota, idempotency and exact encrypted Git publication. Tests do not write to the personal vault.
+
+## Find and import missing songs from the player
+
+After unlocking the main player, select **Not available** and tap the download arrow for a requested song. This opens the private importer with the request number, never credentials. Enter the importer access key and authorize the exact recording. The importer can load/search the private missing catalogue by title or artist. Its optional user-initiated batch runs at most three authorized requests sequentially, stops launching new requests after a five-minute admission window or when hidden, and stops on authentication, capacity, or service errors. A limited batch is not a 24/7 background worker. The status dashboard shows recent session attempts and verified GitHub availability. Restarting or sleeping Render discards ephemeral attempts; published records remain in GitHub. A metadata mismatch shows observed and approved tags for manual review, not a forced match.
+
+Soulseek selection now ranks exact releases above other releases, while allowing matching title, credited artist and duration on a different album when version markers agree. It stores observed album metadata and rejects wrong duration, unrelated artist, distinct versions and invalid audio. Up to three candidate transfers are attempted within the existing seven-minute budget. HTTPS and local-file validation remain strict.
