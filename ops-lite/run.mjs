@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import {execFileSync} from 'node:child_process';
-import {GitHub,loadRemote,selectCandidates,publishTrack,publishCatalogue,hashFile,decrypt,verifyPublishedTrack} from './publisher.mjs';
+import {GitHub,ScopedVaultGitHub,loadRemote,selectCandidates,publishTrack,publishCatalogue,hashFile,decrypt,verifyPublishedTrack} from './publisher.mjs';
 
 const read=async p=>JSON.parse(await fs.readFile(p,'utf8'));
 const check=(v,m)=>{if(!v)throw Error(m)};
@@ -12,9 +12,12 @@ check(owner&&get('--workspace'),'Usage: run.mjs --workspace PATH --owner OWNER [
 check(!cleanup||apply,'Cleanup requires explicitly enabled publication');
 const ops=path.join(workspace,'work/afterhours-vault-tool'),outputs=path.join(workspace,'outputs');
 if(apply){const marker=await read(path.join(ops,'lite-cutover.json'));check(process.env.AFTERHOURS_LITE_LOCK_HELD==='1'&&marker.enabled===true&&marker.host===os.hostname()&&marker.owner===owner&&marker.stream===stream&&marker.media===media,'Lite cutover not enabled for this specific single-writer host');}
-const token=process.env.AFTERHOURS_GITHUB_TOKEN_FILE?(await fs.readFile(process.env.AFTERHOURS_GITHUB_TOKEN_FILE,'utf8')).trim():process.env.GH_TOKEN||process.env.GITHUB_TOKEN||execFileSync('gh',['auth','token'],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();
+const readScoped=async (name)=>process.env[name+'_FILE']?(await fs.readFile(process.env[name+'_FILE'],'utf8')).trim():process.env[name]||'';
+const readToken=await readScoped('AFTERHOURS_GITHUB_READ_TOKEN'),writeToken=await readScoped('AFTERHOURS_GITHUB_PUBLISH_TOKEN');
+if(readToken&&apply)check(writeToken,'Scoped publishing token missing');
+const token=readToken?'':process.env.AFTERHOURS_GITHUB_TOKEN_FILE?(await fs.readFile(process.env.AFTERHOURS_GITHUB_TOKEN_FILE,'utf8')).trim():process.env.GH_TOKEN||process.env.GITHUB_TOKEN||execFileSync('gh',['auth','token'],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();
 const pass=(await fs.readFile(path.join(ops,'private-passphrase'),'utf8')).trimEnd();check(pass,'Private vault passphrase missing');
-const api=new GitHub(owner,token);
+const api=readToken?new ScopedVaultGitHub({owner,stream,media,readToken,token:writeToken},apply):new GitHub(owner,token);
 const progressPath=path.join(outputs,'slskd-progress.json'),progress=await read(progressPath),upgrades=await read(path.join(outputs,'afterhours-lossless-upgrades.json')).catch(()=>({tracks:{}})),audit=await read(path.join(outputs,'music-progress.json')),discovery=await read(path.join(outputs,'afterhours-discovery-imports.json')).catch(()=>({requests:{}}));
 const knownAuthorized=new Set(Object.values(discovery.requests||{}).filter(r=>r.status==='authorized_import_queued').map(r=>Number(r.number)));
 const aliases=await read(path.join(workspace,'work/slskd/catalogue-aliases.json')).catch(()=>({}));
@@ -33,7 +36,8 @@ const playlists=(await read(path.join(outputs,'amazon-playlists.json')).catch(()
 const features=(await read(path.join(outputs,'afterhours-music-features.json')).catch(()=>({tracks:{}}))).tracks||{};
 const progressBackup={version:1,tracks:Object.fromEntries(Object.entries(progress.tracks||{}).map(([n,r])=>[n,{status:r.status,...(r.verification?.valid&&r.verification?.sha256?{verifiedSha:r.verification.sha256}:{}),...(r.search_completed_at?{lastSearch:r.search_completed_at}:{})}]))};
 const progressEntry=remote.trees[stream].get('lite-progress.json');let backupChanged=true;
-if(progressEntry){try{const b=JSON.parse((await api.readBlob(stream,progressEntry.sha)).toString()),old=JSON.parse(decrypt(remote.key,Buffer.from(b.ciphertext,'base64'),b.iv,'afterhours-lite-progress-v1'));backupChanged=JSON.stringify(old)!==JSON.stringify(progressBackup);}catch{}}
+if(progressEntry){try{const b=JSON.parse((await api.readBlob(stream,progressEntry.sha)).toString()),old=JSON.parse(decrypt(remote.key,Buffer.from(b.ciphertext,'base64'),b.iv,'afterhours-lite-progress-v1'));backupChanged=JSON.stringify(old.tracks)!==JSON.stringify(progressBackup.tracks)||!old.updatedAt;}catch{}}
+if(backupChanged)progressBackup.updatedAt=new Date().toISOString();
 const desired={...remote.manifest,requests:updated.requests,playlists,tracks:remote.manifest.tracks.map(t=>{const f=features[String(t.requestNumber)];return f&&!f.unmatched?{...t,features:f}:t;})};
 const result=candidate?await publishTrack(api,remote,candidate,candidate.file,{requests:updated.requests,playlists},backupChanged?progressBackup:null,features):await publishCatalogue(api,remote,desired,backupChanged?progressBackup:null);
 check(result.confirmed,'Remote commit not verified');

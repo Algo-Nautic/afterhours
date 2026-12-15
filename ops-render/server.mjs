@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {GitHub,loadRemote,publishTrack,publishCatalogue,encrypt} from '../ops-lite/publisher.mjs';
+import {ScopedVaultGitHub,loadRemote,publishTrack,publishCatalogue,encrypt,readWorkerProgress} from '../ops-lite/publisher.mjs';
 import {safeEqual,validateRequest,downloadExact,validateAudio,limits} from './core.mjs';
 const here=path.dirname(fileURLToPath(import.meta.url));
 const MAX_MONTHLY_RAW=2_500_000_000;
@@ -27,10 +27,7 @@ export function reserveUsage(manifest,bytes,now=new Date()){
  check(previous+bytes<=MAX_MONTHLY_RAW,'Monthly prototype import budget reached; wait for the next month');
  return {month,rawBytesReserved:previous+bytes,maxRawBytes:MAX_MONTHLY_RAW};
 }
-export class ScopedVaultGitHub extends GitHub {
- constructor(c,write=false){super(c.owner,c.readToken);this.reader=new GitHub(c.owner,c.readToken);this.writer=write?new GitHub(c.owner,c.token):null;this.stream=c.stream;this.media=c.media;}
- async call(repo,endpoint,opts={}){const method=opts.method||'GET';check(repo===this.stream||repo===this.media,'Unexpected vault repository');if(repo===this.media){check(method==='GET','Original vault is read-only');return this.reader.call(repo,endpoint,opts);}if(method!=='GET')check(this.writer,'Publishing credential unavailable');return (this.writer||this.reader).call(repo,endpoint,opts);}
-}
+export {ScopedVaultGitHub};
 export function createServer(deps={}){
  const getConfig=deps.config||config,makeApi=deps.makeApi||((c,write)=>new ScopedVaultGitHub(c,write)),fetchAudio=deps.downloadExact||downloadExact,verify=deps.validateAudio||validateAudio,readRemote=deps.loadRemote||loadRemote,commitTrack=deps.publishTrack||publishTrack,commitMeta=deps.publishCatalogue||publishCatalogue;
  let busy=false,scan=null,writeTest=null,writeTestRunning=false;
@@ -62,7 +59,12 @@ export function createServer(deps={}){
   if(route==='/style.css'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'text/css','Cache-Control':'no-store'});return res.end(await fs.readFile(path.join(here,'style.css')));}
   if(!((route==='/v1/import'||route==='/v1/preflight'||route==='/v1/status')&&req.method==='POST'))return json(res,404,{error:'Not found'});
   const c=getConfig();if(!c.bearer||!safeEqual(req.headers.authorization,'Bearer '+c.bearer))return json(res,401,{error:'Unauthorized'});
-  if(route==='/v1/status')return json(res,200,{job,busy,catalogue:scan,writeTest,publishingEnabled:c.enabled});
+  if(route==='/v1/status'){
+   // User-initiated refresh; the live current-session poll never queries GitHub repeatedly.
+   let worker=null,remoteError=false;
+   if(req.headers['x-afterhours-refresh']==='1'){try{const api=makeApi(c,false),remote=await readRemote(api,{stream:c.stream,media:c.media,pass:c.pass,write:false});scan={tracks:remote.manifest.tracks.length,requests:remote.manifest.requests.length,flac:remote.manifest.tracks.filter(t=>t.quality==='FLAC').length,mp3:remote.manifest.tracks.filter(t=>t.quality==='MP3 320').length,checkedAt:new Date().toISOString()};worker=await readWorkerProgress(api,remote);}catch{remoteError=true;}}
+   return json(res,200,{job,busy,catalogue:scan,worker,remoteError,writeTest,publishingEnabled:c.enabled});
+  }
   if(!c.owner||!c.readToken||!c.pass)return json(res,503,{error:'Vault read configuration missing'});
   if(route==='/v1/preflight'){try{const remote=await readRemote(makeApi(c,false),{stream:c.stream,media:c.media,pass:c.pass,write:false});scan={tracks:remote.manifest.tracks.length,requests:remote.manifest.requests.length,checkedAt:new Date().toISOString()};const publisher=await probePublisher(c,remote);return json(res,200,{ok:true,...scan,writeConfigured:!!c.token,publisher,publishingEnabled:c.enabled});}catch{return json(res,422,{error:'Unable to authenticate or verify the private vaults'});}}
   if(!c.allowed.size)return json(res,503,{error:'Approved source host missing'});

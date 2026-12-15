@@ -34,6 +34,23 @@ export class GitHub {
  async commit(repo,parent,baseTree,entries){const t=await this.call(repo,'/git/trees',{method:'POST',body:{base_tree:baseTree,tree:entries.map(({file,sha})=>({path:file,mode:'100644',type:'blob',sha}))}});const c=await this.call(repo,'/git/commits',{method:'POST',body:{message:'Publish verified encrypted audio (lite worker)',tree:t.sha,parents:[parent]}});requireCheck(c.sha,'Commit creation failed');return c.sha;}
  async advance(repo,parent,commit){requireCheck(await this.head(repo)===parent,'Concurrent publisher detected; stop');await this.call(repo,'/git/refs/heads/main',{method:'PATCH',body:{sha:commit,force:false}});requireCheck(await this.head(repo)===commit,'Remote main did not confirm the new commit');}
 }
+// Separate the read-only original vault credential from the streaming publisher.
+export class ScopedVaultGitHub extends GitHub {
+ constructor(c,write=false){super(c.owner,c.readToken);this.reader=new GitHub(c.owner,c.readToken);this.writer=write?new GitHub(c.owner,c.token):null;this.stream=c.stream;this.media=c.media;}
+ async call(repo,endpoint,opts={}){const method=opts.method||'GET';requireCheck(repo===this.stream||repo===this.media,'Unexpected vault repository');if(repo===this.media){requireCheck(method==='GET','Original vault is read-only');return this.reader.call(repo,endpoint,opts);}if(method!=='GET')requireCheck(this.writer,'Publishing credential unavailable');return (this.writer||this.reader).call(repo,endpoint,opts);}
+}
+export async function readWorkerProgress(api,remote){
+ const entry=remote.trees?.[remote.stream]?.get('lite-progress.json');
+ if(!entry)return null;
+ const header=JSON.parse((await api.readBlob(remote.stream,entry.sha)).toString());
+ requireCheck(header.version===1,'Unknown worker progress version');
+ const progress=JSON.parse(decrypt(remote.key,Buffer.from(header.ciphertext,'base64'),header.iv,'afterhours-lite-progress-v1'));
+ requireCheck(progress.version===1&&progress.tracks&&typeof progress.tracks==='object','Invalid worker progress');
+ const published=new Set(remote.manifest.tracks.map(t=>Number(t.requestNumber))),counts={};
+ const requested=new Set(remote.manifest.requests.map(r=>Number(r.number)));
+ for(const [number,row] of Object.entries(progress.tracks)){if(published.has(Number(number))||!requested.has(Number(number)))continue;const name=typeof row.status==='string'&&/^[a-z_]{1,60}$/.test(row.status)?row.status:'unknown';counts[name]=(counts[name]||0)+1;}
+ return {updatedAt:typeof progress.updatedAt==='string'&&Number.isFinite(Date.parse(progress.updatedAt))?progress.updatedAt:null,counts,pending:Math.max(0,[...requested].filter(n=>!published.has(n)).length)};
+}
 export async function loadRemote(api,{stream,media,pass,write=false}){
  requireCheck(stream!==media,'Expected independent private repositories');await api.private(stream,write);await api.private(media,false);const streams=await api.head(stream),mediaHead=await api.head(media),streamInfo=await api.commitInfo(stream,streams),mediaInfo=await api.commitInfo(media,mediaHead),trees={[stream]:await api.tree(stream,streamInfo.tree.sha),[media]:await api.tree(media,mediaInfo.tree.sha)};
  const indexEntry=trees[stream].get('vault-index.json');requireCheck(indexEntry?.sha,'Remote index missing');const raw=await api.readBlob(stream,indexEntry.sha),opened=openManifest(raw,pass);

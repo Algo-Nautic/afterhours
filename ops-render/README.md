@@ -30,7 +30,7 @@ Never deploy a broad GitHub credential or expose private keys in the frontend. R
 
 ## Progress dashboard and credential preflight
 
-Use `/status` with the importer access key for the current import stage and the latest verified catalogue count. Session state is ephemeral; no artificial keep-alive requests are made. The authenticated preflight verifies both vaults and, if a scoped publisher credential is configured, writes and reads one small encrypted synthetic Git object without advancing any branch or altering the catalogue. A successful credential probe is not a completed audio import.
+Use `/status` with the importer access key for the current import stage and the latest verified catalogue count. A user-triggered refresh also reads encrypted `lite-progress.json` from the native worker when available, reporting status totals and snapshot time without exposing peer identities or the private worker API. No worker is inferred to be live from an old snapshot. Session state is ephemeral; no artificial keep-alive requests are made. The authenticated preflight verifies both vaults and, if a scoped publisher credential is configured, writes and reads one small encrypted synthetic Git object without advancing any branch or altering the catalogue. A successful credential probe is not a completed audio import.
 
 ## Testing
 

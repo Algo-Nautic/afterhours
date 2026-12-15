@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
-import {digest} from '../ops-lite/publisher.mjs';
+import {digest,encrypt,readWorkerProgress} from '../ops-lite/publisher.mjs';
 import {publicIPv4,sourceURL,validateRequest,validateAudio} from '../ops-render/core.mjs';
 import {createServer,reserveUsage,ScopedVaultGitHub} from '../ops-render/server.mjs';
 for(const ip of ['127.0.0.1','10.1.1.1','172.16.0.1','192.168.0.1','169.254.169.254','100.64.0.1','198.18.0.1','192.0.2.1','::1','224.1.1.1'])assert.equal(publicIPv4(ip),false,ip);
@@ -14,6 +14,10 @@ const scope=new ScopedVaultGitHub({owner:'test',stream:'stream',media:'media',re
 scope.reader.call=async()=> 'reader';scope.writer.call=async()=> 'writer';
 assert.equal(await scope.call('media',''), 'reader');assert.equal(await scope.call('stream',''), 'writer');
 await assert.rejects(()=>scope.call('media','',{method:'POST'}));await assert.rejects(()=>scope.call('other',''));
+const progressKey=Buffer.alloc(32,4),envelope=encrypt(progressKey,Buffer.from(JSON.stringify({version:1,updatedAt:'2026-12-15T00:00:00Z',tracks:{1:{status:'queued'},2:{status:'downloading'},3:{status:'failed'},99:{status:'queued'}}})),'afterhours-lite-progress-v1');
+const progressBytes=Buffer.from(JSON.stringify({version:1,iv:envelope.iv,ciphertext:envelope.data.toString('base64')}));
+const summary=await readWorkerProgress({readBlob:async()=>progressBytes},{stream:'stream',key:progressKey,trees:{stream:new Map([['lite-progress.json',{sha:'test'}]])},manifest:{tracks:[{requestNumber:1}],requests:[{number:1},{number:2},{number:3}]}});
+assert.deepEqual(summary.counts,{downloading:1,failed:1});assert.equal(summary.pending,2);assert.equal(summary.updatedAt,'2026-12-15T00:00:00Z');
 const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'render-ingest-test-'));const file=path.join(tmp,'tone.flac');
 try{
  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','sine=frequency=440:duration=2','-metadata','title=Test Tone','-metadata','artist=Test Artist','-metadata','album=Test Album','-c:a','flac',file]);
