@@ -600,5 +600,18 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 
-  window.AfterhoursSonic = { isReal, live, setLive, frame, features, analyzed, all, hue, compat, on, sonicKey, analyze, progress };
+  // Shared audio graph for effect modules (fx.js). Returns null until the live tap exists.
+  // Chain: media source -> analyser -> [effect insert] -> destination. Only one insert at a time.
+  let insertNodes = null;
+  function graph() { ensureTap(); return tapped ? { ctx, source: srcNode, analyser } : null; }
+  function setInsert(input, output) {
+    if (!tapped) return false;
+    try { analyser.disconnect(); } catch {}
+    if (insertNodes) { try { insertNodes.output.disconnect(); } catch {} }
+    insertNodes = input && output ? { input, output } : null;
+    if (insertNodes) { analyser.connect(input); output.connect(ctx.destination); } else analyser.connect(ctx.destination);
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    return true;
+  }
+  window.AfterhoursSonic = { isReal, live, setLive, frame, features, analyzed, all, hue, compat, on, sonicKey, analyze, progress, graph, setInsert };
 })();

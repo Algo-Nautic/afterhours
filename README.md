@@ -58,6 +58,19 @@ python3 -m http.server 8766 --bind 127.0.0.1
 
 Open `http://127.0.0.1:8766/` from the repository root. The public demo uses original instrumental audio; personal cloud content requires valid access. Check syntax with `node --check app.js`, `node --check mobile.js`, `node --check studio.js`, `node --check vault.js`, and each intelligence module (`hub.js`, `sonic.js`, `ambient.js`, `oracle.js`, `void.js`, `galaxy.js`). Test the app in desktop and phone-sized browser viewports, particularly search, queue, lyrics, mix playback, sleep timer and remembered access. GitHub Pages automatically deploys changes pushed to `main`.
 
+### Instrument release (Phase 1 of [ROADMAP-2028.md](ROADMAP-2028.md))
+
+All on-device, all reversible, all in the ✦ orb:
+
+- **Ask Afterhours** (⌘J / Ctrl+J): command palette for tracks, artists, every module and plain-language intents — "more like this", "calmer", "faster", "sleep in 20", "what did I play last night", "top artists this month", "dj <request>". History answers come only from recorded plays; vibe requests hand off to Oracle (⌘K).
+- **Vibe Pad**: draw a line across measured energy × brightness-weighted valence; the queue follows it (harmonic steps, artist spacing). Presets, 8/15/25 tracks, append or replace, undo.
+- **Lucid**: four WebGL scenes not in The Void — Aurora, Synth grid, Crystal, Ink — driven by bass/mid/treble and beat, coloured by the track.
+- **Lyric Lens**: lyrics-first kinetic mode (Fly, Typewriter, Gravity) with a line-marker scrubber.
+- **FX Rack**: slowed + reverb, nightcore, 8D orbit, lo-fi tape, bass boost, underwater, concert hall and radio; rotary knobs for speed, reverb, room, tone, bass, orbit, drive and tape. Speed works everywhere; other effects need live audio (Web Audio), which can stop iPhone background playback.
+- **Foresight**: predicted finish chance for every Up Next track (Soundprint context model + that track's own history), "Tune up queue" with confirm-first swaps and undo, inline risk dots in the queue, and opt-in Auto-Level from measured loudness.
+- **Taste DNA**: rotating helix of your most-played tracks with honest stats (finish rate, peak hour, night-owl index, home key, coverage) and a locally generated 1080×1920 poster.
+- **Time Warp**: fly through a tunnel of every recorded play — depth is time, angle is hour of day — and replay any star. Shows a labelled preview until there are enough plays.
+
 ## Project structure
 
 | File | Responsibility |
@@ -84,6 +97,8 @@ Open `http://127.0.0.1:8766/` from the repository root. The public demo uses ori
 | `taste.js`, `library-audit.js`, `memory2.js` | Taste undo history and recommendation quality; library health audit and upgrade suggestions; Memory 2.0 capsules, YTD, replay and export (extensions over ChatGPT's APIs) |
 | `continuity.js`, `yearbook.js`, `PRIVACY.md` | Opt-in encrypted cross-device resume; yearly replay, backup/restore and deletion controls; privacy audit |
 | `stats-worker/pipeline-publisher.mjs` | Read-only, counts-only, encrypted pipeline status publisher for the owner's pipeline host |
+| `ask.js`, `vibepad.js`, `foresight.js`, `dna.js` | Ask palette (⌘J), Vibe Pad path planner, Foresight skip-risk + Auto-Level, Taste DNA helix/poster (pure functions exported for tests) |
+| `lucid.js`, `lens.js`, `warp.js`, `fx.js` | Lucid shader scenes, Lyric Lens, Time Warp history tunnel, FX Rack (inserts into `AfterhoursSonic.setInsert`) |
 | `vault-index.json`, demo files | Public original demo library, not the personal cloud index |
 
 ## Private library maintenance (separate local workspace)
