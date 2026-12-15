@@ -5,11 +5,15 @@ import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {digest} from '../ops-lite/publisher.mjs';
 import {publicIPv4,sourceURL,validateRequest,validateAudio} from '../ops-render/core.mjs';
-import {createServer,reserveUsage} from '../ops-render/server.mjs';
+import {createServer,reserveUsage,ScopedVaultGitHub} from '../ops-render/server.mjs';
 for(const ip of ['127.0.0.1','10.1.1.1','172.16.0.1','192.168.0.1','169.254.169.254','100.64.0.1','198.18.0.1','192.0.2.1','::1','224.1.1.1'])assert.equal(publicIPv4(ip),false,ip);
 assert(publicIPv4('8.8.8.8'));
 const allowed=new Set(['music.example.com']);assert.equal(sourceURL('https://music.example.com/file.flac',allowed).hostname,'music.example.com');
 for(const u of ['http://music.example.com/file','https://127.0.0.1/file','https://user:pass@music.example.com/file','https://music.example.com.evil.test/file','https://music.example.com:8443/file'])assert.throws(()=>sourceURL(u,allowed));
+const scope=new ScopedVaultGitHub({owner:'test',stream:'stream',media:'media',readToken:'read',token:'write'},true);
+scope.reader.call=async()=> 'reader';scope.writer.call=async()=> 'writer';
+assert.equal(await scope.call('media',''), 'reader');assert.equal(await scope.call('stream',''), 'writer');
+await assert.rejects(()=>scope.call('media','',{method:'POST'}));await assert.rejects(()=>scope.call('other',''));
 const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'render-ingest-test-'));const file=path.join(tmp,'tone.flac');
 try{
  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','sine=frequency=440:duration=2','-metadata','title=Test Tone','-metadata','artist=Test Artist','-metadata','album=Test Album','-c:a','flac',file]);
@@ -22,7 +26,7 @@ try{
  await assert.rejects(()=>validateAudio(file,request,'0'.repeat(64)));
  assert.throws(()=>reserveUsage({renderImportUsage:{month:'2026-12',rawBytesReserved:2_499_999_999}},2,new Date('2026-12-15')));
  let enabled=false,published=0,reservations=0,head='original',state=structuredClone(manifest);
- const server=createServer({config:()=>({bearer:'synthetic-bearer',owner:'test',stream:'stream',media:'media',token:'test-token',pass:'test-pass',allowed,enabled}),
+ const server=createServer({config:()=>({bearer:'synthetic-bearer',owner:'test',stream:'stream',media:'media',token:'test-token',readToken:'test-read-token',pass:'test-pass',allowed,enabled}),
  makeApi:()=>({}),loadRemote:async()=>({manifest:state,head}),
  downloadExact:async(_u,f)=>{await fs.writeFile(f,audio);return audio.length;},
  publishCatalogue:async(_api,_remote,next)=>{state=next;head='reserved';reservations++;return {confirmed:true,commit:head};},

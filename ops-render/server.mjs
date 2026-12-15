@@ -16,6 +16,7 @@ const config=()=>({
  stream:process.env.GITHUB_STREAM_REPO||'afterhours-stream',
  media:process.env.GITHUB_MEDIA_REPO||'afterhours-media',
  token:process.env.GITHUB_PUBLISH_TOKEN||'',
+ readToken:process.env.GITHUB_READ_TOKEN||'',
  pass:process.env.VAULT_PASSPHRASE||'',
  allowed:new Set((process.env.SOURCE_HOSTS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean)),
  enabled:process.env.ENABLE_PUBLISH==='true'&&process.env.CUTOVER_CONFIRMED==='previous-publisher-stopped'
@@ -26,8 +27,12 @@ export function reserveUsage(manifest,bytes,now=new Date()){
  check(previous+bytes<=MAX_MONTHLY_RAW,'Monthly prototype import budget reached; wait for the next month');
  return {month,rawBytesReserved:previous+bytes,maxRawBytes:MAX_MONTHLY_RAW};
 }
+export class ScopedVaultGitHub extends GitHub {
+ constructor(c,write=false){super(c.owner,c.readToken);this.reader=new GitHub(c.owner,c.readToken);this.writer=write?new GitHub(c.owner,c.token):null;this.stream=c.stream;this.media=c.media;}
+ async call(repo,endpoint,opts={}){const method=opts.method||'GET';check(repo===this.stream||repo===this.media,'Unexpected vault repository');if(repo===this.media){check(method==='GET','Original vault is read-only');return this.reader.call(repo,endpoint,opts);}if(method!=='GET')check(this.writer,'Publishing credential unavailable');return (this.writer||this.reader).call(repo,endpoint,opts);}
+}
 export function createServer(deps={}){
- const getConfig=deps.config||config,makeApi=deps.makeApi||((c)=>new GitHub(c.owner,c.token)),fetchAudio=deps.downloadExact||downloadExact,verify=deps.validateAudio||validateAudio,readRemote=deps.loadRemote||loadRemote,commitTrack=deps.publishTrack||publishTrack,commitMeta=deps.publishCatalogue||publishCatalogue;
+ const getConfig=deps.config||config,makeApi=deps.makeApi||((c,write)=>new ScopedVaultGitHub(c,write)),fetchAudio=deps.downloadExact||downloadExact,verify=deps.validateAudio||validateAudio,readRemote=deps.loadRemote||loadRemote,commitTrack=deps.publishTrack||publishTrack,commitMeta=deps.publishCatalogue||publishCatalogue;
  let busy=false;
  return http.createServer(async(req,res)=>{
   const route=new URL(req.url,'http://localhost').pathname;
@@ -35,15 +40,17 @@ export function createServer(deps={}){
   if(route==='/'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'",'X-Content-Type-Options':'nosniff'});return res.end(await fs.readFile(path.join(here,'index.html')));}
   if(route==='/ui.js'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'application/javascript','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});return res.end(await fs.readFile(path.join(here,'ui.js')));}
   if(route==='/style.css'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'text/css','Cache-Control':'no-store'});return res.end(await fs.readFile(path.join(here,'style.css')));}
-  if(route!=='/v1/import'||req.method!=='POST')return json(res,404,{error:'Not found'});
+  if(!((route==='/v1/import'||route==='/v1/preflight')&&req.method==='POST'))return json(res,404,{error:'Not found'});
   const c=getConfig();if(!c.bearer||!safeEqual(req.headers.authorization,'Bearer '+c.bearer))return json(res,401,{error:'Unauthorized'});
-  if(!c.owner||!c.token||!c.pass||!c.allowed.size)return json(res,503,{error:'Owner configuration or approved source host is missing'});
+  if(!c.owner||!c.readToken||!c.pass)return json(res,503,{error:'Vault read configuration missing'});
+  if(route==='/v1/preflight'){try{const remote=await readRemote(makeApi(c,false),{stream:c.stream,media:c.media,pass:c.pass,write:false});return json(res,200,{ok:true,tracks:remote.manifest.tracks.length,requests:remote.manifest.requests.length,writeConfigured:!!c.token,publishingEnabled:c.enabled});}catch{return json(res,422,{error:'Unable to authenticate or verify the private vaults'});}}
+  if(!c.allowed.size)return json(res,503,{error:'Approved source host missing'});
   if(busy)return json(res,409,{error:'Another import is running; retry when it completes'});
   busy=true;let tmp=null;
   try{
    const body=await readBody(req);check(typeof body.publish==='boolean','Set publish explicitly');
-   if(body.publish&&!c.enabled)return json(res,409,{error:'Publishing disabled: this prototype has not been given single-writer ownership'});
-   const api=makeApi(c),opts={stream:c.stream,media:c.media,pass:c.pass,write:body.publish},remote=await readRemote(api,opts),r=validateRequest(body,remote.manifest,c.allowed);
+   if(body.publish&&(!c.enabled||!c.token))return json(res,409,{error:'Publishing disabled: this prototype has not been given single-writer ownership'});
+   const api=makeApi(c,body.publish),opts={stream:c.stream,media:c.media,pass:c.pass,write:body.publish},remote=await readRemote(api,opts),r=validateRequest(body,remote.manifest,c.allowed);
    if(r.already)return json(res,200,{status:'already_published',requestNumber:body.requestNumber});
    tmp=await fs.mkdtemp(path.join(os.tmpdir(),'afterhours-render-'));const file=path.join(tmp,'source.audio');
    const bytes=await fetchAudio(r.url,file,r.sha,{limit:limits.maxBytes});const candidate=await verify(file,r.request,r.sha);
