@@ -99,3 +99,7 @@ python3 ops-dashboard/server.py --workspace /path/to/existing/afterhours/workspa
 ```
 
 Open `http://127.0.0.1:8767/`. It refreshes acquisition/upgrade state every five seconds and independently checks published remote-tracking catalogue entries and encrypted chunk sizes about every 20 seconds. It distinguishes verified cloud tracks, local upgrades, pending transfers and exhausted exact-match searches. It listens only on loopback, serves a curated response (no peer identities, credentials, paths, or raw logs), and does not modify the private pipeline. This source is public; the live dashboard and its personal data are **not** published to GitHub Pages.
+
+### Adaptive intelligence
+
+The Mixes screen includes on-device adaptive sessions: Balanced combines repeat behavior, completion/skip patterns, verified writer and genre affinity, and listening-time context; Explore favors unplayed tracks; Rediscover favors familiar recordings not heard recently. The session avoids duplicates, gives skips a negative weight, reduces same-artist repetition, and shows an explanation for each previewed recommendation. The taste profile displays listening streak, artists heard, and the top verified genre and songwriter where evidence exists. No unverified mood/tempo or writer metadata is invented, and no listening history is transmitted externally. Run `node tests/intelligence.test.cjs` to test ranking, deduplication, diversity, and empty history.
