@@ -126,3 +126,7 @@ Open **✦ → Taste rules** to give a playable recording a reversible More, Les
 ### Listening-first interface
 
 Afterhours now places intelligence in normal playback surfaces: Home has a time-aware adaptive session and explainable recommendations; Search has an Ask control for Oracle; Library includes smart rules, new arrivals, the music map and authorized discovery; For you combines mixes, listening history and preferences; Now Playing includes sonic details, feedback, related music, credits and visualization; Up next provides an undoable smart order that preserves all queue entries. The standalone floating intelligence menu is hidden in the integrated experience, while the underlying immersive tools are kept accessible contextually. See [UX-PLAN.md](UX-PLAN.md) for the information architecture, design direction and verification criteria.
+
+## Afterhours Lite (portable native worker)
+
+The [Lite worker](ops-lite/README.md) provides a clone-free encrypted GitHub publication path, opt-in native supervision, bounded resource configuration, and a read-only private-catalogue preflight. It is tested separately and intentionally not activated on the existing Mac pipeline: one writer only. No cloud server has been provisioned. Run `node tests/lite-publisher.test.mjs` for synthetic exact-byte, immutable-tree, corruption, public-vault, concurrent-writer and metadata-only tests.
