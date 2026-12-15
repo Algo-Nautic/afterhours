@@ -72,3 +72,13 @@ An independent limited FLAC upgrade pass can replace earlier compressed versions
 ## Working with multiple coding agents
 
 Use the [parallel-development guide](CONTRIBUTING.md) and [shared agent instructions](AGENTS.md). Each agent owns its own branch and checkout; integrate tested changes into production main without overwriting another agent's work. Claude Code also loads [CLAUDE.md](CLAUDE.md).
+
+## Local import control dashboard
+
+For the owner's existing private Mac workspace, start the read-only dashboard from the frontend checkout:
+
+```sh
+python3 ops-dashboard/server.py --workspace /path/to/existing/afterhours/workspace --port 8767
+```
+
+Open `http://127.0.0.1:8767/`. It refreshes acquisition/upgrade state every five seconds and independently checks published remote-tracking catalogue entries and encrypted chunk sizes about every 20 seconds. It distinguishes verified cloud tracks, local upgrades, pending transfers and exhausted exact-match searches. It listens only on loopback, serves a curated response (no peer identities, credentials, paths, or raw logs), and does not modify the private pipeline. This source is public; the live dashboard and its personal data are **not** published to GitHub Pages.
