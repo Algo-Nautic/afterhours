@@ -20,7 +20,16 @@ export default {async fetch(request,env){
 
 const validPayload=p=>p?.v===1&&typeof p.iv==='string'&&p.iv.length===16&&B64.test(p.iv)&&typeof p.ciphertext==='string'&&p.ciphertext.length>=24&&p.ciphertext.length<=340000&&B64.test(p.ciphertext);
 async function handleEvents(request,env,url){
- if(request.method==='GET'){const before=Number(url.searchParams.get('before')||Date.now()+1),limit=Math.min(100,Math.max(1,Number(url.searchParams.get('limit'))||50));if(!Number.isSafeInteger(before)||!Number.isSafeInteger(limit))return response({error:'invalid_cursor'},400);const {results}=await env.DB.prepare('SELECT device_id,event_id,revision,payload,updated_at FROM play_events WHERE updated_at < ? ORDER BY updated_at DESC LIMIT ?').bind(before,limit).all();return response({events:results.map(r=>({device:r.device_id,id:r.event_id,revision:r.revision,payload:JSON.parse(r.payload),updatedAt:r.updated_at})),next:results.at(-1)?.updated_at||null});}
+ if(request.method==='GET'){
+  const before=Number(url.searchParams.get('before')||Date.now()+1),limit=Math.min(100,Math.max(1,Number(url.searchParams.get('limit'))||50)),device=url.searchParams.get('device'),event=url.searchParams.get('event');
+  if(!Number.isSafeInteger(before)||!Number.isSafeInteger(limit)||((device!==null||event!==null)&&(!UUID.test(device||'')||!UUID.test(event||''))))return response({error:'invalid_cursor'},400);
+  // Composite cursor prevents records with the same batch timestamp from being skipped.
+  const prefix='SELECT device_id,event_id,revision,payload,updated_at FROM play_events WHERE ';
+  const order=' ORDER BY updated_at DESC,device_id DESC,event_id DESC LIMIT ?';
+  const query=device?env.DB.prepare(prefix+'(updated_at < ? OR (updated_at = ? AND (device_id < ? OR (device_id = ? AND event_id < ?))))'+order).bind(before,before,device,device,event,limit):env.DB.prepare(prefix+'updated_at < ?'+order).bind(before,limit);
+  const {results}=await query.all(),last=results.at(-1);
+  return response({events:results.map(r=>({device:r.device_id,id:r.event_id,revision:r.revision,payload:JSON.parse(r.payload),updatedAt:r.updated_at})),next:last?.updated_at||null,cursor:last?{before:last.updated_at,device:last.device_id,event:last.event_id}:null});
+ }
  if(request.method!=='PUT')return response({error:'method'},405);const body=await request.text();if(body.length>350000)return response({error:'too_large'},413);let d;try{d=JSON.parse(body)}catch{return response({error:'invalid_json'},400)}if(!UUID.test(d.device)||!Array.isArray(d.events)||d.events.length>25||!d.events.every(e=>UUID.test(e.id)&&Number.isSafeInteger(e.revision)&&e.revision>0&&validPayload(e.payload)))return response({error:'invalid_events'},400);if(d.events.length)await env.DB.batch(d.events.map(e=>env.DB.prepare('INSERT INTO play_events(device_id,event_id,revision,payload,updated_at) VALUES(?1,?2,?3,?4,?5) ON CONFLICT(device_id,event_id) DO UPDATE SET revision=excluded.revision,payload=excluded.payload,updated_at=excluded.updated_at WHERE excluded.revision>play_events.revision').bind(d.device,e.id,e.revision,JSON.stringify(e.payload),Date.now())));return response({ok:true,count:d.events.length});
 }
 const escapeLucene=s=>s.replace(/[+\-!(){}\[\]^"~*?:\\/]/g,'\\$&');

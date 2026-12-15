@@ -1,0 +1,34 @@
+# Afterhours intelligence roadmap — December 2026 to November 2027
+
+## Product north star
+
+A private music operating system that learns from real listening, explains recommendations, improves playback and discovery, and never requires a subscription or external disclosure of personal history. Design: one compact listening surface with optional, deeper tools under ✦ Intelligence. Keep the music experience quick and familiar; the intelligence should be useful, explainable and reversible.
+
+## Rolling 12-month sequence
+
+| Month | System | Outcome / acceptance criteria |
+|---|---|---|
+| Dec 2026 | **Memory + learning foundation** | Existing encrypted event archive is queryable without timestamp gaps; date-range listening report, real session grouping, trend comparison, quality, latency, capsule replay, and adaptive ranking. Ship now. |
+| Jan 2027 | **Taste control** | Explicit More/Less like this, dismissible recommendations, rule-based exclusions and undo. Feedback synchronizes using encrypted state; zero phantom plays. |
+| Feb | **Personal music graph** | Artist–writer–composer–recording graph with provenance and at least one verifiable reason for each edge; distinguish evidence from estimates. |
+| Mar | **Soundprint** | Optional on-device audio analysis with confidence and versioned features. No fabricated audio descriptors, no analysis that disrupts iPhone background playback. |
+| Apr | **Journey engine** | Flow queues with measured harmonic compatibility, transitions learned from real consecutive sessions, energy continuity and diversity; user can pin or remove tracks. |
+| May | **Discovery radar** | New releases and related recordings through permitted public metadata; recommendations ranked locally; exact recording license approval before every new acquisition. |
+| Jun | **Smart library** | Saved dynamic filters (quality, artist, time, skip rate, freshness), version and duplicate audit, FLAC upgrades, automatic playlist matching with reversible changes. |
+| Jul | **Memory 2.0** | Monthly and seasonal capsules, year-to-date comparison, first/last heard, replay a historical session and export a private playlist without fabricating missing events. |
+| Aug | **Performance intelligence** | P50/P90 startup latency, quality-aware streaming diagnosis, bounded encrypted prefetch, device-specific network adaptation; test battery, storage and mobile performance. |
+| Sep | **Personal DJ** | Natural-language requests through the local Oracle engine, real metadata and confidence labels; context-aware suggestions with explicit session controls. |
+| Oct | **Device continuity** | Encrypted cross-device listening history, preferences, queue and resume position with opt-in and conflict handling; no duplicate event inflation. |
+| Nov | **Yearbook + reliability** | Private annual replay from actual recorded events; export/backup and deletion controls; restore test, privacy audit and real iPhone verification. |
+
+These are delivery milestones, not claims that unshipped systems already exist. Already deployed: adaptive sessions, encrypted event collection, public writer discovery and approval gate, artist constellation, listening signals, and Claude's Oracle/Flow, Galaxy, Soundprint and Void modules. Memory v1 combines those capabilities with new period-aware analytics and a historical capsule.
+
+## Shared foundations
+
+- Use exact recording IDs and versioned features; only count real playback, audible duration, finished/early-skip, measured buffering and startup. Prefer verified source credits and distinguish inferred or missing features.
+- Process and rank privately on the device. Keep public metadata queries free of private listening history. Encrypted data remains in the existing authenticated store.
+- Model confidence should rise with actual observations (e.g., few events means limited evidence). Avoid interpreting listening as an emotional/medical state.
+- Prioritize quick playback, accessibility, reduced motion, private access, and mobile battery. Ship independent components under the shared hub instead of cluttering the home screen.
+- Evaluate feature success with deduped events, recommendation acceptance, skipped vs completed sessions, actual startup quantiles and verified audio coverage. Keep A/B experiments optional, local and reversible.
+- Cloud migration is deferred until Jai approves a destination; do not modify the Mac import pipeline while implementing UI features.
+- ChatGPT owns private encrypted history and operational controls; Claude's existing sonic/visual modules remain untouched. Coordinate shared interfaces and integrate every tested release on main.
