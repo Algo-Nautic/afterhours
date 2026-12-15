@@ -11,8 +11,8 @@
 - Play, pause, seek, skip, shuffle, repeat, favorite and queue songs. Import playlists and matching authorized LRC files for synchronized lyrics.
 - On mobile, use a thumb-friendly navigation bar, a playlist drawer, live rotating playback artwork and an expanded full-screen player. Supported browsers can expose lock-screen media controls.
 - Open **Mixes** to create local smart sessions: Fresh finds prioritizes unplayed tracks, Heavy rotation favors liked/most-played tracks, Lost in the stacks prioritizes least-recently-played tracks, and Wild card randomly selects tracks. Choose 8, 16 or 24 songs, reroll, play, queue or save the result as a playlist.
-- The Listening Journal synchronizes encrypted listening minutes, track starts, unique songs and daily activity between devices using a private Cloudflare Worker + D1 database. A seven-day rhythm chart, interactive artist constellation and personalized recommendations use the combined history. Artist Radio queues related artists and tracks from shared playlists. No external recommendation or tracking service is used.
-- The expanded mobile player includes a sleep timer (15, 30, 45, 60 minutes, or end of track). It pauses playback on expiry; mobile operating systems may suspend background tabs and delay timer events.
+- The Listening Journal synchronizes encrypted listening minutes, track starts, unique songs and daily activity between devices using a private Cloudflare Worker + D1 database. A seven-day rhythm chart, interactive artist constellation and personalized recommendations use the combined history. Artist Radio queues related artists and tracks from shared playlists. Recommendations run on-device using your synced listening history, completion/skip signals, artist affinity, and verified public genre/songwriter credits. The app does not send private listening history to external recommendation services.
+- Listen events include start time, audible listening duration, completion/early skip, pauses, source format and actual measured startup time; an encrypted event archive retains them for future analytics. Time Capsule shows recent plays across devices and Learning Signals summarize completed vs skipped sessions, typical startup speed and peak listening window. Beyond your Library searches MusicBrainz public recording and songwriting credits; only a user-authorized, exact recording request can be imported. The expanded mobile player includes a sleep timer (15, 30, 45, 60 minutes, or end of track). It pauses playback on expiry; mobile operating systems may suspend background tabs and delay timer events.
 
 ## Install on iPhone
 
@@ -46,7 +46,8 @@ Open `http://127.0.0.1:8766/` from the repository root. The public demo uses ori
 | `index.html`, `app.js` | Application shell, library, playback, playlists, queue and lyrics |
 | `mobile.css`, `mobile.js` | Mobile navigation, Now Playing, safe areas and supported media controls |
 | `studio.css`, `studio.js` | Orbit, smart mixes, graph, recommendations, artist radio, journal and sleep timer |
-| `stats.js`, `stats-worker/` | Client-side encrypted journal synchronization, authenticated Worker and D1 schema |
+| `stats.js`, `stats-worker/` | Client-side encrypted journal snapshots, durable playback events, authenticated Worker, D1 schema and rate-limited metadata cache |
+| `discovery.js` | Public metadata discovery, writer credit exploration and explicitly authorized import requests |
 | `vault.js`, `vault-stream-sw.js` | Authenticated encrypted media retrieval, bounded range streaming and fallback |
 | `device-vault.js` | Device-local encrypted remembered access |
 | `manifest.webmanifest`, `icon-*.png` | Standalone home-screen app metadata |
@@ -61,3 +62,9 @@ If the cloud upload is paused, local source files must be retained. If a recordi
 ### Statistics database
 
 The deployed Worker uses the D1 schema in `stats-worker/schema.sql`. To set up another authorized deployment, copy `stats-worker/wrangler.example.jsonc` to a local Wrangler configuration, create and bind a D1 database, execute the schema, deploy the Worker, and use a scoped secret via `wrangler secret put STATS_BEARER`. Distribute the matching random client key only through the encrypted private library index. Never commit the key, bearer secret or private configuration. Cloudflare D1 has a free tier with usage limits; the app retains local statistics if a daily quota or network limit is reached.
+
+### Discovery and quality
+
+New discovery requests require a specific recording, credited artist, selected release, duration and explicit owner confirmation that the recording may be downloaded from Soulseek peers and stored/streamed privately. A local watcher reads the encrypted request queue, deduplicates against the collection and appends only approved requests; the acquisition worker picks them up without exposing private data. Public metadata is looked up using MusicBrainz only, with an application-level rate limit and caching. MusicBrainz work credits distinguish composer, lyricist and writer where documented; missing credits remain unknown. Its metadata is not a recording license or proof that a peer is authorized. Listening statistics and private playlists are never sent to MusicBrainz.
+
+An independent limited FLAC upgrade pass can replace earlier compressed versions when a genuinely matched FLAC becomes available. Existing playable versions remain until verified lossless replacements are published; the cleanup process never deletes a source whose cloud copy differs byte-for-byte. If storage approaches the safety cap, the original is retained locally rather than silently downgraded.
