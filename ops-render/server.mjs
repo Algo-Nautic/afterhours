@@ -34,7 +34,7 @@ export function reserveUsage(manifest,bytes,now=new Date()){
 export {ScopedVaultGitHub};
 export function createServer(deps={}){
  const getConfig=deps.config||config,makeApi=deps.makeApi||((c,write)=>new ScopedVaultGitHub(c,write)),fetchAudio=deps.downloadExact||downloadExact,probeSoulseek=deps.testSoulseekServer||testSoulseekServer,verify=deps.validateAudio||validateAudio,readRemote=deps.loadRemote||loadRemote,commitTrack=deps.publishTrack||publishTrack,commitMeta=deps.publishCatalogue||publishCatalogue;
- let busy=false,scan=null,writeTest=null,writeTestRunning=false,soulseekProbe=null;
+ const recentAttempts=[];let busy=false,scan=null,writeTest=null,writeTestRunning=false,soulseekProbe=null;
  let job={phase:'idle',requestNumber:null,updatedAt:new Date().toISOString()};
  const stage=(phase,extra={})=>{job={...job,...extra,phase,updatedAt:new Date().toISOString()};};
  async function probePublisher(c,remote){
@@ -61,21 +61,22 @@ export function createServer(deps={}){
   if(route==='/status.js'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'application/javascript','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});return res.end(await fs.readFile(path.join(here,'status.js')));}
   if(route==='/ui.js'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'application/javascript','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});return res.end(await fs.readFile(path.join(here,'ui.js')));}
   if(route==='/style.css'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'text/css','Cache-Control':'no-store'});return res.end(await fs.readFile(path.join(here,'style.css')));}
-  if(!((route==='/v1/import'||route==='/v1/soulseek-pilot'||route==='/v1/upload'||route==='/v1/preflight'||route==='/v1/status')&&req.method==='POST'))return json(res,404,{error:'Not found'});
+  if(!((route==='/v1/import'||route==='/v1/catalogue'||route==='/v1/soulseek-pilot'||route==='/v1/upload'||route==='/v1/preflight'||route==='/v1/status')&&req.method==='POST'))return json(res,404,{error:'Not found'});
   const c=getConfig();if(!c.bearer||!safeEqual(req.headers.authorization,'Bearer '+c.bearer))return json(res,401,{error:'Unauthorized'});
   if(route==='/v1/status'){
    // User-initiated refresh; the live current-session poll never queries GitHub repeatedly.
    let worker=null,remoteError=false;
    if(req.headers['x-afterhours-refresh']==='1'){try{const api=makeApi(c,false),remote=await readRemote(api,{stream:c.stream,media:c.media,pass:c.pass,write:false});scan={tracks:remote.manifest.tracks.length,requests:remote.manifest.requests.length,flac:remote.manifest.tracks.filter(t=>t.quality==='FLAC').length,mp3:remote.manifest.tracks.filter(t=>t.quality==='MP3 320').length,checkedAt:new Date().toISOString()};worker=await readWorkerProgress(api,remote);}catch{remoteError=true;}}
-   return json(res,200,{job,busy,catalogue:scan,worker,remoteError,writeTest,publishingEnabled:c.enabled});
+   return json(res,200,{job,busy,catalogue:scan,worker,remoteError,writeTest,publishingEnabled:c.enabled,recentAttempts});
   }
   if(!c.owner||!c.readToken||!c.pass)return json(res,503,{error:'Vault read configuration missing'});
+  if(route==='/v1/catalogue'){try{const api=makeApi(c,false),remote=await readRemote(api,{stream:c.stream,media:c.media,pass:c.pass,write:false});const available=new Set(remote.manifest.tracks.map(t=>Number(t.requestNumber)));const missing=remote.manifest.requests.filter(r=>!available.has(Number(r.number))).map(r=>({number:Number(r.number),title:r.title,artist:r.artist,album:r.versions?.[0]?.album||'',eligible:!!r.versions?.length}));return json(res,200,{available:remote.manifest.tracks.length,requested:remote.manifest.requests.length,missing,publishingEnabled:c.enabled,soulseekConfigured:!!(c.soulseekUser&&c.soulseekPass&&c.soulseekPeers?.size)});}catch{return json(res,422,{error:'Unable to read private catalogue'});}}
   if(route==='/v1/preflight'){try{const remote=await readRemote(makeApi(c,false),{stream:c.stream,media:c.media,pass:c.pass,write:false});scan={tracks:remote.manifest.tracks.length,requests:remote.manifest.requests.length,checkedAt:new Date().toISOString()};const publisher=await probePublisher(c,remote);soulseekProbe ||= await probeSoulseek();return json(res,200,{ok:true,...scan,writeConfigured:!!c.token,publisher,soulseek:soulseekProbe,publishingEnabled:c.enabled});}catch{return json(res,422,{error:'Unable to authenticate or verify the private vaults'});}}
   const fileUpload=route==='/v1/upload',pilot=route==='/v1/soulseek-pilot';
   if(pilot&&(!c.soulseekUser||!c.soulseekPass||!c.soulseekPeers?.size))return json(res,503,{error:'Soulseek login or approved peer source policy is missing'});
   if(!fileUpload&&!pilot&&!c.allowed.size)return json(res,503,{error:'Approved source host missing'});
   if(busy)return json(res,409,{error:'Another import is running; retry when it completes'});
-  busy=true;stage('validating request',{requestNumber:null,bytes:null,quality:null});let tmp=null;
+  busy=true;job={phase:'validating request',requestNumber:null,bytes:null,quality:null,updatedAt:new Date().toISOString()};let tmp=null;
   try{
    const body=fileUpload?{requestNumber:Number(req.headers['x-afterhours-request-number']),expectedSha256:req.headers['x-afterhours-sha256'],licenseConfirmed:req.headers['x-afterhours-license']==='authorized',licenseBasis:'authorized_file_upload_and_private_storage',publish:req.headers['x-afterhours-publish']==='true'}:await readBody(req);stage('matching catalogue',{requestNumber:Number.isSafeInteger(body.requestNumber)?body.requestNumber:null});check(typeof body.publish==='boolean','Set publish explicitly');
    if(body.publish&&(!c.enabled||!c.token))return json(res,409,{error:'Publishing disabled: this prototype has not been given single-writer ownership'});
@@ -104,8 +105,8 @@ export function createServer(deps={}){
    check(result.confirmed,'Publication was not confirmed');await fs.rm(tmp,{recursive:true,force:true});tmp=null;
    scan={tracks:result.uploadedTracks,requests:remote.manifest.requests.length,checkedAt:new Date().toISOString()};stage('published',{quality:result.track.quality,bytes:result.track.bytes});
    return json(res,200,{status:'published',requestNumber:body.requestNumber,quality:result.track.quality,bytes:result.track.bytes,commit:result.commit,uploadedTracks:result.uploadedTracks});
-  }catch(e){if(tmp){await fs.rm(tmp,{recursive:true,force:true}).catch(()=>{});tmp=null;}stage('failed');const known=['Expected source SHA-256','Album, artist, title or recording duration','Source host is not','Recording must be in','Source SHA-256 differs','Only genuine FLAC','Source must return','Source exceeds','Existing lossless','Confirm permission','Source resolves','Source transfer','Monthly prototype import budget','Concurrent update','GitHub ','Invalid source URL','Only ordinary HTTPS','Recording must','Source changed','Unapproved source quality','Private vault capacity','Soulseek pilot','Soulseek client','Soulseek transfer','Soulseek search','Soulseek completed','No exact authorized'];const msg=String(e?.message||'');return json(res,422,{error:known.some(prefix=>msg.startsWith(prefix))?msg.slice(0,200):'Import could not be verified. No unverified recording was published.'});}
-  finally{if(tmp)await fs.rm(tmp,{recursive:true,force:true}).catch(()=>{});busy=false;}
+  }catch(e){if(tmp){await fs.rm(tmp,{recursive:true,force:true}).catch(()=>{});tmp=null;}const failedPhase=job.phase;const known=['Expected source SHA-256','Album, artist, title or recording duration','Source host is not','Recording must be in','Source SHA-256 differs','Only genuine FLAC','Source must return','Source exceeds','Existing lossless','Confirm permission','Source resolves','Source transfer','Monthly prototype import budget','Concurrent update','GitHub ','Invalid source URL','Only ordinary HTTPS','Recording must','Source changed','Unapproved source quality','Private vault capacity','Soulseek pilot','Soulseek client','Soulseek transfer','Soulseek search','Soulseek completed','No exact authorized'];const msg=String(e?.message||'');const error=known.some(prefix=>msg.startsWith(prefix))?msg.slice(0,200):'Import could not be verified. No unverified recording was published.';stage('failed',{lastPhase:failedPhase,error,...(e.recordingMismatch?{recordingMismatch:e.recordingMismatch}:{})});return json(res,422,{error,...(e.recordingMismatch?{recordingMismatch:e.recordingMismatch}:{})});}
+  finally{if(tmp)await fs.rm(tmp,{recursive:true,force:true}).catch(()=>{});if(job.requestNumber){recentAttempts.unshift({requestNumber:job.requestNumber,phase:job.phase,quality:job.quality,error:job.error||null,updatedAt:job.updatedAt});if(recentAttempts.length>30)recentAttempts.pop();}busy=false;}
  });
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){

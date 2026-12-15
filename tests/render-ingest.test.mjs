@@ -23,7 +23,7 @@ const pilotReq={artist:'Test Artist',title:'Test Tone',versions:[{artist:'Test A
 const files=[{filename:'Test Artist/Test Album/Test Tone.mp3',size:400,length:2,bitRate:320},{filename:'Test Artist/Test Album/Test Tone.flac',size:600,length:2},{filename:'Test Artist/Wrong Album/Test Tone.flac',size:600,length:2},{filename:'Test Artist/Test Album/Test Tone.flac',size:600,length:200}];
 assert.equal(eligibleCandidates(pilotReq,[{username:'approved',files}],new Set(['approved']))[0].quality,2);
 assert.equal(eligibleCandidates(pilotReq,[{username:'unapproved',files}],new Set(['approved'])).length,0);
-assert.equal(eligibleCandidates(pilotReq,[{username:'approved',files}],new Set(['approved'])).length,2);
+assert.equal(eligibleCandidates(pilotReq,[{username:'approved',files}],new Set(['approved'])).length,3);
 const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'render-ingest-test-'));const file=path.join(tmp,'tone.flac');
 try{
  execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','sine=frequency=440:duration=2','-metadata','title=Test Tone','-metadata','artist=Test Artist','-metadata','album=Test Album','-c:a','flac',file]);
@@ -32,7 +32,7 @@ try{
  const manifest={tracks:[],requests:[request],playlists:[]};
  assert.throws(()=>validateRequest({...body,licenseConfirmed:false},manifest,allowed));assert.throws(()=>validateRequest({...body,requestNumber:2},manifest,allowed));assert.throws(()=>validateRequest({...body,expectedSha256:'wrong'},manifest,allowed));
  const c=await validateAudio(file,request,sha);assert.equal(c.quality,'FLAC');assert.equal(c.row.verification.sha256,sha);
- await assert.rejects(()=>validateAudio(file,{...request,versions:[{...request.versions[0],album:'Incorrect'}]},sha));
+ await assert.rejects(()=>validateAudio(file,{...request,versions:[{...request.versions[0],album:'Incorrect'}]},sha));const alternate=await validateAudio(file,{...request,versions:[{...request.versions[0],album:'Another Album'}]},sha,{allowAlternateRelease:true});assert.equal(alternate.row.catalogue_match.matchType,'alternate_release');assert.equal(alternate.row.catalogue_match.album,'Test Album');await assert.rejects(()=>validateAudio(file,{...request,versions:[{...request.versions[0],title:'Test Tone (Live)'}]},sha,{allowAlternateRelease:true}));
  await assert.rejects(()=>validateAudio(file,request,'0'.repeat(64)));
  assert.throws(()=>reserveUsage({renderImportUsage:{month:'2026-12',rawBytesReserved:2_499_999_999}},2,new Date('2026-12-15')));
  let enabled=false,published=0,reservations=0,head='original',state=structuredClone(manifest),probeBlob;
@@ -44,7 +44,7 @@ try{
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;
  try{
  const send=(b,auth='Bearer synthetic-bearer')=>fetch(url+'/v1/import',{method:'POST',headers:{'Content-Type':'application/json',Authorization:auth},body:JSON.stringify(b)});
- assert.equal((await fetch(url+'/healthz')).status,200);const pre=await fetch(url+'/v1/preflight',{method:'POST',headers:{Authorization:'Bearer synthetic-bearer'}});assert.equal(pre.status,200);assert.equal((await pre.json()).publisher.verified,true);assert.equal(head,'original');assert.equal((await send(body,'bad')).status,401);assert.equal((await send({...body,publish:true})).status,409);
+ assert.equal((await fetch(url+'/healthz')).status,200);const missingResponse=await fetch(url+'/v1/catalogue',{method:'POST',headers:{Authorization:'Bearer synthetic-bearer'}});assert.equal(missingResponse.status,200);assert.equal((await missingResponse.json()).missing[0].number,1);assert.equal((await fetch(url+'/v1/catalogue',{method:'POST'})).status,401);const pre=await fetch(url+'/v1/preflight',{method:'POST',headers:{Authorization:'Bearer synthetic-bearer'}});assert.equal(pre.status,200);assert.equal((await pre.json()).publisher.verified,true);assert.equal(head,'original');assert.equal((await send(body,'bad')).status,401);assert.equal((await send({...body,publish:true})).status,409);
  let r=await send(body);assert.equal(r.status,200);assert.equal((await r.json()).status,'verified_only');assert.equal(published,0);
  const upload=async(hash=sha,license='authorized')=>fetch(url+'/v1/upload',{method:'POST',headers:{Authorization:'Bearer synthetic-bearer','Content-Type':'application/octet-stream','X-Afterhours-Request-Number':'1','X-Afterhours-SHA256':hash,'X-Afterhours-License':license,'X-Afterhours-Publish':'false'},body:audio});
  r=await upload();assert.equal(r.status,200);assert.equal((await r.json()).status,'verified_only');assert.equal((await upload('0'.repeat(64))).status,422);assert.equal((await upload(sha,'no')).status,422);assert.equal(published,0);

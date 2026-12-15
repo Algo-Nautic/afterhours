@@ -50,3 +50,9 @@ node tests/lite-publisher.test.mjs
 ```
 
 The tests create a synthetic FLAC tone and mock publication: validate-source, auth, private-address rejection, metadata mismatch, hash mismatch, disabled writes, quota, idempotency and exact encrypted Git publication. Tests do not write to the personal vault.
+
+## Find and import missing songs from the player
+
+After unlocking the main player, select **Not available** and tap the download arrow for a requested song. This opens the private importer with the request number, never credentials. Enter the importer access key and authorize the exact recording. The importer can load/search the private missing catalogue by title or artist. Its optional user-initiated batch runs at most three authorized requests sequentially, stops launching new requests after a five-minute admission window or when hidden, and stops on authentication, capacity, or service errors. A limited batch is not a 24/7 background worker. The status dashboard shows recent session attempts and verified GitHub availability. Restarting or sleeping Render discards ephemeral attempts; published records remain in GitHub. A metadata mismatch shows observed and approved tags for manual review, not a forced match.
+
+Soulseek selection now ranks exact releases above other releases, while allowing matching title, credited artist and duration on a different album when version markers agree. It stores observed album metadata and rejects wrong duration, unrelated artist, distinct versions and invalid audio. Up to three candidate transfers are attempted within the existing seven-minute budget. HTTPS and local-file validation remain strict.
