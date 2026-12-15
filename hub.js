@@ -52,6 +52,6 @@
  const overlays=[];
  function pushOverlay(node,onClose){overlays.push({node,onClose});document.documentElement.classList.add('hub-overlay-open')}
  function popOverlay(node){const i=overlays.findIndex(o=>o.node===node);if(i>=0){const [o]=overlays.splice(i,1);o.onClose?.()}if(!overlays.length)document.documentElement.classList.remove('hub-overlay-open')}
- window.AfterhoursHub={register,toggle,pushOverlay,popOverlay};
+ window.AfterhoursHub={register,toggle,pushOverlay,popOverlay,items:()=>items.map(({id,label,icon,hint,open})=>({id,label,icon,hint,open}))};
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build);else build();
 })();
