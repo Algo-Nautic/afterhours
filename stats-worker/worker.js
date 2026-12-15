@@ -3,7 +3,7 @@ const ALLOWED_ORIGINS=[ORIGIN,'http://127.0.0.1:8766','http://localhost:8766'];
 const UA='AfterhoursPersonalMusic/1.0 (https://github.com/Algo-Nautic/afterhours)';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const B64=/^[A-Za-z0-9+/]+={0,2}$/;
-const cors={'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'GET,PUT,OPTIONS','Access-Control-Allow-Headers':'Authorization,Content-Type','Access-Control-Max-Age':'86400','Cache-Control':'no-store','Vary':'Origin','X-Content-Type-Options':'nosniff'};
+const cors={'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Methods':'GET,PUT,DELETE,OPTIONS','Access-Control-Allow-Headers':'Authorization,Content-Type,X-Afterhours-Confirm','Access-Control-Max-Age':'86400','Cache-Control':'no-store','Vary':'Origin','X-Content-Type-Options':'nosniff'};
 const response=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{...cors,'Content-Type':'application/json'}});
 async function eq(a,b){if(typeof a!=='string'||typeof b!=='string'||!a||!b)return false;const enc=new TextEncoder();const [x,y]=await Promise.all([crypto.subtle.digest('SHA-256',enc.encode(a)),crypto.subtle.digest('SHA-256',enc.encode(b))]);const ax=new Uint8Array(x),ay=new Uint8Array(y);let diff=0;for(let i=0;i<ax.length;i++)diff|=ax[i]^ay[i];return diff===0;}
 export default {async fetch(request,env){
@@ -12,12 +12,14 @@ export default {async fetch(request,env){
  const h=new Headers(res.headers);h.set('Access-Control-Allow-Origin',origin);return new Response(res.body,{status:res.status,headers:h});
 }};
 async function route(request,env){
- const url=new URL(request.url),origin=request.headers.get('Origin');if(origin&&!ALLOWED_ORIGINS.includes(origin))return response({error:'origin'},403);if(!['/v1/listening','/v1/events','/v1/discover','/v1/credits','/v1/writer','/v1/match','/v1/related','/v1/releases','/v1/tag','/v1/pipeline'].includes(url.pathname))return response({error:'not_found'},404);if(request.method==='OPTIONS')return new Response(null,{status:204,headers:cors});
+ const url=new URL(request.url),origin=request.headers.get('Origin');if(origin&&!ALLOWED_ORIGINS.includes(origin))return response({error:'origin'},403);if(!['/v1/listening','/v1/events','/v1/discover','/v1/credits','/v1/writer','/v1/match','/v1/related','/v1/releases','/v1/tag','/v1/pipeline','/v1/state','/v1/device'].includes(url.pathname))return response({error:'not_found'},404);if(request.method==='OPTIONS')return new Response(null,{status:204,headers:cors});
  const auth=request.headers.get('Authorization');
  if(url.pathname==='/v1/pipeline'&&request.method==='PUT'){if(!env.PIPELINE_BEARER)return response({error:'pipeline_not_configured'},503);if(!await eq(auth,`Bearer ${env.PIPELINE_BEARER}`))return response({error:'unauthorized'},401);try{return await pipelinePut(request,env)}catch{return response({error:'database_unavailable'},503)}}
  if(!env.STATS_BEARER||!await eq(auth,`Bearer ${env.STATS_BEARER}`))return response({error:'unauthorized'},401);
  try{
   if(url.pathname==='/v1/pipeline')return request.method==='GET'?await pipelineGet(env):response({error:'method'},405);
+  if(url.pathname==='/v1/state')return await stateRoute(request,env);
+  if(url.pathname==='/v1/device')return await deviceDelete(request,env,url);
   if(url.pathname==='/v1/related')return await related(request,env,url);
   if(url.pathname==='/v1/releases')return await releases(request,env,url);
   if(url.pathname==='/v1/tag')return await tagSearch(request,env,url);
@@ -118,4 +120,25 @@ async function pipelineGet(env){
  await env.DB.prepare(PIPE_DDL).run();
  const row=await env.DB.prepare('SELECT payload,updated_at FROM pipeline_status WHERE id=1').first();
  return row?response({payload:JSON.parse(row.payload),updatedAt:row.updated_at}):response({payload:null});
+}
+
+// Encrypted cross-device continuity state (one row per device; opaque to the server) and owner-initiated device deletion.
+const STATE_DDL='CREATE TABLE IF NOT EXISTS device_state (device_id TEXT PRIMARY KEY, revision INTEGER NOT NULL, payload TEXT NOT NULL, updated_at INTEGER NOT NULL)';
+async function stateRoute(request,env){
+ await env.DB.prepare(STATE_DDL).run();
+ if(request.method==='GET'){const {results}=await env.DB.prepare('SELECT device_id,revision,payload,updated_at FROM device_state ORDER BY updated_at DESC LIMIT 20').all();return response({devices:results.map(r=>({id:r.device_id,revision:r.revision,payload:JSON.parse(r.payload),updatedAt:r.updated_at}))});}
+ if(request.method!=='PUT')return response({error:'method'},405);
+ const text=await request.text();if(text.length>70000)return response({error:'too_large'},413);let d;try{d=JSON.parse(text)}catch{return response({error:'invalid_json'},400)}
+ if(!d||typeof d!=='object'||!UUID.test(d.id)||!Number.isSafeInteger(d.revision)||d.revision<0||d.payload?.v!==1||typeof d.payload.iv!=='string'||d.payload.iv.length!==16||!B64.test(d.payload.iv)||typeof d.payload.ciphertext!=='string'||d.payload.ciphertext.length<24||d.payload.ciphertext.length>60000||!B64.test(d.payload.ciphertext))return response({error:'invalid_payload'},400);
+ const r=await env.DB.prepare('INSERT INTO device_state(device_id,revision,payload,updated_at) VALUES(?1,?2,?3,?4) ON CONFLICT(device_id) DO UPDATE SET revision=excluded.revision,payload=excluded.payload,updated_at=excluded.updated_at WHERE excluded.revision>device_state.revision').bind(d.id,d.revision,JSON.stringify({v:1,iv:d.payload.iv,ciphertext:d.payload.ciphertext}),Date.now()).run();
+ return response({ok:true,stored:r.meta.changes>0});
+}
+// Deletes one device's synced rows. The bearer is shared by the owner's devices, so an explicit confirmation header and an exact UUID are required; no wildcard or bulk form exists.
+async function deviceDelete(request,env,url){
+ if(request.method!=='DELETE')return response({error:'method'},405);
+ if(request.headers.get('X-Afterhours-Confirm')!=='delete-device')return response({error:'confirmation_required'},400);
+ const id=url.searchParams.get('id')||'';if(!UUID.test(id)||[...url.searchParams.keys()].some(k=>k!=='id'))return response({error:'invalid_id'},400);
+ await env.DB.prepare(STATE_DDL).run();
+ const [a,b,c]=await env.DB.batch([env.DB.prepare('DELETE FROM device_stats WHERE device_id=?1').bind(id),env.DB.prepare('DELETE FROM play_events WHERE device_id=?1').bind(id),env.DB.prepare('DELETE FROM device_state WHERE device_id=?1').bind(id)]);
+ return response({ok:true,deleted:{device_stats:a.meta.changes,play_events:b.meta.changes,device_state:c.meta.changes}});
 }

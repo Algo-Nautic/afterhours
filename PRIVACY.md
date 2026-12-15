@@ -1,0 +1,98 @@
+# Afterhours privacy audit
+
+Scope: what data exists, where it lives, who can read it, and how to check. Audited against the code in this repository (December 2026). This repository is public; it contains no listening history, tokens or audio.
+
+## 1. On this device (browser storage)
+
+### localStorage (all keys the code writes)
+
+Included in backups ("Your year" / Settings > Backup) unless marked excluded. The authoritative list is the `KEYS` table in `yearbook.js`; any key not in it is treated as unclassified and excluded from backups (fail closed).
+
+| Key (`afterhours:` prefix unless noted) | Holds | Backup |
+|---|---|---|
+| favorites, playlists, recent | your favourites, playlists, recent list | yes |
+| settings | volume, shuffle, repeat, autoplay-next, hide demo | yes |
+| listening-journal-v1 | local play journal: counts, days, events, taste feedback | yes |
+| imported-metadata | metadata of lists you imported | yes |
+| sonic-features-v1, sonic-live | measured BPM/key/energy per track; live-analysis preference | yes |
+| soundprint-v1 | soundprint snapshots | yes |
+| taste-history-v1, taste-dismiss-v1, taste-quality-v1 | taste-rule change history, dismissed suggestions, quality preference | yes |
+| radar-feedback-v1, journey-pins, journey-shape, stage-mode, ambient, void-scene | preferences and feedback | yes |
+| galaxy-seen-v1, oracle-seen-v1, acquire-seen-v1, `radar-banner-v1` (no prefix) | "already seen" markers | yes |
+| stats-device-v1 | random UUID identifying this device for sync (not a secret) | no: identity must not move between devices |
+| stats-revision-v1, event-archive-pending-v1, event-archive-ack-v1, library-audit-sync | sync bookkeeping and upload queue | no |
+| queue, last, sleep-v1, dj-settings | transient playback/timer state | no |
+| manifest, remote | media-server URL cache (URL could embed an access token) | no |
+| radar-v1, radar-rels-v1, graph-v1, perf-v1, sonic-library, sonic-failed-v1 | regenerable caches / diagnostics | no |
+
+**No credential is stored in localStorage.** The vault passphrase and GitHub token are held in memory while unlocked. The stats secret arrives inside the encrypted vault catalogue and is held in memory only.
+
+### IndexedDB
+`afterhours-device-credentials` / `device`: only if you tick "Remember this device". Passphrase + token are AES-GCM encrypted with a non-extractable key stored in the same browser profile (bound to the page origin). Never exported by backup. Removed by "Lock & forget this device" or the optional checkbox in Delete local data.
+
+### Cache Storage / service worker
+`vault-stream-sw.js` streams decrypted audio for playback; decrypted audio is not persisted by this code. Imported local audio files you choose are stored in this browser only.
+
+## 2. Cloud: stats Worker + D1 (your Cloudflare account)
+
+Endpoint: your `*.workers.dev` Worker (`stats-worker/worker.js`). The client authenticates with a bearer derived as SHA-256(`auth:` + secret); the AES-GCM key is derived separately as SHA-256(`enc:` + secret). The server never sees the secret or the key.
+
+| D1 table | Contents | Encrypted? |
+|---|---|---|
+| device_stats | one snapshot per device: totals, per-track counts, days, last 100 events | payload AES-GCM encrypted client-side; device id, revision, timestamp in clear |
+| play_events | the event archive (every play: track, artist, seconds, hour...) | payload AES-GCM encrypted; device id, event id, revision, timestamp in clear |
+| device_state | continuity state per device | payload encrypted (see worker); ids/revision/timestamp in clear |
+| metadata_cache | cached MusicBrainz answers (public data) | no; contains names you looked up |
+| metadata_rate | single throttle timestamp | no |
+| pipeline_status | import-pipeline status | payload encrypted; written by the pipeline bearer |
+
+What the server operator (you / Cloudflare) can see: that a device with a given UUID exists, how many events it has and when each was written. It cannot read titles, artists or times inside payloads.
+
+### Worker routes and who may call them
+Origin must be the GitHub Pages origin or localhost:8766 (browser-enforced CORS; not a security boundary on its own).
+
+| Route | Method | Auth |
+|---|---|---|
+| `/v1/listening` | GET, PUT | STATS_BEARER |
+| `/v1/events` | GET, PUT | STATS_BEARER |
+| `/v1/state` | GET, PUT | STATS_BEARER |
+| `/v1/device?id=<uuid>` | DELETE, header `X-Afterhours-Confirm: delete-device` | STATS_BEARER; exact UUID, one device only, no bulk form |
+| `/v1/pipeline` | GET | STATS_BEARER |
+| `/v1/pipeline` | PUT | PIPELINE_BEARER (separate secret, held by the publisher) |
+| `/v1/credits`, `/v1/writer`, `/v1/match`, `/v1/related`, `/v1/releases`, `/v1/tag`, `/v1/discover` | GET | STATS_BEARER; proxies MusicBrainz |
+
+The STATS_BEARER is shared by all your devices, so any of your devices can delete any other device's history if it knows that device's UUID; the UI only ever sends this device's own id.
+
+### What MusicBrainz sees
+Only through your Worker, never from the browser: artist names, recording/release titles and tag words used in lookups, from the Worker's IP with the User-Agent `AfterhoursPersonalMusic/1.0`. No listening counts, timestamps, device ids or secrets.
+
+## 3. GitHub vault repositories
+`Algo-Nautic/afterhours-media` and `Algo-Nautic/afterhours-stream` (private; the code refuses any other repo). They hold the encrypted catalogue and audio. Read by the browser with your fine-grained read-only token; decrypted on device with your passphrase. GitHub sees repo access (IP, token, file names/sizes), not plaintext. The Yearbook never writes to these repos and its deletion controls never touch them.
+
+## 4. What never leaves the device
+Passphrase, GitHub token, remembered-device secret, derived AES keys, decrypted audio, backup files (saved only where you choose), the Yearbook's computed results. Yearbook/Memory do not call any public service. Listening history reaches only your own Worker, encrypted.
+
+## 5. Controls and exactly what they do
+- **Backup**: local download, `afterhours-backup-YYYY-MM-DD.json`; excludes the keys marked "no" above and anything unclassified.
+- **Verify backup**: parses a file and round-trips it through an in-memory store; changes nothing.
+- **Restore**: preview first; merges favourites, playlists and recent; replaces settings and preferences; keeps the local journal if it has more plays than the backup; requires a confirm.
+- **Delete local data** (double confirm): removes every `afterhours:*` key except the sync device id. Optional: forget the remembered device. Does not touch the cloud, other devices or the vault.
+- **Delete cloud history** (triple confirm, type DELETE): deletes this device's rows in `device_stats`, `play_events`, `device_state`. Does not touch other devices, the vault or local data. If local data still exists the next sync will re-upload it, so delete local first and reload.
+
+## 6. How to verify
+1. `grep -rhoE "afterhours:[a-z0-9-]+" *.js | sort -u` and compare with the table above; any new key must be added to `KEYS` in `yearbook.js`.
+2. DevTools > Application > Local Storage: confirm no value contains your token or passphrase. Run a backup and open the JSON: search for `ghp_`, `github_pat_`, your passphrase and the stats secret; expect none.
+3. In Settings > Backup: "Verify a fresh backup of this device" should report OK.
+4. DevTools > Network while using Memory/Yearbook: only requests to your `workers.dev` host and the GitHub vault hosts; no third-party analytics.
+5. `wrangler d1 execute <db> --remote --command "SELECT device_id,count(*) FROM play_events GROUP BY 1"`; payload columns should be opaque JSON with `ciphertext`.
+6. After a cloud delete, repeat step 5: the device's rows are gone and other devices' rows remain.
+
+## 7. iPhone verification (run by the owner; cannot be automated here)
+1. Open the site in Safari, unlock the library. Confirm the "Your year" chip appears beside Memory and in Settings.
+2. Open Your year: tap right/left, swipe, close; confirm sleeves load, text is readable, nothing autoplays, and Low Power Mode / Reduce Motion still works.
+3. Settings > Backup: Download. Confirm Safari offers the file (Files / share sheet) and the name is `afterhours-backup-<today>.json`.
+4. Verify a file: choose that file; expect OK.
+5. Restore preview on the same file: expect "nothing would change" or a sensible diff; do not confirm unless you want to.
+6. Add to Home Screen (PWA), repeat steps 2-4 there; file download behaves differently in standalone mode.
+7. Optional destructive checks on a spare device or after a fresh backup: Delete local data, reload, confirm the library still unlocks with your passphrase and favourites are gone; Restore the backup and confirm they return. Delete cloud history only when you mean it.
+8. Record results (iOS version, Safari/PWA, pass/fail) in the roadmap.
