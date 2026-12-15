@@ -216,6 +216,7 @@
  }
 
  /* ---------------- scoring ---------------- */
+ const SP = (t, c) => { try { return window.AfterhoursSoundprint?.score(t, c) || { value: 0, confidence: 0, reason: null }; } catch { return { value: 0, confidence: 0, reason: null }; } };
  function scoreTrack(t, p, ctx) {
   const f = F(t), tg = p.target, h = histOf(ctx.j, t);
   let sum = 0, w = 0;
@@ -238,6 +239,7 @@
   s += (h.comp - .5) * .1 - h.skip * .2 + (real(t) ? 0 : Math.min(.15, h.count * .02));
   if (h.last && Date.now() - h.last < 20 * 60e3) s -= .15;
   if (p.forgotten && h.last) s += clamp((Date.now() - h.last) / (60 * 864e5)) * .2;
+  { const sp = SP(t, ctx.sp); s += .12 * sp.value * sp.confidence; }
   s += Math.random() * .03;
   return s;
  }
@@ -288,7 +290,8 @@
   const ft = t => { const k = sonicKey(t); let f = feat.get(k); if (!f) feat.set(k, f = F(t)); return f; };
   const cp = (a, b) => { const k = sonicKey(a) + '>' + sonicKey(b); let v = cache.get(k); if (v == null) cache.set(k, v = compat(a, b)); return v; };
   const fit = (t, i) => 1 - Math.min(1, Math.abs(ft(t).energy - arcCurve(arc, i, n, base)) * 1.5);
-  const step = (a, b, i) => cp(a, b) * .6 + fit(b, i) * .4 - (a.artist && a.artist === b.artist ? .45 : 0);
+  const spc = window.AfterhoursSoundprint?.context?.(), spv = new Map(), spt = t => { let v = spv.get(t.id); if (v == null) { const r = SP(t, spc); spv.set(t.id, v = r.value * r.confidence); } return v; };
+  const step = (a, b, i) => cp(a, b) * .6 + fit(b, i) * .4 + .06 * spt(b) - (a.artist && a.artist === b.artist ? .45 : 0);
   const seq = seed ? [seed] : [];
   const rest = pool.slice();
   if (!seed && rest.length) { // pick the best opener for the curve
@@ -322,7 +325,7 @@
  }
  function runParsed(p, opts = {}) {
   const cur = typeof current !== 'undefined' ? current : null;
-  const ctx = { j: journal(), cur };
+  const ctx = { j: journal(), cur, sp: window.AfterhoursSoundprint?.context?.() };
   if (p.similar && !cur) { toast('Play something first, then ask for more like it'); return null; }
   const { picked, notes } = selectTracks(p, ctx);
   if (!picked.length) { toast('Nothing playable to build from yet'); return null; }
@@ -338,8 +341,9 @@
   persist(); renderQueue();
   playTrack(first);
   const mins = Math.round(seq.reduce((a, t) => a + (t.duration || 0), 0) / 60);
-  toast('✦ ' + summary(p, seq.length, mins || null) + (notes.length ? ' (' + notes[0] + ')' : ''));
-  return { tracks: seq, chips: p.chips };
+  const why = seq.slice(0, 6).map(t => SP(t, ctx.sp).reason).find(Boolean);
+  toast('✦ ' + summary(p, seq.length, mins || null) + (notes.length ? ' (' + notes[0] + ')' : '') + (why ? ' · ' + why : ''));
+  return { tracks: seq, chips: p.chips, reason: why || null };
  }
  function vibe(text, opts = {}) {
   const cur = typeof current !== 'undefined' ? current : null;
@@ -694,10 +698,10 @@
    const j = journal(), ck = sonicKey(current);
    const cands = library().filter(t => t.id !== current.id && sonicKey(t) !== ck && !inQ.has(t.id));
    const fresh = cands.filter(t => !recentIds.has(t.id)), pool = fresh.length >= 3 ? fresh : cands;
-   const chosen = [], artists = new Map(); let prev = current;
+   const chosen = [], artists = new Map(); let prev = current; const spc = window.AfterhoursSoundprint?.context?.();
    for (let n = 0; n < 5 && pool.length; n++) {
     let bi = -1, bs = -9;
-    pool.forEach((t, i) => { if (chosen.includes(t)) return; const h = histOf(j, t); const v = compat(prev, t) + (favorites.has(t.id) ? .1 : 0) - h.skip * .3 - .2 * (artists.get(t.artist) || 0) - (t.artist === prev.artist ? .25 : 0) + Math.random() * .08; if (v > bs) { bs = v; bi = i; } });
+    pool.forEach((t, i) => { if (chosen.includes(t)) return; const h = histOf(j, t); const v = compat(prev, t) + (favorites.has(t.id) ? .1 : 0) - h.skip * .3 - .2 * (artists.get(t.artist) || 0) - (t.artist === prev.artist ? .25 : 0) + .15 * (r => r.value * r.confidence)(SP(t, spc)) + Math.random() * .08; if (v > bs) { bs = v; bi = i; } });
     if (bi < 0) break; const t = pool[bi]; chosen.push(t); artists.set(t.artist, (artists.get(t.artist) || 0) + 1); prev = t;
    }
    if (chosen.length) { queue.push(...chosen.map(t => t.id)); persist(); renderQueue(); }

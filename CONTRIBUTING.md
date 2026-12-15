@@ -21,7 +21,7 @@ Afterhours is a static, mobile-first private music player. Production is the `ma
 | Public-metadata discovery | `discovery.js` |
 | Listening synchronization | `stats.js`, `stats-worker/` |
 | Encrypted range streaming | `vault.js`, `vault-stream-sw.js`, `device-vault.js` |
-| Sonic intelligence and immersive modes | `hub.js`, `sonic.js`, `ambient.js`, `oracle.js`, `void.js`, `galaxy.js` (shared APIs: `window.AfterhoursHub`, `window.AfterhoursSonic`) |
+| Sonic intelligence and immersive modes | `hub.js`, `sonic.js`, `ambient.js`, `oracle.js`, `void.js`, `galaxy.js`, `sound.js`, `radar.js`, `acquire.js`, `soundprint.js`, `sleeves.js`, `stage.js` (shared APIs: `window.AfterhoursHub`, `window.AfterhoursSonic`) |
 
 `app.js` and `index.html` are shared integration points; coordinate API/DOM changes first. Review service-worker/cache version changes when shipping playback or client asset changes. Keep the UI minimal, mobile-first, accessible, and responsive.
 
@@ -30,7 +30,7 @@ Afterhours is a static, mobile-first private music player. Production is the `ma
 From the repository root:
 
 ```sh
-for f in app.js mobile.js studio.js discovery.js stats.js vault.js vault-stream-sw.js device-vault.js hub.js sonic.js ambient.js oracle.js void.js galaxy.js; do node --check "$f" || exit 1; done
+for f in app.js mobile.js studio.js discovery.js stats.js vault.js vault-stream-sw.js device-vault.js hub.js sonic.js ambient.js oracle.js void.js galaxy.js sound.js radar.js acquire.js soundprint.js sleeves.js stage.js; do node --check "$f" || exit 1; done
 node --input-type=module --check < stats-worker/worker.js
 git diff --check
 python3 -m http.server 8766 --bind 127.0.0.1

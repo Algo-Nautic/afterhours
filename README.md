@@ -26,6 +26,13 @@ Open the ✦ orb (or the **Intelligence** section in the sidebar) for:
 
 Live audio analysis routes playback through Web Audio. On iPhone this can stop audio when the screen locks, so it is off by default there (Settings → Live audio analysis); visuals then follow analysed tempo instead of the live signal.
 
+### Living player (round 3)
+
+- **Living sleeves:** every cover is generative art drawn from the track's measured sound. Key sets the hue family, minor/major sets cool/warm, tempo sets rhythm density, and energy sets contrast. Tracks not yet analysed show a quiet graphite sleeve and never fake traits.
+- **Living stage:** Now Playing has an audio-reactive ink-flow backdrop tinted by the track's key, kinetic synced lyrics, and track-change transitions. Settings → Living player switches between Vivid (default) and Calm. It is automatically Calm with reduced motion or data saver.
+- **Soundprint:** learns privately which tempo/energy/key moves you finish versus skip by time of day and session flow, and feeds Oracle vibes, Flow, smart shuffle and Radar. It stays silent until there is enough real evidence.
+- **Search → Soulseek:** searching for a song you do not have shows ranked MusicBrainz matches. "Get" asks for explicit authorization for that exact recording before the private pipeline acquires it.
+
 ## Install on iPhone
 
 1. Open the site in Safari and unlock the library. If prompted, use your vault passphrase and a fine-grained, read-only GitHub token with **Contents: Read-only** to both designated private media repositories.
@@ -68,6 +75,10 @@ Open `http://127.0.0.1:8766/` from the repository root. The public demo uses ori
 | `oracle.js` | Command palette, natural-language vibes, Flow queue ordering, smart shuffle, new arrivals and discovery hand-off |
 | `void.js` | Fullscreen WebGL visualizer and kinetic lyrics |
 | `galaxy.js` | 3D sonic map of the library |
+| `sound.js`, `radar.js`, `acquire.js` | Your Sound taste profile, Discovery Radar, and search-to-request (MusicBrainz matches → explicit authorization → private pipeline) with an Incoming tray |
+| `soundprint.js` | Private context model of the sound you finish vs skip (hour, session momentum), with plain-language reasons; real-data sound glyphs on library rows |
+| `sleeves.js`, `stage.js` | Living sleeves (generative cover art drawn from each track's measured sound; plain provisional sleeves until analysed) and the living Now Playing stage (Vivid/Calm) |
+| `stats-worker/pipeline-publisher.mjs` | Read-only, counts-only, encrypted pipeline status publisher for the owner's pipeline host |
 | `vault-index.json`, demo files | Public original demo library, not the personal cloud index |
 
 ## Private library maintenance (separate local workspace)

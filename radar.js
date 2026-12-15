@@ -47,6 +47,7 @@
     for (const [n, w] of p.artists || []) { const k = N(n), a = am.get(k) || { name: n, plays: 0, comp: 0, skips: 0, favs: 0, score: 0 }; a.score = (Number(w) || 0) / pm * mx; am.set(k, a); }
    }
   } catch {}
+  try { const sp = window.AfterhoursSoundprint; if (sp?.artistBoost) for (const a of am.values()) { const b = sp.artistBoost(a.name); if (b && a.score > 0) a.score *= 1 + .12 * b; } } catch {}
   const artists = [...am.entries()].filter(([, a]) => a.score > 0).map(([key, a]) => ({ key, ...a })).sort((a, b) => b.score - a.score);
   tags = tags.filter(x => x.key && x.w > 0).sort((a, b) => b.w - a.w); writers = writers.filter(x => x.key && x.w > 0 && !/^(traditional|unknown|anonymous|publicdomain)$/.test(x.key)).sort((a, b) => b.w - a.w);
   const playedWith = (kind, key) => L.filter(t => (Number(jt[sonicKey(t)]?.count) || 0) > 0 && (kind === 'tag' ? (t.vault?.features?.tags || []).some(g => N(g) === key) : (t.vault?.features?.writers || []).some(x => N(x.name) === key))).length;
