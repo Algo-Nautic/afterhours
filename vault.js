@@ -18,14 +18,36 @@ async function unlock(indexUrl,password,token=null){
   const parsed=JSON.parse(dec.decode(plain));if(!Array.isArray(parsed.tracks))throw Error('Invalid vault manifest.');
   key=k;base=u;privateToken=token;vaultSalt=v.salt;catalogueRepo=chosen;catalogue=parsed.tracks;playlists=Array.isArray(parsed.playlists)?parsed.playlists:[];requests=Array.isArray(parsed.requests)?parsed.requests:[];statsSync=parsed.statsSync||null;return catalogue;
 }
+// Bounded prefetch: ciphertext only (never decrypted), max 2 entries, 90 s TTL, 24 MB total.
+const prefetched=new Map(),PF_MAX=2,PF_TTL=90000,PF_BYTES=24*1048576;
+function prefetchSweep(){const now=Date.now();for(const [f,e] of prefetched)if(now-e.at>PF_TTL)prefetched.delete(f)}
+function takePrefetch(file){prefetchSweep();const e=prefetched.get(file);if(!e)return null;prefetched.delete(file);return e.data}
+async function prefetch(t,i=0){
+  if(!key||!base||!t||!catalogue.some(x=>x.id===t.id)||!Array.isArray(t.parts)||!Number.isSafeInteger(i)||i<0||i>=t.parts.length)return false;
+  const k=key,p=t.parts[i];
+  if(!p||!/^[a-f0-9]{32}-\d+\.bin$/.test(p.file)||!Number.isSafeInteger(p.bytes)||p.bytes<=0||p.bytes>PF_BYTES)return false;
+  prefetchSweep();if(prefetched.has(p.file))return true;
+  const url=new URL(p.file,base);if(!trusted(url))return false;
+  try{
+    const res=privateToken?await privateFetch(p.file,privateToken,undefined,p.repo||'afterhours-media'):await fetch(url,{cache:'no-store'});
+    if(!res.ok){await res.body?.cancel();return false}
+    const data=await res.arrayBuffer();
+    if(key!==k)return false;
+    prefetchSweep();let total=data.byteLength;for(const e of prefetched.values())total+=e.data.byteLength;
+    while(prefetched.size&&(prefetched.size>=PF_MAX||total>PF_BYTES)){const [f,e]=prefetched.entries().next().value;total-=e.data.byteLength;prefetched.delete(f)}
+    if(total>PF_BYTES)return false;
+    prefetched.set(p.file,{data,at:Date.now()});return true;
+  }catch{return false}
+}
 async function readChunk(t,i,signal){
   if(!key||!base||!catalogue.some(x=>x.id===t.id))throw Error('Unlock encrypted library first.');
   const k=key,p=t.parts[i],u=base;
   if(!p||!/^[a-f0-9]{32}-\d+\.bin$/.test(p.file))throw Error('Invalid vault segment.');
   if(signal?.aborted)throw new DOMException('Cancelled','AbortError');
   const url=new URL(p.file,u);if(!trusted(url))throw Error('Untrusted segment source.');
-  const res=privateToken?await privateFetch(p.file,privateToken,signal,p.repo||'afterhours-media'):await fetch(url,{cache:'no-store',signal});if(!res.ok)throw Error('Encrypted track unavailable.');
-  const result=await decrypt(k,p.iv,await res.arrayBuffer(),t.id+':'+i);
+  let cipher=takePrefetch(p.file);
+  if(!cipher){const res=privateToken?await privateFetch(p.file,privateToken,signal,p.repo||'afterhours-media'):await fetch(url,{cache:'no-store',signal});if(!res.ok)throw Error('Encrypted track unavailable.');cipher=await res.arrayBuffer()}
+  const result=await decrypt(k,p.iv,cipher,t.id+':'+i);
   if(signal?.aborted)throw new DOMException('Cancelled','AbortError');
   return result;
 }
@@ -75,10 +97,10 @@ async function openStream(t){
  return new URL('__vault_audio__/'+id,location.href).href;
 }
 async function refresh(){if(!privateToken||!key)return null;let chosen=catalogueRepo;let r=await privateFetch('vault-index.json',privateToken,undefined,'afterhours-stream');if(r.ok){chosen='afterhours-stream'}else if(catalogueRepo==='afterhours-media'){await r.body?.cancel();r=await privateFetch('vault-index.json',privateToken,undefined,'afterhours-media')}if(!r.ok)throw Error('Private library refresh failed');const v=await r.json();if(v.salt!==vaultSalt||v.version!==1||v.iterations!==600000)throw Error('Vault key changed; unlock again.');const parsed=JSON.parse(dec.decode(await decrypt(key,v.iv,from64(v.ciphertext),'afterhours-manifest-v1')));if(!Array.isArray(parsed.tracks))throw Error('Invalid catalogue');catalogueRepo=chosen;catalogue=parsed.tracks;playlists=Array.isArray(parsed.playlists)?parsed.playlists:[];requests=Array.isArray(parsed.requests)?parsed.requests:[];statsSync=parsed.statsSync||null;return catalogue;}
-function lock(){closeStream();key=null;base=null;catalogue=[];privateToken=null;vaultSalt=null;playlists=[];requests=[];statsSync=null;window.AfterhoursStats?.disconnect()}
+function lock(){closeStream();prefetched.clear();key=null;base=null;catalogue=[];privateToken=null;vaultSalt=null;playlists=[];requests=[];statsSync=null;window.AfterhoursStats?.disconnect()}
 function getPlaylists(){return playlists}
 function getRequests(){return requests}
 function getCatalogueRepo(){return catalogueRepo}
 function getStatsSync(){return statsSync}
-window.AfterhoursVault=Object.freeze({unlock,audioBlob,openStream,closeStream,prepareStreaming,lock,refresh,getPlaylists,getRequests,getCatalogueRepo,getStatsSync,readPart});
+window.AfterhoursVault=Object.freeze({unlock,audioBlob,openStream,closeStream,prepareStreaming,lock,refresh,getPlaylists,getRequests,getCatalogueRepo,getStatsSync,readPart,prefetch});
 })();

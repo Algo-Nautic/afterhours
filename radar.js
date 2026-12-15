@@ -2,7 +2,7 @@
 // Afterhours Discovery Radar: finds new recordings from real MusicBrainz metadata, ranked by what you actually
 // play. It never requests anything by itself: "Request" opens the existing authorization dialog.
 (() => {
- const CACHE_KEY = 'radar-v1', FB_KEY = 'radar-feedback-v1', DAY = 864e5, GAP = 1250, BUDGET = 24, PIPE_LIMIT_GB = 5, PIPE_WARN_GB = 4.5;
+ const CACHE_KEY = 'radar-v1', FB_KEY = 'radar-feedback-v1', DAY = 864e5, GAP = 1250, BUDGET = 32, RELS_KEY = 'radar-rels-v1', BANNER_KEY = 'radar-banner-v1', REL_ARTISTS = 5, REL_LOOKUPS = 3, REL_MONTHS = 18, PIPE_LIMIT_GB = 5, PIPE_WARN_GB = 4.5;
  const sonicKey = t => t?.vault?.requestNumber ? 'req-' + t.vault.requestNumber : t?.requestedNumber ? 'req-' + t.requestedNumber : t?.id;
  const N = s => String(s ?? '').normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
  const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -71,7 +71,7 @@
  function isJunk(r, allowed) { const text = r.title + ' ' + r.artist; return Object.entries(JUNK).some(([k, re]) => re.test(text) && !allowed.has(k)); }
 
  /* ---------------- scan ---------------- */
- const S = { cands: [], at: 0, seed: null, calls: 0, notes: [], locked: false, error: '', scanning: false, done: 0, total: 0, partial: false };
+ const S = { rels: [], relsAt: 0, cands: [], at: 0, seed: null, calls: 0, notes: [], locked: false, error: '', scanning: false, done: 0, total: 0, partial: false };
  let chain = Promise.resolve(), lastCall = 0, token = 0, scanPromise = null;
  function meta(route, params) {
   const run = async () => { const w = lastCall + GAP - Date.now(); if (w > 0) await sleep(w); lastCall = Date.now(); return stats().metadata(route, params); };
@@ -122,6 +122,56 @@
   if (newArtist) out.push('New to your library');
   return [...new Set(out)];
  }
+
+ /* ---------------- new releases (MusicBrainz release groups of artists you play) ---------------- */
+ function parseDate(d) { const m = /^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?$/.exec(String(d || '')); if (!m) return 0; return Date.UTC(+m[1], m[2] ? +m[2] - 1 : 6, m[3] ? +m[3] : 1); }
+ function newAge(d) { const days = Math.floor((Date.now() - parseDate(d)) / 864e5); if (days < 1) return 'today'; if (days < 14) return plural(days, 'day') + ' ago'; if (days < 60) return plural(Math.round(days / 7), 'week') + ' ago'; return plural(Math.round(days / 30.4), 'month') + ' ago'; }
+ function recentEnough(d) { const t = parseDate(d), now = Date.now(), cut = new Date(now); cut.setMonth(cut.getMonth() - REL_MONTHS); return t && t <= now && t >= cut.getTime(); }
+ function ownedAlbums() { const s = new Set(); for (const t of lib()) if (t.album) s.add(N(t.album)); return s; }
+ function relOwned(r, owned, albums) { return owned.titles.has(N(r.title)) || albums.has(N(r.title)) || owned.keys.has(N(r.title) + '|' + N(r.artist)); }
+ async function scanReleases(my, T, owned, fb) {
+  const out = [], albums = ownedAlbums(), seen = new Set();
+  let ok = true, bad = 0;
+  for (const a of T.artists.filter(x => x.key !== 'afterhoursoriginals').slice(0, REL_ARTISTS)) {
+   if (!ok) break;
+   let d; try { d = await call('releases', { artist: a.name }, my); } catch (e) { if (e instanceof Stop || e.locked) throw e; if (++bad >= 2) ok = false; continue; }
+   if (!d?.artist) continue;
+   for (const g of d.releases || []) {
+    if (!g.id || !g.title || !recentEnough(g.date) || seen.has(g.id) || fb.ids.includes('rg-' + g.id)) continue;
+    const item = { id: 'rg-' + g.id, title: g.title, artist: d.artist.name || a.name, type: g.type || 'Release', date: g.date, rec: null, aff: a.score };
+    if (relOwned(item, owned, albums) || isJunk(item, allowedKinds())) continue;
+    seen.add(g.id); out.push(item);
+   }
+  }
+  out.sort((x, y) => parseDate(y.date) - parseDate(x.date));
+  // Resolve an exact recording for the freshest singles/EPs first (an album title rarely names a recording).
+  const order = [...out].sort((x, y) => (/single|ep/i.test(y.type) - /single|ep/i.test(x.type)) || parseDate(y.date) - parseDate(x.date));
+  let n = 0;
+  for (const it of order) {
+   if (n >= REL_LOOKUPS) break; n++;
+   try {
+    const d = await call('match', { title: it.title, artist: it.artist }, my);
+    const rs = (d.recordings || []).filter(r => r.id && N(r.artist) === N(it.artist) && N(r.title) === N(it.title) && r.duration && r.releases?.length && !isJunk(r, allowedKinds())).sort((x, y) => ((y.releases || []).some(l => N(l.title) === N(it.title)) - (x.releases || []).some(l => N(l.title) === N(it.title))) || (y.releases?.length || 0) - (x.releases?.length || 0));
+    if (rs[0]) it.rec = { id: rs[0].id, title: rs[0].title, artist: rs[0].artist, duration: rs[0].duration, releases: rs[0].releases, tags: rs[0].tags || [], date: rs[0].date || it.date };
+   } catch (e) { if (e instanceof Stop || e.locked) throw e; S.notes.pop?.(); }
+  }
+  S.rels = out.filter(realRel).slice(0, 12); S.relsAt = Date.now(); putL(RELS_KEY, { at: S.relsAt, rels: S.rels });
+  banner();
+ }
+ const visibleRels = () => { const owned = ownedSets(), albums = ownedAlbums(), fb = feedback(); return S.rels.filter(r => recentEnough(r.date) && !relOwned(r, owned, albums) && !fb.ids.includes(r.id)); };
+ // Only real MusicBrainz release groups (UUID ids) by real artists survive a cache load; this
+// drops test fixtures and the bundled demo artist so a stale cache can never show fake releases.
+ const REAL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+ const realRel = r => r && REAL_ID.test(r.id || '') && r.artist && !/^afterhours originals$/i.test(r.artist) && (!r.rec || REAL_ID.test(r.rec.id || ''));
+ function loadRels() { const c = getL(RELS_KEY, null); if (c?.rels && (!S.relsAt || S.relsAt < c.at)) { S.rels = c.rels.filter(realRel); S.relsAt = c.at; } }
+ // Quiet background refresh (releases only, <= 8 calls) so the Library banner can appear without opening the Radar.
+ async function refreshRelsQuiet() {
+  if (S.scanning || isOpen || document.hidden || navigator.connection?.saveData || !stats()?.metadata) return;
+  loadRels(); if (S.relsAt && Date.now() - S.relsAt < DAY) return;
+  const T = taste(); if (!T.artists.length) return;
+  const my = ++token; S.scanning = false; S.calls = 0; S.done = 0; S.total = REL_ARTISTS + REL_LOOKUPS; S.fails = 0;
+  try { await scanReleases(my, T, ownedSets(), feedback()); } catch { /* locked, closed or unavailable: try again later */ }
+ }
  async function runScan(opts, my) {
   const seed = opts.seed || null, T = taste(), allowed = allowedKinds(), owned = ownedSets(), fb = feedback(), map = new Map();
   S.calls = 0; S.done = 0; S.notes = []; S.error = ''; S.locked = false; S.partial = false; S.seed = seed;
@@ -129,7 +179,7 @@
   const deeperList = [...(seed ? [seed] : []), ...T.artists.map(a => a.name).filter(n => N(n) !== seedKey)].slice(0, 6);
   const relList = [...(seed ? [seed] : []), ...T.artists.map(a => a.name).filter(n => N(n) !== seedKey)].slice(0, 3);
   const writers = T.writers.slice(0, 3), tags = T.tags.slice(0, 3);
-  S.total = Math.min(BUDGET, deeperList.length + (relList.length ? relList.length + 3 : 0) + writers.length * 3 + tags.length);
+  S.total = Math.min(BUDGET, REL_ARTISTS + REL_LOOKUPS + deeperList.length + (relList.length ? relList.length + 3 : 0) + writers.length * 3 + tags.length);
   S.cands = [];
   const add = (r, src) => {
    if (!r?.id || !r.title || !r.artist) return;
@@ -142,6 +192,8 @@
   const tolerant = async fn => { try { await fn(); } catch (e) { if (e instanceof Stop) { if (e.message === 'closed') throw e; return; } if (e.locked) throw e; S.notes.push(e.message || 'error'); S.fails = (S.fails || 0) + 1; if (S.fails >= 5) throw Object.assign(new Error('Metadata is unavailable right now. Try again later.'), { fatal: true }); } };
   S.fails = 0;
   try {
+   // 0. new releases (public release-group metadata for artists you play)
+   if (!seed) await tolerant(() => scanReleases(my, T, owned, fb));
    // 1. deeper cuts
    for (const name of deeperList) await tolerant(async () => {
     const d = await call('discover', { artist: name }, my), k = N(name);
@@ -196,7 +248,8 @@
   scanPromise = runScan(opts, my).catch(e => { if (!(e instanceof Stop)) S.error = e.message || 'Scan failed.'; }).finally(() => { if (my === token || true) { S.scanning = false; scanPromise = null; } paint(); }).then(() => S.cands);
   return scanPromise;
  }
- function loadCache() { const c = getL(CACHE_KEY, null); if (c?.cands && c.at) { if (!S.at || S.at < c.at) { S.cands = c.cands; S.at = c.at; S.seed = c.seed || null; S.error = c.error || ''; } return c; } return null; }
+
+ function loadCache() { loadRels(); const c = getL(CACHE_KEY, null); if (c?.cands && c.at) { if (!S.at || S.at < c.at) { S.cands = c.cands; S.at = c.at; S.seed = c.seed || null; S.error = c.error || ''; } return c; } return null; }
  function visible() {
   const owned = ownedSets(), fb = feedback();
   return S.cands.filter(c => !owned.keys.has(N(c.title) + '|' + N(c.artist)) && !fb.ids.includes(c.id));
@@ -236,10 +289,16 @@
  .rd-pipe{border:1px solid var(--line,#ffffff1f);border-radius:16px;padding:14px 16px;margin-bottom:18px;background:var(--card,#ffffff0a);display:grid;gap:8px;font-size:13.5px}
  .rd-pipe h3{margin:0;font:600 15px 'Space Grotesk',sans-serif;display:flex;gap:10px;align-items:center}.rd-dot{width:9px;height:9px;border-radius:50%;background:#e66}.rd-dot.on{background:#6d6}
  .rd-pipe .rd-bar{margin:2px 0}.rd-pipe .warn{color:#f0b060}
+
+ .rd-new{display:inline-block;font:600 11px 'DM Sans',sans-serif;letter-spacing:.04em;text-transform:uppercase;padding:3px 8px;border-radius:999px;background:color-mix(in srgb,var(--accent,#c3ef87) 28%,transparent);margin-right:6px}
+ .rh-banner{display:flex;align-items:center;gap:6px;margin:0 0 14px;border:1px solid var(--line,#ffffff22);border-radius:14px;background:var(--card,#ffffff0a);color:var(--text,#f4f4f6);font:13.5px 'DM Sans',system-ui,sans-serif}
+ .rh-banner button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+ .rh-banner .rh-open{flex:1;min-width:0;text-align:left;padding:11px 8px 11px 14px;min-height:44px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rh-banner .rh-open b{color:var(--accent,#c3ef87);font-weight:600}
+ .rh-banner .rh-x{flex:none;width:44px;height:44px;color:var(--muted,#9a9aa5)}
  @media (max-width:820px){.rd-top{padding-left:16px;padding-right:16px;gap:12px}.rd-tabs,.rd-body{padding-left:16px;padding-right:16px}.rd-grid{grid-template-columns:1fr}.rd-radar{width:52px;height:52px}.rd-title h2{font-size:19px}}
  @media (prefers-reduced-motion:reduce){.rd-root,.rd-bar i{transition:none}.rd-root.scanning .rd-radar::after{animation:none;opacity:.6}}
  `;
- let root, bodyEl, titleP, tab = 'discover', built = false, isOpen = false, prevFocus = null, paintT = 0, pipeData, pipeAt = 0, pipeTimer = null, credits = new Map(), seedInput = '';
+ let focusLane = '', root, bodyEl, titleP, tab = 'discover', built = false, isOpen = false, prevFocus = null, paintT = 0, pipeData, pipeAt = 0, pipeTimer = null, credits = new Map(), seedInput = '';
  function build() {
   if (built) return; built = true;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
@@ -261,13 +320,21 @@
   <div class="rd-acts"><button class="rd-btn pri" data-act="request" ${dis ? 'disabled' : ''} type="button">Request</button><button class="rd-btn" data-act="credits" type="button">Credits</button><button class="rd-btn" data-act="seed" type="button">Seed from this</button><button class="rd-btn" data-act="dismiss" type="button">Not for me</button></div>
   ${dis ? '<div class="rd-note">Cannot request: MusicBrainz has no ' + (!c.duration ? 'exact duration' : 'release') + ' for this recording.</div>' : ''}</div>`;
  }
+ function relCard(r) {
+  const rec = r.rec, rel = rec?.releases?.[0];
+  const meta = [r.type, r.date, rec?.duration ? fmt(rec.duration) : ''].filter(Boolean).join(' · ');
+  return `<div class="rd-card" data-id="${E(r.id)}"><div><span class="rd-new">New · ${E(newAge(r.date))}</span><strong>${E(r.title)}</strong><div class="rd-sub">${E(r.artist)}</div><div class="rd-sub">${E(meta)}</div></div>
+  <ul class="rd-why"><li>${E('New ' + String(r.type).toLowerCase() + ' by ' + r.artist + ', an artist you play')}</li></ul>${rec && credits.has(rec.id) ? '<div class="rd-cred">' + credits.get(rec.id) + '</div>' : ''}
+  <div class="rd-acts"><button class="rd-btn pri" data-act="request" ${rec ? '' : 'disabled'} type="button">Request</button>${rec ? '<button class="rd-btn" data-act="credits" type="button">Credits</button>' : ''}<button class="rd-btn" data-act="seed" type="button">Seed from this</button><button class="rd-btn" data-act="dismiss" type="button">Not for me</button></div>
+  ${rec ? '' : '<div class="rd-note">Cannot request yet: no exact recording with a duration and release was found for this title. Use Discovery to pick a specific track.</div>'}</div>`;
+ }
  function paintDiscover() {
-  const T = taste(), list = visible(), hasHist = T.artists.length > 0;
+  const T = taste(), list = visible(), rels0 = visibleRels(), hasHist = T.artists.length > 0;
   let h = '';
   if (S.scanning) h += `<div class="rd-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${S.total}" aria-valuenow="${S.done}"><i style="width:${S.total ? Math.round(100 * S.done / S.total) : 0}%"></i></div>`;
   if (S.seed) h += `<div class="rd-seed">Seeded on ${E(S.seed)} <button class="rd-btn" data-act="unseed" type="button" style="padding:3px 10px;min-height:0">Back to my taste</button></div>`;
   if (S.locked) return h + `<div class="rd-empty"><h3>Library locked</h3>Unlock your synced private library first. The Radar needs it to reach the public music metadata service. Nothing is scanned or sent while it is locked.</div>`;
-  if (!list.length && !S.scanning) {
+  if (!list.length && !rels0.length && !S.scanning) {
    if (S.error) return h + `<div class="rd-empty"><h3>Scan incomplete</h3>${E(S.error)}<br><br><button class="rd-btn" data-act="rescan" type="button">Try again</button></div>`;
    if (!hasHist && !S.seed) {
     const top = window.AfterhoursDiscoveryAdapter?.topArtist?.() || '';
@@ -275,6 +342,8 @@
    }
    return h + `<div class="rd-empty"><h3>Nothing new found</h3>${S.at ? 'The last scan found no new recordings that are not already in your library or requests.' : 'No scan yet.'}<br><br><button class="rd-btn pri" data-act="rescan" type="button">Scan now</button></div>`;
   }
+  const rels = visibleRels();
+  if (rels.length) h += `<section class="rd-lane" data-lane="releases"><h3>New releases</h3><small>Recent releases by artists you play (MusicBrainz). Requests still need your exact-recording authorization.</small><div class="rd-grid">${rels.map(relCard).join('')}</div></section>`;
   for (const [id, name, sub] of lanes) {
    const items = list.filter(c => c.lane === id).slice(0, 12); if (!items.length) continue;
    h += `<section class="rd-lane"><h3>${name}</h3><small>${sub}</small><div class="rd-grid">${items.map(card).join('')}</div></section>`;
@@ -314,6 +383,7 @@
   const y = bodyEl.scrollTop, focus = document.activeElement;
   if (focus && focus.matches?.('.rd-empty input')) return;
   bodyEl.innerHTML = tab === 'requests' ? paintRequests() : paintDiscover(); bodyEl.scrollTop = y;
+  if (focusLane && tab === 'discover') { const el = bodyEl.querySelector('[data-lane=' + focusLane + ']'); if (el) { focusLane = ''; bodyEl.scrollTop = 0; el.scrollIntoView({ block: 'start' }); } }
  }
  async function refreshPipe() {
   if (!isOpen || tab !== 'requests') return;
@@ -339,12 +409,19 @@
  function onClick(e) {
   const tb = e.target.closest('[data-tab]'); if (tb) return setTab(tb.dataset.tab);
   const b = e.target.closest('[data-act]'); if (!b) return;
-  const act = b.dataset.act, id = b.closest('[data-id]')?.dataset.id, c = id && S.cands.find(x => x.id === id);
+  const act = b.dataset.act, id = b.closest('[data-id]')?.dataset.id, c = id && S.cands.find(x => x.id === id), rl = id && S.rels.find(x => x.id === id);
   if (act === 'close') return close();
   if (act === 'rescan') return scan({ force: true, seed: null });
   if (act === 'unseed') return scan({ force: true, seed: null });
   if (act === 'manual') return startManual(bodyEl.querySelector('.rd-empty input')?.value);
   if (act === 'play') { const x = (window.AfterhoursDiscovery?.requests?.() || []).find(r => r.id === b.closest('[data-rid]')?.dataset.rid), s = x && reqState(x); if (s?.t) { playTrack(s.t); toast('Playing ' + s.t.title); } return; }
+  if (rl && !c) {
+   if (act === 'request') { if (!rl.rec) return; if (!window.AfterhoursDiscovery?.request) return toast('Discovery is not available here'); return window.AfterhoursDiscovery.request(rl.rec); }
+   if (act === 'credits' && rl.rec) return showCredits(rl.rec);
+   if (act === 'seed') return scan({ force: true, seed: rl.artist });
+   if (act === 'dismiss') { const f = feedback(); f.ids = [...new Set([...f.ids, rl.id])].slice(-300); putL(FB_KEY, f); paint(); banner(); return; }
+   return;
+  }
   if (!c) return;
   if (act === 'request') { if (!window.AfterhoursDiscovery?.request) return toast('Discovery is not available here'); return window.AfterhoursDiscovery.request(c); }
   if (act === 'credits') return showCredits(c);
@@ -355,8 +432,8 @@
  function onKey(e) { if (e.key === 'Escape' && isOpen && !document.querySelector('dialog[open]')) { e.preventDefault(); close(); } }
  function open(opts) {
   build(); const o = typeof opts === 'string' ? { artist: opts } : opts || {};
-  if (isOpen) { if (o.tab) setTab(o.tab); if (o.artist) scan({ force: true, seed: o.artist }); return; }
-  isOpen = true; prevFocus = document.activeElement; loadCache(); tab = o.tab === 'requests' ? 'requests' : 'discover';
+  if (isOpen) { focusLane = o.lane || ''; if (o.tab) setTab(o.tab); else paint(); if (!o.artist) return; if (o.artist) scan({ force: true, seed: o.artist }); return; }
+  isOpen = true; prevFocus = document.activeElement; loadCache(); tab = o.tab === 'requests' ? 'requests' : 'discover'; focusLane = o.lane || '';
   root.classList.add('on'); window.AfterhoursHub?.pushOverlay?.(root, null); document.addEventListener('keydown', onKey);
   setTab(tab); root.querySelector('[data-act=close]').focus();
   if (o.artist) scan({ force: true, seed: o.artist });
@@ -367,8 +444,33 @@
   document.removeEventListener('keydown', onKey); root.classList.remove('on', 'scanning'); window.AfterhoursHub?.popOverlay?.(root);
   try { prevFocus?.focus?.(); } catch {}
  }
- window.AfterhoursRadar = { open, scan, candidates: () => { loadCache(); return visible().map(c => ({ ...c })); } };
+ /* ---------------- Library banner: quiet entry point when something is genuinely new ---------------- */
+ function banner() {
+  const host = document.getElementById('libraryListing'); if (!host) return;
+  const rels = visibleRels(), sig = rels.map(r => r.id).sort().join(','), old = host.querySelector(':scope > .rh-banner');
+  let dismissed = ''; try { dismissed = localStorage.getItem(BANNER_KEY) || ''; } catch {}
+  const hide = !rels.length || (dismissed && sig.split(',').every(i => dismissed.split(',').includes(i)));
+  if (hide) { old?.remove(); return; }
+  const first = rels[0], text = rels.length === 1 ? `${E(first.title)} by ${E(first.artist)}` : `${E(first.title)} by ${E(first.artist)} and ${rels.length - 1} more`;
+  if (old && old.dataset.sig === sig && host.firstElementChild === old) return;
+  old?.remove();
+  const b = document.createElement('div'); b.className = 'rh-banner'; b.dataset.sig = sig; b.setAttribute('role', 'region'); b.setAttribute('aria-label', 'New from artists you play');
+  b.innerHTML = `<button class="rh-open" type="button"><b>New from artists you play</b> · ${text}</button><button class="rh-x" type="button" aria-label="Dismiss new releases">✕</button>`;
+  b.querySelector('.rh-open').onclick = () => open({ lane: 'releases' });
+  b.querySelector('.rh-x').onclick = () => { try { localStorage.setItem(BANNER_KEY, sig); } catch {} b.remove(); };
+  host.prepend(b);
+ }
+ function initBanner() {
+  const host = document.getElementById('libraryListing'); if (!host) return;
+  const st = document.createElement('style'); st.textContent = css; // banner styles live in the shared sheet; build() adds it for the overlay
+  if (!built) { document.head.appendChild(st); }
+  loadRels(); banner();
+  let t = 0; new MutationObserver(() => { clearTimeout(t); t = setTimeout(() => { if (!host.querySelector(':scope > .rh-banner') || host.firstElementChild?.className !== 'rh-banner') banner(); }, 120); }).observe(host, { childList: true });
+  setTimeout(() => { refreshRelsQuiet().then(banner); }, 15000); setInterval(() => refreshRelsQuiet().then(banner), 3600000);
+ }
+ window.AfterhoursRadar = { releases: () => { loadRels(); return visibleRels().map(r => ({ ...r })); }, open, scan, candidates: () => { loadCache(); return visible().map(c => ({ ...c })); } };
  try { window.AfterhoursHub?.register({ id: 'radar', label: 'Discovery Radar', icon: '◎', hint: 'New music picked for you', order: 5, open: () => open() }); } catch {}
+ if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initBanner); else initBanner();
  document.addEventListener('keydown', e => {
   if (isOpen || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
   if ((e.key === 'r' || e.key === 'R') && !document.querySelector('dialog[open]') && !document.documentElement.classList.contains('hub-overlay-open')) { e.preventDefault(); open(); }

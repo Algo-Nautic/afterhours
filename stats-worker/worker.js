@@ -12,13 +12,14 @@ export default {async fetch(request,env){
  const h=new Headers(res.headers);h.set('Access-Control-Allow-Origin',origin);return new Response(res.body,{status:res.status,headers:h});
 }};
 async function route(request,env){
- const url=new URL(request.url),origin=request.headers.get('Origin');if(origin&&!ALLOWED_ORIGINS.includes(origin))return response({error:'origin'},403);if(!['/v1/listening','/v1/events','/v1/discover','/v1/credits','/v1/writer','/v1/match','/v1/related','/v1/tag','/v1/pipeline'].includes(url.pathname))return response({error:'not_found'},404);if(request.method==='OPTIONS')return new Response(null,{status:204,headers:cors});
+ const url=new URL(request.url),origin=request.headers.get('Origin');if(origin&&!ALLOWED_ORIGINS.includes(origin))return response({error:'origin'},403);if(!['/v1/listening','/v1/events','/v1/discover','/v1/credits','/v1/writer','/v1/match','/v1/related','/v1/releases','/v1/tag','/v1/pipeline'].includes(url.pathname))return response({error:'not_found'},404);if(request.method==='OPTIONS')return new Response(null,{status:204,headers:cors});
  const auth=request.headers.get('Authorization');
  if(url.pathname==='/v1/pipeline'&&request.method==='PUT'){if(!env.PIPELINE_BEARER)return response({error:'pipeline_not_configured'},503);if(!await eq(auth,`Bearer ${env.PIPELINE_BEARER}`))return response({error:'unauthorized'},401);try{return await pipelinePut(request,env)}catch{return response({error:'database_unavailable'},503)}}
  if(!env.STATS_BEARER||!await eq(auth,`Bearer ${env.STATS_BEARER}`))return response({error:'unauthorized'},401);
  try{
   if(url.pathname==='/v1/pipeline')return request.method==='GET'?await pipelineGet(env):response({error:'method'},405);
   if(url.pathname==='/v1/related')return await related(request,env,url);
+  if(url.pathname==='/v1/releases')return await releases(request,env,url);
   if(url.pathname==='/v1/tag')return await tagSearch(request,env,url);
   if(url.pathname==='/v1/events')return await handleEvents(request,env,url);
   if(url.pathname!=='/v1/listening')return await metadata(request,env,url);
@@ -58,15 +59,34 @@ const waitGate=async env=>{for(let i=0;i<4;i++){if(await mbGate(env))return true
 const mbGet=async href=>{const go=()=>fetch(href,{headers:{'User-Agent':UA,'Accept':'application/json'}});let r=await go();if(r.status===503||r.status===429){await r.body?.cancel();await new Promise(x=>setTimeout(x,1500));r=await go()}return r};
 const cacheGet=async(env,key)=>{const c=await env.DB.prepare('SELECT payload FROM metadata_cache WHERE cache_key=? AND expires > ?').bind(key,Date.now()).first();return c?JSON.parse(c.payload):null};
 const cachePut=(env,key,out)=>env.DB.prepare('INSERT OR REPLACE INTO metadata_cache(cache_key,payload,expires) VALUES(?,?,?)').bind(key,JSON.stringify(out),Date.now()+7*86400000).run();
-async function related(request,env,url){
- if(request.method!=='GET')return response({error:'method'},405);
- const name=(url.searchParams.get('artist')||'').trim();if(!name||name.length>100)return response({error:'invalid_query'},400);
- const key='related:'+name.toLowerCase(),hit=await cacheGet(env,key);if(hit)return response(hit);
+// Shared artist resolver for related() and releases(): exact-name match, else a >=90 search score. Returns a pick, null, or an error Response.
+async function findArtist(env,name){
  if(!await waitGate(env))return response({error:'try_again'},429);
  const s=new URL('https://musicbrainz.org/ws/2/artist/');s.searchParams.set('query',`artist:"${escapeLucene(name)}"`);s.searchParams.set('limit','5');s.searchParams.set('fmt','json');
  const r1=await mbGet(s.href);if(!r1.ok)return response({error:'metadata_unavailable'},503);
  const found=(await r1.json()).artists||[],lower=name.toLowerCase();
- const pick=found.find(a=>a.id&&String(a.name||'').toLowerCase()===lower)||found.find(a=>a.id&&Number(a.score)>=90);
+ return found.find(a=>a.id&&String(a.name||'').toLowerCase()===lower)||found.find(a=>a.id&&Number(a.score)>=90)||null;
+}
+async function releases(request,env,url){
+ if(request.method!=='GET')return response({error:'method'},405);
+ const name=(url.searchParams.get('artist')||'').trim();if(!name||name.length>100)return response({error:'invalid_query'},400);
+ const key='v1:releases:'+name.toLowerCase(),hit=await cacheGet(env,key);if(hit)return response(hit);
+ const pick=await findArtist(env,name);if(pick instanceof Response)return pick;
+ const DAY1=86400000,put=out=>env.DB.prepare('INSERT OR REPLACE INTO metadata_cache(cache_key,payload,expires) VALUES(?,?,?)').bind(key,JSON.stringify(out),Date.now()+DAY1).run();
+ if(!pick){const out={artist:null,releases:[],source:'MusicBrainz'};await put(out);return response(out);}
+ if(!await waitGate(env))return response({error:'try_again'},429);
+ const u=new URL('https://musicbrainz.org/ws/2/release-group');u.searchParams.set('artist',pick.id);u.searchParams.set('type','album|single|ep');u.searchParams.set('limit','50');u.searchParams.set('fmt','json');
+ const r=await mbGet(u.href);if(!r.ok)return response({error:'metadata_unavailable'},503);
+ const groups=(await r.json())['release-groups']||[],list=[];
+ for(const g of groups){const date=g['first-release-date'];if(g.id&&g.title&&date)list.push({id:g.id,title:g.title,type:g['primary-type']||null,date});}
+ list.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0);
+ const out={artist:{id:pick.id,name:pick.name},releases:list,source:'MusicBrainz'};await put(out);return response(out);
+}
+async function related(request,env,url){
+ if(request.method!=='GET')return response({error:'method'},405);
+ const name=(url.searchParams.get('artist')||'').trim();if(!name||name.length>100)return response({error:'invalid_query'},400);
+ const key='related:'+name.toLowerCase(),hit=await cacheGet(env,key);if(hit)return response(hit);
+ const found=await findArtist(env,name);if(found instanceof Response)return found;const pick=found;
  if(!pick){const out={artist:null,related:[],source:'MusicBrainz'};await cachePut(env,key,out);return response(out);}
  if(!await waitGate(env))return response({error:'try_again'},429);
  const l=new URL(`https://musicbrainz.org/ws/2/artist/${pick.id}`);l.searchParams.set('inc','artist-rels+tags+genres');l.searchParams.set('fmt','json');

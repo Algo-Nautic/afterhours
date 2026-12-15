@@ -279,43 +279,70 @@
   if (arc === 'steady') return base ?? .5;
   return .5 + .28 * Math.sin(t * Math.PI * 2.4 + .3);
  }
+ /* Flow v2: beam search (width 6) over measured compat + learned transitions (opts.transition) +
+    energy arc + continuity + diversity. opts.pins = {outputIndex: track} keeps exact positions
+    (index counts the seed as 0). opts.keepAll keeps every pool entry (queue re-planning). */
+ const writersOf = t => (t?.vault?.features?.writers || []).map(w => String(w.name || '').toLowerCase()).filter(Boolean);
  function buildFlow(seed, opts = {}) {
-  const arc = opts.arc || 'wave';
-  let pool = (opts.pool || library()).filter(t => playable(t));
+  const arc = opts.arc || 'wave', BEAM = opts.beam || 6, keepAll = !!opts.keepAll;
+  let pool = (opts.pool || library()); if (!keepAll) pool = pool.filter(t => playable(t));
   const seedKey = seed ? sonicKey(seed) : null;
-  pool = pool.filter(t => sonicKey(t) !== seedKey);
+  if (!keepAll) pool = pool.filter(t => sonicKey(t) !== seedKey);
   const n = Math.max(1, Math.min(opts.length || 20, pool.length + (seed ? 1 : 0)));
   const base = opts.base ?? (seed ? F(seed).energy : undefined);
-  const cache = new Map(), feat = new Map();
+  const cache = new Map(), feat = new Map(), wr = new Map();
   const ft = t => { const k = sonicKey(t); let f = feat.get(k); if (!f) feat.set(k, f = F(t)); return f; };
-  const cp = (a, b) => { const k = sonicKey(a) + '>' + sonicKey(b); let v = cache.get(k); if (v == null) cache.set(k, v = compat(a, b)); return v; };
+  const wo = t => { let w = wr.get(t); if (!w) wr.set(t, w = writersOf(t)); return w; };
+  const learned = typeof opts.transition === 'function' ? opts.transition : null;
+  const cp = (a, b) => { const k = sonicKey(a) + '>' + sonicKey(b); let v = cache.get(k); if (v == null) { v = compat(a, b); if (learned) { try { const l = learned(a, b); if (l && l.confidence > 0) v += .35 * l.value * l.confidence; } catch {} } cache.set(k, v); } return v; };
   const fit = (t, i) => 1 - Math.min(1, Math.abs(ft(t).energy - arcCurve(arc, i, n, base)) * 1.5);
-  const spc = window.AfterhoursSoundprint?.context?.(), spv = new Map(), spt = t => { let v = spv.get(t.id); if (v == null) { const r = SP(t, spc); spv.set(t.id, v = r.value * r.confidence); } return v; };
-  const step = (a, b, i) => cp(a, b) * .6 + fit(b, i) * .4 + .06 * spt(b) - (a.artist && a.artist === b.artist ? .45 : 0);
-  const seq = seed ? [seed] : [];
-  const rest = pool.slice();
-  if (!seed && rest.length) { // pick the best opener for the curve
-   let bi = 0, bs = -9; rest.forEach((t, i) => { const v = fit(t, 0); if (v > bs) { bs = v; bi = i; } }); seq.push(rest.splice(bi, 1)[0]);
+  const spc = window.AfterhoursSoundprint?.context?.(), spv = new Map(), spt = t => { let v = spv.get(t); if (v == null) { const r = SP(t, spc); spv.set(t, v = r.value * r.confidence); } return v; };
+  // hist = recent tracks, newest last. Artist spacing >= 3, no same-writer clumps.
+  const step = (a, b, i, hist) => {
+   let v = cp(a, b) * .6 + fit(b, i) * .4 + .06 * spt(b);
+   const de = Math.abs(ft(a).energy - ft(b).energy); if (de > .25) v -= (de - .25) * .5;
+   if (b.artist) for (let d = 1; d <= 3 && d <= hist.length; d++) if (hist[hist.length - d].artist === b.artist) { v -= [0, .45, .3, .15][d]; break; }
+   const wb = wo(b); if (wb.length) for (let d = 1; d <= 2 && d <= hist.length; d++) { const wa = wo(hist[hist.length - d]); if (wa.length && wb.some(w => wa.includes(w))) { v -= d === 1 ? .2 : .1; break; } }
+   return v;
+  };
+  const pins = new Map(); // outputIndex -> pool index
+  const free = []; const used0 = new Array(pool.length).fill(false);
+  for (const k in (opts.pins || {})) {
+   const pos = +k, t = opts.pins[k]; if (!(pos >= (seed ? 1 : 0) && pos < n)) continue;
+   const pi = pool.findIndex((x, j) => x === t && !used0[j]); if (pi < 0) continue;
+   used0[pi] = true; pins.set(pos, pi);
   }
-  while (seq.length < n && rest.length) {
-   const i = seq.length, prev = seq[i - 1]; let bi = 0, bs = -9;
-   for (let k = 0; k < rest.length; k++) { const v = step(prev, rest[k], i); if (v > bs) { bs = v; bi = k; } }
-   seq.push(rest.splice(bi, 1)[0]);
-  }
-  // 2-opt-lite: reverse segments / swap when the whole objective improves
-  const total = s => { let v = 0; for (let i = 1; i < s.length; i++) v += step(s[i - 1], s[i], i); return v; };
-  if (seq.length > 3 && seq.length <= 60) {
-   let best = total(seq);
-   for (let pass = 0; pass < 3; pass++) {
-    let improved = false;
-    for (let i = 1; i < seq.length - 1; i++) for (let j = i + 1; j < seq.length; j++) {
-     const cand = seq.slice(0, i).concat(seq.slice(i, j + 1).reverse(), seq.slice(j + 1)), v = total(cand);
-     if (v > best + 1e-6) { seq.splice(0, seq.length, ...cand); best = v; improved = true; }
+  pool.forEach((_, j) => { if (!used0[j]) free.push(j); });
+  const rnd = pool.map(() => (Math.random() * 4294967296) >>> 0);
+  const start = seed ? 1 : 0;
+  // state: seq (pool idx), last track, score, usedFree (Set via array flags), hash
+  let beam;
+  const init = { seq: [], score: 0, used: new Uint8Array(pool.length), h: 0 };
+  for (const j of pins.values()) init.used[j] = 1;
+  const place = (st, j, pos) => {
+   const prev = pos > 0 ? (pos === start && seed ? seed : pool[st.seq[st.seq.length - 1]]) : null;
+   const hist = []; if (seed) hist.push(seed); for (let q = Math.max(0, st.seq.length - 3); q < st.seq.length; q++) hist.push(pool[st.seq[q]]);
+   const hh = hist.slice(-3);
+   const s = prev ? step(prev, pool[j], pos, hh) : fit(pool[j], 0);
+   const used = st.used.slice(); used[j] = 1;
+   return { seq: st.seq.concat(j), score: st.score + s, used, h: (st.h ^ rnd[j]) >>> 0 };
+  };
+  beam = [init];
+  for (let pos = start; pos < n; pos++) {
+   const next = new Map();
+   for (const st of beam) {
+    const cands = pins.has(pos) ? [pins.get(pos)] : free.filter(j => !st.used[j]);
+    if (!cands.length) continue;
+    for (const j of cands) {
+     const ns = place(st, j, pos), last = ns.seq[ns.seq.length - 1], key = ns.h + ':' + last;
+     const old = next.get(key); if (!old || ns.score > old.score) next.set(key, ns);
     }
-    if (!improved) break;
    }
+   beam = [...next.values()].sort((x, y) => y.score - x.score).slice(0, BEAM);
+   if (!beam.length) break;
   }
-  return seq;
+  const best = beam[0];
+  return (seed ? [seed] : []).concat(best ? best.seq.map(j => pool[j]) : []);
  }
 
  /* ---------------- running a vibe ---------------- */

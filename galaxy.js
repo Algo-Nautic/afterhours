@@ -147,11 +147,23 @@
     } else { n.mx = -R * 1.05 + (hashf(n.key, 'tx') - .5) * 14; n.my = -R * .9 + hashf(n.key, 'ty') * 10; }
     n.mz = (hashf(n.t.artist || '', 'z') * 2 - 1) * R * .7 + (hashf(n.key, 'tz') - .5) * 12;
   }
+  if (layout === 'graph') graphLayout();
   applyTargets();
+ }
+ // Graph layout: force-directed positions + credit/listening edges from AfterhoursGraph (own file)
+ let ghubs = [], gedges = [], glegend = [];
+ function graphLayout() {
+  const G = window.AfterhoursGraph; if (!G?.layout3d) { ghubs = []; gedges = []; return; }
+  const d = G.layout3d(nodes.filter(n => !n.dust).map(n => n.key), { radius: R * 1.8 }), old = new Map(ghubs.map(h => [h.id, h])), ref = new Map();
+  for (const n of nodes) { const p = d.pos.get(n.key); n.gx_ = p ? p[0] : n.sx_; n.gy_ = p ? p[1] : n.sy_; n.gz_ = p ? p[2] : n.sz_; ref.set('t:' + n.key, n); }
+  ghubs = d.hubs.map(h => { const o = old.get(h.id); return Object.assign(o || { x: h.x * .2, y: h.y * .2, z: h.z * .2, sx: 0, sy: 0, zc: 1 }, { id: h.id, kind: h.kind, label: h.label, deg: h.deg, tx: h.x, ty: h.y, tz: h.z }); });
+  for (const h of ghubs) ref.set(h.id, h);
+  gedges = d.edges.map(e => ({ a: ref.get(e.a), b: ref.get(e.b), color: e.color, type: e.type, kind: e.kind })).filter(e => e.a && e.b); glegend = d.legend;
  }
  function applyTargets() {
   for (const n of nodes) {
-    if (layout === 'artists') { n.tx = n.ax; n.ty = n.ay; n.tz = n.az; }
+    if (layout === 'graph') { n.tx = n.gx_ ?? n.sx_; n.ty = n.gy_ ?? n.sy_; n.tz = n.gz_ ?? n.sz_; }
+    else if (layout === 'artists') { n.tx = n.ax; n.ty = n.ay; n.tz = n.az; }
     else if (layout === 'time') { n.tx = n.mx; n.ty = n.my; n.tz = n.mz; }
     else { n.tx = n.sx_; n.ty = n.sy_; n.tz = n.sz_; }
   }
@@ -209,6 +221,7 @@
  .gx-close{width:38px;height:38px;padding:0;display:grid;place-items:center;font-size:16px;margin-left:auto}
  .gx-flt{display:flex;gap:6px;flex-wrap:wrap}.gx-flt .gx-btn{padding:7px 12px;font-size:12px;color:var(--muted,#a0a0ac)}.gx-flt .gx-btn.on{color:#101013;background:var(--accent,#c3ef87)}
  .gx-note{color:var(--muted,#a0a0ac);font-size:13px;margin:14px 0 4px}
+ .gx-lg{display:flex;flex-wrap:wrap;gap:3px 10px;margin-top:3px}.gx-lg u{width:100%;text-decoration:none;opacity:.6;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase}.gx-lg span{display:inline-flex;align-items:center;gap:5px}.gx-lg i{width:12px;height:3px;border-radius:2px}
  .gx-seg{display:flex;padding:3px;border-radius:99px}
  .gx-seg button{border:0;background:transparent;color:var(--muted,#a0a0ac);padding:7px 13px;border-radius:99px;font:600 13px 'DM Sans',sans-serif;cursor:pointer}
  .gx-seg button.on{background:#ffffff1f;color:#fff}
@@ -249,7 +262,7 @@
   root = document.createElement('div'); root.className = 'gx-root'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'Sonic Galaxy');
   root.innerHTML = `<canvas class="gx-cv"></canvas>
   <div class="gx-top"><div class="gx-title"><i>✺</i>Sonic Galaxy</div>
-   <div class="gx-seg gx-glass" role="tablist"><button data-l="sound" class="on">Sound</button><button data-l="artists">Artists</button><button data-l="time">Time</button></div>
+   <div class="gx-seg gx-glass" role="tablist"><button data-l="sound" class="on">Sound</button><button data-l="artists">Artists</button><button data-l="time">Time</button><button data-l="graph">Graph</button></div>
    <div class="gx-flt"><button class="gx-btn gx-glass" data-f="real" title="Only stars analysed from audio">Analysed only</button><button class="gx-btn gx-glass" data-f="fresh" title="Added in the last 7 days">New arrivals</button><button class="gx-btn gx-glass" data-f="dust" title="Requested tracks not in the library yet">Requested</button></div>
    <input class="gx-search" type="search" placeholder="Search stars…" aria-label="Search the galaxy" autocomplete="off" spellcheck="false">
    <button class="gx-btn gx-glass gx-close" aria-label="Close galaxy" title="Close (Esc)">✕</button></div>
@@ -347,7 +360,7 @@
    <div class="hd">${typeof art === 'function' ? art(t) : '<div class="art">✳</div>'}<div style="min-width:0"><h3>${escH(t.title)}</h3><p>${escH(t.artist || 'Unknown artist')}</p></div></div>
    ${n.dust ? '<div class="gx-note">Requested · not in library yet</div>' : `${real ? `<div class="gx-chips"><span>${Math.round(f.bpm)} BPM</span><span>${f.keyConfident === false ? 'Key uncertain' : `${escH(f.key || '?')}${f.mode === 'minor' ? ' minor' : f.mode === 'major' ? ' major' : ''}${f.camelot ? ' · ' + escH(f.camelot) : ''}`}</span><span>Energy ${Math.round((f.energy ?? 0) * 100)}%</span>${n.count ? `<span>${n.count} plays</span>` : ''}${n.fresh ? '<span>new arrival</span>' : ''}</div>
    <div class="gx-bar"><i style="width:${Math.round((f.energy ?? 0) * 100)}%;background:hsl(${hue},90%,62%)"></i></div>` : `<div class="gx-note">Not analysed yet \u2014 play it once</div>${n.count || n.fresh ? `<div class="gx-chips">${n.count ? `<span>${n.count} plays</span>` : ''}${n.fresh ? '<span>new arrival</span>' : ''}</div>` : ''}`}
-   <div class="gx-acts"><button class="gx-btn pri" data-a="play">▶ Play</button><button class="gx-btn" data-a="queue">${q}</button><button class="gx-btn" data-a="flow">Flow from here</button></div>`}`;
+   <div class="gx-acts"><button class="gx-btn pri" data-a="play">▶ Play</button><button class="gx-btn" data-a="queue">${q}</button><button class="gx-btn" data-a="flow">Flow from here</button>${window.AfterhoursGraph ? '<button class="gx-btn" data-a="conn">Connections</button>' : ''}</div>`}`;
   card.querySelector('.x').onclick = deselect;
   if (n.dust) card.querySelector('.hd p').textContent = (t.artist || 'Unknown artist') + ' \u00b7 requested';
   card.querySelectorAll('[data-a]').forEach(b => b.onclick = () => act(b.dataset.a, n));
@@ -359,6 +372,7 @@
   try {
     if (a === 'play') { playTrack(t); }
     else if (a === 'queue') { queue.unshift(t.id); persist(); renderQueue(); say('Queued next: ' + t.title); }
+    else if (a === 'conn') { window.AfterhoursGraph?.open?.(t); }
     else if (a === 'flow') { const o = window.AfterhoursOracle; if (o?.buildFlow) { o.buildFlow(t); say('Building a flow from ' + t.title); } else say('Flow builder not available yet'); }
   } catch (e) { console.warn('[galaxy]', e); say('Could not do that'); }
  }
@@ -395,16 +409,25 @@ function applyDim() {
   if (born || nodes.length !== before) { updateLegend(); root.querySelector('.gx-empty').hidden = nodes.length > 0; if (selected && !byKey.has(selected.key)) deselect(); if (query) runSearch(query, false); }
  }
  function setLayout(l) {
-  layout = l; applyTargets();
+  layout = l; if (l === 'graph') graphLayout(); applyTargets();
   root.querySelectorAll('.gx-seg button').forEach(b => b.classList.toggle('on', b.dataset.l === l));
-  if (l === 'artists') cam.tdist = Math.max(cam.tdist, 300);
+  if (l === 'artists') cam.tdist = Math.max(cam.tdist, 300); if (l === 'graph') cam.tdist = Math.max(cam.tdist, 420);
   follow = selected; updateLegend();
  }
  function updateLegend() {
   if (!hud) return;
   let an = ''; try { const a = S()?.analyzed?.(); if (typeof a === 'number') an = ` · <b>${a}</b> analysed`; } catch (e) { }
-  const ax = layout === 'sound' ? 'Tempo → · Energy ↑ · Brightness ⟂' : layout === 'time' ? '← Long ago · Recent → · Plays ↑' : 'Each cluster is an artist';
-  hud.innerHTML = `<div><b>${nodes.length}</b> stars${an}</div><div>${ax}</div><div class="row"><span class="gx-dot"></span>analysed <span class="gx-dot h"></span>estimated</div><div>Drag to orbit · scroll to zoom</div>`;
+  const ax = layout === 'graph' ? 'Force-directed: songs cluster around their artists and writers' : layout === 'sound' ? 'Tempo → · Energy ↑ · Brightness ⟂' : layout === 'time' ? '← Long ago · Recent → · Plays ↑' : 'Each cluster is an artist';
+  hud.innerHTML = `<div><b>${nodes.length}</b> stars${an}</div><div>${ax}</div>${layout === 'graph' ? graphLegend() : '<div class="row"><span class="gx-dot"></span>analysed <span class="gx-dot h"></span>estimated</div>'}<div>Drag to orbit · scroll to zoom</div>`;
+ }
+
+ function graphLegend() {
+  const kinds = { evidence: 'Evidence', derived: 'Derived', measured: 'Measured, not a credit' }, out = [];
+  for (const k of Object.keys(kinds)) {
+   const rows = glegend.filter(l => l.kind === k && l.type !== 'shares-writer' && l.count); if (!rows.length) continue;
+   out.push(`<div class="gx-lg"><u>${kinds[k]}</u>${rows.map(l => `<span><i style="background:${l.color}"></i>${escH(l.label)} ${l.count}</span>`).join('')}</div>`);
+  }
+  return out.join('');
  }
 
  // ---------- render ----------
@@ -465,7 +488,8 @@ function applyDim() {
 
   // constellation lines
   c.globalCompositeOperation = 'lighter';
-  if (lineIdx.length) {
+  if (layout === 'graph') drawGraph(c, cy_, sy_, cp, sp, f, cx, cyc, dt, now);
+  else if (lineIdx.length) {
     c.lineWidth = 1; c.strokeStyle = layout === 'artists' ? 'rgba(150,180,255,.22)' : 'rgba(150,180,255,.12)'; c.beginPath();
     for (let i = 0; i < lineIdx.length; i += 2) { const a = lineIdx[i], b = lineIdx[i + 1]; if (a.zc < 10 || b.zc < 10 || a.dim || b.dim || a.dust || b.dust) continue; c.moveTo(a.sx, a.sy); c.lineTo(b.sx, b.sy); }
     c.stroke();
@@ -531,6 +555,26 @@ function applyDim() {
   if (avgMs > 13 && quality > .55) { if (++slow > 90) { quality = Math.max(.55, quality - .15); slow = 0; resize(); } } else slow = Math.max(0, slow - 1);
   frame.ms = avgMs; frame.vis = vis;
   if (now - (frame.lastHud || 0) > 1500) { frame.lastHud = now; updateLegend(); }
+ }
+ function drawGraph(c, cy_, sy_, cp, sp, f, cx, cyc, dt, now) {
+  const ek = 1 - Math.exp(-dt * 3.2);
+  for (const h of ghubs) { h.x += (h.tx - h.x) * ek; h.y += (h.ty - h.y) * ek; h.z += (h.tz - h.z) * ek; project(h, cy_, sy_, cp, sp, f, cx, cyc); }
+  const by = new Map();
+  for (const e of gedges) { if (e.a.zc < 10 || e.b.zc < 10 || e.a.dim || e.b.dim) continue; (by.get(e.type) || by.set(e.type, []).get(e.type)).push(e); }
+  for (const [type, list] of by) {
+   const sim = type === 'similar-sound', perf = type === 'performed-by';
+   c.strokeStyle = list[0].color; c.lineWidth = perf ? 1 : 1.6; c.globalAlpha = perf ? .28 : .7; c.setLineDash(sim ? [4, 4] : []); c.beginPath();
+   for (const e of list) { c.moveTo(e.a.sx, e.a.sy); c.lineTo(e.b.sx, e.b.sy); }
+   c.stroke();
+  }
+  c.setLineDash([]);
+  c.font = '600 11px "DM Sans",sans-serif'; c.textAlign = 'center';
+  for (const h of ghubs) {
+   if (h.zc < 10) continue; const w = h.kind === 'writer', col = w ? '#c3ef87' : '#8fa3c7', r = clamp((1.2 + Math.sqrt(h.deg) * .5) * h.s * 2, 2.5, 7);
+   c.globalAlpha = .75; c.fillStyle = col; c.beginPath(); if (w) { c.moveTo(h.sx, h.sy - r); c.lineTo(h.sx + r, h.sy); c.lineTo(h.sx, h.sy + r); c.lineTo(h.sx - r, h.sy); c.closePath(); } else c.arc(h.sx, h.sy, r, 0, 6.2832); c.fill();
+   if (h.deg >= 4 || cam.dist < 160) { c.globalAlpha = .85; c.fillStyle = '#fff'; c.fillText(h.label, h.sx, h.sy - r - 4); }
+  }
+  c.globalAlpha = 1;
  }
  const sx_off = n => n.sx < -100 || n.sx > W + 100 || n.sy < -100 || n.sy > H + 100;
 
