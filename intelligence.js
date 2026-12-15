@@ -29,19 +29,19 @@
   let streak=0,date=new Date(now);if(!number(journal?.days?.[day(date)]?.seconds))date.setDate(date.getDate()-1);
   while(number(journal?.days?.[day(date)]?.seconds)>0&&streak<3660){streak++;date.setDate(date.getDate()-1)}
   const label=(m,names)=>top(m).filter(([,v])=>v>0).slice(0,3).map(([k,v])=>({name:names.get(k)||k,weight:v}));
-  return {tracks,artist,genre,writer,hour,transitions,streak,heardArtists:heardArtists.size,heard,metadata,artistTop:label(artist,artistNames),genreTop:label(genre,genres),writerTop:label(writer,writers),timeBand:band(now.getHours()),timeLabel:bands[band(now.getHours())],now:nowMs};
+  return {tracks,feedback:journal?.tasteFeedback||{},artist,genre,writer,hour,transitions,streak,heardArtists:heardArtists.size,heard,metadata,artistTop:label(artist,artistNames),genreTop:label(genre,genres),writerTop:label(writer,writers),timeBand:band(now.getHours()),timeLabel:bands[band(now.getHours())],now:nowMs};
  }
  function recommend(library,state,key,{mode='balanced',favorites=()=>false,current=null,limit=12}={}){
   const cur=normalize(current?.artist), currentKey=current?key(current):null, seen=new Set(), ranked=[];
   for(const t of library){const id=key(t);if(!id||seen.has(id)||id===currentKey)continue;seen.add(id);
-   const r=state.tracks[id]||{},a=normalize(t.artist),n=number(r.count),skip=number(r.skips),completed=number(r.completions),days=r.last?Math.max(0,(state.now-number(r.last))/86400000):Infinity;
+   const preference=state.feedback?.[id]?.value;if(preference==='hide')continue;const r=state.tracks[id]||{},a=normalize(t.artist),n=number(r.count),skip=number(r.skips),completed=number(r.completions),days=r.last?Math.max(0,(state.now-number(r.last))/86400000):Infinity;
    const f=t.vault?.features||{},aff=Math.min(18,Math.log1p(state.artist.get(a)||0)*4),context=Math.min(12,Math.log1p(state.hour.get(state.timeBand+'|'+a)||0)*5),writerBonus=Math.min(10,(f.writers||[]).reduce((v,w)=>v+Math.log1p(state.writer.get(normalize(w.name))||0),0)*2),tagBonus=Math.min(8,(f.tags||[]).reduce((v,g)=>v+Math.log1p(state.genre.get(normalize(g))||0),0)),follow=cur?Math.min(8,Math.log1p(state.transitions.get(cur+'|'+a)||0)*3):0;
    let score=aff+context+writerBonus+tagBonus+follow+(favorites(t)?8:0)+Math.min(6,completed*1.4)-Math.min(20,skip*5)-Math.min(9,n*1.4);
    if(n===0)score+=mode==='explore'?22:mode==='rediscover'?-12:8;
    if(n>0&&days>14)score+=mode==='rediscover'?22:6;
    if(days<1)score-=9;
-   if(mode==='explore')score-=n*2;
-   let reason=skip>=2?'Lower priority after skips':context>0?'Often played around this time':writerBonus>0?'Shares a songwriter you listen to':follow>0?'Fits your listening transitions':tagBonus>0?'Matches verified genre tags':favorites(t)?'One of your favorites':n>0&&days>14?'A familiar track you have not played recently':n===0?'Unplayed in your library':aff>0?'Matches your artist taste':'Explore your library';
+   if(mode==='explore')score-=n*2;if(preference==='more')score+=35;if(preference==='less')score-=35;
+   let reason=preference==='more'?'You asked for more like this':preference==='less'?'You asked for less like this':skip>=2?'Lower priority after skips':context>0?'Often played around this time':writerBonus>0?'Shares a songwriter you listen to':follow>0?'Fits your listening transitions':tagBonus>0?'Matches verified genre tags':favorites(t)?'One of your favorites':n>0&&days>14?'A familiar track you have not played recently':n===0?'Unplayed in your library':aff>0?'Matches your artist taste':'Explore your library';
    ranked.push({t,score,reason,a,id});
   }
   ranked.sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id));
