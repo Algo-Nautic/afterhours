@@ -41,7 +41,7 @@
    if(n>0&&days>14)score+=mode==='rediscover'?22:6;
    if(days<1)score-=9;
    if(mode==='explore')score-=n*2;if(preference==='more')score+=35;if(preference==='less')score-=35;
-   let reason=preference==='more'?'You asked for more like this':preference==='less'?'You asked for less like this':skip>=2?'Lower priority after skips':context>0?'Often played around this time':writerBonus>0?'Shares a songwriter you listen to':follow>0?'Fits your listening transitions':tagBonus>0?'Matches verified genre tags':favorites(t)?'One of your favorites':n>0&&days>14?'A familiar track you have not played recently':n===0?'Unplayed in your library':aff>0?'Matches your artist taste':'Explore your library';
+   let reason=preference==='more'?'You asked for more like this':preference==='less'?'You asked for less like this':skip>=2?'Lower priority after skips':context>0?'You listen to this artist around this time':writerBonus>0?'Shares a songwriter you listen to':follow>0?'Fits your listening transitions':tagBonus>0?'Matches verified genre tags':favorites(t)?'One of your favorites':n>0&&days>14?'A familiar track you have not played recently':n===0?'Unplayed in your library':aff>0?'Matches your artist taste':'Explore your library';
    ranked.push({t,score,reason,a,id});
   }
   ranked.sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id));
