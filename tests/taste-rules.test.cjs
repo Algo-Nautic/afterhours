@@ -1,0 +1,11 @@
+const assert=require('node:assert/strict'),{matchRules}=require('../taste-rules.js'),{model,recommend}=require('../intelligence.js');
+const now=Date.UTC(2026,11,15),d=86400000,key=t=>t.id;
+const lib=[{id:'a',title:'One',artist:'A',quality:'FLAC',vault:{features:{tags:['pop'],writers:[{name:'Writer'}]}}},{id:'b',title:'Two',artist:'B',quality:'FLAC'},{id:'c',title:'Three',artist:'C',quality:'MP3 320'},{id:'d',title:'Four',artist:'D',quality:'FLAC'}];
+const j={tracks:{b:{count:2,last:now-40*d,skips:2},c:{count:3,last:now-d}},tasteFeedback:{a:{value:'more'},d:{value:'hide'},c:{value:'less'}}};
+assert.deepEqual(matchRules(lib,j,key,{quality:'flac',played:'unheard',limit:25},()=>false,now).map(t=>t.id),['a']);
+assert.deepEqual(matchRules(lib,j,key,{quality:'all',played:'forgotten',limit:25},()=>false,now).map(t=>t.id),['b']);
+assert.deepEqual(matchRules(lib,j,key,{query:'writer',limit:25},()=>false,now).map(t=>t.id),['a']);
+assert(!matchRules(lib,j,key,{skipSafe:true,limit:25},()=>false,now).some(t=>t.id==='b'));
+assert.deepEqual(matchRules(lib,j,key,{favorite:true,limit:25},t=>t.id==='c',now).map(t=>t.id),['c']);
+const ranked=recommend(lib,model(lib,j,key,new Date(now)),key,{limit:12});assert.equal(ranked[0].id,'a');assert(!ranked.some(x=>x.id==='d'));assert(ranked.findIndex(x=>x.id==='c')>ranked.findIndex(x=>x.id==='a'));
+console.log('Taste feedback and smart rule tests passed');

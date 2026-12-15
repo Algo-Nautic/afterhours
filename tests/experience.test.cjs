@@ -1,0 +1,2 @@
+const assert=require('node:assert/strict'),{sameMultiset,stableRank}=require('../experience.js');
+assert(sameMultiset(['a','b','a'],['b','a','a']));assert(!sameMultiset(['a','b','a'],['b','b','a']));assert(!sameMultiset(['a'],[]));assert.deepEqual(stableRank(['a','b','a','c'],id=>id==='b'?3:id==='a'?2:0),['b','a','a','c']);assert.deepEqual(stableRank(['a','b'],()=>1),['a','b']);console.log('Experience queue integrity tests passed');

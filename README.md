@@ -99,3 +99,19 @@ python3 ops-dashboard/server.py --workspace /path/to/existing/afterhours/workspa
 ```
 
 Open `http://127.0.0.1:8767/`. It refreshes acquisition/upgrade state every five seconds and independently checks published remote-tracking catalogue entries and encrypted chunk sizes about every 20 seconds. It distinguishes verified cloud tracks, local upgrades, pending transfers and exhausted exact-match searches. It listens only on loopback, serves a curated response (no peer identities, credentials, paths, or raw logs), and does not modify the private pipeline. This source is public; the live dashboard and its personal data are **not** published to GitHub Pages.
+
+### Adaptive intelligence
+
+The Mixes screen includes on-device adaptive sessions: Balanced combines repeat behavior, completion/skip patterns, verified writer and genre affinity, and listening-time context; Explore favors unplayed tracks; Rediscover favors familiar recordings not heard recently. The session avoids duplicates, gives skips a negative weight, reduces same-artist repetition, and shows an explanation for each previewed recommendation. The taste profile displays listening streak, artists heard, and the top verified genre and songwriter where evidence exists. No unverified mood/tempo or writer metadata is invented, and no listening history is transmitted externally. Run `node tests/intelligence.test.cjs` to test ranking, deduplication, diversity, and empty history.
+
+### Memory and year-long intelligence roadmap
+
+Open **✦ → Memory** to view real listening across 7, 30, 90, 365 days or all available history. It reports listening minutes, track starts, unique recordings, artists, days, approximate sessions, completion, skips, FLAC time, measured P50/P90 startup latency, listening-hour distribution, and verified writer/genre affinity. Replay or save historical listening sessions as playlists. These reports distinguish observed records from complete history; older encrypted archive pages are fetched only on request and decrypted in memory on the device. No external service receives plaintext listening data. The archive API uses a composite cursor so events with identical write timestamps are not skipped. Run `node tests/memory.test.cjs` for the analytics tests. See [ROADMAP.md](ROADMAP.md) for the 12-month product plan and its staged acceptance criteria.
+
+### Taste rules and explicit learning
+
+Open **✦ → Taste rules** to give a playable recording a reversible More, Less, Hide, or Reset signal. Adaptive recommendations honor those signals, and hidden tracks are excluded from adaptive sessions and smart rules without removing their files or preventing manual playback. Build saved dynamic rules by quality, listening history, artist/title/verified credits, favorites, and skip history. Each rule is re-evaluated against the current playable library, and can be played, queued, or saved as a normal playlist snapshot. Feedback and saved-rule updates merge into the encrypted per-device journal with last-write-wins timestamps; removed rules leave a private tombstone so another device cannot revive an earlier version. Run `node tests/taste-rules.test.cjs`.
+
+### Listening-first interface
+
+Afterhours now places intelligence in normal playback surfaces: Home has a time-aware adaptive session and explainable recommendations; Search has an Ask control for Oracle; Library includes smart rules, new arrivals, the music map and authorized discovery; For you combines mixes, listening history and preferences; Now Playing includes sonic details, feedback, related music, credits and visualization; Up next provides an undoable smart order that preserves all queue entries. The standalone floating intelligence menu is hidden in the integrated experience, while the underlying immersive tools are kept accessible contextually. See [UX-PLAN.md](UX-PLAN.md) for the information architecture, design direction and verification criteria.
