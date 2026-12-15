@@ -53,11 +53,36 @@
   return library().filter(t => (map[sonicKey(t)] || 0) > cut).sort((a, b) => map[sonicKey(b)] - map[sonicKey(a)]);
  }
  function growHandoff(text, artist) {
+  if (artist && window.AfterhoursRadar?.open) return window.AfterhoursRadar.open({ artist: text });
   document.querySelector('[data-view="studio"]')?.click();
   const q = document.getElementById('discoverQuery'); if (!q) return toast('Discovery is not available here');
   q.value = text; q.dispatchEvent(new Event('input', { bubbles: true }));
   setTimeout(() => { q.scrollIntoView?.({ block: 'center' }); document.getElementById(artist ? 'discoverArtist' : 'discoverWriter')?.click(); }, 80);
   toast('Review results in Discovery and approve each recording yourself');
+ }
+ /* "Get this song": search public metadata for a song that is not in the library; Enter opens the existing authorization dialog. */
+ const acq = { q: '', want: '', items: [], status: 'idle', msg: '', timer: 0, last: 0 };
+ const ACQ_JUNK = /karaoke|made popular by|tribute|\bcover\b|instrumental|8[\s-]?bit|lullaby|piano version|remix|\(live|\[live|[-–]\s*live\b|acoustic|sped up|slowed|nightcore/i;
+ function acqState(r) {
+  const k = norm(r.title) + '|' + norm(r.artist), same = x => norm(x.title) + '|' + norm(x.artist) === k;
+  if ((typeof requestedRows !== 'undefined' ? requestedRows : []).concat(tracksNow()).some(x => same(x) && playable(x))) return 'In library';
+  if ((window.AfterhoursDiscovery?.requests?.() || []).some(same)) return 'Already requested';
+  return '';
+ }
+ function acqSchedule(q) {
+  if (acq.want === q) return; acq.want = q; clearTimeout(acq.timer); acq.status = 'wait';
+  acq.timer = setTimeout(async () => {
+   const m = /^(.+?)\s+(?:-|–|by)\s+(.+)$/i.exec(q), route = m ? 'match' : 'discover', params = m ? { title: m[1].trim(), artist: m[2].trim() } : { title: q };
+   acq.status = 'loading'; if (isOpen) refresh();
+   try {
+    const wait = acq.last + 1300 - Date.now(); if (wait > 0) await new Promise(r => setTimeout(r, wait)); acq.last = Date.now();
+    const d = await window.AfterhoursStats.metadata(route, params), seen = new Set();
+    if (acq.want !== q) return;
+    acq.items = (d.recordings || []).filter(r => r?.id && r.title && r.artist && !ACQ_JUNK.test(r.title + ' ' + r.artist)).filter(r => { const k = norm(r.title) + '|' + norm(r.artist); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 4);
+    acq.status = 'done'; acq.msg = '';
+   } catch (e) { if (acq.want !== q) return; acq.items = []; acq.status = 'error'; acq.msg = /unlock/i.test(e.message) ? 'Unlock your library to search for songs online.' : (e.message || 'Song search unavailable.'); }
+   acq.q = q; if (isOpen) refresh();
+  }, 700);
  }
  function camNum(c) { const m = /^(\d+)([AB])$/.exec(c || ''); return m ? [Number(m[1]), m[2]] : null; }
  function fallbackCompat(a, b) {
@@ -202,7 +227,8 @@
   }
   if (p.camelot) {
    const a = camNum(f.camelot), b = camNum(p.camelot); let k = 0;
-   if (a && b) { const d = Math.min((a[0] - b[0] + 12) % 12, (b[0] - a[0] + 12) % 12); k = a[1] === b[1] ? [1, .6, .2][d] ?? 0 : d === 0 ? .6 : 0; }
+   if (f.keyConfident === false) k = .5; // uncertain key: neither reward nor penalise
+   else if (a && b) { const d = Math.min((a[0] - b[0] + 12) % 12, (b[0] - a[0] + 12) % 12); k = a[1] === b[1] ? [1, .6, .2][d] ?? 0 : d === 0 ? .6 : 0; }
    sum += .5 * k; w += .5;
   }
   if (p.similar && ctx.cur) { const c = compat(ctx.cur, t), fc = F(ctx.cur); sum += 1.2 * (.6 * c + .4 * (1 - Math.abs(fc.energy - f.energy))); w += 1.2; }
@@ -427,6 +453,9 @@
    { id: 'clear', t: 'Clear queue', k: 'clear queue empty', ic: '✕', run: () => { queue.splice(0, queue.length); persist(); renderQueue(); toast('Queue cleared'); } },
    { id: 'studio', t: 'Go to Mix studio', k: 'mix studio go', ic: '▤', run: () => document.querySelector('[data-view="studio"]')?.click() },
    { id: 'new', t: 'Play new arrivals', k: 'new arrivals recent added latest', ic: '✚', run: () => { const n = newArrivals(); if (!n.length) return toast('No new arrivals this week'); const ids = n.map(t => t.id); queue.splice(0, queue.length, ...ids.slice(1)); persist(); renderQueue(); playTrack(trackBy(ids[0])); toast('✦ ' + n.length + ' new arrivals'); } },
+   { id: 'radar', t: 'Discovery radar', k: 'discovery radar discover new music', ic: '◎', run: () => window.AfterhoursRadar?.open() },
+   { id: 'findnew', t: 'Find new music', k: 'find new music discover songs artists', ic: '◎', run: () => window.AfterhoursRadar?.open() },
+   { id: 'reqstatus', t: 'Request status', k: 'request status pipeline import queue', ic: '◎', run: () => window.AfterhoursRadar?.open({ tab: 'requests' }) },
    { id: 'smart', t: 'Smart shuffle ' + (smartOn() ? 'off' : 'on'), k: 'smart shuffle oracle', ic: '⚡', run: () => { setSmart(!smartOn()); toast('Smart shuffle ' + (smartOn() ? 'on' : 'off')); } }
   ];
   if (typeof AfterhoursVault !== 'undefined' && AfterhoursVault.lock) c.push({ id: 'lock', t: 'Lock vault', k: 'lock vault secure', ic: '🔒', run: () => { AfterhoursVault.lock(); toast('Vault locked'); } });
@@ -510,7 +539,7 @@
 
  function trackItem(t, why) {
   const f = F(t);
-  return { type: 'track', t, title: t.title, sub: t.artist + (t.album ? ' · ' + t.album : ''), meta: real(t) ? Math.round(f.bpm) + ' · ' + f.camelot : '', art: art(t) };
+  return { type: 'track', t, title: t.title, sub: t.artist + (t.album ? ' · ' + t.album : ''), meta: real(t) ? Math.round(f.bpm) + ' bpm' + (f.keyConfident !== false ? ' · ' + f.camelot : '') : '', art: art(t) };
  }
 
  function compute(qRaw) {
@@ -548,6 +577,13 @@
   const wl = (typeof requestedRows !== 'undefined' ? requestedRows : []).filter(t => !playable(t)).map(t => ({ t, s: fuzzy(q, [[t.title, 1], [t.artist, .8]]) })).filter(x => x.s >= 0).sort((a, b) => b.s - a.s).slice(0, 4);
   if (wl.length) groups.push({ name: 'Wishlist', items: wl.map(x => ({ type: 'wish', title: x.t.title, sub: x.t.artist + ' · not in library yet', ic: '◌' })) });
   const ps = (playlists || []).map(pl => ({ pl, s: fuzzy(q, [[pl.name, 1]]) })).filter(x => x.s >= 0).sort((a, b) => b.s - a.s).slice(0, 4);
+  const qt = (/^(.+?)\s+(?:-|–|by)\s+(.+)$/i.exec(q) || [])[1] || q;
+  if (q.length >= 3 && window.AfterhoursStats?.metadata && !lib.some(t => norm(t.title) === norm(qt) || (norm(qt).length > 3 && norm(t.title).includes(norm(qt))))) {
+   acqSchedule(q);
+   const rows = acq.q === q ? acq.items.map(r => ({ type: 'acq', r, st: acqState(r), title: r.title, sub: r.artist + ' · ' + (r.duration ? fmt(r.duration) : 'duration unknown') + (r.releases?.[0]?.title ? ' · ' + r.releases[0].title : '') + (acqState(r) ? ' · ' + acqState(r) : ' · Enter to request'), ic: '⬇' })) : [];
+   if (!rows.length) rows.push({ type: 'info', title: acq.q === q && acq.status === 'error' ? acq.msg : acq.q === q ? 'No other versions found online' : 'Searching public music metadata…', ic: '⬇' });
+   groups.push({ name: 'Get this song', items: rows });
+  }
   if (ps.length) groups.push({ name: 'Playlists', items: ps.map(x => ({ type: 'pl', pl: x.pl, title: x.pl.name, sub: (x.pl.ids?.length || 0) + ' tracks', ic: '☰' })) });
   return groups;
  }
@@ -596,6 +632,8 @@
    if (shift) { queue.unshift(it.t.id); persist(); renderQueue(); toast('Up next: ' + it.t.title); return; }
    close(); playTrack(it.t); return;
   }
+  if (it.type === 'info') return;
+  if (it.type === 'acq') { if (it.st) return toast(it.st); close(); setTimeout(() => window.AfterhoursDiscovery?.request ? window.AfterhoursDiscovery.request(it.r) : toast('Discovery is not available here'), 0); return; }
   if (it.type === 'grow') { close(); setTimeout(() => growHandoff(it.text, it.artist), 0); return; }
   if (it.type === 'newarr') { close(); setTimeout(() => commands().find(c => c.id === 'new').run(), 0); return; }
   if (it.type === 'wish') { toast('Not in library yet - use Discovery to request it'); return; }

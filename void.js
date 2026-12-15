@@ -496,7 +496,7 @@ vec3 scene(vec2 fc){
   const chips = [];
   let real = false; try { real = !!f && (window.AfterhoursSonic?.isReal ? !!window.AfterhoursSonic.isReal(t) : f.estimated === false); } catch {}
   if (real && f?.bpm) chips.push(Math.round(f.bpm) + ' BPM');
-  if (real && f?.key) chips.push(f.key + (f.mode === 'minor' ? 'm' : '') + (f.camelot ? ' · ' + f.camelot : ''));
+  if (real && f?.key && f.keyConfident !== false) chips.push(f.key + (f.mode === 'minor' ? 'm' : '') + (f.camelot ? ' · ' + f.camelot : ''));
   if (t?.quality) chips.push(t.quality);
   el.chips.innerHTML = chips.map(c => '<span class="vd-chip">' + esc2(c) + '</span>').join('');
   paintFav();

@@ -65,10 +65,13 @@
     };
   }
   const estCache = new Map();
+  // Key estimates below this confidence are too unreliable to show as fact
+  // (spot-checks against published keys were often wrong under ~0.45).
+  const KEY_CONF = 0.45;
   function features(t) {
     if (!t) return null;
     const k = sonicKey(t);
-    if (store[k]) return store[k];
+    if (store[k]) { const f = store[k]; if (f.keyConfident === undefined) f.keyConfident = !f.estimated && (f.confidence || 0) >= KEY_CONF; return f; }
     let e = estCache.get(k);
     if (!e) { e = estimate(t); estCache.set(k, e); }
     return e;
@@ -95,6 +98,7 @@
     else if (d === 1) ks = 0.55;
     else if (d === 2 && la === lb) ks = 0.5;
     else ks = Math.max(0.1, 0.4 - 0.06 * d);
+    if (fa.keyConfident === false || fb.keyConfident === false || fa.estimated || fb.estimated) ks = 0.5 + (ks - 0.5) * 0.3;
     const ratio = fa.bpm / fb.bpm;
     let best = 9; for (const m of [1, 2, 0.5]) best = Math.min(best, Math.abs(Math.log2(ratio * m)));
     const bs = clamp(1 - best * 6);
@@ -126,7 +130,10 @@
   }
 
   // ---------- offline analysis ----------
-  const idle = () => new Promise(res => (window.requestIdleCallback ? requestIdleCallback(res, { timeout: 1500 }) : setTimeout(res, 16)));
+  // Yield between ~7 ms work slices. The app animates continuously (ambient colour,
+  // hub orb), so true idle periods are rare; a short timeout keeps analysis moving
+  // (~10% of one core) while still giving every frame priority.
+  const idle = () => new Promise(res => (window.requestIdleCallback ? requestIdleCallback(res, { timeout: 60 }) : setTimeout(res, 16)));
   const N = 2048, HOP = 512;
   const win = new Float32Array(N); for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1));
   const rev = new Uint16Array(N); for (let i = 0, bits = Math.log2(N); i < N; i++) { let r = 0; for (let b = 0; b < bits; b++) if (i & (1 << b)) r |= 1 << (bits - 1 - b); rev[i] = r; }
@@ -156,10 +163,14 @@
       buf = await r.arrayBuffer();
       if (buf.byteLength > MAX_BYTES) return null;
     }
+    return decodeBuffer(buf, 0);
+  }
+  async function decodeBuffer(buf, minSec) {
     const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     const sr = 22050;
     const oc = new Off(1, sr, sr);
     const ab = await new Promise((res, rej) => { const p = oc.decodeAudioData(buf, res, rej); p && p.then && p.then(res, rej); });
+    if (minSec && ab.duration < minSec) return null;
     const len = ab.length, span = 90 * ab.sampleRate;
     const start = len > span ? Math.floor((len - span) / 2) : 0, end = Math.min(len, start + span);
     const mono = new Float32Array(end - start), chs = ab.numberOfChannels;
@@ -202,13 +213,16 @@
     const maxLag = Math.min(n - 2, Math.ceil(fr * 60 / 60) * 2 + 4), ac = new Float32Array(maxLag + 2);
     for (let l = 0; l <= maxLag; l++) { let s = 0; for (let i = 0; i + l < n; i++) s += x[i] * x[i + l]; ac[l] = s / (n - l); }
     const at = l => { const i = Math.floor(l), f = l - i; return i + 1 > maxLag ? 0 : ac[i] * (1 - f) + ac[i + 1] * f; };
-    let best = 120, bestScore = -1e9;
-    for (let bpm = 70; bpm <= 180; bpm += 0.5) {
+    const score = bpm => {
       const lag = fr * 60 / bpm;
       const prior = Math.exp(-0.5 * Math.pow(Math.log2(bpm / 120) / 0.7, 2));
-      const sc = (at(lag) + 0.5 * at(lag * 2) + 0.25 * at(lag * 3)) * (0.6 + 0.4 * prior);
-      if (sc > bestScore) { bestScore = sc; best = bpm; }
-    }
+      return (at(lag) + 0.5 * at(lag * 2) + 0.25 * at(lag * 3)) * (0.6 + 0.4 * prior);
+    };
+    let best = 120, bestScore = -1e9;
+    for (let bpm = 70; bpm <= 180; bpm += 0.5) { const sc = score(bpm); if (sc > bestScore) { bestScore = sc; best = bpm; } }
+    // Half-time guard: autocorrelation favours slow multiples on busy material
+    // (e.g. a 140 BPM pop track read as 70). Prefer double time when it fits nearly as well.
+    if (best < 95 && best * 2 <= 180 && bestScore > 0 && score(best * 2) >= 0.72 * bestScore) best *= 2;
     return { bpm: fold(best), regularity: ac[0] > 0 ? clamp(at(fr * 60 / best) / ac[0] * 1.6) : 0 };
   }
 
@@ -245,6 +259,93 @@
     } finally { scanning = false; }
   }
   const failed = new Set();
+
+  // ---------- background library analysis (opt-in, vault parts) ----------
+  const LIB_KEY = 'afterhours:sonic-library';
+  const FAIL_KEY = 'afterhours:sonic-failed-v1';
+  const PART_MB = 4.19, MIN_GAP = 4000, MIN_SEC = 10;
+  let libOn = lsGet(LIB_KEY, false) === true;
+  const libFailed = new Set(Array.isArray(lsGet(FAIL_KEY, [])) ? lsGet(FAIL_KEY, []) : []);
+  const softFails = new Map();
+  let libRunning = false, libTimer = null, libBusy = false;
+  const saveFailed = () => lsSet(FAIL_KEY, [...libFailed]);
+  function vaultList() {
+    let list = [];
+    try { list = list.concat(typeof tracks !== 'undefined' ? tracks : [], typeof requestedRows !== 'undefined' ? requestedRows : []); } catch {}
+    const seen = new Map();
+    for (const t of list) {
+      const k = sonicKey(t);
+      if (!k || seen.has(k) || !t?.vault?.parts?.length || !t.vault.id) continue;
+      seen.set(k, t);
+    }
+    return seen;
+  }
+  function progress() {
+    const m = vaultList(); let analysedN = 0, failedN = 0;
+    for (const [k] of m) { if (store[k] && !store[k].estimated) analysedN++; else if (libFailed.has(k)) failedN++; }
+    return { enabled: libOn, analysed: analysedN, total: m.size, failed: failedN, running: libOn && libRunning };
+  }
+  function netBlocked() {
+    const c = navigator.connection;
+    return !!(c && (c.saveData || /^(slow-2g|2g|3g)$/.test(c.effectiveType || '')));
+  }
+  function userBuffering() {
+    const a = audioEl(), t = cur();
+    return !!(a && t?.vault && !a.paused && !a.ended && a.readyState < 3);
+  }
+  async function analyseVaultPart(t) {
+    const v = t.vault, n = v.parts.length;
+    const order = (/mp3/i.test(t.quality || '') || /mpeg|mp3/i.test(v.mime || '')) && n > 1 ? [Math.floor(n / 2), 0] : [0];
+    for (const i of order) {
+      let buf = await AfterhoursVault.readPart(v, i);   // vault errors propagate (locked / network)
+      let dec = null;
+      try { dec = await decodeBuffer(buf, MIN_SEC); } catch { dec = null; }
+      buf = null;
+      if (!dec) continue;
+      const f = await analyseSamples(dec);
+      if (f) return f;
+    }
+    return null;
+  }
+  function schedule(ms) { clearTimeout(libTimer); libTimer = libOn ? setTimeout(libTick, ms) : null; }
+  async function libTick() {
+    if (!libOn || libBusy) return;
+    libRunning = false;
+    if (!window.AfterhoursVault?.readPart || document.hidden || netBlocked() || userBuffering()) { refreshLibUi(); return schedule(5000); }
+    const m = vaultList(); let pick = null, pk = null;
+    for (const [k, t] of m) { if (store[k] && !store[k].estimated || libFailed.has(k) || inflight.has(k) || (softFails.get(k) || 0) >= 3) continue; pick = t; pk = k; break; }
+    if (!pick) { refreshLibUi(); return schedule(60000); }
+    libBusy = true; libRunning = true; inflight.add(pk); refreshLibUi();
+    const t0 = performance.now(); let wait = MIN_GAP;
+    try {
+      const f = await analyseVaultPart(pick);
+      if (f) saveFeatures(pick, Object.assign({}, f, { source: 'vault-part' }));
+      else { libFailed.add(pk); saveFailed(); }
+    } catch (e) {
+      if (!/Unlock/.test(e?.message || '')) softFails.set(pk, (softFails.get(pk) || 0) + 1); wait = 30000;   // locked or network: back off, retry later
+    } finally { inflight.delete(pk); libBusy = false; libRunning = false; refreshLibUi(); }
+    schedule(Math.max(wait, MIN_GAP - (performance.now() - t0)));
+  }
+  function setLibrary(v) {
+    libOn = !!v; lsSet(LIB_KEY, libOn);
+    const cb = $id('sonicLib'); if (cb) cb.checked = libOn;
+    if (libOn) { softFails.clear(); schedule(500); } else { clearTimeout(libTimer); libTimer = null; libRunning = false; }
+    refreshLibUi();
+  }
+  function refreshLibUi() {
+    const p = progress();
+    const note = $id('sonicLibNote');
+    if (note) {
+      const rem = Math.max(0, p.total - p.analysed - p.failed);
+      note.textContent = `~4 MB per track \u00b7 ${p.analysed} of ${p.total} analysed \u00b7 est. ${(rem * PART_MB / 1024).toFixed(1)} GB remaining` + (p.failed ? ` \u00b7 ${p.failed} could not be analysed` : '');
+    }
+    const pill = $id('sonicLibPill');
+    if (pill) {
+      const show = libOn && p.total > 0 && p.analysed + p.failed < p.total;
+      pill.hidden = !show;
+      if (show) pill.textContent = `Analysing library ${p.analysed}/${p.total}`;
+    }
+  }
 
   // ---------- live tap ----------
   let liveWanted = lsGet(LIVE_KEY, null);
@@ -407,6 +508,9 @@
     dna = document.createElement('div'); dna.id = 'sonicDna'; dna.hidden = true; dna.setAttribute('aria-label', 'Sonic DNA');
     dna.innerHTML = '<div class="sd-row"><span class="sd-chip" id="sdBpm"></span><span class="sd-chip" id="sdKey"></span><span class="sd-chip" id="sdEnergy"></span></div><canvas width="256" height="26" aria-hidden="true"></canvas>';
     anchor.insertAdjacentElement('afterend', dna);
+    const pill = document.createElement('div'); pill.id = 'sonicLibPill'; pill.hidden = true;
+    pill.style.cssText = "margin:0 auto 8px;width:max-content;max-width:100%;font:600 10px/1 'Space Grotesk','DM Sans',sans-serif;letter-spacing:.04em;padding:4px 8px;border-radius:999px;background:#ffffff0d;border:1px solid #ffffff12;color:var(--muted,#aaa)";
+    dna.insertAdjacentElement('afterend', pill);
     dnaCanvas = dna.querySelector('canvas'); dnaCtx = dnaCanvas.getContext('2d');
   }
   function updateDna() {
@@ -425,7 +529,7 @@
       shownKey = null; return;
     }
     dna.querySelector('#sdBpm').innerHTML = `<b>${Math.round(f.bpm)}</b> BPM`;
-    dna.querySelector('#sdKey').innerHTML = `<b>${f.camelot}</b> ${f.key} ${f.mode === 'minor' ? 'min' : 'maj'}`;
+    dna.querySelector('#sdKey').innerHTML = f.keyConfident === false ? `<b>—</b> Key <span class="sd-est" title="Key analysis was not confident enough to show">uncertain</span>` : `<b>${f.camelot}</b> ${f.key} ${f.mode === 'minor' ? 'min' : 'maj'}`;
     dna.querySelector('#sdEnergy').innerHTML = `Energy<span class="sd-bar"><i style="width:${Math.round(f.energy * 100)}%"></i></span>`;
   }
   function drawDna() {
@@ -460,6 +564,11 @@
     anchor.insertAdjacentElement('afterend', row);
     const cb = row.querySelector('input'); cb.checked = liveWanted;
     cb.onchange = () => { setLive(cb.checked); if (cb.checked && tapped) toastMsg('Live audio analysis on'); };
+    const lrow = document.createElement('div'); lrow.id = 'sonicLibRow'; lrow.style.cssText = 'margin:10px 0';
+    lrow.innerHTML = '<label><input type="checkbox" id="sonicLib"> Analyse whole library in background</label><div class="sub" id="sonicLibNote" style="font-size:12px;opacity:.7;margin-top:3px;line-height:1.35"></div>';
+    row.insertAdjacentElement('afterend', lrow);
+    const lc = lrow.querySelector('input'); lc.checked = libOn; lc.onchange = () => setLibrary(lc.checked);
+    refreshLibUi();
   }
 
   // ---------- wiring ----------
@@ -473,7 +582,9 @@
       a.addEventListener('pause', wake);
       a.addEventListener('ended', () => { finalizeAcc(8); wake(); });
     }
-    on('features', () => { shownKey = null; updateDna(); });
+    on('features', () => { shownKey = null; updateDna(); refreshLibUi(); });
+    if (libOn) schedule(6000);
+    setInterval(refreshLibUi, 5000);
     document.addEventListener('visibilitychange', wake);
     document.addEventListener('click', () => { if (liveWanted && !tapped && a && !a.paused) ensureTap(); }, { passive: true });
     setTimeout(() => { scanQueue(); setInterval(() => { if (!document.hidden) scanQueue(); }, 60000); }, 4000);
@@ -482,5 +593,5 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 
-  window.AfterhoursSonic = { isReal, live, setLive, frame, features, analyzed, all, hue, compat, on, sonicKey, analyze };
+  window.AfterhoursSonic = { isReal, live, setLive, frame, features, analyzed, all, hue, compat, on, sonicKey, analyze, progress };
 })();
