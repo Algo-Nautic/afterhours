@@ -1,0 +1,37 @@
+# Afterhours on-demand HTTPS import on Render
+
+## Scope and limitations
+
+This is an **optional on-demand, authorized HTTPS audio source importer**, not a Soulseek client or search engine. Render public web services expose HTTP through their proxy, not a public raw TCP listener for Soulseek peers. Free compute can sleep or restart and has no persistent disk. Do not use fake pings or circumvention of provider restrictions. Official docs: [Render free limits](https://render.com/docs/free), [web service networking](https://render.com/docs/web-services), [outbound bandwidth](https://render.com/docs/outbound-bandwidth), [acceptable use](https://render.com/acceptable-use).
+
+A no-card Hobby workspace currently includes 5 GB outbound bandwidth per month; overage suspends the service until next month if no payment method is linked. The prototype conservatively reserves at most 2.5 GB of raw audio per calendar month before uploading (base64 and API overhead use some remaining quota). This is **not** a billing meter or a guarantee of free service indefinitely. No long-running jobs, cron keep-alives, private peer networking, or public share service.
+
+## What it does
+
+- The user supplies an approved catalogue request number, a direct authorized HTTPS audio file link, its expected SHA-256, and the source-specific private-storage authorization. Only operator-allowlisted source hostnames are accepted; redirects and local/private addresses are refused.
+- Download at most 100 MiB into a temporary file, check expected SHA-256, exact title/artist/album/duration, genuine FLAC or qualifying 320 kbps MP3, and fully decode audio with FFmpeg.
+- Validation is the default, with no remote writes. On a separately approved single-writer cutover, the clone-free Lite publisher encrypts chunks and publishes directly to the private GitHub repository, verifies the immutable tree and decrypted audio checksum, then confirms the remote branch. Requests already published with the same source hash are idempotent. Existing FLAC cannot be downgraded.
+- The service retains no lasting local audio. On restart, a client may repeat a legitimate request; committed items are detected. It does not download songs from MusicBrainz, streaming playlists, or unapproved recommendations.
+
+## Deployment
+
+Use the root of the public frontend source repository as the build context and `ops-render/Dockerfile` as the Dockerfile, on Render's Free web service plan. Optional Blueprint path: `ops-render/render.yaml`. Docker is used here only because it installs the FFmpeg native binary reliably in the Render environment; the application itself is Node with no package dependencies.
+
+The initial app can run unconfigured, serving its UI and health endpoint. To validate a real user-provided source, privately configure the server's environment variables in Render:
+- `INGEST_BEARER`: a new private operator credential, not the user's GitHub token.
+- `GITHUB_OWNER`, `GITHUB_STREAM_REPO`, `GITHUB_MEDIA_REPO`: both designated private vaults.
+- `GITHUB_PUBLISH_TOKEN`: initially scoped **read-only** to these vaults in validation mode. On cutover use an expiring fine-grained publisher credential with Contents write only for the stream vault and read access to the media vault.
+- `VAULT_PASSPHRASE`: private existing vault passphrase, supplied only as a secret, never in Git.
+- `SOURCE_HOSTS`: comma-separated exact hostnames that the owner is entitled to access for direct audio files. Never allow all hostnames or proxy services.
+- `ENABLE_PUBLISH=false` and `CUTOVER_CONFIRMED=not-confirmed` initially. Only after stopping the previous publisher and verifying the approved service configuration, separately enable actual publication (`ENABLE_PUBLISH=true`, `CUTOVER_CONFIRMED=previous-publisher-stopped`).
+
+Never deploy a broad GitHub credential or expose private keys in the frontend. Render is not a replacement for acquisition from arbitrary Soulseek peers, and the owner must supply a source that supports direct authorized HTTPS downloads and an expected checksum.
+
+## Testing
+
+```sh
+node tests/render-ingest.test.mjs
+node tests/lite-publisher.test.mjs
+```
+
+The tests create a synthetic FLAC tone and mock publication: validate-source, auth, private-address rejection, metadata mismatch, hash mismatch, disabled writes, quota, idempotency and exact encrypted Git publication. Tests do not write to the personal vault.

@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import {execFileSync} from 'node:child_process';
+import {digest} from '../ops-lite/publisher.mjs';
+import {publicIPv4,sourceURL,validateRequest,validateAudio} from '../ops-render/core.mjs';
+import {createServer,reserveUsage} from '../ops-render/server.mjs';
+for(const ip of ['127.0.0.1','10.1.1.1','172.16.0.1','192.168.0.1','169.254.169.254','100.64.0.1','198.18.0.1','192.0.2.1','::1','224.1.1.1'])assert.equal(publicIPv4(ip),false,ip);
+assert(publicIPv4('8.8.8.8'));
+const allowed=new Set(['music.example.com']);assert.equal(sourceURL('https://music.example.com/file.flac',allowed).hostname,'music.example.com');
+for(const u of ['http://music.example.com/file','https://127.0.0.1/file','https://user:pass@music.example.com/file','https://music.example.com.evil.test/file','https://music.example.com:8443/file'])assert.throws(()=>sourceURL(u,allowed));
+const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'render-ingest-test-'));const file=path.join(tmp,'tone.flac');
+try{
+ execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','sine=frequency=440:duration=2','-metadata','title=Test Tone','-metadata','artist=Test Artist','-metadata','album=Test Album','-c:a','flac',file]);
+ const audio=await fs.readFile(file),sha=digest(audio),request={number:1,title:'Test Tone',artist:'Test Artist',versions:[{title:'Test Tone',artist:'Test Artist',album:'Test Album',duration:2}]};
+ const body={requestNumber:1,sourceUrl:'https://music.example.com/file.flac',expectedSha256:sha,licenseConfirmed:true,licenseBasis:'authorized_https_audio_download_and_private_storage',publish:false};
+ const manifest={tracks:[],requests:[request],playlists:[]};
+ assert.throws(()=>validateRequest({...body,licenseConfirmed:false},manifest,allowed));assert.throws(()=>validateRequest({...body,requestNumber:2},manifest,allowed));assert.throws(()=>validateRequest({...body,expectedSha256:'wrong'},manifest,allowed));
+ const c=await validateAudio(file,request,sha);assert.equal(c.quality,'FLAC');assert.equal(c.row.verification.sha256,sha);
+ await assert.rejects(()=>validateAudio(file,{...request,versions:[{...request.versions[0],album:'Incorrect'}]},sha));
+ await assert.rejects(()=>validateAudio(file,request,'0'.repeat(64)));
+ assert.throws(()=>reserveUsage({renderImportUsage:{month:'2026-12',rawBytesReserved:2_499_999_999}},2,new Date('2026-12-15')));
+ let enabled=false,published=0,reservations=0,head='original',state=structuredClone(manifest);
+ const server=createServer({config:()=>({bearer:'synthetic-bearer',owner:'test',stream:'stream',media:'media',token:'test-token',pass:'test-pass',allowed,enabled}),
+ makeApi:()=>({}),loadRemote:async()=>({manifest:state,head}),
+ downloadExact:async(_u,f)=>{await fs.writeFile(f,audio);return audio.length;},
+ publishCatalogue:async(_api,_remote,next)=>{state=next;head='reserved';reservations++;return {confirmed:true,commit:head};},
+ publishTrack:async(_api,_remote,c)=>{published++;state={...state,tracks:[{requestNumber:c.number,sha256:c.row.verification.sha256,quality:c.quality}]};return {confirmed:true,commit:'published',track:{quality:c.quality,bytes:c.row.verification.bytes},uploadedTracks:1};}});
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;
+ try{
+ const send=(b,auth='Bearer synthetic-bearer')=>fetch(url+'/v1/import',{method:'POST',headers:{'Content-Type':'application/json',Authorization:auth},body:JSON.stringify(b)});
+ assert.equal((await fetch(url+'/healthz')).status,200);assert.equal((await send(body,'bad')).status,401);assert.equal((await send({...body,publish:true})).status,409);
+ let r=await send(body);assert.equal(r.status,200);assert.equal((await r.json()).status,'verified_only');assert.equal(published,0);
+ enabled=true;r=await send({...body,publish:true});assert.equal(r.status,200);assert.equal((await r.json()).status,'published');assert.equal(published,1);assert.equal(reservations,1);
+ r=await send({...body,publish:true});assert.equal((await r.json()).status,'already_published');assert.equal(published,1);
+ }finally{await new Promise(r=>server.close(r));}
+ console.log('Render HTTPS importer tests passed: synthetic FLAC, metadata and hash rejection, allowlist/SSRF, auth, disabled write, quota, mock direct publish and idempotency');
+}finally{await fs.rm(tmp,{recursive:true,force:true});}

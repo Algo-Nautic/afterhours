@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: afterhours-https-import
+    runtime: docker
+    plan: free
+    dockerfilePath: ./ops-render/Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeployTrigger: off
+    envVars:
+      - key: ENABLE_PUBLISH
+        value: "false"
+      - key: CUTOVER_CONFIRMED
+        value: "not-confirmed"
+      - key: GITHUB_OWNER
+        sync: false
+      - key: GITHUB_PUBLISH_TOKEN
+        sync: false
+      - key: VAULT_PASSPHRASE
+        sync: false
+      - key: INGEST_BEARER
+        sync: false
+      - key: SOURCE_HOSTS
+        sync: false
+      - key: GITHUB_STREAM_REPO
+        sync: false
+      - key: GITHUB_MEDIA_REPO
+        sync: false

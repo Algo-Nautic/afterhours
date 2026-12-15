@@ -132,3 +132,7 @@ Afterhours now places intelligence in normal playback surfaces: Home has a time-
 ## Afterhours Lite (portable native worker)
 
 The [Lite worker](ops-lite/README.md) provides a clone-free encrypted GitHub publication path, opt-in native supervision, bounded resource configuration, and a read-only private-catalogue preflight. It is tested separately and intentionally not activated on the existing Mac pipeline: one writer only. No cloud server has been provisioned. Run `node tests/lite-publisher.test.mjs` for synthetic exact-byte, immutable-tree, corruption, public-vault, concurrent-writer and metadata-only tests.
+
+## Render on-demand import experiment
+
+[The Render HTTPS importer](ops-render/README.md) is a low-resource, one-request-at-a-time web service for owner-authorized direct HTTPS audio files. It is not a Soulseek replacement. It verifies file checksum, exact metadata and full audio decode, and can publish encrypted chunks without Git clones. It defaults to validation-only and cannot publish until a separate single-writer cutover is enabled. Render's free allowance is limited and not a lifetime guarantee.
