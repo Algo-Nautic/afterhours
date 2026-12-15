@@ -25,18 +25,18 @@ try{
  await assert.rejects(()=>validateAudio(file,{...request,versions:[{...request.versions[0],album:'Incorrect'}]},sha));
  await assert.rejects(()=>validateAudio(file,request,'0'.repeat(64)));
  assert.throws(()=>reserveUsage({renderImportUsage:{month:'2026-12',rawBytesReserved:2_499_999_999}},2,new Date('2026-12-15')));
- let enabled=false,published=0,reservations=0,head='original',state=structuredClone(manifest);
+ let enabled=false,published=0,reservations=0,head='original',state=structuredClone(manifest),probeBlob;
  const server=createServer({config:()=>({bearer:'synthetic-bearer',owner:'test',stream:'stream',media:'media',token:'test-token',readToken:'test-read-token',pass:'test-pass',allowed,enabled}),
- makeApi:()=>({}),loadRemote:async()=>({manifest:state,head}),
+ makeApi:()=>({private:async()=>{},head:async()=>head,putBlob:async(_repo,b)=>{probeBlob=b;return 'synthetic';},readBlob:async()=>probeBlob}),loadRemote:async()=>({manifest:state,head,key:Buffer.alloc(32,1)}),
  downloadExact:async(_u,f)=>{await fs.writeFile(f,audio);return audio.length;},
  publishCatalogue:async(_api,_remote,next)=>{state=next;head='reserved';reservations++;return {confirmed:true,commit:head};},
  publishTrack:async(_api,_remote,c)=>{published++;state={...state,tracks:[{requestNumber:c.number,sha256:c.row.verification.sha256,quality:c.quality}]};return {confirmed:true,commit:'published',track:{quality:c.quality,bytes:c.row.verification.bytes},uploadedTracks:1};}});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const url='http://127.0.0.1:'+server.address().port;
  try{
  const send=(b,auth='Bearer synthetic-bearer')=>fetch(url+'/v1/import',{method:'POST',headers:{'Content-Type':'application/json',Authorization:auth},body:JSON.stringify(b)});
- assert.equal((await fetch(url+'/healthz')).status,200);assert.equal((await send(body,'bad')).status,401);assert.equal((await send({...body,publish:true})).status,409);
+ assert.equal((await fetch(url+'/healthz')).status,200);const pre=await fetch(url+'/v1/preflight',{method:'POST',headers:{Authorization:'Bearer synthetic-bearer'}});assert.equal(pre.status,200);assert.equal((await pre.json()).publisher.verified,true);assert.equal(head,'original');assert.equal((await send(body,'bad')).status,401);assert.equal((await send({...body,publish:true})).status,409);
  let r=await send(body);assert.equal(r.status,200);assert.equal((await r.json()).status,'verified_only');assert.equal(published,0);
- enabled=true;r=await send({...body,publish:true});assert.equal(r.status,200);assert.equal((await r.json()).status,'published');assert.equal(published,1);assert.equal(reservations,1);
+ enabled=true;r=await send({...body,publish:true});assert.equal(r.status,200);assert.equal((await r.json()).status,'published');assert.equal(published,1);assert.equal(reservations,1);const status=await fetch(url+'/v1/status',{method:'POST',headers:{Authorization:'Bearer synthetic-bearer'}});assert.equal((await status.json()).job.phase,'published');assert.equal((await fetch(url+'/v1/status',{method:'POST'})).status,401);
  r=await send({...body,publish:true});assert.equal((await r.json()).status,'already_published');assert.equal(published,1);
  }finally{await new Promise(r=>server.close(r));}
  console.log('Render HTTPS importer tests passed: synthetic FLAC, metadata and hash rejection, allowlist/SSRF, auth, disabled write, quota, mock direct publish and idempotency');

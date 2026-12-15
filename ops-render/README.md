@@ -28,6 +28,10 @@ The initial app can run unconfigured, serving its UI and health endpoint. To val
 
 Never deploy a broad GitHub credential or expose private keys in the frontend. Render is not a replacement for acquisition from arbitrary Soulseek peers, and the owner must supply a source that supports direct authorized HTTPS downloads and an expected checksum.
 
+## Progress dashboard and credential preflight
+
+Use `/status` with the importer access key for the current import stage and the latest verified catalogue count. Session state is ephemeral; no artificial keep-alive requests are made. The authenticated preflight verifies both vaults and, if a scoped publisher credential is configured, writes and reads one small encrypted synthetic Git object without advancing any branch or altering the catalogue. A successful credential probe is not a completed audio import.
+
 ## Testing
 
 ```sh
