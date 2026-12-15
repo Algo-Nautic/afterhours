@@ -14,6 +14,18 @@
 - The Listening Journal synchronizes encrypted listening minutes, track starts, unique songs and daily activity between devices using a private Cloudflare Worker + D1 database. A seven-day rhythm chart, interactive artist constellation and personalized recommendations use the combined history. Artist Radio queues related artists and tracks from shared playlists. Recommendations run on-device using your synced listening history, completion/skip signals, artist affinity, and verified public genre/songwriter credits. The app does not send private listening history to external recommendation services.
 - Listen events include start time, audible listening duration, completion/early skip, pauses, source format and actual measured startup time; an encrypted event archive retains them for future analytics. Time Capsule shows recent plays across devices and Learning Signals summarize completed vs skipped sessions, typical startup speed and peak listening window. Beyond your Library searches MusicBrainz public recording and songwriting credits; only a user-authorized, exact recording request can be imported. The expanded mobile player includes a sleep timer (15, 30, 45, 60 minutes, or end of track). It pauses playback on expiry; mobile operating systems may suspend background tabs and delay timer events.
 
+### Sonic intelligence and immersive modes
+
+Open the ✦ orb (or the **Intelligence** section in the sidebar) for:
+
+- **Ask Oracle** (⌘K / Ctrl+K or `/`): fuzzy search across tracks, artists and playlists, app commands (prefix `>`), and local natural-language vibes such as "chill late night 30 min" or "120 bpm hype". Oracle shows how it read the request, then builds a queue with **Flow** ordering (harmonic Camelot neighbours, tempo proximity and an energy arc). Its "For right now" suggestions come from time of day and your own listening pattern. "New arrivals" surfaces tracks that recently landed from the private library pipeline. "Find more by <artist>" opens the existing discovery screen, where each exact recording still needs your explicit authorization; Oracle never requests downloads itself.
+- **Sonic DNA**: on-device analysis of tempo, key/mode (Camelot), energy, brightness and danceability. Demo/local files are analysed in idle time; streamed tracks are analysed live while they play. Values appear only after real analysis; unanalysed tracks show "—". Results stay in this browser's local storage and are never uploaded.
+- **The Void** (`V`): fullscreen audio-reactive WebGL scenes (Nebula, Warp Tunnel, Liquid Chrome, Kaleido) with kinetic synced lyrics and swipe gestures.
+- **Sonic Galaxy** (`G`): the library as a 3D star map positioned by sound, artist or listening time, with the queue drawn as a flight path and new arrivals blooming in as the library grows.
+- **Ambient colour**: the interface accent, glow and beat pulse follow the playing track.
+
+Live audio analysis routes playback through Web Audio. On iPhone this can stop audio when the screen locks, so it is off by default there (Settings → Live audio analysis); visuals then follow analysed tempo instead of the live signal.
+
 ## Install on iPhone
 
 1. Open the site in Safari and unlock the library. If prompted, use your vault passphrase and a fine-grained, read-only GitHub token with **Contents: Read-only** to both designated private media repositories.
@@ -37,7 +49,7 @@ GitHub storage and bandwidth are subject to its policies and limits. Free hostin
 python3 -m http.server 8766 --bind 127.0.0.1
 ```
 
-Open `http://127.0.0.1:8766/` from the repository root. The public demo uses original instrumental audio; personal cloud content requires valid access. Check syntax with `node --check app.js`, `node --check mobile.js`, `node --check studio.js`, and `node --check vault.js`. Test the app in desktop and phone-sized browser viewports, particularly search, queue, lyrics, mix playback, sleep timer and remembered access. GitHub Pages automatically deploys changes pushed to `main`.
+Open `http://127.0.0.1:8766/` from the repository root. The public demo uses original instrumental audio; personal cloud content requires valid access. Check syntax with `node --check app.js`, `node --check mobile.js`, `node --check studio.js`, `node --check vault.js`, and each intelligence module (`hub.js`, `sonic.js`, `ambient.js`, `oracle.js`, `void.js`, `galaxy.js`). Test the app in desktop and phone-sized browser viewports, particularly search, queue, lyrics, mix playback, sleep timer and remembered access. GitHub Pages automatically deploys changes pushed to `main`.
 
 ## Project structure
 
@@ -51,6 +63,11 @@ Open `http://127.0.0.1:8766/` from the repository root. The public demo uses ori
 | `vault.js`, `vault-stream-sw.js` | Authenticated encrypted media retrieval, bounded range streaming and fallback |
 | `device-vault.js` | Device-local encrypted remembered access |
 | `manifest.webmanifest`, `icon-*.png` | Standalone home-screen app metadata |
+| `hub.js` | Shared ✦ launcher and overlay coordination for intelligence modules |
+| `sonic.js`, `ambient.js` | On-device audio analysis (tempo, key, energy), live signal API, music-reactive theming |
+| `oracle.js` | Command palette, natural-language vibes, Flow queue ordering, smart shuffle, new arrivals and discovery hand-off |
+| `void.js` | Fullscreen WebGL visualizer and kinetic lyrics |
+| `galaxy.js` | 3D sonic map of the library |
 | `vault-index.json`, demo files | Public original demo library, not the personal cloud index |
 
 ## Private library maintenance (separate local workspace)
