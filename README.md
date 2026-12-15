@@ -80,6 +80,8 @@ Open `http://127.0.0.1:8766/` from the repository root. The public demo uses ori
 | `sleeves.js`, `stage.js` | Living sleeves (generative cover art drawn from each track's measured sound; plain provisional sleeves until analysed) and the living Now Playing stage (Vivid/Calm) |
 | `graph.js`, `journey.js` | Personal music graph with provenance on every edge (Connections); Journey engine (learned transitions, pins, shape) in Up next |
 | `dj.js`, `perf.js` | Personal DJ sessions with steering and confidence labels; playback health (P50/P90 startup) and bounded encrypted next-track prefetch |
+| `taste.js`, `library-audit.js`, `memory2.js` | Taste undo history and recommendation quality; library health audit and upgrade suggestions; Memory 2.0 capsules, YTD, replay and export (extensions over ChatGPT's APIs) |
+| `continuity.js`, `yearbook.js`, `PRIVACY.md` | Opt-in encrypted cross-device resume; yearly replay, backup/restore and deletion controls; privacy audit |
 | `stats-worker/pipeline-publisher.mjs` | Read-only, counts-only, encrypted pipeline status publisher for the owner's pipeline host |
 | `vault-index.json`, demo files | Public original demo library, not the personal cloud index |
 

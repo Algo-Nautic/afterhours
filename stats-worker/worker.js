@@ -13,6 +13,11 @@ export default {async fetch(request,env){
 }};
 async function route(request,env){
  const url=new URL(request.url),origin=request.headers.get('Origin');if(origin&&!ALLOWED_ORIGINS.includes(origin))return response({error:'origin'},403);if(!['/v1/listening','/v1/events','/v1/discover','/v1/credits','/v1/writer','/v1/match','/v1/related','/v1/releases','/v1/tag','/v1/pipeline','/v1/state','/v1/device'].includes(url.pathname))return response({error:'not_found'},404);if(request.method==='OPTIONS')return new Response(null,{status:204,headers:cors});
+ // Dev origins (localhost:8766) may read public metadata only. They must never write or delete
+// listening history, events, device state or pipeline status, so local testing cannot
+// pollute the owner's real synced data.
+ if(origin&&origin!==ORIGIN&&request.method!=='GET'&&request.method!=='OPTIONS')return response({error:'dev_origin_read_only'},403);
+ if(origin&&origin!==ORIGIN&&['/v1/listening','/v1/events','/v1/state','/v1/device','/v1/pipeline'].includes(url.pathname))return response({error:'dev_origin_metadata_only'},403);
  const auth=request.headers.get('Authorization');
  if(url.pathname==='/v1/pipeline'&&request.method==='PUT'){if(!env.PIPELINE_BEARER)return response({error:'pipeline_not_configured'},503);if(!await eq(auth,`Bearer ${env.PIPELINE_BEARER}`))return response({error:'unauthorized'},401);try{return await pipelinePut(request,env)}catch{return response({error:'database_unavailable'},503)}}
  if(!env.STATS_BEARER||!await eq(auth,`Bearer ${env.STATS_BEARER}`))return response({error:'unauthorized'},401);
