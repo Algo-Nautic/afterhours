@@ -8,7 +8,7 @@
 
 - Browse, search and filter the requested catalogue into available, FLAC-only and unavailable tracks, with live counts.
 - Stream original lossless files when supported or verified 320 kbps MP3 streaming copies, using bounded encrypted audio segments and a compatibility playback fallback. A short toast reports the actual time until playback starts.
-- Play, pause, seek, skip, shuffle, repeat, favorite and queue songs. Import playlists and matching authorized LRC files for synchronized lyrics.
+- Play, pause, seek, skip, shuffle, repeat, favorite and queue songs. Import playlists and matching authorized LRC files for synchronized lyrics, or opt in to automatic lyrics lookup (LRCLIB, verified by duration, cached on device).
 - On mobile, use a thumb-friendly navigation bar, a playlist drawer, live rotating playback artwork and an expanded full-screen player. Supported browsers can expose lock-screen media controls.
 - Open **Mixes** to create local smart sessions: Fresh finds prioritizes unplayed tracks, Heavy rotation favors liked/most-played tracks, Lost in the stacks prioritizes least-recently-played tracks, and Wild card randomly selects tracks. Choose 8, 16 or 24 songs, reroll, play, queue or save the result as a playlist.
 - The Listening Journal synchronizes encrypted listening minutes, track starts, unique songs and daily activity between devices using a private Cloudflare Worker + D1 database. A seven-day rhythm chart, interactive artist constellation and personalized recommendations use the combined history. Artist Radio queues related artists and tracks from shared playlists. Recommendations run on-device using your synced listening history, completion/skip signals, artist affinity, and verified public genre/songwriter credits. The app does not send private listening history to external recommendation services.
@@ -74,6 +74,7 @@ Open `http://127.0.0.1:8766/` from the repository root. The public demo uses ori
 | `sonic.js`, `ambient.js` | On-device audio analysis (tempo, key, energy), live signal API, music-reactive theming |
 | `oracle.js` | Command palette, natural-language vibes, Flow queue ordering, smart shuffle, new arrivals and discovery hand-off |
 | `void.js` | Fullscreen WebGL visualizer and kinetic lyrics |
+| `lyrics.js` | Opt-in automatic lyrics: verified LRCLIB match (title, primary artist, duration ±3 s), device-local cache, "Wrong lyrics?" and paste-your-own |
 | `galaxy.js` | 3D sonic map of the library |
 | `sound.js`, `radar.js`, `acquire.js` | Your Sound taste profile, Discovery Radar, and search-to-request (MusicBrainz matches → explicit authorization → private pipeline) with an Incoming tray |
 | `soundprint.js` | Private context model of the sound you finish vs skip (hour, session momentum), with plain-language reasons; real-data sound glyphs on library rows |
