@@ -47,6 +47,9 @@
 
   // ---------- store ----------
   let store = lsGet(FEAT_KEY, {}) || {};
+  // Drop results from older analysis versions (ALGO is defined further down, so use the
+  // literal here); they are re-analysed in the background with the current algorithm.
+  for (const k of Object.keys(store)) if (!store[k] || (!store[k].estimated && (store[k].algo || 1) < 2)) delete store[k];
   const listeners = {};
   const emit = (ev, ...a) => (listeners[ev] || []).slice().forEach(cb => { try { cb(...a); } catch (e) { console.warn('sonic listener', e); } });
   const on = (ev, cb) => { (listeners[ev] = listeners[ev] || []).push(cb); return () => { listeners[ev] = listeners[ev].filter(x => x !== cb); }; };
@@ -68,6 +71,8 @@
   // Key estimates below this confidence are too unreliable to show as fact
   // (spot-checks against published keys were often wrong under ~0.45).
   const KEY_CONF = 0.45;
+  // Bump when the analysis changes so stored results from older versions are redone.
+  const ALGO = 2;
   function features(t) {
     if (!t) return null;
     const k = sonicKey(t);
@@ -125,7 +130,7 @@
     return {
       bpm: Math.round(bpm), key: NOTES[kd.pc], mode: kd.minor ? 'minor' : 'major', camelot: camelot(kd.pc, kd.minor),
       energy: r2(energy), brightness: r2(brightness), danceability: r2(danceability), valence: r2(valence),
-      confidence: r2(kd.confidence)
+      confidence: r2(kd.confidence), algo: ALGO
     };
   }
 
@@ -222,7 +227,9 @@
     for (let bpm = 70; bpm <= 180; bpm += 0.5) { const sc = score(bpm); if (sc > bestScore) { bestScore = sc; best = bpm; } }
     // Half-time guard: autocorrelation favours slow multiples on busy material
     // (e.g. a 140 BPM pop track read as 70). Prefer double time when it fits nearly as well.
-    if (best < 95 && best * 2 <= 180 && bestScore > 0 && score(best * 2) >= 0.72 * bestScore) best *= 2;
+    // Only for genuinely slow reads: a 0.72 threshold at <95 doubled real 75–95 BPM ballads
+    // (Yellow, Thinking Out Loud) in spot-checks against published tempos.
+    if (best < 76 && best * 2 <= 180 && bestScore > 0 && score(best * 2) >= 0.8 * bestScore) best *= 2;
     return { bpm: fold(best), regularity: ac[0] > 0 ? clamp(at(fr * 60 / best) / ac[0] * 1.6) : 0 };
   }
 
