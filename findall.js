@@ -1,0 +1,391 @@
+'use strict';
+// findall.js — "search everything, tap to play" (Claude-owned).
+// Typing in #search shows songs, artists and albums from the whole Apple Music catalogue (public iTunes
+// Search API, CORS-enabled, cover art + exact durations). A song already in the library plays at once.
+// Tapping one that isn't: it's matched to the exact MusicBrainz recording + release (same rules as the
+// discovery dialog), saved as an authorized request, sent to the Render importer immediately
+// (AfterhoursTracker.kick), tracked live in the row, and played the moment it lands in the vault.
+// Typing also wakes Render and logs Soulseek in ahead of the tap (AfterhoursTracker.warm).
+(() => {
+  if (window.AfterhoursFind) return;
+  const W = window, doc = document, q = s => doc.querySelector(s);
+  const CONSENT = 'afterhours:onetap-consent-v1', WANT = 'afterhours:find-wanted-v1';
+  const JUNK = /\b(karaoke|tribute|made popular by|in the style of|8[\s-]?bit|lullaby|sped[\s-]?up|slowed|nightcore|originally performed|backing track)\b/i;
+  const E = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const N = s => String(s ?? '').normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  const fmtT = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+  const toastMsg = m => { try { toast(m); } catch {} };
+  // Indian store when the device is in India: it carries Bollywood/regional catalogues and international pop.
+  const COUNTRY = /Calcutta|Kolkata/.test(Intl.DateTimeFormat().resolvedOptions().timeZone || '') ? 'in' : 'us';
+
+  const style = doc.createElement('style');
+  style.textContent = `
+.fa-panel{margin:14px 0 10px;font-family:'DM Sans',system-ui,sans-serif}
+.fa-h{display:flex;align-items:baseline;gap:10px;margin:14px 2px 8px}.fa-h h3{margin:0;font:600 16px 'Space Grotesk','DM Sans',sans-serif}.fa-h span{color:var(--muted,#9999a7);font-size:12px}
+.fa-artists{display:flex;gap:8px;flex-wrap:wrap}
+.fa-chip{display:flex;align-items:center;gap:8px;border:1px solid var(--line,#282830);background:#ffffff08;color:var(--text,#f3f1f4);border-radius:999px;padding:5px 14px 5px 5px;font:500 13px 'DM Sans',sans-serif;cursor:pointer}
+.fa-chip img,.fa-chip i{width:28px;height:28px;border-radius:50%;object-fit:cover;background:#ffffff14;display:grid;place-items:center;font-style:normal;font-size:12px}
+.fa-songs{display:grid;gap:2px}
+.fa-song{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:12px;align-items:center;padding:7px 8px;border-radius:12px;cursor:pointer}
+.fa-song:hover,.fa-song:focus-visible{background:#ffffff0d;outline:none}
+.fa-song img,.fa-art0{width:48px;height:48px;border-radius:8px;object-fit:cover;background:#ffffff12}
+.fa-song strong{display:block;font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fa-song small{display:block;color:var(--muted,#9999a7);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
+.fa-song small b{color:var(--accent,#c3ef87);font-weight:600}
+.fa-act{border:1px solid color-mix(in srgb,var(--accent,#c3ef87) 60%,transparent);background:color-mix(in srgb,var(--accent,#c3ef87) 14%,transparent);color:var(--accent,#c3ef87);border-radius:999px;min-width:44px;height:36px;padding:0 13px;font:600 13px 'DM Sans',sans-serif;cursor:pointer;white-space:nowrap}
+.fa-act.lib{background:var(--accent,#c3ef87);color:#111}
+.fa-act.busy{border-color:var(--line,#282830);background:none;color:var(--muted,#9999a7);font-weight:500;position:relative;overflow:hidden}
+.fa-act.busy::after{content:'';position:absolute;left:0;bottom:0;height:2px;width:var(--p,30%);background:var(--accent,#c3ef87);transition:width .6s}
+.fa-act.fail{border-color:#ff8a8a66;color:#ffb3b3;background:none}
+.fa-albums{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 8px;scroll-snap-type:x mandatory;scrollbar-width:none}.fa-albums::-webkit-scrollbar{display:none}
+.fa-album{flex:0 0 128px;scroll-snap-align:start;cursor:pointer;border:0;background:none;color:inherit;text-align:left;padding:0}
+.fa-album img{width:128px;height:128px;border-radius:10px;object-fit:cover;background:#ffffff12;display:block}
+.fa-album strong{display:block;font-size:13px;margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fa-album small{display:block;color:var(--muted,#9999a7);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fa-more{border:1px solid var(--line,#282830);background:none;color:var(--text,#f3f1f4);border-radius:999px;padding:8px 16px;margin:8px 2px;cursor:pointer;font:500 13px 'DM Sans',sans-serif}
+.fa-msg{color:var(--muted,#9999a7);font-size:13px;padding:6px 2px}
+.fa-note{color:var(--muted,#9999a7);font-size:11px;margin:10px 2px 0}.fa-note button{all:unset;color:var(--accent,#c3ef87);cursor:pointer;text-decoration:underline}
+.fa-skel{height:56px;border-radius:12px;margin:3px 0;background:linear-gradient(90deg,#ffffff08,#ffffff15,#ffffff08);background-size:200% 100%;animation:fash 1.2s linear infinite}
+.fa-back{all:unset;cursor:pointer;color:var(--accent,#c3ef87);font-size:14px;white-space:nowrap;flex:none}.fa-h:has(.fa-back){align-items:center}
+#libraryListing:has(.fa-song) #empty{display:none!important}
+@keyframes fash{to{background-position:-200% 0}}
+#faConsent p{line-height:1.45}#faConsent .row{display:flex;gap:10px;justify-content:flex-end;margin-top:12px}
+@media(max-width:820px){.fa-hint{display:none}.fa-song{grid-template-columns:44px minmax(0,1fr) auto;gap:10px;padding:7px 4px}.fa-song img,.fa-art0{width:44px;height:44px}.fa-album{flex-basis:112px}.fa-album img{width:112px;height:112px}}
+@media(prefers-reduced-motion:reduce){.fa-skel{animation:none}}`;
+  doc.head.appendChild(style);
+
+  // ---------- library helpers ----------
+  const keyOf = t => N(t.title) + '|' + N(t.artist);
+  const strip = s => String(s || '').replace(/\s*[([](?:from|feat|ft|with|featuring)\b[^)\]]*[)\]]/gi, '').replace(/\s+[-–]\s+(?:\d{4}\s+)?remaster.*$/i, '').replace(/\s*[([](?:\d{4}\s+)?remaster[^)\]]*[)\]]/gi, '').replace(/\s*[([](?:original motion picture soundtrack|ost|deluxe[^)\]]*|expanded[^)\]]*)[)\]]/gi, '').trim();
+  const firstArtist = s => String(s || '').split(/\s*(?:,|&|\bx\b|\bfeat\.?|\bft\.?|\bwith\b|\band\b)\s*/i)[0].trim() || s;
+  function libraryTrack(t) {
+    try { const x = W.AfterhoursAcquire?.libraryTrack?.(t); if (x) return x; } catch {}
+    let rows = []; try { rows = (tracks || []).concat(requestedRows || []); } catch {}
+    const ok = x => { try { return playable(x); } catch { return !!(x.src || x.vault) && !x.missing; } };
+    const k = keyOf(t), k2 = N(strip(t.title)) + '|' + N(firstArtist(t.artist));
+    return rows.find(x => ok(x) && (keyOf(x) === k || (N(strip(x.title)) + '|' + N(firstArtist(x.artist))) === k2)) || null;
+  }
+
+  // ---------- catalogue search (one request per query: artists and albums are derived from songs) ----------
+  const cache = new Map();
+  let ctrl = null;
+  async function itunes(params) {
+    const u = new URL('https://itunes.apple.com/' + (params.id ? 'lookup' : 'search'));
+    Object.entries({ media: 'music', country: COUNTRY, ...params }).forEach(([k, v]) => u.searchParams.set(k, v));
+    const key = u.search;
+    if (cache.has(key)) return cache.get(key);
+    ctrl?.abort(); ctrl = new AbortController();
+    const r = await fetch(u, { signal: ctrl.signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
+    if (!r.ok) throw Object.assign(Error('catalogue ' + r.status), { status: r.status });
+    const d = await r.json();
+    const songs = (d.results || []).filter(x => x.wrapperType === 'track' && x.kind === 'song' && x.trackName && x.artistName).map(x => ({
+      title: x.trackName, artist: x.artistName, album: x.collectionName || '', albumId: x.collectionId, artistId: x.artistId,
+      duration: x.trackTimeMillis ? Math.round(x.trackTimeMillis / 1000) : null, art: (x.artworkUrl100 || '').replace('100x100bb', '200x200bb'),
+      year: parseInt(String(x.releaseDate || '').slice(0, 4), 10) || null, explicit: x.trackExplicitness === 'explicit', disc: x.discNumber, no: x.trackNumber,
+    }));
+    cache.set(key, songs);
+    if (cache.size > 80) cache.delete(cache.keys().next().value);
+    return songs;
+  }
+  // Originals before remixes, live cuts, covers and session versions, unless the query asks for one.
+  const VARIANT = /\b(remix|mix|edit|version|live|acoustic|unplugged|sessions?|cover|reprise|lofi|lo-fi|instrumental|feat\.?|ft\.?|with)\b/i;
+  function tidy(songs, query) {
+    const wantJunk = JUNK.test(query), seen = new Set(), qv = VARIANT.test(query);
+    const freq = new Map(); songs.forEach(s => freq.set(s.artistId, (freq.get(s.artistId) || 0) + 1));
+    // An artist with many hits for this query is usually the one people mean (popularity proxy).
+    songs = songs.map((s, i) => ({ s, k: i - 2 * Math.min(5, freq.get(s.artistId) - 1) + (!qv && VARIANT.test(s.title.replace(/\((?:from|feat|ft)[^)]*\)/gi, '')) ? 12 : 0) })).sort((a, b) => a.k - b.k).map(x => x.s);
+    return songs.filter(s => {
+      if (!wantJunk && JUNK.test(s.title + ' ' + s.artist + ' ' + s.album)) return false;
+      const k = N(strip(s.title)) + '|' + N(s.artist) + '|' + Math.round((s.duration || 0) / 4);
+      if (seen.has(k)) return false; seen.add(k); return true;
+    });
+  }
+  function groups(songs, query) {
+    const qn = N(query), artists = new Map(), albums = new Map();
+    songs.forEach((s, i) => {
+      const w = 1 / (1 + i / 6);
+      // Credits like "Pritam, Arijit Singh & Amitabh Bhattacharya" become one chip per person.
+      String(s.artist).split(/\s*(?:,|&|\bx\b|\bfeat\.?|\bft\.?)\s*/i).map(x => x.trim()).filter(Boolean).forEach((name, j) => {
+        const id = N(name), a = artists.get(id) || { name, id: null, art: s.art, w: 0 };
+        a.w += w / (1 + j) + (id.includes(qn) || qn.includes(id) ? 2 : 0); artists.set(id, a);
+      });
+      const b = albums.get(s.albumId) || { title: s.album, artist: s.artist, id: s.albumId, art: s.art, year: s.year, w: 0 };
+      b.w += w + (N(s.album).includes(qn) ? 1.5 : 0); albums.set(s.albumId, b);
+    });
+    return {
+      artists: [...artists.values()].filter(a => a.name && !/various artists/i.test(a.name)).sort((x, y) => y.w - x.w).slice(0, 5),
+      albums: [...albums.values()].filter(b => b.title && b.id).sort((x, y) => y.w - x.w).slice(0, 10),
+    };
+  }
+
+  // ---------- one-tap get: exact MusicBrainz recording + release ----------
+  const sim = (a, b) => {
+    const x = N(strip(a)), y = N(strip(b));
+    if (!x || !y) return 0; if (x === y) return 1;
+    if (x.includes(y) || y.includes(x)) return 0.6 + 0.3 * Math.min(x.length, y.length) / Math.max(x.length, y.length);
+    const A = new Set(strip(a).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean)), B = new Set(strip(b).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean));
+    let n = 0; A.forEach(t => B.has(t) && n++); const u = A.size + B.size - n; return u ? 0.7 * n / u : 0;
+  };
+  const artistSim = (mb, it) => Math.max(sim(mb, it), sim(mb, firstArtist(it)), ...String(it).split(/\s*(?:,|&)\s*/).map(p => sim(mb, p)));
+  function pick(recs, s) {
+    let best = null;
+    for (const r of recs || []) {
+      if (!r?.id || !r.duration || !r.releases?.length) continue;
+      if (JUNK.test(r.title + ' ' + r.artist) && !JUNK.test(s.title)) continue;
+      const dt = s.duration ? Math.abs(r.duration - s.duration) : 0;
+      if (s.duration && dt > 6) continue;
+      const ts = sim(r.title, s.title), as = artistSim(r.artist, s.artist);
+      if (ts < 0.6 || as < 0.45) continue;
+      const score = ts * 3 + as * 2 + (s.duration ? (dt <= 2 ? 3 : dt <= 4 ? 1.5 : 0.5) : 0) + 0.3 * Math.log2(1 + (r.releaseCount || r.releases.length));
+      if (!best || score > best.score) best = { r, score };
+    }
+    if (!best) return null;
+    const r = best.r, album = strip(s.album);
+    const rels = r.releases.filter(x => x?.id);
+    const byAlbum = rels.map(x => ({ x, v: sim(x.title, album) })).sort((a, b) => b.v - a.v)[0];
+    const rel = byAlbum && byAlbum.v >= 0.6 ? byAlbum.x : rels.slice().sort((a, b) => (a.date ? 0 : 1) - (b.date ? 0 : 1) || String(a.date || '').localeCompare(String(b.date || '')))[0];
+    return rel ? { r, rel } : null;
+  }
+  const resolving = new Map();
+  function resolve(s) {
+    const k = keyOf(s) + '|' + s.duration;
+    if (resolving.has(k)) return resolving.get(k);
+    const p = (async () => {
+      const meta = (route, params) => W.AfterhoursStats.metadata(route, params);
+      if (!W.AfterhoursStats?.metadata) throw Error('Unlock your library first.');
+      const title = strip(s.title);
+      // Apple often credits composers first ("Mithoon & Arijit Singh"); MusicBrainz may credit only the singer.
+      const parts = [...new Set(String(s.artist).split(/\s*(?:,|&|\bx\b|\bfeat\.?|\bft\.?|\bwith\b)\s*/i).map(x => x.trim()).filter(Boolean))].slice(0, 3);
+      const tries = parts.map(artist => ({ title, artist }));
+      if (parts.length > 1) tries.push({ title, artist: s.artist });
+      for (const t of tries) { const d = await meta('match', t); const m = pick(d.recordings, s); if (m) return m; }
+      const d = await meta('discover', { title }); return pick(d.recordings, s);
+    })();
+    resolving.set(k, p); p.catch(() => resolving.delete(k));
+    return p;
+  }
+
+  function consent() {
+    if (lsGet(CONSENT, false)) return Promise.resolve(true);
+    return new Promise(done => {
+      let d = q('#faConsent');
+      if (!d) {
+        d = doc.createElement('dialog'); d.id = 'faConsent'; d.className = 'modal';
+        d.innerHTML = `<h2>Get songs in one tap</h2><p>Tapping a song you don't have yet finds that exact recording, downloads it from Soulseek peers through your cloud importer, stores it encrypted in your private vault and plays it when it lands.</p><p><b>Each tap is your authorization for that one recording:</b> you confirm you have permission to download it and to store and stream it privately.</p><label class="discovery-license"><input type="checkbox" id="faConsentBox"> I understand, and I'll only tap songs I'm authorized to get.</label><div class="row"><button type="button" data-no>Not now</button><button type="button" class="green" data-yes disabled>Get it</button></div>`;
+        doc.body.appendChild(d);
+        d.querySelector('#faConsentBox').onchange = e => { d.querySelector('[data-yes]').disabled = !e.target.checked; };
+      }
+      d.querySelector('#faConsentBox').checked = false; d.querySelector('[data-yes]').disabled = true;
+      const finish = v => { d.onclose = null; if (d.open) d.close(); done(v); };
+      d.querySelector('[data-yes]').onclick = () => { lsSet(CONSENT, Date.now()); finish(true); };
+      d.querySelector('[data-no]').onclick = () => finish(false);
+      d.onclose = () => done(false);
+      d.showModal();
+    });
+  }
+
+  // ---------- wanted songs: live state per row ----------
+  let wanted = lsGet(WANT, {});   // key -> { s, phase, id, title, artist, at, autoplay, error }
+  const saveWanted = () => { const now = Date.now(); for (const k in wanted) if (now - wanted[k].at > 6 * 3600000) delete wanted[k]; lsSet(WANT, wanted); };
+  const sKey = s => N(strip(s.title)) + '|' + N(s.artist) + '|' + (s.duration || '');
+  let lastLoadStart = 0;
+  W.addEventListener('afterhours:loadstart', () => { lastLoadStart = Date.now(); });
+
+  async function get(s) {
+    const k = sKey(s), lib = libraryTrack(s);
+    if (lib) { try { playTrack(lib); } catch {} return; }
+    if (wanted[k] && !/fail|nomatch/.test(wanted[k].phase)) { if (W.AfterhoursTracker?.open && !wanted[k].id) return; return; }
+    W.AfterhoursTracker?.warm?.();
+    if (!(await consent())) return;
+    wanted[k] = { s, phase: 'matching', at: Date.now(), autoplay: true }; saveWanted(); paintRows();
+    try {
+      const m = await resolve(s);
+      if (!m) { Object.assign(wanted[k], { phase: 'nomatch' }); saveWanted(); paintRows(); return; }
+      const { r, rel } = m, id = r.id + ':' + rel.id;
+      // If an earlier request already brought this recording in, just play it.
+      const have = libraryTrack(r);
+      if (have) { delete wanted[k]; saveWanted(); try { playTrack(have); } catch {} paintRows(); return; }
+      const ad = W.AfterhoursDiscoveryAdapter;
+      if (!ad) throw Error('Unlock your library first.');
+      const journal = ad.journal();
+      journal.discoveryRequests = journal.discoveryRequests || [];
+      const already = (ad.aggregate()?.discoveryRequests || journal.discoveryRequests).some(x => x.id === id && x.licenseConfirmed);
+      if (!already) {
+        journal.discoveryRequests.push({ id, recordingId: r.id, releaseId: rel.id, title: r.title, artist: r.artist, album: rel.title, duration: r.duration, tags: r.tags || [], licenseConfirmed: true, licenseBasis: 'user_authorized_soulseek_download_and_private_cloud_storage', updatedAt: Date.now(), via: 'one-tap' });
+        ad.save();
+        try { W.AfterhoursDiscovery?.render?.(); } catch {}
+      }
+      Object.assign(wanted[k], { id, title: r.title, artist: r.artist, phase: 'sending', at: Date.now() }); saveWanted(); paintRows();
+      if (!W.AfterhoursTracker?.cloudState?.().connected) { Object.assign(wanted[k], { phase: 'nokey' }); saveWanted(); paintRows(); return; }
+      await W.AfterhoursTracker.kick();
+    } catch (e) {
+      Object.assign(wanted[k], { phase: 'fail', error: /unlock/i.test(e?.message) ? 'Unlock your library first' : /busy|429/i.test(e?.message) ? 'Music directory busy, tap to retry' : 'Couldn’t reach the music directory, tap to retry' });
+      saveWanted(); paintRows();
+    }
+  }
+
+  // Map importer state onto a wanted song. Phases: matching, nomatch, sending, nokey, queued, searching, downloading, saving, ready, fail.
+  function phaseOf(w) {
+    if (!w.id) return w;
+    const st = W.AfterhoursTracker?.cloudState?.() || {}, sent = st.sent?.[w.id], c = st.cloud;
+    if (sent?.error) return { phase: 'fail', error: sent.error };
+    if (!sent?.number) return { phase: st.connected ? (st.error ? 'waking' : 'sending') : 'nokey' };
+    const n = sent.number;
+    if (c?.job?.requestNumber === n && c.busy) {
+      const p = String(c.job.phase || '');
+      if (/download/i.test(p)) return { phase: 'downloading', pct: c.job.transferPercent || 0 };
+      if (/publish|encrypt|reserv|verif|check/i.test(p)) return { phase: 'saving' };
+      return { phase: 'searching' };
+    }
+    if (c?.job?.requestNumber === n && c.job.phase === 'published') return { phase: 'saving' };
+    const pos = (c?.queue || []).indexOf(n);
+    if (pos >= 0) return { phase: 'queued', pos: pos + 1 + (c.busy ? 1 : 0) };
+    const att = (c?.recentAttempts || []).find(a => a.requestNumber === n);
+    if (att && att.phase === 'failed' && Date.parse(att.updatedAt) > w.at) return { phase: 'fail', error: att.error || 'Not found on Soulseek' };
+    if (att && att.phase === 'published') return { phase: 'saving' };
+    return { phase: c ? 'queued' : 'waking' };
+  }
+  let lastRefresh = 0;
+  function tick() {
+    let changed = false;
+    for (const k in wanted) {
+      const w = wanted[k];
+      const lib = w.id ? libraryTrack({ title: w.title, artist: w.artist }) || libraryTrack(w.s) : null;
+      if (lib) {
+        delete wanted[k]; saveWanted(); changed = true;
+        const mine = w.autoplay && lastLoadStart <= w.at;
+        if (mine) { try { playTrack(lib); } catch {} } else toastMsg('Ready: ' + lib.title + ' · tap it to play');
+        continue;
+      }
+      if (!w.id || /fail|nomatch/.test(w.phase)) continue;
+      const p = phaseOf(w);
+      if (p.phase === 'saving' && Date.now() - lastRefresh > 5000) { lastRefresh = Date.now(); W.AfterhoursTracker?.refreshLibrary?.(); }
+      if (p.phase !== w.phase || p.pct !== w.pct || p.pos !== w.pos || p.error !== w.error) { Object.assign(w, { pct: undefined, pos: undefined, error: undefined }, p); changed = true; }
+    }
+    if (changed) { saveWanted(); paintRows(); }
+  }
+  setInterval(() => { if (!doc.hidden && Object.keys(wanted).length) tick(); }, 1000);
+  if (Object.values(wanted).some(w => w.id && !/fail|nomatch/.test(w.phase))) setTimeout(() => W.AfterhoursTracker?.kick?.(), 3000);
+
+  // ---------- rendering ----------
+  let panel = null, list = [], view = null, token = 0, shown = 20;
+  function host() { return q('#libraryListing'); }
+  function mount() {
+    if (panel?.isConnected) return panel;
+    const h = host(); if (!h) return null;
+    panel = doc.createElement('section'); panel.className = 'fa-panel'; panel.setAttribute('aria-live', 'polite');
+    h.appendChild(panel); return panel;
+  }
+  function unmount() { token++; panel?.remove(); panel = null; list = []; view = null; }
+  function actFor(s) {
+    if (libraryTrack(s)) return `<button class="fa-act lib" data-fa="${list.indexOf(s)}" aria-label="Play ${E(s.title)}">▶</button>`;
+    const w = wanted[sKey(s)];
+    if (!w) return `<button class="fa-act" data-fa="${list.indexOf(s)}" aria-label="Get and play ${E(s.title)}">▶ Get</button>`;
+    const label = { matching: 'Finding…', sending: 'Sending…', waking: 'Waking…', queued: w.pos ? 'Queued #' + w.pos : 'Queued', searching: 'Searching…', downloading: Math.round(w.pct || 0) + '%', saving: 'Almost…', nokey: 'Connect', nomatch: 'Not found', fail: 'Retry' }[w.phase] || '…';
+    const cls = /fail|nomatch/.test(w.phase) ? 'fail' : w.phase === 'nokey' ? '' : 'busy';
+    const pct = { matching: 10, sending: 18, waking: 15, queued: 22, searching: 35, downloading: 40 + 0.5 * (w.pct || 0), saving: 95 }[w.phase] || 0;
+    return `<button class="fa-act ${cls}" style="--p:${pct}%" data-fa="${list.indexOf(s)}" title="${E(w.error || '')}" aria-label="${E(s.title)}: ${E(label)}">${E(label)}</button>`;
+  }
+  function subFor(s) {
+    if (libraryTrack(s)) return `<b>In your library</b> · ${E(s.artist)}`;
+    const w = wanted[sKey(s)];
+    if (w?.phase === 'fail') return `<b style="color:#ffb3b3">${E(w.error || 'Failed')}</b>`;
+    if (w?.phase === 'nomatch') return `<b style="color:#ffb3b3">No exact recording on MusicBrainz</b> · <span data-fa-deep="${list.indexOf(s)}" style="text-decoration:underline;cursor:pointer">detailed search</span>`;
+    if (w?.phase === 'nokey') return `<b>Connect cloud downloads to finish</b> · it starts the moment you do`;
+    if (w) return `<b>${E({ matching: 'Matching the exact recording', sending: 'Sending to your importer', waking: 'Waking the importer (~1 min the first time)', queued: 'Queued in the cloud', searching: 'Searching Soulseek', downloading: 'Downloading', saving: 'Encrypting into your vault' }[w.phase] || 'Working')}</b> · plays when ready`;
+    return [E(s.artist), s.album && E(s.album), s.duration && fmtT(s.duration)].filter(Boolean).join(' · ');
+  }
+  const songHTML = s => `<div class="fa-song" role="button" tabindex="0" data-fa-row="${list.indexOf(s)}">${s.art ? `<img loading="lazy" alt="" src="${E(s.art)}">` : '<i class="fa-art0"></i>'}<div><strong>${E(s.title)}${s.explicit ? ' <small style="display:inline;font-size:10px">🅴</small>' : ''}</strong><small>${subFor(s)}</small></div>${actFor(s)}</div>`;
+  function paintRows() {
+    if (!panel) return;
+    panel.querySelectorAll('[data-fa-row]').forEach(row => { const s = list[+row.dataset.faRow]; if (s) row.outerHTML = songHTML(s); });
+  }
+  function draw(query, songs, g, title) {
+    const el = mount(); if (!el) return;
+    list = songs.slice();
+    const vis = songs.slice(0, shown);
+    const head = view ? `<div class="fa-h"><button class="fa-back" data-fa-back>‹ Back</button><h3>${E(title)}</h3></div>` : '';
+    el.innerHTML = head + (songs.length ? `
+<div class="fa-h"><h3>${view ? 'Songs' : 'Songs everywhere'}</h3><span class="fa-hint">${view ? '' : 'tap any song: it plays now if you have it, otherwise it’s fetched and plays when it lands'}</span></div>
+<div class="fa-songs">${vis.map(songHTML).join('')}</div>${songs.length > shown ? '<button class="fa-more" data-fa-more>Show more</button>' : ''}
+${!view && g.artists.length ? `<div class="fa-h"><h3>Artists</h3></div><div class="fa-artists">${g.artists.map((a, i) => `<button class="fa-chip" data-fa-artist="${i}">${a.art ? `<img alt="" src="${E(a.art)}" loading="lazy">` : `<i>${E(a.name[0] || '?')}</i>`}${E(a.name)}</button>`).join('')}</div>` : ''}
+${!view && g.albums.length ? `<div class="fa-h"><h3>Albums</h3></div><div class="fa-albums">${g.albums.map((b, i) => `<button class="fa-album" data-fa-album="${i}">${b.art ? `<img alt="" loading="lazy" src="${E(b.art.replace('200x200bb', '300x300bb'))}">` : '<i class="fa-art0" style="width:128px;height:128px;display:block"></i>'}<strong>${E(b.title)}</strong><small>${E(b.artist)}${b.year ? ' · ' + b.year : ''}</small></button>`).join('')}</div>` : ''}
+<div class="fa-note">Catalogue from Apple Music search; downloads are matched to the exact MusicBrainz recording. Not seeing it? <button data-fa-mb>Search MusicBrainz</button></div>`
+      : `<div class="fa-msg">Nothing in the catalogue for “${E(query)}”.</div><div class="fa-note"><button data-fa-mb>Search MusicBrainz instead</button></div>`);
+    el.__g = g; el.__q = query;
+  }
+  function skeleton() { const el = mount(); if (el && !el.querySelector('.fa-song')) el.innerHTML = '<div class="fa-h"><h3>Songs everywhere</h3><span>searching…</span></div>' + '<div class="fa-skel"></div>'.repeat(4); }
+  function fallback(query) { unmount(); try { W.AfterhoursAcquire?.search?.(query); } catch {} }
+
+  async function run(query) {
+    const my = ++token; view = null; shown = 20;
+    skeleton();
+    try {
+      const songs = tidy(await itunes({ term: query, entity: 'song', limit: 50 }), query);
+      if (my !== token) return;
+      draw(query, songs, groups(songs, query));
+    } catch (e) {
+      if (e?.name === 'AbortError' || my !== token) return;
+      fallback(query);   // offline, blocked or rate-limited (Apple allows ~20 searches/min per IP)
+    }
+  }
+  async function openView(kind, item) {
+    const my = ++token, query = panel?.__q || '';
+    view = { kind, item, query, g: panel?.__g }; shown = 50;
+    const el = mount(); if (el) el.querySelector('.fa-songs')?.insertAdjacentHTML('afterbegin', '<div class="fa-skel"></div>');
+    try {
+      let songs = kind === 'album' ? await itunes({ id: item.id, entity: 'song', limit: 200 }) : await itunes({ term: item.name, entity: 'song', attribute: 'artistTerm', limit: 100 });
+      if (kind === 'album') songs.sort((a, b) => (a.disc || 1) - (b.disc || 1) || (a.no || 0) - (b.no || 0));
+      else songs = tidy(songs, '').filter(s => N(s.artist).includes(N(item.name)));
+      if (my !== token) return;
+      draw(query, songs, { artists: [], albums: [] }, kind === 'album' ? item.title + ' · ' + item.artist : item.name);
+      panel?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+    } catch (e) { if (e?.name !== 'AbortError' && my === token) toastMsg('Couldn’t load that ' + kind + '.'); }
+  }
+
+  doc.addEventListener('click', e => {
+    if (!panel || !panel.contains(e.target)) return;
+    const t = e.target.closest('[data-fa],[data-fa-row],[data-fa-artist],[data-fa-album],[data-fa-more],[data-fa-back],[data-fa-mb],[data-fa-deep]');
+    if (!t) return;
+    const d = t.dataset;
+    if (d.faDeep !== undefined) { const s = list[+d.faDeep]; e.stopPropagation(); if (s) fallback(strip(s.title) + ' - ' + firstArtist(s.artist)); return; }
+    if (d.fa !== undefined || d.faRow !== undefined) {
+      const s = list[+(d.fa ?? d.faRow)]; if (!s) return;
+      const w = wanted[sKey(s)];
+      if (w?.phase === 'nokey') return W.AfterhoursTracker?.open?.();
+      if (w && /fail/.test(w.phase)) { delete wanted[sKey(s)]; saveWanted(); }
+      if (w && w.phase === 'nomatch') return fallback(strip(s.title) + ' - ' + firstArtist(s.artist));
+      return get(s);
+    }
+    if (d.faArtist !== undefined) return openView('artist', panel.__g.artists[+d.faArtist]);
+    if (d.faAlbum !== undefined) return openView('album', panel.__g.albums[+d.faAlbum]);
+    if (d.faMore !== undefined) { shown += 30; const g = panel.__g; draw(panel.__q, list, g, view ? (view.kind === 'album' ? view.item.title + ' · ' + view.item.artist : view.item.name) : ''); return; }
+    if (d.faBack !== undefined) { const v = view; view = null; shown = 20; return v ? run(v.query) : null; }
+    if (d.faMb !== undefined) return fallback(panel.__q);
+  });
+  doc.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.fa-song')) { e.preventDefault(); e.target.click(); } });
+  // Resolve the MusicBrainz match while the finger is still down: the tap then has nothing left to wait for.
+  doc.addEventListener('pointerdown', e => {
+    const row = panel?.contains(e.target) && e.target.closest('[data-fa-row]');
+    const s = row && list[+row.dataset.faRow];
+    if (s && !libraryTrack(s) && !wanted[sKey(s)] && lsGet(CONSENT, false)) resolve(s).catch(() => {});
+  }, { passive: true });
+
+  let timer = null;
+  const input = q('#search');
+  function onInput() {
+    clearTimeout(timer);
+    const v = input.value.trim();
+    if (v.length < 2) return unmount();
+    W.AfterhoursTracker?.warm?.();
+    timer = setTimeout(() => run(v), 280);
+  }
+  input?.addEventListener('input', onInput);
+  input?.addEventListener('focus', () => W.AfterhoursTracker?.warm?.());
+  input?.addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(timer); const v = input.value.trim(); if (v.length >= 2) run(v); } });
+  // app.js clears #search programmatically when switching views; drop the panel with it.
+  setInterval(() => { if (panel && (!input || input.value.trim().length < 2)) unmount(); }, 1500);
+
+  W.AfterhoursFind = { search: v => { if (input) input.value = v; return run(String(v).trim()); }, get, resolve, wanted: () => ({ ...wanted }), _pick: pick, _strip: strip };
+})();
