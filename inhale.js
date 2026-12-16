@@ -84,14 +84,14 @@
       if (!key()) return linkForm(v, 'Enter your importer key first.', true);
       url = v;
       paint(`<div class="inh-thumb breathe" style="background-image:url('https://i.ytimg.com/vi/${id}/hqdefault.jpg')"></div><div class="inh-msg" role="status">Reading the video…</div>`);
-      const slow = setTimeout(() => msg('Waking the cloud importer… this can take about a minute.'), 6000);
+      const slow = setTimeout(() => msg('Waking the cloud importer… this can take about a minute.'), 6000), slower = setTimeout(() => msg('Still reading the video. On the free cloud plan this can take a couple of minutes.'), 75000);
       try {
         const r = await post('v1/youtube', { url: v, preview: true });
-        clearTimeout(slow); if (root !== self) return;
+        clearTimeout(slow); clearTimeout(slower); if (root !== self) return;
         if (r.status === 401) { localStorage.removeItem(KEY_LS); return linkForm(v, 'The importer key was rejected. Enter it again.', true); }
         if (r.status !== 200) return linkForm(v, r.data.error || 'Could not read that video (' + r.status + ').', true);
         meta = r.data; confirmForm();
-      } catch { clearTimeout(slow); if (root === self) linkForm(v, 'Could not reach the cloud importer. Check your connection and try again.', true); }
+      } catch { clearTimeout(slow); clearTimeout(slower); if (root === self) linkForm(v, 'Could not reach the cloud importer. Check your connection and try again.', true); }
     }
     function confirmForm() {
       paint(`<div class="inh-thumb" style="background-image:url('${E(meta.thumbnail)}')"></div>
