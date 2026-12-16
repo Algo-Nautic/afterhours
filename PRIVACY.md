@@ -66,8 +66,8 @@ The STATS_BEARER is shared by all your devices, so any of your devices can delet
 ### What MusicBrainz sees
 Only through your Worker, never from the browser: artist names, recording/release titles and tag words used in lookups, from the Worker's IP with the User-Agent `AfterhoursPersonalMusic/1.0`. No listening counts, timestamps, device ids or secrets.
 
-### What LRCLIB sees (lyrics, opt-in)
-Off by default. When **Settings → Lyrics → Find lyrics automatically** is on and a track has no lyrics of its own, the browser asks `lrclib.net` for that recording: artist, title, album and duration, sent from your IP with no cookies or referrer. No ids, listening history or secrets. Results (and "not found" markers) are cached in the IndexedDB database `afterhours-lyrics` on this device only; lyrics you paste stay there too. Opt-in flag: localStorage `afterhours:lyrics-online`.
+### What LRCLIB sees (automatic lyrics)
+On by default; turn off with **Settings → Lyrics → Find lyrics automatically**. When it is on and a track has no lyrics of its own, the browser asks `lrclib.net` for that recording: artist, title, album and duration, sent from your IP with no cookies or referrer. No ids, listening history or secrets. Results (and "not found" markers) are cached in the IndexedDB database `afterhours-lyrics` on this device only; lyrics you paste stay there too. Switch: localStorage `afterhours:lyrics-online` (`0` = off).
 
 ## 3. GitHub vault repositories
 `Algo-Nautic/afterhours-media` and `Algo-Nautic/afterhours-stream` (private; the code refuses any other repo). They hold the encrypted catalogue and audio. Read by the browser with your fine-grained read-only token; decrypted on device with your passphrase. GitHub sees repo access (IP, token, file names/sizes), not plaintext. The Yearbook never writes to these repos and its deletion controls never touch them.

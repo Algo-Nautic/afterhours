@@ -210,7 +210,18 @@ vec3 scene(vec2 fc){
 .vd-btn:focus-visible{outline:2px solid var(--accent,#c3ef87);outline-offset:2px}
 .vd-ly{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);display:grid;place-items:center;padding:0 7vw;pointer-events:none;text-align:center;will-change:transform}
 .vd-ln{grid-area:1/1;font:700 clamp(28px,5.6vw,76px)/1.08 'Space Grotesk',sans-serif;letter-spacing:-.025em;text-shadow:calc(var(--ca,1)*-1px) 0 #ff2d6aaa,calc(var(--ca,1)*1px) 0 #19e6ffaa,0 6px 50px #000;max-width:18em}
-.vd-ln.out{animation:vdOut .9s cubic-bezier(.4,0,.8,.6) forwards}
+.vd-ln.out{animation:vdOut .9s cubic-bezier(.4,0,.8,.6) forwards;pointer-events:none!important}
+.vd-ln{pointer-events:auto;cursor:pointer}
+.vd-nx{grid-area:2/1;margin-top:.9em;pointer-events:auto;cursor:pointer;font:600 clamp(16px,2.3vw,28px)/1.2 'Space Grotesk',sans-serif;opacity:.42;max-width:26em;text-shadow:0 4px 30px #000;transition:opacity .4s}
+.vd-nx:hover{opacity:.8}.vd-nx:empty{display:none}
+.vd-lys{position:absolute;z-index:3;top:0;right:0;bottom:calc(150px + env(safe-area-inset-bottom));width:min(380px,92vw);padding:calc(84px + env(safe-area-inset-top)) 18px 24px 22px;background:linear-gradient(90deg,#0000,#000c 18%);overflow-y:auto;touch-action:pan-y;pointer-events:auto;scrollbar-width:thin;-webkit-mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent)}
+.vd-lys[hidden]{display:none}
+.vd-lys button{display:block;width:100%;text-align:left;background:none;border:0;color:#fff;font:600 19px/1.3 'Space Grotesk',sans-serif;padding:7px 4px;opacity:.38;cursor:pointer;border-radius:8px;transition:opacity .3s}
+.vd-lys button:hover{opacity:.85;background:#ffffff12}.vd-lys button.past{opacity:.24}.vd-lys button.now{opacity:1;color:var(--accent,#c3ef87)}
+.vd-lys .vd-lyp{height:30vh}.vd-lys p{opacity:.6}
+.vd.lys-open .vd-ly{right:min(380px,92vw)}
+.vd-lyb.on{background:#ffffffee;color:#000}
+@media (max-width:820px){.vd-lys{top:36vh;left:0;bottom:calc(170px + env(safe-area-inset-bottom));width:auto;padding:12px 22px;background:#0009;-webkit-mask-image:linear-gradient(transparent,#000 10%,#000 90%,transparent)}.vd-lys .vd-lyp{height:12vh}.vd.lys-open .vd-ly{display:none}}
 @keyframes vdOut{to{opacity:0;transform:translateY(-130px) scale(.88);filter:blur(10px)}}
 .vd-w{display:inline-block;opacity:0;white-space:pre;animation:vdW .75s cubic-bezier(.2,1.6,.3,1) forwards;animation-delay:var(--d)}
 @keyframes vdW{0%{opacity:0;transform:translateY(.5em) scale(.45);filter:blur(14px)}60%{opacity:1;filter:blur(0)}to{opacity:1;transform:none;filter:blur(0)}}
@@ -250,10 +261,12 @@ vec3 scene(vec2 fc){
   root.innerHTML = `
   <div class="vd-fb" hidden></div>
   <div class="vd-ly" aria-live="polite"></div>
+  <aside class="vd-lys" aria-label="All lyrics" hidden></aside>
   <div class="vd-sname"></div>
   <div class="vd-hud">
    <div class="vd-top">
     <div class="vd-meta"><h1 class="vd-title"></h1><p class="vd-artist"></p><div class="vd-chips"></div></div>
+    <button class="vd-btn vd-lyb" type="button" aria-label="All lyrics" aria-pressed="false" title="All lyrics (Y)">❝</button>
     <button class="vd-btn vd-fav" type="button" aria-label="Favourite" title="Favourite (double-tap)">♡</button>
     <button class="vd-btn vd-fs" type="button" aria-label="Fullscreen" title="Fullscreen (F)">⛶</button>
     <button class="vd-btn vd-x" type="button" aria-label="Close The Void" title="Close (Esc)">✕</button>
@@ -276,6 +289,12 @@ vec3 scene(vec2 fc){
   el.next.onclick = () => { try { next(); } catch {} };
   el.pp.onclick = togglePlay;
   el.fav.onclick = () => doFav(null);
+  el.lys = q('.vd-lys'); el.lyb = q('.vd-lyb');
+  el.lyb.onclick = () => toggleLys();
+  el.ly.addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { e.stopPropagation(); seekLine(+b.dataset.t); } });
+  el.lys.addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { e.stopPropagation(); lysTouched = 0; seekLine(+b.dataset.t); } });
+  for (const ev of ['wheel', 'touchmove', 'pointerdown']) el.lys.addEventListener(ev, () => { lysTouched = performance.now(); }, { passive: true });
+  if (lysPref()) toggleLys(true);
   // seeking
   const seekTo = e => { const r = el.seek.getBoundingClientRect(), a = aud(); const d = a.duration || cur()?.duration || 0; if (d) a.currentTime = clamp((e.clientX - r.left) / r.width) * d; };
   el.seek.addEventListener('pointerdown', e => { e.stopPropagation(); el.seek.setPointerCapture(e.pointerId); el.seek._d = true; seekTo(e); });
@@ -298,7 +317,7 @@ vec3 scene(vec2 fc){
   clearTimeout(hudTimer);
   hudTimer = setTimeout(() => root?.classList.add('idle'), 3000);
  }
- const onCtl = e => e.target.closest?.('.vd-btn,.vd-seek,.vd-dot');
+ const onCtl = e => e.target.closest?.('.vd-btn,.vd-seek,.vd-dot,.vd-lys,.vd-ln,.vd-nx');
  function onDown(e) { if (onCtl(e)) { showHud(); return; } ptr = { x: e.clientX, y: e.clientY, t: performance.now(), type: e.pointerType }; }
  function onUp(e) {
   if (!ptr) return; const p = ptr; ptr = null;
@@ -502,7 +521,37 @@ vec3 scene(vec2 fc){
   paintFav();
   lyricIdxPrev = -2; clearLyrics();
  }
- function clearLyrics() { el.ly.replaceChildren(); curLy = null; }
+ function clearLyrics() { el.ly.replaceChildren(); curLy = null; nxEl = null; }
+ const JUNK = /^(no sung lyrics|import an lrc|sample synchronized|original instrumental)/i;
+ let nxEl = null, lysFor = null, lysTouched = 0;
+ function lysPref() { try { return localStorage.getItem('afterhours:void-lyrics') === '1'; } catch { return false; } }
+ function seekLine(t) { const a = aud(); if (!Number.isFinite(t)) return; a.currentTime = t; lyricKey = ''; if (a.paused) a.play?.().catch?.(() => {}); showHud(); }
+ function setNext(L, idx) {
+  let n = null; for (let j = idx + 1; L && j < L.length && j <= idx + 3; j++) { const x = L[j].text?.trim(); if (x && x !== '♪') { n = L[j]; break; } }
+  const ok = n && !JUNK.test(n.text.trim());
+  if (!nxEl || !nxEl.isConnected) { nxEl = document.createElement('div'); nxEl.className = 'vd-nx'; el.ly.appendChild(nxEl); }
+  nxEl.textContent = ok ? n.text.trim() : ''; if (ok) { nxEl.dataset.t = n.time; nxEl.title = 'Jump to next line'; } else delete nxEl.dataset.t;
+ }
+ function toggleLys(force) {
+  const on = force ?? el.lys.hidden; el.lys.hidden = !on; root.classList.toggle('lys-open', on);
+  el.lyb.classList.toggle('on', on); el.lyb.setAttribute('aria-pressed', String(on));
+  try { localStorage.setItem('afterhours:void-lyrics', on ? '1' : '0'); } catch {}
+  if (on) { lysFor = null; lysTouched = 0; let L; try { L = typeof lyricLines !== 'undefined' ? lyricLines : null; } catch { L = null; } syncLys(L, lyricIndex(), true); }
+ }
+ function syncLys(L, idx, jump) {
+  if (!el.lys || el.lys.hidden) return;
+  const usable = L?.length && !(L.length < 6 && L.every(l => JUNK.test(l.text.trim())));
+  if (lysFor !== L) {
+   lysFor = L;
+   el.lys.innerHTML = usable ? '<div class="vd-lyp"></div>' + L.map((l, i) => '<button type="button" data-i="' + i + '" data-t="' + l.time + '">' + esc2(l.text) + '</button>').join('') + '<div class="vd-lyp"></div>' : '<p>No synced lyrics for this track.</p>';
+   jump = true;
+  }
+  if (!usable) return;
+  el.lys.querySelectorAll('button').forEach((b, j) => { b.classList.toggle('now', j === idx); b.classList.toggle('past', j < idx); });
+  if (!jump && performance.now() - lysTouched < 4000) return; // user is browsing; follow again shortly after
+  const b = el.lys.querySelector('[data-i="' + Math.max(idx, 0) + '"]');
+  if (b) el.lys.scrollTo({ top: b.offsetTop - el.lys.clientHeight * .4, behavior: jump || reduced() ? 'auto' : 'smooth' });
+ }
  function lyricIndex() {
   let L; try { L = typeof lyricLines !== 'undefined' ? lyricLines : null; } catch { L = null; }
   if (!L?.length) return -1;
@@ -514,10 +563,12 @@ vec3 scene(vec2 fc){
   let L; try { L = typeof lyricLines !== 'undefined' ? lyricLines : null; } catch { L = null; }
   const idx = lyricIndex(), key = (L?.length || 0) + ':' + idx + ':' + (lastTid ?? '');
   if (key === lyricKey) return; lyricKey = key;
+  syncLys(L, idx);
   if (idx === lyricIdxPrev) return; lyricIdxPrev = idx;
   if (curLy) { const o = curLy; o.classList.add('out'); setTimeout(() => o.remove(), 950); curLy = null; }
+  setNext(L, idx);
   if (idx < 0 || !L?.[idx]?.text?.trim() || /^(no sung lyrics|import an lrc|sample synchronized|original instrumental)/i.test(L[idx].text.trim())) return;
-  const d = document.createElement('div'); d.className = 'vd-ln';
+  const d = document.createElement('div'); d.className = 'vd-ln'; d.dataset.t = L[idx].time; d.title = 'Replay this line';
   const words = L[idx].text.trim().split(/\s+/);
   const rm = reduced();
   words.forEach((w, i) => { const s = document.createElement('span'); s.className = 'vd-w'; s.textContent = w + (i < words.length - 1 ? ' ' : ''); s.style.setProperty('--d', rm ? '0s' : Math.min(i * 70, 1200) + 'ms'); d.appendChild(s); });
@@ -570,6 +621,7 @@ vec3 scene(vec2 fc){
   else if (k === 'f' || k === 'F') toggleFs();
   else if (k === 'v' || k === 'V') close();
   else if (k === 'l' || k === 'L') doFav(null);
+  else if (k === 'y' || k === 'Y') toggleLys();
   else h = false;
   if (h) { e.preventDefault(); e.stopPropagation(); }
  }
