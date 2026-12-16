@@ -364,6 +364,7 @@
   let seq = buildFlow(seed, { length: pool.length + 1, arc, pool, base });
   if (p.similar && cur) seq = seq.slice(1);
   if (!seq.length) seq = pool;
+  if (bt.length >= 3) { const keep = new Set(pool.map(t => t.id)); seq = seq.filter(t => keep.has(t.id)); for (const t of pool) if (!seq.includes(t)) seq.push(t); }
   const ids = seq.map(t => t.id), first = trackBy(ids[0]);
   queue.splice(0, queue.length, ...ids.slice(1));
   persist(); renderQueue();
@@ -381,7 +382,7 @@
   const bt = brainPicks(p), { picked } = bt.length >= 3 ? { picked: bt } : selectTracks(p, { j: journal(), cur, sp: window.AfterhoursSoundprint?.context?.() });
   if (!picked.length) return [];
   const pool = picked.map(x => x.t), seq = buildFlow(p.similar && cur ? cur : pool[0], { length: pool.length + 1, arc: p.arc || (p.hasDims ? 'steady' : 'wave'), pool, base: p.peak ? .9 : p.target.energy });
-  const inQ = new Set(queueNow()); return (seq.length ? seq : pool).filter(t => t.id !== cur?.id && !inQ.has(t.id)).slice(0, n || p.count || 8);
+  const inQ = new Set(queueNow()), keep = bt.length >= 3 ? new Set(pool.map(t => t.id)) : null; return (seq.length ? seq : pool).filter(t => !keep || keep.has(t.id)).filter(t => t.id !== cur?.id && !inQ.has(t.id)).slice(0, n || p.count || 8);
  }
  function vibe(text, opts = {}) {
   const cur = typeof current !== 'undefined' ? current : null;
