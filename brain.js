@@ -240,15 +240,15 @@ energy: 0 = ambient/sleep, .5 = mid, 1 = peak-hour. valence: 0 = dark/sad, 1 = e
 Most tracks have no audio measurements, so ALSO use your knowledge of the songs: "tracks" = catalog # of the 8–25 songs that best fit the request, best first (fewer if few fit). Never invent numbers.`;
  async function interpret(text, { mode = 'vibe', state = null, signal } = {}) {
   const lib = all(), cur = g('current'), f = cur && feat(cur), L = listening(), now = new Date();
-  const artists = [...new Set(lib.map(t => t.artist).filter(Boolean))], shown = [...new Set([cur?.artist, ...L.top.map(x => x[0]), ...artists.filter(a => norm(text).includes(norm(a))), ...artists])].filter(Boolean).slice(0, 80);
-  const cat = catalog(pick(lib, { query: text, limit: 140, current: cur, boostArtists: L.top.map(x => x[0]) }), feat);
+  const artists = [...new Set(lib.map(t => t.artist).filter(Boolean))], shown = [...new Set([cur?.artist, ...L.top.map(x => x[0]), ...artists.filter(a => norm(text).includes(norm(a))), ...artists])].filter(Boolean).slice(0, 50);
+  const cat = catalog(pick(lib, { query: text, limit: 100, current: cur, boostArtists: L.top.map(x => x[0]) }), feat);
   const ctx = [`Local time: ${now.toLocaleString([], { weekday: 'long', hour: '2-digit', minute: '2-digit' })}.`,
    cur ? `Playing: “${cur.title}” by ${cur.artist}${f ? ` (measured energy ${f.energy?.toFixed?.(2)}, ${Math.round(f.bpm || 0)} bpm, mood ${f.valence?.toFixed?.(2) ?? '?'})` : ''}.` : 'Nothing playing.',
    L.top.length ? `Top artists lately: ${L.top.slice(0, 6).map(x => x[0]).join(', ')}.` : '',
    state ? `This is a live DJ session steer. Current target: ${JSON.stringify(state)}. Return the NEW full target after applying the request.` : '',
    `Library artists (most relevant): ${shown.join(' | ')}`,
    `Catalog sample (#|title|artist|year|measured sound if any):\n${cat.text}`].filter(Boolean).join('\n');
-  const r = await complete([{ role: 'system', content: INTENT_SYS }, { role: 'user', content: `${ctx}\n\nRequest (${mode}): ${text}` }], { maxTokens: 3000, temperature: .2, signal });
+  const r = await complete([{ role: 'system', content: INTENT_SYS }, { role: 'user', content: `${ctx}\n\nRequest (${mode}): ${text}` }], { maxTokens: 1200, temperature: .2, signal });
   const { data } = extract(r.text); if (!data) throw new Error('The Brain did not return a usable plan');
   return intent(data, artists, cat.refs);
  }
