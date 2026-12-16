@@ -417,6 +417,7 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
     ['Intelligence', [
       ['⌘', 'Ask Oracle', 'Fuzzy search plus natural-language vibes (“chill late night 30 min”, “120 bpm hype”). Shows how it read you, then builds a Flow-ordered queue.', 'oracle', '⌘K', 1],
       ['⌥', 'Ask Afterhours', 'Command palette: “more like this”, “calmer”, “sleep in 20”, “what did I play last night”, “top artists this month”, “dj <request>”.', 'ask', '⌘J', 1],
+      ['∞', 'Flow ∞ next-song doors', 'Up next opens four doors — Stay in it, Lift/Ease, Story thread (lyrics), Rediscover — scored on measured key/tempo/energy, lyric themes and shared words, ✦ Brain mood reads, tags, and what you finish or played next before. Type a thought (“rain”, “gym”) to steer; a “What’s next?” card appears 30 s before a song ends. Learns from every door you pick.', null, null, 1],
       ['〜', 'Flow ordering', 'Queues move by harmonic Camelot neighbours, tempo proximity and an energy arc so transitions feel mixed.', null, null, 1],
       ['◐', 'Sonic DNA', 'On-device analysis of tempo, key/mode, energy, brightness and danceability. Unanalysed tracks show “—”, never guesses.', null, null, 1],
       ['◑', 'Your Sound', 'Your taste decoded from what you actually play.', 'sound', null, 1],
