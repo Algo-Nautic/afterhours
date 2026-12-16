@@ -42,6 +42,7 @@
 .trk-dot.off{background:#ff7a7a}
 @keyframes trkPulse{70%{box-shadow:0 0 0 9px transparent}}
 .trk-live .muted{color:var(--muted,#9999a7)}
+#requestsNav .req-badge{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--accent,#c3ef87);color:#111;font:700 11px/20px 'DM Sans',sans-serif;text-align:center}
 .trk-key{display:flex;gap:8px;flex:1 1 100%}.trk-key input{flex:1;min-width:0;border-radius:999px;border:1px solid #ffffff24;background:#0000004d;color:inherit;padding:9px 14px;font-size:16px}
 .trk-h{font:700 12px 'DM Sans',sans-serif;letter-spacing:1.6px;text-transform:uppercase;color:var(--muted,#9999a7);margin:22px 4px 10px}
 .trk-card{position:relative;border:1px solid #ffffff17;border-radius:20px;padding:16px;background:linear-gradient(160deg,#ffffff0d,#ffffff04);margin-bottom:12px;overflow:hidden}
@@ -456,6 +457,26 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
       });
     });
   }
+
+  // ---------- Requests entry in the left sidebar (also the mobile library drawer) ----------
+  function mountSideNav() {
+    if (q('#requestsNav')) return true;
+    const anchor = q('.sidebar .nav[data-view="studio"]') || [...doc.querySelectorAll('.sidebar .nav[data-view]')].pop();
+    if (!anchor) return false;
+    const b = doc.createElement('button');
+    b.className = 'nav'; b.id = 'requestsNav'; b.type = 'button'; b.title = 'Requests';
+    b.innerHTML = '<i>⇣</i><span>Requests</span><b class="req-badge" hidden></b>';
+    b.onclick = () => { try { q('#closeLibraryDrawer')?.click(); } catch {} openTracker(); };
+    anchor.insertAdjacentElement('afterend', b);
+    return true;
+  }
+  function updateBadge() {
+    const badge = q('#requestsNav .req-badge'); if (!badge) return;
+    const n = reqs().filter(x => !inLibrary(x)).length;
+    badge.hidden = !n; badge.textContent = n;
+  }
+  if (!mountSideNav()) { const mo = new MutationObserver(() => { if (mountSideNav()) { mo.disconnect(); updateBadge(); } }); mo.observe(doc.body, { childList: true, subtree: true }); setTimeout(() => mo.disconnect(), 15000); }
+  setInterval(() => { if (!doc.hidden) updateBadge(); }, 4000); setTimeout(updateBadge, 1500);
 
   try { W.AfterhoursHub?.register?.({ id: 'requests', label: 'Requests', icon: '⇣', hint: 'Track songs on the way', order: 4, open: () => openTracker() }); } catch {}
   try { W.AfterhoursHub?.register?.({ id: 'features', label: 'All features', icon: 'ⓘ', hint: 'Everything Afterhours can do', order: 99, open: openFeatures }); } catch {}

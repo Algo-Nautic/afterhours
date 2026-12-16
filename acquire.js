@@ -290,18 +290,9 @@ body:has(#right.mobile-open) .acq-tray,body:has(dialog[open]) .acq-tray,html.hub
       doc.body.appendChild(tray);
       tray.addEventListener('click', e => { if (e.target.closest('.acq-pill')) { if (window.AfterhoursTracker?.open) return window.AfterhoursTracker.open(); listOpen = !listOpen; poll(true); } });
     }
+    // No floating pill: in-flight requests live on the Requests page in the sidebar.
+    // The tray only hosts the brief "Now in your library" arrival snack.
     tray.querySelectorAll('.acq-list,.acq-pill').forEach(n => n.remove());
-    if (!pending.length) return;
-    if (listOpen) {
-      const l = doc.createElement('div'); l.className = 'acq-list';
-      l.innerHTML = pending.map(x => { const [a, b] = stageOf(x); return `<div><b>${E(x.title)}</b> · ${E(x.artist)}<small>${a} — ${b}</small></div>`; }).join('');
-      tray.appendChild(l);
-    }
-    const p = doc.createElement('button');
-    p.className = 'acq-pill'; p.type = 'button';
-    p.setAttribute('aria-expanded', String(listOpen));
-    p.innerHTML = `<span class="acq-dot"></span>Incoming · ${pending.length} · ${E(stageOf(pending[0])[0])}`;
-    tray.appendChild(p);
   }
 
   async function poll(light) {
