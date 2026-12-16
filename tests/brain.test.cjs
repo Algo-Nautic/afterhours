@@ -44,3 +44,6 @@ assert.equal(B.visible('<think>hmm</think>Plain answer #12 here'),'Plain answer 
 assert.equal(B.visible('reasoning only so far',{final:false}),'');
 assert.equal(B.visible('No tags at all.'),'No tags at all.');
 console.log('Brain visible tests passed');
+for (const t of ['Play something upbeat to get me moving','queue 5 songs that feel like a late-night drive','Queue 3 calm songs','put on some jazz','Could you play some chill music']) assert.ok(B.wantsMusic(t),t);
+for (const t of ['Tell me the story behind the song that is playing right now.','Suggest 4 real songs I do not have yet that I would love','Who are my top artists lately?','what songs do I skip most','Make me a 30-minute focus playlist']) assert.ok(!B.wantsMusic(t),t);
+console.log('Brain fallback intent tests passed');

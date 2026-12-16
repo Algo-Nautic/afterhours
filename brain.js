@@ -59,6 +59,14 @@
   else if (!final) return '';
   return s.replace(/```[\s\S]*?(```|$)/g, '').replace(/\(#\d{1,3}\)|#\d{1,3}\b\s*/g, '').replace(/<\/?reply>/gi, '').trim();
  }
+
+ // Only explicit "play/queue …" commands may fall back to the local engine — never questions,
+ // stories or suggestions of music the user doesn't have.
+ function wantsMusic(text) {
+  const t = String(text || '').toLowerCase().trim();
+  if (/\b(suggest|recommend|discover|tell me|story|explain|why|who|what|how|which|describe|don'?t have|do not have|not in my library)\b/.test(t) || /\?$/.test(t)) return false;
+  return /^(please\s+)?(play|queue|put on|spin|start|add|throw on|give me|dj)\b/.test(t) || /\b(play|queue)\s+(me\s+)?(some|something|a few|\d+|songs?|tracks?|music)\b/.test(t);
+ }
  // Validate the model's action block against the refs it was shown. Unknown numbers are dropped.
  function plan(data, refs) {
   const ids = list => { const out = [], seen = new Set(); for (const n of Array.isArray(list) ? list : []) { const id = refs[Number(n) - 1]; if (id != null && !seen.has(id)) { seen.add(id); out.push(id); } } return out; };
@@ -121,7 +129,7 @@
   o.recognized = o.chips.length > 0; o.hasDims = Object.keys(tg).length > 0 || !!o.camelot; o.brainNote = it.note || ''; o.brain = true;
   return o;
  }
- if (typeof module !== 'undefined' && module.exports) module.exports = { pick, catalog, extract, plan, sse, md, norm, intent, merge, visible };
+ if (typeof module !== 'undefined' && module.exports) module.exports = { pick, catalog, extract, plan, sse, md, norm, intent, merge, visible, wantsMusic };
  if (typeof window === 'undefined') return;
 
  /* ---------- app bindings (app.js lexical globals, read without eval) ---------- */
@@ -278,7 +286,7 @@ energy: 0 = ambient/sleep, .5 = mid, 1 = peak-hour. valence: 0 = dark/sad, 1 = e
   }
   // If the gateway let a play request down, keep the music going with the local Oracle engine.
   const acted = turn.actions && (turn.actions.play.length || turn.actions.queue.length || turn.actions.dj);
-  if (!acted && (turn.error || !visible(extract(turn.content).prose)) && /\b(play|queue|put on|spin|mix|dj|vibe|songs?|tracks?)\b/i.test(text) && W.AfterhoursOracle?.vibe) {
+  if (!acted && (turn.error || !visible(extract(turn.content).prose)) && wantsMusic(text) && W.AfterhoursOracle?.vibe) {
    const queueOnly = /\b(queue|add|up next|after this)\b/i.test(text) && !/\b(play|put on|spin|start)\b/i.test(text);
    if (queueOnly && W.AfterhoursOracle.preview) { try { const want = Number((/\b(\d{1,2})\b/.exec(text) || [])[1]) || 0, add = W.AfterhoursOracle.preview(text, want || 6), Q = g('queue'); if (add.length && Q) { Q.push(...add.map(t => t.id)); try { g('persist')?.(); g('renderQueue')?.(); } catch {} turn.error = false; turn.content = `The AI models were too slow just now, so the local engine read “${text}” and added ${add.length} measured tracks to Up Next.`; turn.actions = { play: [], queue: [], playlist: null, discover: [], dj: null, dropped: 0, done: [`+ ${add.length} queued`] }; turn.model = 'local engine'; } } catch {} }
    else try { const r = W.AfterhoursOracle.vibe(text); if (r?.tracks?.length) { turn.error = false; turn.content = `The AI models were too slow just now, so the local engine read “${text}” instead and is playing ${r.tracks.length} measured tracks.`; turn.actions = { play: [], queue: [], playlist: null, discover: [], dj: null, dropped: 0, done: ['▶ ' + (r.tracks[0]?.title || 'Playing'), `+ ${r.tracks.length - 1} up next`] }; turn.model = 'local engine'; } } catch {}
