@@ -29,7 +29,7 @@
 .trk-top{display:flex;align-items:center;gap:12px;margin-bottom:18px}
 .trk-top h2{margin:0;font:700 clamp(26px,5vw,38px)/1.05 'Space Grotesk','DM Sans',sans-serif;letter-spacing:-.5px;flex:1}
 .trk-top h2 span{background:linear-gradient(90deg,var(--accent,#c3ef87),#7af0ff,#d68cff);-webkit-background-clip:text;background-clip:text;color:transparent}
-.trk-x,.trk-btn{border:1px solid #ffffff24;background:#ffffff0d;color:inherit;border-radius:999px;padding:9px 14px;font:600 13px 'DM Sans',sans-serif;cursor:pointer;min-height:40px}
+.trk-x,.trk-btn{text-decoration:none;display:inline-flex;align-items:center;border:1px solid #ffffff24;background:#ffffff0d;color:inherit;border-radius:999px;padding:9px 14px;font:600 13px 'DM Sans',sans-serif;cursor:pointer;min-height:40px}
 .trk-x{width:42px;padding:0;font-size:18px}
 .trk-btn.go{border-color:var(--accent,#c3ef87);color:#111;background:var(--accent,#c3ef87)}
 .trk-pipe{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px}
@@ -127,6 +127,12 @@
   const isPlayable = t => { try { return playable(t); } catch { return !!(t?.src || t?.blob || t?.vault) && !t.missing; } };
   const inLibrary = t => { const k = keyOf(t); return allRows().find(x => isPlayable(x) && keyOf(x) === k) || null; };
   let pipe = null, pipeAt = 0, lastVault = 0, tick = null, highlight = null;
+  // The always-on Mac pipeline was retired (Dec 2026); acquisition now runs on demand on Render.
+  // A Mac heartbeat older than this is treated as "retired", not as "Soulseek disconnected".
+  const RENDER = 'https://afterhours-https-import.onrender.com/';
+  const MAC_STALE = 60 * 60000;
+  const cloudMode = () => !pipe || !pipe.online || (pipe.at && Date.now() - pipe.at > MAC_STALE);
+  const importURL = n => RENDER + (Number.isSafeInteger(Number(n)) && Number(n) > 0 ? '?request=' + encodeURIComponent(n) : '');
   async function refresh(force) {
     if (W.AfterhoursVault?.refresh && (force || Date.now() - lastVault > 60000) && reqs().some(x => !inLibrary(x))) {
       lastVault = Date.now();
@@ -143,7 +149,7 @@
   // Honest, pipeline-wide stage. Index into STEPS.
   const STEPS = ['Authorized', 'In pipeline queue', 'Finding on Soulseek', 'Verify & encrypt', 'In your library'];
   function stage() {
-    if (!pipe) return { i: 1, note: 'Pipeline status unavailable right now — your request is saved and will be picked up.', scan: false };
+    if (cloudMode()) return { i: 1, note: 'Saved. Downloads now run on the Render cloud importer only when you start them: tap “Download on Render”, enter your importer key and start the Soulseek pilot (up to 3 songs per batch).', scan: false };
     const stale = pipe.at && Date.now() - pipe.at > 10 * 60000;
     if (!pipe.online) return { i: 1, note: 'Pipeline is offline' + (pipe.at ? ' (last seen ' + ago(Date.now() - pipe.at) + ' ago)' : '') + '. It resumes when your Mac is back online.', scan: false };
     if (pipe.transferring > 0) return { i: 2, note: `Pipeline online · ${pipe.transferring} downloading now · ${pipe.pending} in queue${stale ? ' · status ' + ago(Date.now() - pipe.at) + ' old' : ''}`, scan: true };
@@ -164,7 +170,9 @@
     const arrivals = lsGet(ARR_KEY, {});
     const st = stage(), now = Date.now();
     const notifState = !('Notification' in W) ? 'unsupported' : Notification.permission;
-    const live = pipe
+    const live = cloudMode()
+      ? `<span class="trk-dot on"></span><b>Cloud importer (Render)</b><span class="muted">· on demand: nothing downloads until you start it${pipe?.lastArrivalAt ? ' · last vault publish ' + ago(now - pipe.lastArrivalAt) + ' ago' : ''}</span><a class="trk-btn go" href="${RENDER}" target="_blank" rel="noopener">⬇ Open importer</a>`
+      : pipe
       ? `<span class="trk-dot ${pipe.online ? 'on' : 'off'}"></span><b>${pipe.online ? 'Pipeline online' : 'Pipeline offline'}</b><span class="muted">· Soulseek ${pipe.slskdConnected ? 'connected' : 'not connected'}${pipe.at ? ' · updated ' + ago(now - pipe.at) + ' ago' : ''}${pipe.lastArrivalAt ? ' · last vault publish ' + ago(now - pipe.lastArrivalAt) + ' ago' : ''}${Number.isFinite(pipe.diskFreeGB) ? ' · ' + pipe.diskFreeGB + ' GB free' : ''}</span>`
       : '<span class="trk-dot"></span><b>Pipeline status unavailable</b><span class="muted">· unlock & sync to see live status</span>';
     const stat = (v, l) => `<div class="trk-stat"><b>${v ?? '—'}</b><small>${l}</small></div>`;
@@ -177,13 +185,13 @@ ${notifState === 'default' ? '<div class="trk-notif"><span>🔔 Get a notificati
 ${pending.length ? pending.map(x => {
       const since = x.updatedAt ? now - x.updatedAt : NaN;
       const isNew = highlight ? x.id === highlight : (x.updatedAt && now - x.updatedAt < 20000);
-      return `<div class="trk-card${isNew ? ' new' : ''}"><div class="row"><div><strong>${E(x.title)}</strong><small>${E(x.artist)}${x.album ? ' · ' + E(x.album) : ''}${x.duration ? ' · ' + (typeof fmt === 'function' ? fmt(x.duration) : Math.round(x.duration) + 's') : ''}</small></div><div class="trk-time">⏱ <span data-since="${x.updatedAt || ''}">${ago(since)}</span><small>since requested</small></div></div>${stepsHTML(st.i, false)}<div class="trk-bar${st.scan ? ' scan' : ''}"><span style="width:${(st.i / (STEPS.length - 1)) * 100}%"></span></div><div class="trk-note">${E(st.note)}</div></div>`;
+      return `<div class="trk-card${isNew ? ' new' : ''}"><div class="row"><div><strong>${E(x.title)}</strong><small>${E(x.artist)}${x.album ? ' · ' + E(x.album) : ''}${x.duration ? ' · ' + (typeof fmt === 'function' ? fmt(x.duration) : Math.round(x.duration) + 's') : ''}</small></div><div class="trk-time">⏱ <span data-since="${x.updatedAt || ''}">${ago(since)}</span><small>since requested</small></div></div>${stepsHTML(st.i, false)}<div class="trk-bar${st.scan ? ' scan' : ''}"><span style="width:${(st.i / (STEPS.length - 1)) * 100}%"></span></div><div class="trk-note">${E(st.note)}${cloudMode() ? ` <a class="trk-btn go" href="${E(importURL(x.number || x.requestNumber))}" target="_blank" rel="noopener">⬇ Download on Render</a>` : ''}</div></div>`;
     }).join('') : '<div class="trk-empty">Nothing in flight. Search for any song — if it’s not in your library, tap <b>Get</b> and it will show up here.</div>'}
 ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arrived.slice(0, 30).map(x => {
       const at = arrivals[keyOf(x)], took = at && x.updatedAt ? at - x.updatedAt : NaN;
       return `<div class="trk-card"><div class="row"><div><strong>${E(x.title)}</strong><small>${E(x.artist)}${x.album ? ' · ' + E(x.album) : ''}</small></div><div class="trk-time">${Number.isFinite(took) ? '✓ took ' + ago(took) : '✓ in library'}<small>${at ? 'landed ' + ago(now - at) + ' ago' : ''}</small></div></div>${stepsHTML(4, true)}<div class="trk-note"><button class="trk-btn go" data-trk-play="${E(keyOf(x))}">▶ Play</button></div></div>`;
     }).join('') : ''}
-<p class="trk-foot">The pipeline only shares counts (never titles or peers) for privacy, so the active stage is pipeline-wide. “In your library” is confirmed per song from your encrypted vault. This page refreshes itself every 15 seconds.</p>`;
+<p class="trk-foot">${cloudMode() ? 'Pipeline counts below are from the retired Mac pipeline’s last report. ' : ''}The pipeline only shares counts (never titles or peers) for privacy, so the active stage is pipeline-wide. “In your library” is confirmed per song from your encrypted vault. This page refreshes itself every 15 seconds.</p>`;
   }
 
   function openTracker(id) {
