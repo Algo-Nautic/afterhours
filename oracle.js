@@ -373,6 +373,14 @@
   toast('✦ ' + summary(p, seq.length, mins || null) + (notes.length ? ' (' + notes[0] + ')' : '') + (why ? ' · ' + why : ''));
   return { tracks: seq, chips: p.chips, reason: why || null };
  }
+ // Plan a flow for a vibe without touching playback (used by Brain's local fallback for "queue …").
+ function preview(text, n) {
+  const cur = typeof current !== 'undefined' ? current : null, p = parse(text, { cur });
+  const { picked } = selectTracks(p, { j: journal(), cur, sp: window.AfterhoursSoundprint?.context?.() });
+  if (!picked.length) return [];
+  const pool = picked.map(x => x.t), seq = buildFlow(p.similar && cur ? cur : pool[0], { length: pool.length + 1, arc: p.arc || (p.hasDims ? 'steady' : 'wave'), pool, base: p.peak ? .9 : p.target.energy });
+  const inQ = new Set(queueNow()); return (seq.length ? seq : pool).filter(t => t.id !== cur?.id && !inQ.has(t.id)).slice(0, n || p.count || 8);
+ }
  function vibe(text, opts = {}) {
   const cur = typeof current !== 'undefined' ? current : null;
   const p = parse(text, { cur });
@@ -751,7 +759,7 @@
  audio.addEventListener('playing', topUp);
 
  /* ---------------- init ---------------- */
- window.AfterhoursOracle = { newArrivals, open, close, vibe, buildFlow, suggestNow, runParsed, parse: t => parse(t, { cur: typeof current !== 'undefined' ? current : null }) };
+ window.AfterhoursOracle = { newArrivals, open, close, vibe, preview, buildFlow, suggestNow, runParsed, parse: t => parse(t, { cur: typeof current !== 'undefined' ? current : null }) };
  window.AfterhoursHub?.register({ id: 'oracle', label: 'Ask Oracle', icon: '⌘', hint: '⌘K · say a vibe', order: 0, open: () => open() });
  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { build(); setupSettings(); }); else { build(); setupSettings(); }
 })();
