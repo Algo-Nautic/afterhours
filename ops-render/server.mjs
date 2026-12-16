@@ -163,8 +163,11 @@ export function createServer(deps={}){
      const api=makeApi(c,true),remote=await readRemote(api,{stream:c.stream,media:c.media,pass:c.pass,write:true}),reg=registerDiscovery(remote.manifest,body);
      const inLibrary=remote.manifest.tracks.some(t=>Number(t.requestNumber)===reg.number);
      const entry=reg.manifest.requests.find(x=>Number(x.number)===reg.number);
-     if(!inLibrary&&entry&&(!reg.existing||(entry.discovery&&!entry.discovery.autoDownload))){
-      const manifest={...reg.manifest,requests:reg.manifest.requests.map(x=>Number(x.number)===reg.number&&x.discovery?{...x,discovery:{...x.discovery,autoDownload:true}}:x)};
+     // Older requests (made before in-app requests existed) have no discovery record; the app's request carries
+     // the same validated authorization, so record it and flag the request for auto-download (and resume).
+     if(!inLibrary&&entry&&(!reg.existing||!entry.discovery?.autoDownload)){
+      const authorized={id:body.recordingId+':'+body.releaseId,recordingId:body.recordingId,releaseId:body.releaseId,licenseBasis:body.licenseBasis,authorizedAt:Number.isFinite(body.updatedAt)?body.updatedAt:Date.now()};
+      const manifest={...reg.manifest,requests:reg.manifest.requests.map(x=>Number(x.number)===reg.number?{...x,discovery:{...(x.discovery||authorized),autoDownload:true}}:x)};
       const result=await commitMeta(api,remote,manifest);check(result.confirmed,'Catalogue change not confirmed');
      }
      if(entry)labels[String(reg.number)]={title:entry.title,artist:entry.artist};

@@ -45,4 +45,10 @@ assert.equal(await server.resume(),1);
 for(let i=0;i<50&&state.tracks.length<3;i++)await new Promise(r=>setTimeout(r,20));
 assert.deepEqual(state.tracks.map(t=>t.requestNumber),[2,3,4]);
 assert.deepEqual(state.tracks.map(t=>t.album),['New Album','New Album',undefined]);
+// an older request without a discovery record gets flagged when the app sends it, so resume retries it
+state.requests.push({number:5,title:'Legacy',artist:'C',versions:[{title:'Legacy',artist:'C',album:'Z',duration:150}]});
+r=await post('/v1/request',{...rec,recordingId:'55555555-5555-5555-5555-555555555555',title:'Legacy',artist:'C',album:'Z',duration:150});assert.equal((await r.json()).requestNumber,5);
+assert.equal(state.requests.find(x=>x.number===5).discovery.autoDownload,true);
+for(let i=0;i<50&&state.tracks.length<4;i++)await new Promise(r=>setTimeout(r,20));
+assert.deepEqual(state.tracks.map(t=>t.requestNumber),[2,3,4,5]);
 server.close();console.log('Render in-app request tests passed: CORS, auth, register+autoDownload, queue order, no duplicate, in-library, resume');
