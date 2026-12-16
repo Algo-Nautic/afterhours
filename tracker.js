@@ -149,7 +149,7 @@
   // Honest, pipeline-wide stage. Index into STEPS.
   const STEPS = ['Authorized', 'In pipeline queue', 'Finding on Soulseek', 'Verify & encrypt', 'In your library'];
   function stage() {
-    if (cloudMode()) return { i: 1, note: 'Saved. The Render cloud importer picks up approved songs automatically, one every 20 minutes (newest first), and retries ones with no match later. Tap “Download on Render” to start this one now.', scan: false };
+    if (cloudMode()) return { i: 1, note: 'Saved. Tap “Download on Render” to start this download on the cloud importer.', scan: false };
     const stale = pipe.at && Date.now() - pipe.at > 10 * 60000;
     if (!pipe.online) return { i: 1, note: 'Pipeline is offline' + (pipe.at ? ' (last seen ' + ago(Date.now() - pipe.at) + ' ago)' : '') + '. It resumes when your Mac is back online.', scan: false };
     if (pipe.transferring > 0) return { i: 2, note: `Pipeline online · ${pipe.transferring} downloading now · ${pipe.pending} in queue${stale ? ' · status ' + ago(Date.now() - pipe.at) + ' old' : ''}`, scan: true };
@@ -171,7 +171,7 @@
     const st = stage(), now = Date.now();
     const notifState = !('Notification' in W) ? 'unsupported' : Notification.permission;
     const live = cloudMode()
-      ? `<span class="trk-dot on"></span><b>Cloud importer (Render)</b><span class="muted">· automatic: tries the next approved song every 20 min${pipe?.lastArrivalAt ? ' · last vault publish ' + ago(now - pipe.lastArrivalAt) + ' ago' : ''}</span><a class="trk-btn go" href="${RENDER}" target="_blank" rel="noopener">⬇ Open importer</a>`
+      ? `<span class="trk-dot on"></span><b>Cloud importer (Render)</b><span class="muted">· downloads start when you tap “Download on Render”${pipe?.lastArrivalAt ? ' · last vault publish ' + ago(now - pipe.lastArrivalAt) + ' ago' : ''}</span><a class="trk-btn go" href="${RENDER}" target="_blank" rel="noopener">⬇ Open importer</a>`
       : pipe
       ? `<span class="trk-dot ${pipe.online ? 'on' : 'off'}"></span><b>${pipe.online ? 'Pipeline online' : 'Pipeline offline'}</b><span class="muted">· Soulseek ${pipe.slskdConnected ? 'connected' : 'not connected'}${pipe.at ? ' · updated ' + ago(now - pipe.at) + ' ago' : ''}${pipe.lastArrivalAt ? ' · last vault publish ' + ago(now - pipe.lastArrivalAt) + ' ago' : ''}${Number.isFinite(pipe.diskFreeGB) ? ' · ' + pipe.diskFreeGB + ' GB free' : ''}</span>`
       : '<span class="trk-dot"></span><b>Pipeline status unavailable</b><span class="muted">· unlock & sync to see live status</span>';
