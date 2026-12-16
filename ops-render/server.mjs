@@ -89,10 +89,24 @@ export function createServer(deps={}){
  // After Render wakes from sleep, pick up in-app requests that are still missing.
  async function resume(){
   const c=getConfig();if(!c.enabled||!c.token||!c.owner||!c.readToken||!c.pass)return 0;
+  await repairAlbums(c).catch(()=>console.log('Album repair skipped'));
   const remote=await readRemote(makeApi(c,false),{stream:c.stream,media:c.media,pass:c.pass,write:false});
   const have=new Set(remote.manifest.tracks.map(t=>Number(t.requestNumber)));let n=0;
   for(const r of remote.manifest.requests)if(r.discovery?.autoDownload&&r.versions?.length&&!have.has(Number(r.number))){enqueue(Number(r.number));n++;}
   return n;
+ }
+ // Soulseek copies published before Dec 17 2026 kept the file's own album tag (e.g. a DJ-pool label), so the
+ // player's requested-playlist slot (matched by album) still showed them as missing. Relabel those tracks with
+ // the requested album. Metadata only: the audio, hashes and request linkage are unchanged.
+ async function repairAlbums(c){
+  return withWriteLock(async()=>{
+   const api=makeApi(c,true),remote=await readRemote(api,{stream:c.stream,media:c.media,pass:c.pass,write:true});
+   const byNumber=new Map(remote.manifest.requests.map(r=>[Number(r.number),r]));let fixed=0;
+   const tracks=remote.manifest.tracks.map(t=>{const r=byNumber.get(Number(t.requestNumber)),v=r?.discovery&&r.versions?.[0];if(!v?.album||(r.versions||[]).some(x=>x.album===t.album))return t;fixed++;return {...t,album:v.album};});
+   if(!fixed)return 0;
+   const result=await commitMeta(api,remote,{...remote.manifest,tracks});check(result.confirmed,'Catalogue change not confirmed');
+   console.log('Relabelled',fixed,'Soulseek track(s) with the requested album');return fixed;
+  });
  }
  async function probePublisher(c,remote){
   if(!c.token)return {configured:false,verified:false};

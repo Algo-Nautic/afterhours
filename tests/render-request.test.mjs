@@ -38,8 +38,11 @@ assert.deepEqual(state.tracks.map(t=>t.requestNumber),[2,3]);assert.deepEqual(pi
 // already in library → no new download
 r=await post('/v1/request',rec);assert.equal((await r.json()).status,'in_library');
 // resume after wake: an autoDownload request still missing is picked up
+// resume first relabels a Soulseek track published under the file's own album tag with the requested album
+state={...state,tracks:state.tracks.map(t=>t.requestNumber===2?{...t,album:'DJ Pool - Not For Sale'}:t.requestNumber===3?{...t,album:'New Album'}:t)};
 state.requests.push({number:4,title:'Pending',artist:'B',versions:[{title:'Pending',artist:'B',album:'Y',duration:120}],discovery:{autoDownload:true}});
 assert.equal(await server.resume(),1);
 for(let i=0;i<50&&state.tracks.length<3;i++)await new Promise(r=>setTimeout(r,20));
 assert.deepEqual(state.tracks.map(t=>t.requestNumber),[2,3,4]);
+assert.deepEqual(state.tracks.map(t=>t.album),['New Album','New Album',undefined]);
 server.close();console.log('Render in-app request tests passed: CORS, auth, register+autoDownload, queue order, no duplicate, in-library, resume');
