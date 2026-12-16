@@ -45,7 +45,7 @@
   const tryParse = x => { try { const v = JSON.parse(x); return v && typeof v === 'object' && !Array.isArray(v) ? v : null; } catch { return null; } };
   if (fence) { const v = tryParse(fence[1].trim()); if (v) return { data: v, prose: s.slice(0, fence.index).trim() }; }
   const end = s.lastIndexOf('}'); if (end < 0) return { data: null, prose: s.trim() };
-  for (let i = s.lastIndexOf('{', end); i >= 0; i = s.lastIndexOf('{', i - 1)) { const v = tryParse(s.slice(i, end + 1)); if (v && ('play' in v || 'queue' in v || 'playlist' in v || 'discover' in v)) return { data: v, prose: s.slice(0, i).trim() }; if (i === 0) break; }
+  for (let i = s.lastIndexOf('{', end); i >= 0; i = s.lastIndexOf('{', i - 1)) { const v = tryParse(s.slice(i, end + 1)); if (v && ('play' in v || 'queue' in v || 'playlist' in v || 'discover' in v || 'dj' in v || 'target' in v || 'note' in v)) return { data: v, prose: s.slice(0, i).trim() }; if (i === 0) break; }
   return { data: null, prose: s.trim() };
  }
  // Validate the model's action block against the refs it was shown. Unknown numbers are dropped.
@@ -56,7 +56,8 @@
   const playlist = pl && ids(pl.tracks).length ? { name: clean(pl.name).slice(0, 60) || 'Brain mix', ids: ids(pl.tracks) } : null;
   const discover = (Array.isArray(d.discover) ? d.discover : []).filter(x => x && x.title && x.artist).slice(0, 6).map(x => ({ title: clean(x.title).slice(0, 120), artist: clean(x.artist).slice(0, 120), why: clean(x.why).slice(0, 200) }));
   const asked = [d.play, d.queue, pl?.tracks].flat().filter(x => x != null).length, kept = play.length + queue.length + (playlist?.ids.length || 0);
-  return { play, queue, playlist, discover, dropped: Math.max(0, asked - kept) };
+  const dj = typeof d.dj === 'string' && d.dj.trim() ? clean(d.dj).slice(0, 160) : null;
+  return { play, queue, playlist, discover, dj, dropped: Math.max(0, asked - kept) };
  }
  // Split an SSE buffer into complete data payloads plus the unfinished remainder.
  function sse(buffer) {
@@ -70,7 +71,46 @@
   return e.replace(/```[\s\S]*?```/g, '').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<i>$2</i>').replace(/`([^`\n]+)`/g, '<code>$1</code>')
    .replace(/^\s*[-•]\s+(.*)$/gm, '<span class="brn-li">$1</span>').replace(/^#{1,4}\s*(.*)$/gm, '<b>$1</b>').trim().replace(/\n{2,}/g, '<br><br>').replace(/\n/g, '<br>');
  }
- if (typeof module !== 'undefined' && module.exports) module.exports = { pick, catalog, extract, plan, sse, md, norm };
+
+ // Turn a model's intent JSON into fields Oracle/DJ already understand. Artists must exist in the library.
+ const ARC_OK = ['rise', 'cooldown', 'steady', 'wave', 'peak'];
+ function intent(data, artists = []) {
+  const d = data && typeof data === 'object' ? data : {}, out = { target: {} }, num = (x, a, b) => { const n = Number(x); return Number.isFinite(n) ? Math.max(a, Math.min(b, n)) : null; };
+  const t = d.target && typeof d.target === 'object' ? d.target : d;
+  for (const k of ['energy', 'valence', 'dance', 'bright']) { const v = num(t[k], 0, 1); if (v != null) out.target[k] = v; }
+  const bpm = num(t.bpm, 50, 200); if (bpm != null) out.target.bpm = bpm;
+  const minutes = num(d.minutes, 5, 600); if (minutes != null) out.minutes = Math.round(minutes);
+  const count = num(d.count, 1, 200); if (count != null) out.count = Math.round(count);
+  const arc = String(d.arc || '').toLowerCase(); if (ARC_OK.includes(arc)) out.arc = arc;
+  const byNorm = new Map(artists.map(a => [norm(a), a]));
+  for (const k of ['include', 'exclude']) out[k] = [...new Set((Array.isArray(d[k]) ? d[k] : []).map(a => byNorm.get(norm(a))).filter(Boolean))].slice(0, 12);
+  for (const k of ['favOnly', 'neverPlayed', 'forgotten', 'similar']) if (d[k] === true) out[k] = true;
+  out.note = clean(d.note).slice(0, 220);
+  return out;
+ }
+ // Merge an intent into an Oracle parse result. override=true lets the intent replace targets (DJ steering).
+ function merge(p, it, { override = false } = {}) {
+  const o = { ...p, target: { ...(p.target || {}) }, include: [...(p.include || [])], exclude: [...(p.exclude || [])], chips: [...(p.chips || [])] };
+  for (const [k, v] of Object.entries(it.target || {})) if (override || o.target[k] == null) o.target[k] = v;
+  if (it.minutes && (override || !o.minutes)) o.minutes = it.minutes;
+  if (it.count && (override || !o.count)) o.count = it.count;
+  if (it.arc && (override || !o.arc)) { if (it.arc === 'peak') { o.peak = true; o.arc = 'steady'; } else o.arc = it.arc; }
+  for (const k of ['include', 'exclude']) for (const a of it[k] || []) if (!o[k].includes(a)) o[k].push(a);
+  if (override && it.exclude?.length) o.include = o.include.filter(a => !it.exclude.includes(a));
+  for (const k of ['favOnly', 'neverPlayed', 'forgotten', 'similar']) if (it[k]) o[k] = true;
+  const tg = o.target, bits = [];
+  if (tg.energy != null) bits.push(tg.energy < .4 ? 'energy ↓' : tg.energy > .7 ? 'energy ↑' : 'energy ~');
+  if (tg.valence != null) bits.push(tg.valence < .4 ? 'moody' : tg.valence > .65 ? 'bright mood' : 'mood ~');
+  if (tg.bpm != null) bits.push('~' + Math.round(tg.bpm) + ' bpm');
+  if (it.arc) bits.push(it.arc === 'rise' ? 'warm up' : it.arc === 'cooldown' ? 'cool down' : it.arc);
+  if (it.include?.length) bits.push('by ' + it.include.slice(0, 2).join(', '));
+  if (it.exclude?.length) bits.push('not ' + it.exclude.slice(0, 2).join(', '));
+  if (it.minutes) bits.push(it.minutes + ' min');
+  o.chips.push(...bits.map(t => ({ k: 'brain', t: '✦ ' + t })));
+  o.recognized = o.chips.length > 0; o.hasDims = Object.keys(tg).length > 0 || !!o.camelot; o.brainNote = it.note || ''; o.brain = true;
+  return o;
+ }
+ if (typeof module !== 'undefined' && module.exports) module.exports = { pick, catalog, extract, plan, sse, md, norm, intent, merge };
  if (typeof window === 'undefined') return;
 
  /* ---------- app bindings (app.js lexical globals, read without eval) ---------- */
@@ -92,6 +132,9 @@
  const say = m => { try { g('toast')?.(m); } catch {} };
  const ls = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }, del: k => { try { localStorage.removeItem(k); } catch {} } };
  const token = () => ls.get(TOKEN_LS, ''), model = () => ls.get(MODEL_LS, '');
+ // A rejected token is dropped on this device only, so the encrypted keychain can't wipe a good one elsewhere.
+ const dropToken = () => { if (W.AfterhoursKeychain?.reject) W.AfterhoursKeychain.reject('brain'); else ls.del(TOKEN_LS); };
+ const kcLine = () => { const k = W.AfterhoursKeychain?.status?.(); if (!k) return ''; return k.status === 'synced' ? '☁ Synced to your encrypted keychain: every device where you unlock your library gets this token automatically.' : k.status === 'locked' ? '☁ Unlock your library on this device and the token syncs to your other devices, encrypted.' : '☁ Keychain sync is retrying.'; };
 
  /* ---------- listening context, from recorded plays only ---------- */
  function listening() {
@@ -125,10 +168,11 @@ Rules:
 - Measured sound values (energy 0–1, bpm, mood 0–1) come from audio analysis; use them for flow (energy arcs, tempo matching). Never invent measurements.
 - Facts about songs and artists come from your general knowledge: say so when unsure and never present guesses as the file's metadata.
 - To suggest music the user doesn't have, use "discover" (real, existing recordings only). The app never downloads them automatically; the user decides.
-- Only include actions when the user wants music played, queued, a playlist, or new suggestions. For pure questions, omit the block.
+- If the user wants an ongoing DJ session ("be my DJ", "keep it going for an hour"), set "dj" to a short request like "late night chill for 60 min" instead of play/queue; the DJ then keeps Up Next filled from measured tracks.
+- Only include actions when the user wants music played, queued, a playlist, a DJ session, or new suggestions. For pure questions, omit the block.
 When you take actions, end your reply with exactly one fenced block:
 \`\`\`json
-{"play":[#,...],"queue":[#,...],"playlist":{"name":"...","tracks":[#,...]},"discover":[{"title":"...","artist":"...","why":"..."}]}
+{"play":[#,...],"queue":[#,...],"playlist":{"name":"...","tracks":[#,...]},"dj":"...","discover":[{"title":"...","artist":"...","why":"..."}]}
 \`\`\`
 "play" replaces what's playing (first starts now, the rest go to the front of Up Next); "queue" adds after what's playing. Omit unused keys.`;
 
@@ -147,6 +191,23 @@ When you take actions, end your reply with exactly one fenced block:
   return { text, meta };
  }
 
+
+ /* ---------- interpreter for Oracle / DJ: words → measured targets; local engines pick the tracks ---------- */
+ const INTENT_SYS = `You translate a listener's request into targets for a local music engine that picks tracks by measured audio features. Reply with ONLY one JSON object, no prose:
+{"target":{"energy":0-1,"valence":0-1,"dance":0-1,"bright":0-1,"bpm":50-200},"minutes":n,"count":n,"arc":"rise|cooldown|steady|wave|peak","include":["artist"],"exclude":["artist"],"favOnly":bool,"neverPlayed":bool,"forgotten":bool,"similar":bool,"note":"one warm sentence, max 18 words, saying how you read the request"}
+energy: 0 = ambient/sleep, .5 = mid, 1 = peak-hour. valence: 0 = dark/sad, 1 = euphoric. bright: timbre brightness. Omit anything the request doesn't imply. include/exclude must be exact names from the artist list. "similar" means "like what's playing".`;
+ async function interpret(text, { mode = 'vibe', state = null, signal } = {}) {
+  const lib = all(), artists = [...new Set(lib.map(t => t.artist).filter(Boolean))];
+  const cur = g('current'), f = cur && feat(cur), L = listening(), now = new Date();
+  const ctx = [`Local time: ${now.toLocaleString([], { weekday: 'long', hour: '2-digit', minute: '2-digit' })}.`,
+   cur ? `Playing: “${cur.title}” by ${cur.artist}${f ? ` (measured energy ${f.energy?.toFixed?.(2)}, ${Math.round(f.bpm || 0)} bpm, mood ${f.valence?.toFixed?.(2) ?? '?'})` : ''}.` : 'Nothing playing.',
+   L.top.length ? `Top artists lately: ${L.top.slice(0, 6).map(x => x[0]).join(', ')}.` : '',
+   state ? `This is a live DJ session steer. Current target: ${JSON.stringify(state)}. Return the NEW full target after applying the request.` : '',
+   `Library artists: ${artists.slice(0, 400).join(' | ')}`].filter(Boolean).join('\n');
+  const r = await complete([{ role: 'system', content: INTENT_SYS }, { role: 'user', content: `${ctx}\n\nRequest (${mode}): ${text}` }], { maxTokens: 260, temperature: .2, signal });
+  const { data } = extract(r.text); if (!data) throw new Error('The Brain did not return a usable plan');
+  return intent(data, artists);
+ }
  /* ---------- conversation + actions ---------- */
  let chat = ls.get(CHAT_LS, []), busy = null, root = null;
  const keep = () => ls.set(CHAT_LS, chat.slice(-24).filter(m => !m.pending).map(({ role, content, actions, model: m, error }) => ({ role, content, actions, model: m, error })));
@@ -156,6 +217,7 @@ When you take actions, end your reply with exactly one fenced block:
   if (p.play.length && Q) { const first = byId(p.play[0]); if (first) { g('playTrack')?.(first); Q.splice(0, 0, ...p.play.slice(1).filter(id => !Q.includes(id))); done.push(`▶ ${first.title}${p.play.length > 1 ? ` + ${p.play.length - 1} up next` : ''}`); } }
   if (p.queue.length && Q) { const add = p.queue.filter(id => !Q.includes(id)); Q.push(...add); if (add.length) done.push(`+ ${add.length} queued`); }
   if (p.play.length || p.queue.length) { try { g('persist')?.(); g('renderQueue')?.(); } catch {} }
+  if (p.dj && W.AfterhoursDJ?.start) { try { if (W.AfterhoursDJ.start(p.dj)) done.push('◎ DJ on: ' + p.dj); } catch {} }
   return { done, undo };
  }
  function savePlaylist(pl) {
@@ -182,7 +244,7 @@ When you take actions, end your reply with exactly one fenced block:
    if (data) { const p = plan(data, ctx.refs), res = apply(p); turn.actions = { ...p, done: res.done }; turn.undo = res.undo; }
   } catch (e) {
    if (e.name === 'AbortError') turn.content = (turn.content || '') + '\n\n*Stopped.*';
-   else { turn.error = true; turn.content = e.code === 'auth' ? 'The gateway rejected this token. Paste a client token (lgw_…) again.' : e.code === 'no-token' ? e.message : `Couldn’t reach the Brain: ${e.message}`; if (e.code === 'auth') ls.del(TOKEN_LS); }
+   else { turn.error = true; turn.content = e.code === 'auth' ? 'The gateway rejected this token. Paste a client token (lgw_…) again.' : e.code === 'no-token' ? e.message : `Couldn’t reach the Brain: ${e.message}`; if (e.code === 'auth') dropToken(); }
   }
   turn.pending = false; busy = null; keep(); paint();
  }
@@ -251,7 +313,8 @@ When you take actions, end your reply with exactly one fenced block:
   <input id="brnTok" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${token() ? 'Saved · paste to replace' : 'lgw_…'}" aria-label="Gateway client token">
   <input id="brnModel" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" style="-webkit-text-security:none" placeholder="Model (optional — gateway picks the best)" value="${esc(model())}" aria-label="Model override">
   <div class="row"><button type="button" data-k="paste">Paste</button><button type="button" class="go" data-k="save">Save &amp; test</button></div>
-  ${token() ? '<div class="row"><button type="button" data-k="forget">Forget token on this device</button></div>' : ''}
+  ${token() ? `<div class="row"><button type="button" data-k="forget">Forget token${W.AfterhoursKeychain ? ' on all my devices' : ''}</button></div>` : ''}
+  ${kcLine() ? `<small>${esc(kcLine())}</small>` : ''}
   <p class="brn-kst" role="status"></p>
   <small>When you ask the Brain something, your question, library titles/artists, what’s playing and recent plays are sent to your gateway and the model provider it routes to. Nothing is ever downloaded without your OK.</small></div>`;
  }
@@ -259,13 +322,13 @@ When you take actions, end your reply with exactly one fenced block:
   const st = body.querySelector('.brn-kst'), inp = body.querySelector('#brnTok');
   body.querySelector('.brn-k').onclick = async e => { const k = e.target.closest('[data-k]')?.dataset.k;
    if (k === 'paste') { try { inp.value = (await navigator.clipboard.readText()).trim(); } catch { st.textContent = 'Clipboard blocked — paste into the box instead.'; } }
-   if (k === 'forget') { ls.del(TOKEN_LS); delete root.dataset.keys; paint(); say('Brain token forgotten on this device'); }
+   if (k === 'forget') { ls.del(TOKEN_LS); delete root.dataset.keys; paint(); say('Brain token forgotten'); W.AfterhoursKeychain?.sync?.(); }
    if (k === 'save') {
     const tk = inp.value.trim() || token(); ls.set(MODEL_LS, body.querySelector('#brnModel').value.trim());
     if (!tk) { st.textContent = 'Paste a token first.'; return; }
     const prev = token(); ls.set(TOKEN_LS, tk); st.textContent = 'Testing…';
-    try { const r = await complete([{ role: 'user', content: 'Reply with just: ready' }], { maxTokens: 8, temperature: 0 }); st.textContent = `Connected${r.meta.model ? ' · ' + r.meta.model : ''}.`; setTimeout(() => { if (root) { delete root.dataset.keys; paint(); } }, 700); }
-    catch (err) { if (err.code === 'auth') { prev && prev !== tk ? ls.set(TOKEN_LS, prev) : ls.del(TOKEN_LS); st.textContent = 'That token was rejected. Use a client token (not the admin token).'; } else st.textContent = 'Saved, but the test failed: ' + err.message; }
+    try { const r = await complete([{ role: 'user', content: 'Reply with just: ready' }], { maxTokens: 8, temperature: 0 }); W.AfterhoursKeychain?.sync?.(); st.textContent = `Connected${r.meta.model ? ' · ' + r.meta.model : ''}${W.AfterhoursKeychain ? ' · saving to your encrypted keychain' : ''}.`; setTimeout(() => { if (root) { delete root.dataset.keys; paint(); } }, 700); }
+    catch (err) { if (err.code === 'auth') { prev && prev !== tk ? ls.set(TOKEN_LS, prev) : dropToken(); st.textContent = 'That token was rejected. Use a client token (not the admin token).'; } else st.textContent = 'Saved, but the test failed: ' + err.message; }
    } };
  }
  function msgHTML(m, i) {
@@ -318,5 +381,6 @@ When you take actions, end your reply with exactly one fenced block:
   b.innerHTML = '<i aria-hidden="true">✦</i><span>Brain</span>'; b.onclick = () => open(); anchor.before(b); return true;
  }
  if (!mountChip()) { const mo = new MutationObserver(() => { if (mountChip()) mo.disconnect(); }); mo.observe(D.body, { childList: true, subtree: true }); setTimeout(() => mo.disconnect(), 15000); }
- W.AfterhoursBrain = { open, close, ask, complete, connected: () => !!token(), context: q => context(q || '') };
+ W.addEventListener('afterhours:keychain', () => { if (root) paint(); });
+ W.AfterhoursBrain = { open, close, ask, complete, interpret, merge, connected: () => !!token(), context: q => context(q || '') };
 })(typeof window === 'undefined' ? globalThis : window);

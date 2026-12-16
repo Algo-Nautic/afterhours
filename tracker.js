@@ -364,7 +364,10 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
   // ---------- features page ----------
   const F = [
     ['Brain', [
-      ['✦', 'Brain — AI music companion', 'Chat with an AI that knows your library, what’s playing, Up Next and your recorded listening. It plays and queues from your library, builds playlists from measured energy and tempo, tells the story behind a song, reads your taste and suggests real recordings to find (which still go through Search → Get for your OK). ⌘I, the ✦ Brain chip, or “Ask Brain” in ⌘J. Runs through your own LLM gateway with a client token kept on this device.', 'brain', null, 1]
+      ['✦', 'Brain — AI music companion', 'Chat with an AI that knows your library, what’s playing, Up Next and your recorded listening. It plays and queues from your library, builds playlists from measured energy and tempo, tells the story behind a song, reads your taste and suggests real recordings to find (which still go through Search → Get for your OK). ⌘I, the ✦ Brain chip, or “Ask Brain” in ⌘J. Runs through your own LLM gateway.', 'brain', null, 1],
+      ['◎', 'Brain-powered DJ', 'With Brain connected, the DJ reads your request in your own words and you can steer it by typing (“darker”, “90s only”, “build to a peak”). The Brain turns words into measured targets; the DJ still picks real measured tracks. Ask the Brain chat to “be my DJ” and it starts a session.', null, null, 1],
+      ['⌘', 'Brain in Oracle', 'Oracle (⌘K) gets a ✦ Brain row: the AI reads the whole request, then Oracle builds a harmonically ordered flow from measured tracks.', 'oracle', null, 1],
+      ['☁', 'Encrypted keychain', 'Paste the Brain token and importer key once. They are encrypted on your device with a key that only exists inside your passphrase-locked vault, stored as ciphertext, and restored automatically on every device where you unlock your library.', null, null]
     ]],
     ['Getting music', [
       ['⇣', 'Search → Get', 'Search any song. If it isn’t in your library you get ranked MusicBrainz matches (originals first, karaoke/covers filtered) and a Get button that asks for your explicit authorization.', null, null],
