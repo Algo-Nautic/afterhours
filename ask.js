@@ -100,7 +100,7 @@
    case 'dj': if (W.AfterhoursDJ?.start) { try { W.AfterhoursDJ.start(p.arg); } catch { W.AfterhoursOracle?.open?.(p.arg); } } else W.AfterhoursOracle?.open?.(p.arg); return close();
    case 'playQ': case 'queueQ': { const b = best(p.arg)[0]; if (!b) { answer = { title: `No match for “${p.arg}”`, body: 'Try an artist or title, or ask Oracle for a vibe.' }; return paint(); }
     if (p.type === 'playQ') g('playTrack')?.(b.t); else { Q().push(b.t.id); g('renderQueue')?.(); say(`Queued · ${b.t.title}`); } return close(); }
-   default: { const b = best(p.arg)[0]; if (b) { g('playTrack')?.(b.t); return close(); } W.AfterhoursOracle?.open?.(p.arg); return close(); }
+   default: { const b = best(p.arg)[0]; if (b) { g('playTrack')?.(b.t); return close(); } if (W.AfterhoursBrain?.connected()) { close(); return W.AfterhoursBrain.open(p.arg); } W.AfterhoursOracle?.open?.(p.arg); return close(); }
   }
  }
  function describe(p) {
@@ -122,6 +122,7 @@
    for (const { a } of arts) out.push({ icon: '☊', label: a, sub: 'Artist · play all', go: () => { const ts = all().filter(t => t.artist === a); if (ts.length) { g('playTrack')?.(ts[0]); setQueue([...ts.slice(1).map(t => t.id), ...Q()]); } remember(s); close(); } });
   }
   for (const m of W.AfterhoursHub?.items?.() || []) { if (m.id === 'ask') continue; const sc = s ? Math.max(score(s, m.label), score(s, m.hint) - 10) : 1; if (sc > 0) out.push({ icon: m.icon, label: m.label, sub: m.hint || 'Open', go: () => { close(); m.open(); }, s: sc }); }
+  if (s && p.type === 'search' && W.AfterhoursBrain) out[/\?$|^(why|what|how|who|which|when|recommend|suggest|tell|make|build|explain|describe|give|find me)\b/i.test(s) ? 'unshift' : 'push']({ icon: '✦', label: `Ask Brain: “${s}”`, sub: W.AfterhoursBrain.connected() ? 'AI music companion — knows your library and listening' : 'AI music companion — connect your LLM gateway', go: () => { remember(s); close(); W.AfterhoursBrain.open(s); } });
   if (s && p.type === 'search') out.push({ icon: '⌘', label: `Ask Oracle: “${s}”`, sub: 'Interpret as a vibe and build a flow', go: () => { remember(s); close(); W.AfterhoursOracle?.open?.(s); } });
   if (!s) { const r = recent(); out.unshift(...r.slice(0, 4).map(x => ({ icon: '↺', label: x, sub: 'Recent', go: () => { $('askInput').value = x; refresh(); } }))); }
   return out.slice(0, 16);

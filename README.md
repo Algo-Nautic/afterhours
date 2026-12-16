@@ -66,6 +66,7 @@ Open `http://127.0.0.1:8766/` from the repository root. The public demo uses ori
 
 All on-device, all reversible, all in the ✦ orb:
 
+- **Brain ✦** (⌘I / Ctrl+I, the ✦ Brain chip, or “Ask Brain” in ⌘J): an AI music companion through the owner's OpenAI-compatible LLM gateway (`llm-gateway.brain-store.workers.dev`). It sees the playable catalog (with measured energy/bpm/mood), what is playing, Up Next and recorded plays; it can play, queue (with undo), build playlists, explain songs, read your taste and suggest real recordings to find. Suggestions open Search → Get, so nothing is acquired without per-recording authorization. Replies are labelled as AI and never rewrite metadata. Connect once per device with a gateway **client token** (`lgw_…`), stored only in that browser.
 - **Ask Afterhours** (⌘J / Ctrl+J): command palette for tracks, artists, every module and plain-language intents — "more like this", "calmer", "faster", "sleep in 20", "what did I play last night", "top artists this month", "dj <request>". History answers come only from recorded plays; vibe requests hand off to Oracle (⌘K).
 - **Vibe Pad**: draw a line across measured energy × brightness-weighted valence; the queue follows it (harmonic steps, artist spacing). Presets, 8/15/25 tracks, append or replace, undo.
 - **Lucid**: four WebGL scenes not in The Void — Aurora, Synth grid, Crystal, Ink — driven by bass/mid/treble and beat, coloured by the track.
@@ -101,6 +102,7 @@ All on-device, all reversible, all in the ✦ orb:
 | `taste.js`, `library-audit.js`, `memory2.js` | Taste undo history and recommendation quality; library health audit and upgrade suggestions; Memory 2.0 capsules, YTD, replay and export (extensions over ChatGPT's APIs) |
 | `continuity.js`, `yearbook.js`, `PRIVACY.md` | Opt-in encrypted cross-device resume; yearly replay, backup/restore and deletion controls; privacy audit |
 | `stats-worker/pipeline-publisher.mjs` | Read-only, counts-only, encrypted pipeline status publisher for the owner's pipeline host |
+| `brain.js` | Brain ✦ LLM companion: gateway client (SSE), catalog/context builder, action validation (pure helpers exported for `tests/brain.test.cjs`) |
 | `ask.js`, `vibepad.js`, `foresight.js`, `dna.js` | Ask palette (⌘J), Vibe Pad path planner, Foresight skip-risk + Auto-Level, Taste DNA helix/poster (pure functions exported for tests) |
 | `lucid.js`, `lens.js`, `warp.js`, `fx.js` | Lucid shader scenes, Lyric Lens, Time Warp history tunnel, FX Rack (inserts into `AfterhoursSonic.setInsert`) |
 | `tracker.js` | Request tracker page, arrival notifications, player load timer (`afterhours:loadstart/loaded/loadfail` events from app.js) and the All features page |
