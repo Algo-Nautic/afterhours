@@ -38,3 +38,9 @@ assert.equal(B.plan({dj:'late night chill for 60 min'},[]).dj,'late night chill 
 // extract handles a bare nested intent object
 assert.deepEqual(B.extract('{"target":{"energy":0.2},"note":"x"}').data,{target:{energy:.2},note:'x'});
 console.log('Brain intent tests passed');
+// visible(): hide leaked reasoning, keep the reply
+assert.equal(B.visible('We need to pick... maybe <reply> draft.<reply>Here are **five** tracks.</reply>\n```json\n{"queue":[1]}\n```'),'Here are **five** tracks.');
+assert.equal(B.visible('<think>hmm</think>Plain answer #12 here'),'Plain answer here');
+assert.equal(B.visible('reasoning only so far',{final:false}),'');
+assert.equal(B.visible('No tags at all.'),'No tags at all.');
+console.log('Brain visible tests passed');

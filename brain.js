@@ -49,6 +49,16 @@
   for (let i = s.lastIndexOf('{', end); i >= 0; i = s.lastIndexOf('{', i - 1)) { const v = tryParse(s.slice(i, end + 1)); if (v && ('play' in v || 'queue' in v || 'playlist' in v || 'discover' in v || 'dj' in v || 'target' in v || 'note' in v)) return { data: v, prose: s.slice(0, i).trim() }; if (i === 0) break; }
   return { data: null, prose: s.trim() };
  }
+
+ // Some gateway models stream their reasoning into the answer. The visible answer is asked for inside
+ // <reply>…</reply>; show only that (last one wins), drop <think> blocks and stray catalog numbers.
+ function visible(text, { final = true } = {}) {
+  let s = String(text || '').replace(/<think>[\s\S]*?(<\/think>|$)/gi, '');
+  const i = s.toLowerCase().lastIndexOf('<reply>');
+  if (i >= 0) s = s.slice(i + 7).replace(/<\/reply>[\s\S]*$/i, '');
+  else if (!final) return '';
+  return s.replace(/```[\s\S]*?(```|$)/g, '').replace(/\(#\d{1,3}\)|#\d{1,3}\b\s*/g, '').replace(/<\/?reply>/gi, '').trim();
+ }
  // Validate the model's action block against the refs it was shown. Unknown numbers are dropped.
  function plan(data, refs) {
   const ids = list => { const out = [], seen = new Set(); for (const n of Array.isArray(list) ? list : []) { const id = refs[Number(n) - 1]; if (id != null && !seen.has(id)) { seen.add(id); out.push(id); } } return out; };
@@ -111,7 +121,7 @@
   o.recognized = o.chips.length > 0; o.hasDims = Object.keys(tg).length > 0 || !!o.camelot; o.brainNote = it.note || ''; o.brain = true;
   return o;
  }
- if (typeof module !== 'undefined' && module.exports) module.exports = { pick, catalog, extract, plan, sse, md, norm, intent, merge };
+ if (typeof module !== 'undefined' && module.exports) module.exports = { pick, catalog, extract, plan, sse, md, norm, intent, merge, visible };
  if (typeof window === 'undefined') return;
 
  /* ---------- app bindings (app.js lexical globals, read without eval) ---------- */
@@ -171,7 +181,7 @@ Rules:
 - To suggest music the user doesn't have, use "discover" (real, existing recordings only). The app never downloads them automatically; the user decides.
 - If the user wants an ongoing DJ session ("be my DJ", "keep it going for an hour"), set "dj" to a short request like "late night chill for 60 min" instead of play/queue; the DJ then keeps Up Next filled from measured tracks.
 - Only include actions when the user wants music played, queued, a playlist, a DJ session, or new suggestions. For pure questions, omit the block.
-When you take actions, end your reply with exactly one fenced block:
+Format: put everything the listener should read inside <reply>…</reply> (no catalog numbers in that text, just titles and artists). Then, only if you take actions, put exactly one fenced block after </reply>:
 \`\`\`json
 {"play":[#,...],"queue":[#,...],"playlist":{"name":"...","tracks":[#,...]},"dj":"...","discover":[{"title":"...","artist":"...","why":"..."}]}
 \`\`\`
@@ -254,7 +264,7 @@ energy: 0 = ambient/sleep, .5 = mid, 1 = peak-hour. valence: 0 = dark/sad, 1 = e
   if (!root) open();
   const ctx = context(text);
   chat.push({ role: 'user', content: text }); const turn = { role: 'assistant', content: '', pending: true }; chat.push(turn); paint();
-  const history = chat.slice(-11, -2).filter(m => !m.error && m.content).map(m => ({ role: m.role, content: m.role === 'assistant' ? extract(m.content).prose || m.content : m.content }));
+  const history = chat.slice(-11, -2).filter(m => !m.error && m.content).map(m => ({ role: m.role, content: m.role === 'assistant' ? visible(extract(m.content).prose) || m.content.slice(-600) : m.content }));
   const messages = [{ role: 'system', content: SYSTEM + '\n\n' + ctx.text }, ...history, { role: 'user', content: prompt || text }];
   busy = new AbortController();
   try {
@@ -268,7 +278,7 @@ energy: 0 = ambient/sleep, .5 = mid, 1 = peak-hour. valence: 0 = dark/sad, 1 = e
   }
   // If the gateway let a play request down, keep the music going with the local Oracle engine.
   const acted = turn.actions && (turn.actions.play.length || turn.actions.queue.length || turn.actions.dj);
-  if (!acted && (turn.error || !extract(turn.content).prose) && /\b(play|queue|put on|spin|mix|dj|vibe|songs?|tracks?)\b/i.test(text) && W.AfterhoursOracle?.vibe) {
+  if (!acted && (turn.error || !visible(extract(turn.content).prose)) && /\b(play|queue|put on|spin|mix|dj|vibe|songs?|tracks?)\b/i.test(text) && W.AfterhoursOracle?.vibe) {
    try { const r = W.AfterhoursOracle.vibe(text); if (r?.tracks?.length) { turn.error = false; turn.content = `The AI models were too slow just now, so the local engine read “${text}” instead and is playing ${r.tracks.length} measured tracks.`; turn.actions = { play: [], queue: [], playlist: null, discover: [], dj: null, dropped: 0, done: ['▶ ' + (r.tracks[0]?.title || 'Playing'), `+ ${r.tracks.length - 1} up next`] }; turn.model = 'local engine'; } } catch {}
   }
   turn.pending = false; turn.status = ''; busy = null; keep(); paint();
@@ -358,7 +368,7 @@ energy: 0 = ambient/sleep, .5 = mid, 1 = peak-hour. valence: 0 = dark/sad, 1 = e
  }
  function msgHTML(m, i) {
   if (m.role === 'user') return `<div class="brn-m u">${esc(m.content)}</div>`;
-  const prose = extract(m.content).prose; let h = m.pending && !prose ? '<span class="brn-dots">Thinking</span>' : md(prose || m.content);
+  const prose = m.error ? m.content : visible(extract(m.content).prose); let h = m.pending && !prose ? '<span class="brn-dots">Thinking</span>' : md(prose || (m.actions ? '' : m.content));
   const a = m.actions;
   if (a) {
    const bits = (a.done || []).map(d => `<span>${esc(d)}</span>`);
@@ -395,7 +405,7 @@ energy: 0 = ambient/sleep, .5 = mid, 1 = peak-hour. valence: 0 = dark/sad, 1 = e
  }
  function live(turn) {
   if (!root) return; const log = root.querySelector('.brn-log'), el = log?.lastElementChild; if (!el) return;
-  const prose = extract(turn.content).prose || turn.content.replace(/```[\s\S]*$/, '');
+  const prose = visible(turn.content, { final: false });
   el.innerHTML = md(prose) || `<span class="brn-dots">${esc(turn.status || 'Thinking')}</span>`; log.scrollTop = log.scrollHeight;
  }
 
