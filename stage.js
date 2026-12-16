@@ -35,6 +35,7 @@
 #right>*:not(.stage-bg){position:relative;z-index:1}
 .stage-ly{height:0;overflow:visible;margin:0 auto;pointer-events:none;z-index:2!important}
 .stage-ly .stage-line{position:absolute;left:0;right:0;bottom:0;padding:34px 14px 12px;text-align:center;font:700 15px/1.22 'Space Grotesk',sans-serif;letter-spacing:-.2px;color:#f6f8ec;pointer-events:none;border-radius:0 0 inherit inherit;background:linear-gradient(0deg,rgba(10,13,10,.72),rgba(10,13,10,0));text-shadow:0 1px 10px rgba(0,0,0,.55)}
+.stage-ly .stage-line{pointer-events:auto;cursor:pointer}
 .stage-w{display:inline-block;white-space:pre;opacity:0;transform:translateY(.55em) scale(.92);filter:blur(4px);animation:stageWord .62s cubic-bezier(.34,1.56,.64,1) forwards;animation-delay:var(--d,0s)}
 .stage-line.out{opacity:0;transition:opacity .5s ease,transform .5s ease;transform:translateY(-6px)}
 @keyframes stageWord{to{opacity:1;transform:none;filter:none}}
