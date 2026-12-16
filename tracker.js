@@ -449,6 +449,7 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
     ]],
     ['Privacy & security', [
       ['🔒', 'Encrypted vault', 'AES-GCM encrypted audio and index; your passphrase (PBKDF2, 600k iterations) never leaves the device.', null, null],
+      ['🔑', 'Passphrase-only login', 'The GitHub read token ships inside the app, sealed with your passphrase. A new device only asks for the passphrase; "Use a different token" is still there if you rotate it.', null, null],
       ['📌', 'Remember this device', 'Credentials saved encrypted on this browser only; lock & forget any time in Settings.', null, null],
       ['🛡', 'Counts-only pipeline status', 'The pipeline publishes encrypted counts — never titles, peers or paths.', null, null],
       ['✋', 'Authorization first', 'Nothing is downloaded without your explicit per-recording authorization and exact metadata.', null, null]

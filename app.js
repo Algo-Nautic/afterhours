@@ -109,7 +109,7 @@ $('serverImport').onclick=async()=>{let url=$('manifest').value.trim();$('import
    try{await AfterhoursDevice.forget()}catch{toast('Could not clear saved access. Clear this website’s data in browser settings.');return}
    AfterhoursVault.lock();location.reload();
   };
-  form.onsubmit=async e=>{e.preventDefault();const password=$('vaultPassword').value,token=tokenInput.value.trim();await unlockWith(password,token,$('vaultRemember').checked);};
+  form.onsubmit=async e=>{e.preventDefault();const password=$('vaultPassword').value;let token=tokenInput.value.trim();if(!token&&window.AfterhoursSealed&&await AfterhoursSealed.available()){try{token=await AfterhoursSealed.open(password)}catch(err){status.textContent=/passphrase/i.test(err.message)?'Wrong passphrase. Try again.':'Could not open the saved library access.';return}}await unlockWith(password,token,$('vaultRemember').checked);};
   $('vaultRetry').onclick=async()=>{if(saved)await unlockWith(saved.password,saved.token,true,true)};
   try{saved=await AfterhoursDevice.load()}catch{setDeviceStatus('Saved access is not available in this browser.')}
   if(saved){$('vaultRetry').hidden=false;openDialog();await unlockWith(saved.password,saved.token,true,true)}
