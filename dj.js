@@ -1,6 +1,7 @@
 'use strict';
 // Personal DJ: an explicit, user-started, stoppable session that keeps ~5 tracks queued after the user's own items.
 // Uses Oracle's parser, measured features, Soundprint, Journey (if present) and the real journal. Never autoplays.
+// With ✦ Brain connected, the request and free-text steers are read by the LLM into measured targets.
 (function (root) {
  if (typeof window === 'undefined') return;
  const W = window, AHEAD = 5, SKEY = 'afterhours:dj-settings';
@@ -162,7 +163,24 @@
   S.note = describe(r, 'DJ on. ' + ctx.join('; ') + '.') + (S.userQueue ? ' Your ' + S.userQueue + ' queued song' + (S.userQueue === 1 ? '' : 's') + ' stay first.' : '');
   if (!cur || audio.paused) S.note += ' Press play when you are ready; the DJ never starts music on its own.';
   writeSettings(); last = { request: S.request, minutes: S.minutes }; clearInterval(timer); timer = setInterval(tick, 5000);
-  paint(); toast('DJ started: ' + S.request); return state();
+  paint(); toast('DJ started: ' + S.request); if (request) brainTune(request); return state();
+ }
+ // ✦ Brain (optional, LLM gateway): reads the request/steer into measured targets; plan() still picks real measured tracks.
+ function brain() { try { return W.AfterhoursBrain?.connected?.() ? W.AfterhoursBrain : null; } catch { return null; } }
+ function brainTune(text, steerMode) {
+  const B = brain(), sess = S; if (!B || !sess) return false;
+  sess.brainBusy = true; paint();
+  B.interpret(text, steerMode ? { mode: 'steer', state: { ...targetOf(sess).t, minutes: sess.minutes || null, avoid: sess.steer.avoid } } : { mode: 'dj' }).then(d => {
+   if (S !== sess) return; sess.brainBusy = false;
+   sess.parsed = B.merge(sess.parsed, d, { override: !!steerMode });
+   if (steerMode) { sess.steer.energy = 0; sess.steer.stay = false; for (const a of d.exclude || []) if (!sess.steer.avoid.includes(a)) sess.steer.avoid.push(a); }
+   if (d.minutes && (steerMode || !sess.minutes)) { sess.minutes = d.minutes; sess.endsAt = Date.now() + d.minutes * 6e4; }
+   const before = sess.lastPlan?.picks.map(p => p.t.title) || [];
+   const r = replan('✦ ' + (d.note || 'Brain tuned the session to your words.'));
+   if (steerMode) sess.change = { cmd: 'brain', before, after: r?.picks.map(p => p.t.title) || [] };
+   paint();
+  }).catch(e => { if (S !== sess) return; sess.brainBusy = false; if (steerMode) toast('Brain: ' + e.message); paint(); });
+  return true;
  }
  function end(msg, silent) {
   if (!S) return; const was = S; if (msg !== null && !silent) toast(msg || 'DJ ended');
@@ -181,7 +199,7 @@
   if (!S) return false;
   const c = String(cmd || '').toLowerCase().trim(), map = { 'more energy': 'more', more: 'more', energy: 'more', up: 'more', calmer: 'calm', calm: 'calm', 'stay here': 'stay', stay: 'stay', 'surprise me': 'surprise', surprise: 'surprise', 'less of this artist': 'artist', artist: 'artist' };
   if (/^(end|stop)/.test(c)) return stop();
-  const k = map[c]; if (!k) return false;
+  const k = map[c]; if (!k) return c ? brainTune(String(cmd).trim(), true) : false;
   const msg = STEERS[k](S), before = S.lastPlan?.picks.map(p => p.t.title) || [];
   const r = replan(msg); S.change = { cmd: k, before, after: r.picks.map(p => p.t.title) }; paint(); return true;
  }
@@ -240,6 +258,7 @@
  .dj-chips button,.dj-pop button{font-size:11px;border:1px solid #3b4a3b;border-radius:999px;padding:6px 10px;min-height:32px;background:#1d2a20;color:#c6d9bc;font-weight:650;cursor:pointer}
  .dj-chips button.end{margin-left:auto;color:#f0b0a0;border-color:#6a4038}
  .dj-pop button.go{background:#c3ef87;color:#192719;border-color:#c3ef87}
+ .dj-tell{display:flex;gap:6px;margin-top:8px}.dj-tell input{flex:1;min-width:0;padding:8px 11px;border-radius:999px;border:1px solid #3b4a3b;background:#141c16;color:#e6f0df;font-size:12.5px}.dj-tell button{font-size:11px;border-radius:999px;padding:6px 12px;background:linear-gradient(90deg,#7af0ff,#d68cff);color:#151519;font-weight:800;border:0}
  .dj-tag{display:block;font-size:10px;color:#98a898;margin-top:2px}
  .queue-row.dj-row{flex-wrap:wrap}
  @media(max-width:720px){.dj-chip{min-height:43px;padding:0 10px}.dj-chip .dj-txt{display:none}}
@@ -259,6 +278,11 @@
    const b = txt('button', l); b.type = 'button'; b.dataset.steer = k; if (k === 'end') b.className = 'end'; chips.append(b);
   }
   chips.onclick = e => { const b = e.target.closest('[data-steer]'); if (!b) return; if (b.dataset.steer === 'end') stop(); else steer(b.dataset.steer); };
+  const tell = document.createElement('form'); tell.className = 'dj-tell'; tell.hidden = true;
+  tell.innerHTML = '<input type="text" maxlength="200" autocomplete="off" placeholder="✦ Tell the DJ… “darker”, “90s only”, “build to a peak”" aria-label="Tell the DJ in your own words"><button type="submit">Steer</button>';
+  tell.onsubmit = e => { e.preventDefault(); const i = tell.querySelector('input'), v = i.value.trim(); if (v && steer(v)) i.value = ''; };
+  tell.addEventListener('keydown', e => e.stopPropagation());
+  bar.append(tell);
   host.insertAdjacentElement('afterend', bar); return bar;
  }
  function timeLeft() { if (!S?.endsAt) return ''; const m = Math.max(0, Math.round((S.endsAt - Date.now()) / 6e4)); return ' · ' + m + ' min left'; }
@@ -270,7 +294,8 @@
     b.hidden = !S;
     if (S) {
      b.querySelector('.dj-req').textContent = S.request + timeLeft();
-     b.querySelector('.dj-note').textContent = S.note;
+     b.querySelector('.dj-note').textContent = S.brainBusy ? '✦ Brain is reading your words…' : S.note;
+     const tell = b.querySelector('.dj-tell'); if (tell) tell.hidden = !brain();
      const ul = b.querySelector('.dj-next'); ul.replaceChildren();
      const cur = typeof current !== 'undefined' ? current : null, nowPick = cur && S.picks.get(cur.id);
      const rows = (nowPick ? [{ ...nowPick, now: true }] : []).concat(owned().slice(0, 3).map(id => S.picks.get(id)).filter(Boolean));

@@ -1,6 +1,7 @@
 'use strict';
 // Afterhours Oracle: ⌘K command palette, local natural-language vibe engine, Flow queue builder,
-// smart context suggestions and "Smart shuffle". Fully local, no network.
+// smart context suggestions and "Smart shuffle". Local by default; the optional ✦ Brain item sends the request
+// to the owner's LLM gateway only when chosen.
 (() => {
  const S = () => window.AfterhoursSonic;
  const sonicKey = t => t?.vault?.requestNumber ? 'req-' + t.vault.requestNumber : t?.requestedNumber ? 'req-' + t.requestedNumber : t?.id;
@@ -595,9 +596,13 @@
   const exact = doItems.length && fuzzy(qq, [[doItems[0].c.t, 1]]) >= 0 && (norm(doItems[0].c.t).startsWith(norm(qq)) || norm(doItems[0].c.k).split('').length && doItems[0].c.k.split(' ').includes(qq.toLowerCase()));
   const vibeItem = p.recognized ? { type: 'vibe', p, title: 'Play vibe “' + q + '”', sub: p.chips.map(c => c.t).join(' · '), ic: '✦' } : null;
   const dg = [];
+  // ✦ Brain (LLM gateway) reads free-form requests into measured targets; the local engine still picks tracks.
+  const brainItem = window.AfterhoursBrain?.connected?.() && q.trim().length >= 3 ? { type: 'brain', text: q.trim(), title: '✦ Brain: “' + q.trim() + '”', sub: p.recognized ? 'Let the AI read the whole request, then build a measured flow' : 'AI reads your request · local engine picks measured tracks', ic: '✦' } : null;
+  if (brainItem && !p.recognized && !exact) dg.push(brainItem);
   if (vibeItem && !exact) dg.push(vibeItem);
   dg.push(...doItems.filter(i => !(p.flow && i.c.id === 'flow' && false)));
   if (vibeItem && exact) dg.push(vibeItem);
+  if (brainItem && (p.recognized || exact)) dg.splice(Math.min(dg.length, 1), 0, brainItem);
   if (dg.length) groups.push({ name: 'Do', items: dg.slice(0, 5) });
   const lib = library();
   const ts = lib.map(t => ({ t, s: fuzzy(q, [[t.title, 1], [t.artist, .8], [t.album, .5]]) })).filter(x => x.s >= 0).sort((a, b) => b.s - a.s).slice(0, 7);
@@ -669,6 +674,15 @@
   if (it.type === 'newarr') { close(); setTimeout(() => commands().find(c => c.id === 'new').run(), 0); return; }
   if (it.type === 'wish') { toast('Not in library yet - use Discovery to request it'); return; }
   if (it.type === 'cmd') { close(); setTimeout(() => it.c.run(), 0); return; }
+  if (it.type === 'brain') {
+   if (thinking) return; thinking = true; panel.classList.add('thinking');
+   const cur = typeof current !== 'undefined' ? current : null, local = parse(it.text, { cur });
+   window.AfterhoursBrain.interpret(it.text, { mode: 'vibe' }).then(d => {
+    const m = window.AfterhoursBrain.merge(local, d); thinking = false; panel.classList.remove('thinking'); close();
+    const r = runParsed(m); if (r && m.brainNote) setTimeout(() => toast('✦ ' + m.brainNote), 3600);
+   }).catch(e => { thinking = false; panel.classList.remove('thinking'); if (local.recognized) { close(); runParsed(local); toast('Brain unavailable · used the local engine'); } else toast('Brain: ' + e.message); });
+   return;
+  }
   const run = () => {
    if (it.type === 'vibe') runParsed(it.p);
    else if (it.type === 'sug') runSuggestion(it.s);
@@ -737,7 +751,7 @@
  audio.addEventListener('playing', topUp);
 
  /* ---------------- init ---------------- */
- window.AfterhoursOracle = { newArrivals, open, close, vibe, buildFlow, suggestNow, parse: t => parse(t, { cur: typeof current !== 'undefined' ? current : null }) };
+ window.AfterhoursOracle = { newArrivals, open, close, vibe, buildFlow, suggestNow, runParsed, parse: t => parse(t, { cur: typeof current !== 'undefined' ? current : null }) };
  window.AfterhoursHub?.register({ id: 'oracle', label: 'Ask Oracle', icon: '⌘', hint: '⌘K · say a vibe', order: 0, open: () => open() });
  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { build(); setupSettings(); }); else { build(); setupSettings(); }
 })();

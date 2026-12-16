@@ -26,3 +26,15 @@ assert.equal(pk.length,100);assert.equal(pk[0].id,777);
 // md escapes HTML
 assert.ok(!B.md('<img src=x onerror=1> **b**').includes('<img'));assert.ok(B.md('**b**').includes('<b>b</b>'));
 console.log('Brain tests passed');
+// intent → Oracle/DJ fields
+const it=B.intent({target:{energy:1.4,valence:.3,bpm:300},minutes:45,arc:'cooldown',include:['miles davis','Nobody'],exclude:['Massive Attack'],favOnly:true,note:'Smoky late jazz, easing down.'},['Miles Davis','Massive Attack']);
+assert.deepEqual(it.target,{energy:1,valence:.3,bpm:200});assert.equal(it.minutes,45);assert.equal(it.arc,'cooldown');
+assert.deepEqual(it.include,['Miles Davis']);assert.deepEqual(it.exclude,['Massive Attack']);assert.equal(it.favOnly,true);
+const base={raw:'x',chips:[{k:'energy',t:'energy ↑'}],target:{energy:.8},include:[],exclude:[],minutes:null,arc:null,recognized:true};
+let m=B.merge(base,it);assert.equal(m.target.energy,.8,'rules win when not overriding');assert.equal(m.target.valence,.3);assert.equal(m.minutes,45);assert.ok(m.brain&&m.recognized&&m.hasDims);assert.equal(m.brainNote,'Smoky late jazz, easing down.');
+m=B.merge(base,it,{override:true});assert.equal(m.target.energy,1,'steer overrides');
+assert.equal(B.merge(base,B.intent({arc:'peak'},[])).peak,true);
+assert.equal(B.plan({dj:'late night chill for 60 min'},[]).dj,'late night chill for 60 min');
+// extract handles a bare nested intent object
+assert.deepEqual(B.extract('{"target":{"energy":0.2},"note":"x"}').data,{target:{energy:.2},note:'x'});
+console.log('Brain intent tests passed');
