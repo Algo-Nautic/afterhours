@@ -7,7 +7,7 @@
 ## What you can do
 
 - Browse, search and filter the requested catalogue into available, FLAC-only and unavailable tracks, with live counts.
-- Stream original lossless files when supported or verified 320 kbps MP3 streaming copies, using bounded encrypted audio segments and a compatibility playback fallback. A short toast reports the actual time until playback starts.
+- Stream original lossless files when supported or verified 320 kbps MP3 streaming copies, using bounded encrypted audio segments and a compatibility playback fallback. The player shows a live “Loading 1.2 s” counter while a song starts, then “Loaded in X s” (measured from pressing play to audio).
 - Play, pause, seek, skip, shuffle, repeat, favorite and queue songs. Import playlists and matching authorized LRC files for synchronized lyrics, or opt in to automatic lyrics lookup (LRCLIB, verified by duration, cached on device).
 - On mobile, use a thumb-friendly navigation bar, a playlist drawer, live rotating playback artwork and an expanded full-screen player. Supported browsers can expose lock-screen media controls.
 - Open **Mixes** to create local smart sessions: Fresh finds prioritizes unplayed tracks, Heavy rotation favors liked/most-played tracks, Lost in the stacks prioritizes least-recently-played tracks, and Wild card randomly selects tracks. Choose 8, 16 or 24 songs, reroll, play, queue or save the result as a playlist.
@@ -32,6 +32,8 @@ Live audio analysis routes playback through Web Audio. On iPhone this can stop a
 - **Living stage:** Now Playing has an audio-reactive ink-flow backdrop tinted by the track's key, kinetic synced lyrics, and track-change transitions. Settings → Living player switches between Vivid (default) and Calm. It is automatically Calm with reduced motion or data saver.
 - **Soundprint:** learns privately which tempo/energy/key moves you finish versus skip by time of day and session flow, and feeds Oracle vibes, Flow, smart shuffle and Radar. It stays silent until there is enough real evidence.
 - **Search → Soulseek:** searching for a song you do not have shows ranked MusicBrainz matches. "Get" asks for explicit authorization for that exact recording before the private pipeline acquires it.
+- **Request tracker:** saving a request opens a tracking page (also ✦ → Requests, or tap the Incoming pill) with a live stepper, time since requested, real counts-only pipeline status and every arrival with how long it took. When a song lands you get a banner and, if allowed, a system notification.
+- **All features:** ✦ → All features lists everything Afterhours can do, searchable, with Open buttons.
 
 ## Install on iPhone
 
@@ -99,6 +101,7 @@ All on-device, all reversible, all in the ✦ orb:
 | `stats-worker/pipeline-publisher.mjs` | Read-only, counts-only, encrypted pipeline status publisher for the owner's pipeline host |
 | `ask.js`, `vibepad.js`, `foresight.js`, `dna.js` | Ask palette (⌘J), Vibe Pad path planner, Foresight skip-risk + Auto-Level, Taste DNA helix/poster (pure functions exported for tests) |
 | `lucid.js`, `lens.js`, `warp.js`, `fx.js` | Lucid shader scenes, Lyric Lens, Time Warp history tunnel, FX Rack (inserts into `AfterhoursSonic.setInsert`) |
+| `tracker.js` | Request tracker page, arrival notifications, player load timer (`afterhours:loadstart/loaded/loadfail` events from app.js) and the All features page |
 | `vault-index.json`, demo files | Public original demo library, not the personal cloud index |
 
 ## Private library maintenance (separate local workspace)

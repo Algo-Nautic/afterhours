@@ -280,7 +280,7 @@ body:has(#right.mobile-open) .acq-tray,body:has(dialog[open]) .acq-tray,html.hub
     d.querySelector('button').onclick = () => { try { playTrack(libraryTrack(t) || t); } catch {} d.remove(); };
     tray.prepend(d);
     setTimeout(() => d.remove(), 12000);
-    try { toast('Now in your library: ' + t.title); } catch {}
+    if (window.AfterhoursTracker?.arrived) { try { window.AfterhoursTracker.arrived(t); } catch {} } else { try { toast('Now in your library: ' + t.title); } catch {} }
   }
   function drawTray(pending) {
     if (!tray) {
@@ -288,7 +288,7 @@ body:has(#right.mobile-open) .acq-tray,body:has(dialog[open]) .acq-tray,html.hub
       tray.className = 'acq-tray';
       tray.setAttribute('aria-live', 'polite');
       doc.body.appendChild(tray);
-      tray.addEventListener('click', e => { if (e.target.closest('.acq-pill')) { listOpen = !listOpen; poll(true); } });
+      tray.addEventListener('click', e => { if (e.target.closest('.acq-pill')) { if (window.AfterhoursTracker?.open) return window.AfterhoursTracker.open(); listOpen = !listOpen; poll(true); } });
     }
     tray.querySelectorAll('.acq-list,.acq-pill').forEach(n => n.remove());
     if (!pending.length) return;
@@ -330,10 +330,11 @@ body:has(#right.mobile-open) .acq-tray,body:has(dialog[open]) .acq-tray,html.hub
     } finally { busy = false; }
   }
 
-  const loop = setInterval(() => { if (!doc.hidden) { poll(false); const v = q('#search')?.value.trim() || ''; if (v.length < 3 && panel) removePanel(); } }, 45000);
+  // While hidden, keep checking (desktop browsers allow it) so arrival notifications can fire.
+  const loop = setInterval(() => { if (!doc.hidden) { poll(false); const v = q('#search')?.value.trim() || ''; if (v.length < 3 && panel) removePanel(); } else if (authorised().some(x => !libraryTrack(x))) poll(false); }, 45000);
   doc.addEventListener('visibilitychange', () => { if (!doc.hidden) poll(false); });
   q('#discoveryDialog')?.addEventListener('close', () => setTimeout(() => poll(false), 400));
   setTimeout(() => poll(false), 2500);
 
-  window.AfterhoursAcquire = { search: v => { const s = q('#search'); if (s && s.value.trim() !== String(v).trim()) s.value = v; return search(v); }, tray: () => ({ pending: authorised().filter(x => !libraryTrack(x)).map(x => ({ title: x.title, artist: x.artist, stage: stageOf(x)[0] })), pipeline: pipe ? { online: !!pipe.online, pending: pipe.pending } : null }), _loop: loop };
+  window.AfterhoursAcquire = { poll: () => poll(true), search: v => { const s = q('#search'); if (s && s.value.trim() !== String(v).trim()) s.value = v; return search(v); }, tray: () => ({ pending: authorised().filter(x => !libraryTrack(x)).map(x => ({ title: x.title, artist: x.artist, stage: stageOf(x)[0] })), pipeline: pipe ? { online: !!pipe.online, pending: pipe.pending } : null }), _loop: loop };
 })();

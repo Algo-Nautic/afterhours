@@ -1,0 +1,378 @@
+'use strict';
+// Afterhours Tracker (Claude-owned):
+//  1. Request tracker page — opens automatically after you request a song, shows every
+//     authorized request with a live stepper, elapsed time and the pipeline's real status.
+//     The pipeline publishes counts only (privacy), so the stage shown is pipeline-wide and
+//     labelled as such; "In your library" is the only per-song fact and comes from the vault.
+//  2. Arrival notifications — system notification (when permitted) + in-app banner when a
+//     requested song lands. acquire.js detects arrivals and calls AfterhoursTracker.arrived().
+//  3. Load timer — a live "Loading 1.2 s" chip in the player that becomes "Loaded in 1.84 s".
+//     app.js emits afterhours:loadstart / afterhours:loaded / afterhours:loadfail.
+//  4. Features page — everything Afterhours can do, searchable, with Open buttons.
+(() => {
+  if (window.AfterhoursTracker) return;
+  const W = window, doc = document, q = s => doc.querySelector(s);
+  const E = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const N = s => (typeof norm === 'function' ? norm(s) : String(s ?? '').normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''));
+  const keyOf = t => N(t.title) + '|' + N(t.artist);
+  const ARR_KEY = 'afterhours:tracker-arrivals-v1';
+  const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+  const ago = ms => { if (!Number.isFinite(ms)) return '—'; const s = Math.max(0, Math.round(ms / 1000)); if (s < 60) return s + 's'; const m = Math.floor(s / 60); if (m < 60) return m + 'm ' + (s % 60) + 's'; const h = Math.floor(m / 60); if (h < 48) return h + 'h ' + (m % 60) + 'm'; return Math.floor(h / 24) + 'd ' + (h % 24) + 'h'; };
+  const secs = ms => ms < 1000 ? Math.round(ms) + ' ms' : (ms / 1000).toFixed(ms < 10000 ? 2 : 1) + ' s';
+
+  const css = doc.createElement('style');
+  css.textContent = `
+.trk{position:fixed;inset:0;z-index:90;background:radial-gradient(1200px 600px at 80% -10%,color-mix(in srgb,var(--accent,#c3ef87) 16%,transparent),transparent 60%),radial-gradient(900px 500px at -10% 110%,#7af0ff1c,transparent 60%),#0c0c10f7;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);color:var(--text,#f3f1f4);font-family:'DM Sans',system-ui,sans-serif;overflow-y:auto;overscroll-behavior:contain;padding:max(22px,env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom));animation:trkIn .35s cubic-bezier(.2,1,.3,1)}
+@keyframes trkIn{from{opacity:0;transform:translateY(18px)}}
+.trk-wrap{max-width:860px;margin:0 auto}
+.trk-top{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.trk-top h2{margin:0;font:700 clamp(26px,5vw,38px)/1.05 'Space Grotesk','DM Sans',sans-serif;letter-spacing:-.5px;flex:1}
+.trk-top h2 span{background:linear-gradient(90deg,var(--accent,#c3ef87),#7af0ff,#d68cff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.trk-x,.trk-btn{border:1px solid #ffffff24;background:#ffffff0d;color:inherit;border-radius:999px;padding:9px 14px;font:600 13px 'DM Sans',sans-serif;cursor:pointer;min-height:40px}
+.trk-x{width:42px;padding:0;font-size:18px}
+.trk-btn.go{border-color:var(--accent,#c3ef87);color:#111;background:var(--accent,#c3ef87)}
+.trk-pipe{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px}
+.trk-stat{border:1px solid #ffffff17;border-radius:16px;padding:12px 14px;background:#ffffff08}
+.trk-stat b{display:block;font:700 22px 'Space Grotesk',sans-serif}
+.trk-stat small{color:var(--muted,#9999a7);font-size:12px}
+.trk-live{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:12px 14px;border-radius:16px;border:1px solid #ffffff17;background:#ffffff06;margin-bottom:16px;font-size:13px}
+.trk-dot{width:10px;height:10px;border-radius:50%;background:#777;flex:none}
+.trk-dot.on{background:var(--accent,#c3ef87);box-shadow:0 0 0 0 var(--accent,#c3ef87);animation:trkPulse 1.8s infinite}
+.trk-dot.off{background:#ff7a7a}
+@keyframes trkPulse{70%{box-shadow:0 0 0 9px transparent}}
+.trk-live .muted{color:var(--muted,#9999a7)}
+.trk-h{font:700 12px 'DM Sans',sans-serif;letter-spacing:1.6px;text-transform:uppercase;color:var(--muted,#9999a7);margin:22px 4px 10px}
+.trk-card{position:relative;border:1px solid #ffffff17;border-radius:20px;padding:16px;background:linear-gradient(160deg,#ffffff0d,#ffffff04);margin-bottom:12px;overflow:hidden}
+.trk-card.new{border-color:var(--accent,#c3ef87);animation:trkGlow 2.4s ease-out 2}
+@keyframes trkGlow{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent,#c3ef87) 60%,transparent)}100%{box-shadow:0 0 0 18px transparent}}
+.trk-card .row{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+.trk-card strong{font:700 17px 'Space Grotesk','DM Sans',sans-serif;display:block}
+.trk-card small{color:var(--muted,#9999a7);font-size:12.5px;display:block;margin-top:3px}
+.trk-time{text-align:right;font:600 13px 'DM Sans',sans-serif;white-space:nowrap}
+.trk-time small{font-weight:500}
+.trk-steps{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:16px}
+.trk-step{position:relative;text-align:center;font-size:11px;color:var(--muted,#9999a7);line-height:1.25}
+.trk-step i{display:grid;place-items:center;width:28px;height:28px;margin:0 auto 6px;border-radius:50%;border:2px solid #ffffff26;font-style:normal;font-size:13px;background:#0c0c10;position:relative;z-index:1}
+.trk-step:not(:last-child)::after{content:'';position:absolute;top:14px;left:calc(50% + 16px);right:calc(-50% + 16px);height:2px;background:#ffffff1f}
+.trk-step.done{color:var(--text,#f3f1f4)}.trk-step.done i{border-color:var(--accent,#c3ef87);background:var(--accent,#c3ef87);color:#111}
+.trk-step.done:not(:last-child)::after{background:var(--accent,#c3ef87)}
+.trk-step.now{color:var(--text,#f3f1f4);font-weight:700}.trk-step.now i{border-color:var(--accent,#c3ef87);color:var(--accent,#c3ef87);animation:trkPulse 1.8s infinite;box-shadow:0 0 0 0 var(--accent,#c3ef87)}
+.trk-note{margin-top:12px;font-size:12.5px;color:var(--muted,#9999a7);display:flex;gap:8px;align-items:center}
+.trk-bar{height:3px;border-radius:3px;background:#ffffff14;margin-top:12px;overflow:hidden}
+.trk-bar span{display:block;height:100%;background:linear-gradient(90deg,var(--accent,#c3ef87),#7af0ff);transition:width .6s}
+.trk-bar.scan span{width:35%!important;animation:trkScan 1.6s ease-in-out infinite}
+@keyframes trkScan{0%{transform:translateX(-100%)}100%{transform:translateX(290%)}}
+.trk-empty{padding:28px;text-align:center;color:var(--muted,#9999a7);border:1px dashed #ffffff22;border-radius:20px}
+.trk-foot{margin-top:18px;font-size:12px;color:var(--muted,#9999a7);line-height:1.5}
+.trk-notif{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 14px;border-radius:16px;border:1px solid color-mix(in srgb,var(--accent,#c3ef87) 45%,transparent);background:color-mix(in srgb,var(--accent,#c3ef87) 8%,transparent);margin-bottom:16px;font-size:13px}
+.trk-land{position:fixed;left:50%;top:max(16px,env(safe-area-inset-top));transform:translateX(-50%);z-index:95;display:flex;gap:12px;align-items:center;padding:12px 12px 12px 16px;border-radius:18px;background:#16161cf5;border:1px solid var(--accent,#c3ef87);box-shadow:0 18px 50px #000a,0 0 40px color-mix(in srgb,var(--accent,#c3ef87) 25%,transparent);font:14px 'DM Sans',sans-serif;color:var(--text,#f3f1f4);max-width:calc(100vw - 24px);animation:trkDrop .5s cubic-bezier(.2,1.4,.4,1)}
+.trk-land small{display:block;color:var(--muted,#9999a7);font-size:12px}
+@keyframes trkDrop{from{opacity:0;transform:translate(-50%,-30px) scale(.95)}}
+.ldt{display:inline-flex;align-items:center;gap:5px;font:600 11px 'DM Sans',sans-serif;letter-spacing:.2px;color:var(--muted,#9999a7);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ldt[hidden]{display:none}
+.ldt.loading{color:var(--accent,#c3ef87)}
+.ldt.loading::before{content:'';width:9px;height:9px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:ldtSpin .7s linear infinite}
+.ldt.done::before{content:'⚡'}
+.ldt.fail{color:#ff8a8a}
+@keyframes ldtSpin{to{transform:rotate(360deg)}}
+.mini-text .ldt{display:flex;margin-top:2px}
+.mini-text .ldt[hidden]{display:none}
+.right-title .ldt{margin-left:auto;margin-right:8px}
+.feat-search{width:100%;padding:13px 16px;border-radius:14px;border:1px solid #ffffff24;background:#ffffff0a;color:inherit;font:15px 'DM Sans',sans-serif;margin-bottom:8px;box-sizing:border-box}
+.feat-chips{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 4px}
+.feat-chips button{border:1px solid #ffffff22;background:#ffffff08;color:inherit;border-radius:999px;padding:7px 12px;font:600 12px 'DM Sans',sans-serif;cursor:pointer}
+.feat-chips button[aria-pressed=true]{background:var(--accent,#c3ef87);color:#111;border-color:transparent}
+.feat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.feat{border:1px solid #ffffff17;border-radius:18px;padding:14px;background:linear-gradient(160deg,#ffffff0d,#ffffff03);display:flex;flex-direction:column;gap:6px}
+.feat header{display:flex;gap:10px;align-items:center}
+.feat header i{font-style:normal;width:34px;height:34px;flex:none;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,color-mix(in srgb,var(--accent,#c3ef87) 30%,transparent),#7af0ff22);font-size:16px}
+.feat header b{font:700 15px 'Space Grotesk','DM Sans',sans-serif}
+.feat p{margin:0;font-size:13px;line-height:1.45;color:#d6d4da}
+.feat footer{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:auto;padding-top:4px}
+.feat kbd,.feat .tag2{font:600 11px 'DM Sans',sans-serif;padding:3px 8px;border-radius:7px;background:#ffffff12;color:var(--muted,#9999a7)}
+.feat .tag2.ai{background:linear-gradient(90deg,var(--accent,#c3ef87),#7af0ff);color:#111}
+.feat footer button{margin-left:auto;border:1px solid var(--accent,#c3ef87);background:none;color:var(--accent,#c3ef87);border-radius:999px;padding:5px 12px;font:600 12px 'DM Sans',sans-serif;cursor:pointer}
+.feat-sec{grid-column:1/-1;font:700 12px 'DM Sans',sans-serif;letter-spacing:1.6px;text-transform:uppercase;color:var(--muted,#9999a7);margin:16px 4px 2px}
+@media(max-width:560px){.trk-steps{gap:2px}.trk-step{font-size:10px}.trk-step i{width:24px;height:24px;font-size:11px}.trk-step:not(:last-child)::after{top:12px;left:calc(50% + 13px);right:calc(-50% + 13px)}.trk-card .row{flex-direction:column}.trk-time{text-align:left}}
+@media(prefers-reduced-motion:reduce){.trk,.trk-land,.trk-card.new,.trk-dot.on,.trk-step.now i,.trk-bar.scan span,.ldt.loading::before{animation:none}}`;
+  doc.head.appendChild(css);
+
+  // ---------- shared overlay helper ----------
+  let openEl = null;
+  function overlay(build) {
+    closeOverlay();
+    const root = doc.createElement('div');
+    root.className = 'trk'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true');
+    root.innerHTML = '<div class="trk-wrap"></div>';
+    doc.body.appendChild(root);
+    openEl = root;
+    W.AfterhoursHub?.pushOverlay?.(root, () => {});
+    build(root.firstChild);
+    root.querySelector('.trk-x')?.focus();
+    return root;
+  }
+  function closeOverlay() {
+    if (!openEl) return;
+    const n = openEl; openEl = null; clearInterval(tick); tick = null;
+    W.AfterhoursHub?.popOverlay?.(n); n.remove();
+  }
+  doc.addEventListener('keydown', e => { if (e.key === 'Escape' && openEl) { e.stopPropagation(); closeOverlay(); } }, true);
+
+  // ---------- data ----------
+  const reqs = () => { try { return (W.AfterhoursDiscovery?.requests?.() || []).filter(x => x && x.licenseConfirmed !== false); } catch { return []; } };
+  const allRows = () => { let a = [], b = []; try { a = tracks || []; } catch {} try { b = requestedRows || []; } catch {} return a.concat(b); };
+  const isPlayable = t => { try { return playable(t); } catch { return !!(t?.src || t?.blob || t?.vault) && !t.missing; } };
+  const inLibrary = t => { const k = keyOf(t); return allRows().find(x => isPlayable(x) && keyOf(x) === k) || null; };
+  let pipe = null, pipeAt = 0, lastVault = 0, tick = null, highlight = null;
+  async function refresh(force) {
+    if (W.AfterhoursVault?.refresh && (force || Date.now() - lastVault > 60000) && reqs().some(x => !inLibrary(x))) {
+      lastVault = Date.now();
+      try { await AfterhoursVault.refresh(); try { render(); } catch {} } catch {}
+    }
+    if (force || Date.now() - pipeAt > 30000) {
+      pipeAt = Date.now();
+      try { pipe = (await W.AfterhoursStats?.pipeline?.()) || null; } catch { pipe = null; }
+    }
+    // acquire.js owns arrival detection; nudge it so banners/notifications fire promptly.
+    try { W.AfterhoursAcquire?.poll?.(); } catch {}
+  }
+
+  // Honest, pipeline-wide stage. Index into STEPS.
+  const STEPS = ['Authorized', 'In pipeline queue', 'Finding on Soulseek', 'Verify & encrypt', 'In your library'];
+  function stage() {
+    if (!pipe) return { i: 1, note: 'Pipeline status unavailable right now — your request is saved and will be picked up.', scan: false };
+    const stale = pipe.at && Date.now() - pipe.at > 10 * 60000;
+    if (!pipe.online) return { i: 1, note: 'Pipeline is offline' + (pipe.at ? ' (last seen ' + ago(Date.now() - pipe.at) + ' ago)' : '') + '. It resumes when your Mac is back online.', scan: false };
+    if (pipe.transferring > 0) return { i: 2, note: `Pipeline online · ${pipe.transferring} downloading now · ${pipe.pending} in queue${stale ? ' · status ' + ago(Date.now() - pipe.at) + ' old' : ''}`, scan: true };
+    if (pipe.pending > 0) return { i: 2, note: `Pipeline online · searching Soulseek · ${pipe.pending} in queue${stale ? ' · status ' + ago(Date.now() - pipe.at) + ' old' : ''}`, scan: true };
+    return { i: 1, note: 'Pipeline online · waiting for the request watcher to pick this up.', scan: true };
+  }
+
+  function stepsHTML(cur, done) {
+    return '<div class="trk-steps">' + STEPS.map((s, i) => {
+      const cls = done || i < cur ? 'done' : i === cur ? 'now' : '';
+      return `<div class="trk-step ${cls}"><i>${done || i < cur ? '✓' : i + 1}</i>${s}</div>`;
+    }).join('') + '</div>';
+  }
+
+  function paintTracker(wrap) {
+    const items = reqs().slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    const pending = items.filter(x => !inLibrary(x)), arrived = items.filter(x => inLibrary(x));
+    const arrivals = lsGet(ARR_KEY, {});
+    const st = stage(), now = Date.now();
+    const notifState = !('Notification' in W) ? 'unsupported' : Notification.permission;
+    const live = pipe
+      ? `<span class="trk-dot ${pipe.online ? 'on' : 'off'}"></span><b>${pipe.online ? 'Pipeline online' : 'Pipeline offline'}</b><span class="muted">· Soulseek ${pipe.slskdConnected ? 'connected' : 'not connected'}${pipe.at ? ' · updated ' + ago(now - pipe.at) + ' ago' : ''}${pipe.lastArrivalAt ? ' · last vault publish ' + ago(now - pipe.lastArrivalAt) + ' ago' : ''}${Number.isFinite(pipe.diskFreeGB) ? ' · ' + pipe.diskFreeGB + ' GB free' : ''}</span>`
+      : '<span class="trk-dot"></span><b>Pipeline status unavailable</b><span class="muted">· unlock & sync to see live status</span>';
+    const stat = (v, l) => `<div class="trk-stat"><b>${v ?? '—'}</b><small>${l}</small></div>`;
+    wrap.innerHTML = `
+<div class="trk-top"><h2>Your <span>requests</span></h2><button class="trk-btn" data-trk-refresh>↻ Refresh</button><button class="trk-x" aria-label="Close">✕</button></div>
+<div class="trk-live" aria-live="polite">${live}</div>
+${notifState === 'default' ? '<div class="trk-notif"><span>🔔 Get a notification the moment a song lands in your library.</span><button class="trk-btn go" data-trk-notify>Turn on</button></div>' : notifState === 'denied' ? '<div class="trk-notif"><span>Notifications are blocked for this site — you will still see an in-app banner. Enable them in browser settings to get alerts.</span></div>' : ''}
+<div class="trk-pipe">${stat(pending.length, 'waiting for you')}${stat(arrived.length, 'arrived')}${stat(pipe?.pending, 'in pipeline queue')}${stat(pipe?.transferring, 'downloading now')}${stat(pipe?.exhausted, 'no exact match found')}${stat(pipe?.verifiedCloud, 'songs in cloud')}</div>
+<div class="trk-h">In progress · ${pending.length}</div>
+${pending.length ? pending.map(x => {
+      const since = x.updatedAt ? now - x.updatedAt : NaN;
+      const isNew = highlight ? x.id === highlight : (x.updatedAt && now - x.updatedAt < 20000);
+      return `<div class="trk-card${isNew ? ' new' : ''}"><div class="row"><div><strong>${E(x.title)}</strong><small>${E(x.artist)}${x.album ? ' · ' + E(x.album) : ''}${x.duration ? ' · ' + (typeof fmt === 'function' ? fmt(x.duration) : Math.round(x.duration) + 's') : ''}</small></div><div class="trk-time">⏱ <span data-since="${x.updatedAt || ''}">${ago(since)}</span><small>since requested</small></div></div>${stepsHTML(st.i, false)}<div class="trk-bar${st.scan ? ' scan' : ''}"><span style="width:${(st.i / (STEPS.length - 1)) * 100}%"></span></div><div class="trk-note">${E(st.note)}</div></div>`;
+    }).join('') : '<div class="trk-empty">Nothing in flight. Search for any song — if it’s not in your library, tap <b>Get</b> and it will show up here.</div>'}
+${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arrived.slice(0, 30).map(x => {
+      const at = arrivals[keyOf(x)], took = at && x.updatedAt ? at - x.updatedAt : NaN;
+      return `<div class="trk-card"><div class="row"><div><strong>${E(x.title)}</strong><small>${E(x.artist)}${x.album ? ' · ' + E(x.album) : ''}</small></div><div class="trk-time">${Number.isFinite(took) ? '✓ took ' + ago(took) : '✓ in library'}<small>${at ? 'landed ' + ago(now - at) + ' ago' : ''}</small></div></div>${stepsHTML(4, true)}<div class="trk-note"><button class="trk-btn go" data-trk-play="${E(keyOf(x))}">▶ Play</button></div></div>`;
+    }).join('') : ''}
+<p class="trk-foot">The pipeline only shares counts (never titles or peers) for privacy, so the active stage is pipeline-wide. “In your library” is confirmed per song from your encrypted vault. This page refreshes itself every 15 seconds.</p>`;
+  }
+
+  function openTracker(id) {
+    highlight = id || null;
+    overlay(wrap => {
+      const paint = () => { if (openEl) paintTracker(wrap); };
+      paint();
+      wrap.addEventListener('click', async e => {
+        if (e.target.closest('.trk-x')) return closeOverlay();
+        if (e.target.closest('[data-trk-refresh]')) { const b = e.target.closest('button'); b.textContent = '↻ Refreshing…'; await refresh(true); paint(); return; }
+        if (e.target.closest('[data-trk-notify]')) { await askNotify(); paint(); return; }
+        const p = e.target.closest('[data-trk-play]');
+        if (p) { const t = reqs().map(inLibrary).find(t => t && keyOf(t) === p.dataset.trkPlay); if (t) { try { playTrack(t); } catch {} closeOverlay(); } }
+      });
+      refresh(true).then(paint);
+      let n = 0;
+      tick = setInterval(() => {
+        if (!openEl) return;
+        wrap.querySelectorAll('[data-since]').forEach(el => { const t = Number(el.dataset.since); if (t) el.textContent = ago(Date.now() - t); });
+        if (++n % 15 === 0 && !doc.hidden) refresh(false).then(paint);
+      }, 1000);
+    });
+  }
+
+  // ---------- notifications ----------
+  async function askNotify() {
+    if (!('Notification' in W)) return 'unsupported';
+    if (Notification.permission !== 'default') return Notification.permission;
+    try { return await Notification.requestPermission(); } catch { return 'default'; }
+  }
+  async function systemNotify(title, body, onclick) {
+    if (!('Notification' in W) || Notification.permission !== 'granted') return false;
+    const opts = { body, icon: 'icon-192.png', badge: 'icon-192.png', tag: 'afterhours-arrival-' + title };
+    try { const n = new Notification(title, opts); n.onclick = () => { W.focus(); onclick?.(); n.close(); }; return true; } catch {}
+    try { const reg = await navigator.serviceWorker?.ready; if (reg?.showNotification) { await reg.showNotification(title, opts); return true; } } catch {}
+    return false;
+  }
+  function banner(t, lib) {
+    doc.querySelectorAll('.trk-land').forEach(n => n.remove());
+    const d = doc.createElement('div');
+    d.className = 'trk-land'; d.setAttribute('role', 'status');
+    d.innerHTML = `<span style="font-size:22px">🎉</span><div><b>${E(t.title)}</b> just landed<small>${E(t.artist)} · now in your library</small></div><button class="trk-btn go">▶ Play</button><button class="trk-x" aria-label="Dismiss" style="width:36px;min-height:36px">✕</button>`;
+    d.querySelector('.go').onclick = () => { try { playTrack(lib || t); } catch {} d.remove(); };
+    d.querySelector('.trk-x').onclick = () => d.remove();
+    doc.body.appendChild(d);
+    setTimeout(() => d.remove(), 15000);
+  }
+  function arrived(t) {
+    const lib = inLibrary(t) || t, map = lsGet(ARR_KEY, {}), k = keyOf(t);
+    if (!map[k]) { map[k] = Date.now(); lsSet(ARR_KEY, map); }
+    banner(t, lib);
+    if (doc.hidden || !doc.hasFocus?.()) systemNotify('🎶 ' + t.title + ' is ready', (t.artist || '') + ' · now in your Afterhours library. Tap to play.', () => { try { playTrack(lib); } catch {} });
+    if (openEl) paintTracker(openEl.firstChild);
+  }
+
+  // After a request is saved: ask for notification permission (user gesture) and open the tracker.
+  q('#saveDiscoveryRequest')?.addEventListener('click', () => {
+    const before = new Set(reqs().map(x => x.id));
+    const licensed = q('#discoveryLicense')?.checked;
+    if (licensed && 'Notification' in W && Notification.permission === 'default') askNotify();
+    setTimeout(() => {
+      const added = reqs().find(x => !before.has(x.id));
+      if (added || (licensed && !q('#discoveryDialog')?.open)) openTracker(added?.id);
+    }, 60);
+  });
+
+  // ---------- load timer chip ----------
+  const chips = [];
+  function mountChips() {
+    const spots = [[q('#miniArtist'), 'after'], [q('#nowQuality'), 'before']];
+    for (const [el, where] of spots) {
+      if (!el || el.parentNode.querySelector(':scope > .ldt')) continue;
+      const c = doc.createElement('span'); c.className = 'ldt'; c.hidden = true; c.setAttribute('aria-live', 'off');
+      el[where](c); chips.push(c);
+    }
+  }
+  mountChips();
+  let load = null, loadRaf = 0;
+  const loadHist = [];
+  const setChips = (cls, text, title) => chips.forEach(c => { c.hidden = false; c.className = 'ldt ' + cls; c.textContent = text; c.title = title || ''; });
+  function loadingFrame() {
+    if (!load || load.done) return;
+    setChips('loading', 'Loading ' + ((performance.now() - load.start) / 1000).toFixed(1) + ' s', 'Time since you pressed play');
+    loadRaf = setTimeout(loadingFrame, 100);
+  }
+  W.addEventListener('afterhours:loadstart', e => {
+    const d = e.detail || {};
+    clearTimeout(loadRaf);
+    load = { id: d.id, start: Number.isFinite(d.start) ? d.start : performance.now(), done: false };
+    loadingFrame();
+  });
+  W.addEventListener('afterhours:loaded', e => {
+    const d = e.detail || {};
+    if (!load || (d.id && load.id && d.id !== load.id)) load = { id: d.id };
+    load.done = true; clearTimeout(loadRaf);
+    const ms = Number(d.ms);
+    if (!Number.isFinite(ms)) return;
+    setChips('done', 'Loaded in ' + secs(ms), 'Measured from pressing play to audio starting');
+    loadHist.unshift(ms); loadHist.length = Math.min(loadHist.length, 20);
+  });
+  W.addEventListener('afterhours:loadfail', () => { if (load) load.done = true; clearTimeout(loadRaf); setChips('fail', 'Couldn’t load'); });
+
+  // ---------- features page ----------
+  const F = [
+    ['Getting music', [
+      ['⇣', 'Search → Get', 'Search any song. If it isn’t in your library you get ranked MusicBrainz matches (originals first, karaoke/covers filtered) and a Get button that asks for your explicit authorization.', null, null],
+      ['◷', 'Request tracker', 'Opens right after you request a song: live stepper, time since requested, real pipeline status (online, queue, downloading, disk) and every arrival with how long it took.', 'requests', null, 1],
+      ['🔔', 'Arrival notifications', 'A banner — and a system notification when allowed — the moment a requested song lands in your library, with a one-tap Play.', null, null, 1],
+      ['◎', 'Discovery Radar', 'New music picked for you from public metadata and your taste, ready to request.', 'radar', null, 1],
+      ['✎', 'Beyond your library', 'Explore by artist or songwriter, read verified writing credits and jump between writers (For you → Beyond your library).', null, null],
+      ['⬆', 'Lossless upgrades', 'A careful pass replaces compressed copies with verified FLACs when an exact match appears; nothing is ever downgraded or deleted unverified.', null, null],
+      ['▮', 'Incoming tray', 'A floating pill shows how many requests are on the way. Tap it to open the request tracker.', null, null]
+    ]],
+    ['Playback', [
+      ['⚡', 'Load timer', 'The player shows a live “Loading 1.2 s” counter while a song starts and then “Loaded in X s” — measured, never estimated.', null, null],
+      ['♫', 'Encrypted cloud streaming', 'Original lossless or verified 320 kbps audio streamed in bounded encrypted segments, decrypted on your device, with an automatic compatibility fallback.', null, null],
+      ['⏭', 'Smart prefetch', 'The next track’s encrypted bytes are prefetched (bounded, never decrypted ahead) so skips start fast. Playback health shows P50/P90 startup.', null, null, 1],
+      ['↻', 'Queue, shuffle, repeat, favorites', 'Everything you expect, plus playlists, a playback queue and a sleep timer (15–60 min or end of track).', null, null],
+      ['❝', 'Synced lyrics', 'Import .lrc files or opt in to automatic LRCLIB lyrics verified by duration, cached on device. “Wrong lyrics?” and paste-your-own.', null, null],
+      ['◍', 'FX Rack', 'Slowed + reverb, nightcore, 8D orbit, lo-fi tape, bass boost, underwater, concert hall and radio with rotary knobs.', 'fx', null],
+      ['📱', 'Installable app', 'Add to Home Screen for a full-screen app with lock-screen controls, safe areas, thumb-friendly nav and no accidental zoom.', null, null]
+    ]],
+    ['Intelligence', [
+      ['⌘', 'Ask Oracle', 'Fuzzy search plus natural-language vibes (“chill late night 30 min”, “120 bpm hype”). Shows how it read you, then builds a Flow-ordered queue.', 'oracle', '⌘K', 1],
+      ['⌥', 'Ask Afterhours', 'Command palette: “more like this”, “calmer”, “sleep in 20”, “what did I play last night”, “top artists this month”, “dj <request>”.', 'ask', '⌘J', 1],
+      ['〜', 'Flow ordering', 'Queues move by harmonic Camelot neighbours, tempo proximity and an energy arc so transitions feel mixed.', null, null, 1],
+      ['◐', 'Sonic DNA', 'On-device analysis of tempo, key/mode, energy, brightness and danceability. Unanalysed tracks show “—”, never guesses.', null, null, 1],
+      ['◑', 'Your Sound', 'Your taste decoded from what you actually play.', 'sound', null, 1],
+      ['✳', 'Soundprint', 'Privately learns which tempo/energy/key moves you finish versus skip by hour and session momentum; powers smart shuffle, Oracle and Radar.', null, null, 1],
+      ['◬', 'Foresight', 'Predicted finish chance for every Up Next track, “Tune up queue” with confirm-first swaps, risk dots and opt-in Auto-Level loudness.', 'foresight', null, 1],
+      ['〰', 'Vibe Pad', 'Draw a line across energy × mood and the queue follows it with harmonic steps and artist spacing.', 'vibepad', null, 1],
+      ['🎧', 'Personal DJ', 'DJ sessions you can steer, with confidence labels on every pick.', null, null, 1],
+      ['⤳', 'Journey engine', 'Learned transitions, pins and session shape in Up next.', null, null, 1],
+      ['⚖', 'Adaptive sessions & Mixes', 'Balanced / Explore / Rediscover sessions and Fresh finds, Heavy rotation, Lost in the stacks, Wild card mixes — explainable, reroll, save as playlist.', null, null, 1],
+      ['📻', 'Artist Radio', 'Queues related artists and tracks from your shared playlists.', null, null, 1],
+      ['✣', 'Taste rules', 'More / Less / Hide / Reset per recording plus saved dynamic rules by quality, history, credits and favorites. Fully reversible with taste undo.', 'taste-rules', null, 1],
+      ['⧉', 'Connections graph', 'Your personal music graph with provenance on every edge.', null, null, 1],
+      ['🩺', 'Library audit', 'Library health checks and upgrade suggestions.', null, null, 1]
+    ]],
+    ['Memory & stats', [
+      ['◴', 'Memory', 'Real listening across 7/30/90/365 days: minutes, starts, completion, skips, FLAC time, P50/P90 startup, listening hours, writer/genre affinity. Replay sessions.', 'memory', null, 1],
+      ['✦', 'Your year', 'Yearly replay, backup/restore and deletion controls for your data.', 'yearbook', null],
+      ['⧖', 'Taste DNA', 'A rotating helix of your most-played tracks with honest stats and a 1080×1920 poster.', 'dna', null, 1],
+      ['⟲', 'Time Warp', 'Fly through a tunnel of every recorded play — depth is time, angle is hour — and replay any star.', 'warp', null],
+      ['📓', 'Listening Journal', 'Encrypted minutes, starts and daily rhythm synced between your devices; seven-day chart, artist constellation, Learning Signals.', null, null],
+      ['⇆', 'Continuity', 'Opt-in encrypted cross-device resume — pick up where you left off.', null, null]
+    ]],
+    ['Immersive', [
+      ['◉', 'The Void', 'Fullscreen audio-reactive WebGL scenes (Nebula, Warp Tunnel, Liquid Chrome, Kaleido) with kinetic lyrics.', 'void', 'V'],
+      ['✺', 'Sonic Galaxy', 'Your library as a 3D star map by sound, artist or time, with the queue as a flight path.', 'galaxy', 'G'],
+      ['❂', 'Lucid', 'Aurora, Synth grid, Crystal and Ink shader dreamscapes driven by bass, mids, treble and beat.', 'lucid', null],
+      ['❝', 'Lyric Lens', 'Lyrics-first kinetic modes (Fly, Typewriter, Gravity) with a line scrubber.', 'lens', null],
+      ['▦', 'Living sleeves', 'Every cover is generative art drawn from the track’s measured sound.', null, null, 1],
+      ['◌', 'Living stage & ambient colour', 'Audio-reactive ink backdrop and an interface accent that follows the playing track. Vivid or Calm.', null, null]
+    ]],
+    ['Privacy & security', [
+      ['🔒', 'Encrypted vault', 'AES-GCM encrypted audio and index; your passphrase (PBKDF2, 600k iterations) never leaves the device.', null, null],
+      ['📌', 'Remember this device', 'Credentials saved encrypted on this browser only; lock & forget any time in Settings.', null, null],
+      ['🛡', 'Counts-only pipeline status', 'The pipeline publishes encrypted counts — never titles, peers or paths.', null, null],
+      ['✋', 'Authorization first', 'Nothing is downloaded without your explicit per-recording authorization and exact metadata.', null, null]
+    ]]
+  ];
+  function openFeatures() {
+    overlay(wrap => {
+      let filter = '', cat = 'All';
+      const cats = ['All', 'Smart', ...F.map(s => s[0])];
+      const hubIds = new Set((W.AfterhoursHub?.items?.() || []).map(x => x.id));
+      wrap.innerHTML = `<div class="trk-top"><h2>Everything <span>Afterhours</span> can do</h2><button class="trk-x" aria-label="Close">✕</button></div><input class="feat-search" type="search" placeholder="Search features…" aria-label="Search features"><div class="feat-chips">${cats.map(c => `<button data-cat="${E(c)}" aria-pressed="${c === 'All'}">${c === 'Smart' ? '✦ Intelligent' : E(c)}</button>`).join('')}</div><div class="feat-grid"></div><p class="trk-foot">${F.reduce((n, s) => n + s[1].length, 0)} features · ✦ marks on-device intelligence. Everything runs privately in this browser unless it says otherwise.</p>`;
+      const grid = wrap.querySelector('.feat-grid');
+      const paint = () => {
+        const f = filter.toLowerCase();
+        grid.innerHTML = F.map(([sec, list]) => {
+          const rows = list.filter(([, name, desc, , , ai]) => (cat === 'All' || cat === sec || (cat === 'Smart' && ai)) && (!f || (name + ' ' + desc).toLowerCase().includes(f)));
+          if (!rows.length) return '';
+          return `<div class="feat-sec">${E(sec)}</div>` + rows.map(([icon, name, desc, id, key, ai]) => `<article class="feat"><header><i>${icon}</i><b>${E(name)}</b></header><p>${E(desc)}</p><footer>${ai ? '<span class="tag2 ai">✦ smart</span>' : ''}${key ? `<kbd>${E(key)}</kbd>` : ''}${id && (hubIds.has(id) || id === 'requests') ? `<button data-open="${E(id)}">Open</button>` : ''}</footer></article>`).join('');
+        }).join('') || '<div class="trk-empty" style="grid-column:1/-1">No feature matches that.</div>';
+      };
+      paint();
+      wrap.querySelector('.feat-search').addEventListener('input', e => { filter = e.target.value; paint(); });
+      wrap.addEventListener('click', e => {
+        if (e.target.closest('.trk-x')) return closeOverlay();
+        const c = e.target.closest('[data-cat]');
+        if (c) { cat = c.dataset.cat; wrap.querySelectorAll('[data-cat]').forEach(b => b.setAttribute('aria-pressed', String(b === c))); return paint(); }
+        const o = e.target.closest('[data-open]');
+        if (o) { const id = o.dataset.open; closeOverlay(); if (id === 'requests') return openTracker(); W.AfterhoursHub?.items?.().find(x => x.id === id)?.open?.(); }
+      });
+    });
+  }
+
+  try { W.AfterhoursHub?.register?.({ id: 'requests', label: 'Requests', icon: '⇣', hint: 'Track songs on the way', order: 4, open: () => openTracker() }); } catch {}
+  try { W.AfterhoursHub?.register?.({ id: 'features', label: 'All features', icon: 'ⓘ', hint: 'Everything Afterhours can do', order: 99, open: openFeatures }); } catch {}
+
+  W.AfterhoursTracker = { open: openTracker, features: openFeatures, close: closeOverlay, arrived, notify: askNotify, loadHistory: () => loadHist.slice() };
+})();
