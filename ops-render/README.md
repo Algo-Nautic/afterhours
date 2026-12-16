@@ -62,3 +62,17 @@ Soulseek selection now ranks exact releases above other releases, while allowing
 `POST /v1/request` (importer key, CORS-allowed for `https://algo-nautic.github.io` plus optional `APP_ORIGINS`) takes the exact authorized discovery recording saved in the player. It registers the recording in the encrypted catalogue with `discovery.autoDownload: true` and queues its Soulseek download. It returns `202 {status:'queued'|'downloading', requestNumber, position}`, or `200 {status:'in_library'}`. The queue runs one download at a time, in request order, with **no daily limit**. `POST /v1/status` adds `queue`. Every catalogue write (registration, allowance reservation, publication) runs under one in-process lock, starting from a fresh read. When the service starts (e.g. after Render wakes from sleep), it re-queues `autoDownload` requests that are still missing. The only cap is the monthly raw-audio budget (`MONTHLY_RAW_LIMIT_GB`, default 2.5), which keeps a free workspace under its 5 GB outbound bandwidth. Raise it on a paid plan. In the player, `tracker.js` sends each new request as soon as it is saved, once the importer key has been entered on the device (Requests page → Connect). It then shows live queue and download progress.
 
 Tests: `node tests/render-request.test.mjs`.
+
+## Inhale a YouTube link
+
+`POST /v1/youtube` (importer key, CORS as above) lets the owner turn a pasted YouTube video into a library song.
+
+- `{url, preview:true}` runs `yt-dlp -J` for that one video (no playlists) and returns a best-guess `title`, `artist`, `album`, `duration`, channel and thumbnail. Nothing is written.
+- `{url, title, artist, album, licenseConfirmed:true, licenseBasis:'user_authorized_youtube_audio_and_private_storage'}` re-reads the video's duration, registers a request with `youtube:{videoId, autoDownload:true}` (playlist "Inhaled from YouTube") and queues it in the same one-at-a-time queue as Soulseek requests. Returns `202 queued|downloading` or `200 in_library`. The same video is never registered twice.
+- The job downloads YouTube's AAC audio track (itag 140, ~128 kbps), remuxes it to a faststart `.m4a` tagged with the confirmed names, checks it is one AAC stream within 3 s of the video length, fully decodes it, and publishes it as quality `YT AAC` (`audio/mp4`). It is lossy, so a later FLAC of the same request can replace it. The monthly raw-audio budget applies.
+- No cookies, proxies or bot-check workarounds. If YouTube refuses Render's address ("confirm you're not a bot"), the job fails with that message.
+- yt-dlp is the pinned, checksum-verified official Linux build in the Dockerfile (`YTDLP_VERSION`, `YTDLP_SHA256`). YouTube changes often; bump both together when downloads start failing.
+
+In the player, `inhale.js` opens the Inhale sheet when you paste a YouTube link (⌘V outside a text field, the search box, the Requests page, or `?inhale=<link>` for an iOS Shortcut). Inhaled songs appear on the Requests page with live progress.
+
+Tests: `node tests/render-youtube.test.mjs` (fake yt-dlp writes a synthetic AAC tone; no network).

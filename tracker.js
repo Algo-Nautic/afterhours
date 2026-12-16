@@ -124,7 +124,7 @@
   doc.addEventListener('keydown', e => { if (e.key === 'Escape' && openEl) { e.stopPropagation(); closeOverlay(); } }, true);
 
   // ---------- data ----------
-  const reqs = () => { try { return (W.AfterhoursDiscovery?.requests?.() || []).filter(x => x && x.licenseConfirmed !== false); } catch { return []; } };
+  const reqs = () => { let a = [], b = []; try { a = (W.AfterhoursDiscovery?.requests?.() || []).filter(x => x && x.licenseConfirmed !== false); } catch {} try { b = W.AfterhoursInhale?.items?.() || []; } catch {} return a.concat(b); };
   const allRows = () => { let a = [], b = []; try { a = tracks || []; } catch {} try { b = requestedRows || []; } catch {} return a.concat(b); };
   const isPlayable = t => { try { return playable(t); } catch { return !!(t?.src || t?.blob || t?.vault) && !t.missing; } };
   const inLibrary = t => { const k = keyOf(t); return allRows().find(x => isPlayable(x) && keyOf(x) === k) || null; };
@@ -175,12 +175,12 @@
     finally { polling = false; repaint(); }
   }
   // Retry: send the same request again (the importer re-queues it).
-  async function retry(id) { const map = sentMap(); delete map[id]; lsSet(SENT_LS, map); await sendPending(); }
+  async function retry(id) { if (String(id).startsWith('yt:')) { await W.AfterhoursInhale?.resend?.(id); await pollCloud(true); return; } const map = sentMap(); delete map[id]; lsSet(SENT_LS, map); await sendPending(); }
   let repaintFn = null; const repaint = () => { try { repaintFn?.(); } catch {} };
   const inFlight = () => { const map = sentMap(); return reqs().some(x => map[reqId(x)]?.number && !inLibrary(x)); };
   // Local check every 4 s (no network unless a new request is waiting); progress poll while downloads are in flight.
   setInterval(() => { if (doc.hidden || !importerKey()) return; sendPending(); if (inFlight()) pollCloud(false); }, 4000);
-  const PHASE_STEP = p => /publish|encrypt|reserv|verif/.test(p) ? 3 : /search|soulseek|transfer|download|candidate|client/i.test(p) ? 2 : 1;
+  const PHASE_STEP = p => /publish|encrypt|reserv|verif|check/.test(p) ? 3 : /search|soulseek|transfer|download|candidate|client/i.test(p) ? 2 : 1;
   async function refresh(force) {
     if (W.AfterhoursVault?.refresh && (force || Date.now() - lastVault > 60000) && reqs().some(x => !inLibrary(x))) {
       lastVault = Date.now();
@@ -215,8 +215,8 @@
     return { i: 1, note: cloud ? 'Sent to the cloud importer · waiting for an update' : 'Sent · checking the cloud importer…', scan: true, retry: !!cloud && !polling };
   }
 
-  function stepsHTML(cur, done) {
-    return '<div class="trk-steps">' + STEPS.map((s, i) => {
+  function stepsHTML(cur, done, yt) {
+    return '<div class="trk-steps">' + STEPS.map((s, i) => { if (yt && i === 2) s = 'Fetching from YouTube';
       const cls = done || i < cur ? 'done' : i === cur ? 'now' : '';
       return `<div class="trk-step ${cls}"><i>${done || i < cur ? '✓' : i + 1}</i>${s}</div>`;
     }).join('') + '</div>';
@@ -236,6 +236,7 @@
     wrap.innerHTML = `
 <div class="trk-top"><h2>Your <span>requests</span></h2><button class="trk-btn" data-trk-refresh>↻ Refresh</button><button class="trk-x" aria-label="Close">✕</button></div>
 <div class="trk-live" aria-live="polite">${live}</div>
+<form class="trk-live trk-yt" data-trk-yt><span style="font-size:18px">◉</span><b>Inhale from YouTube</b><span class="muted">· paste a video link and its audio lands in your library</span><div class="trk-key"><input type="url" inputmode="url" placeholder="https://youtu.be/…" aria-label="YouTube link"><button class="trk-btn go">Inhale</button></div></form>
 ${notifState === 'default' ? '<div class="trk-notif"><span>🔔 Get a notification the moment a song lands in your library.</span><button class="trk-btn go" data-trk-notify>Turn on</button></div>' : notifState === 'denied' ? '<div class="trk-notif"><span>Notifications are blocked for this site — you will still see an in-app banner. Enable them in browser settings to get alerts.</span></div>' : ''}
 <div class="trk-pipe">${stat(pending.length, 'waiting for you')}${stat(arrived.length, 'arrived')}${stat(cloud ? (cloud.queue?.length || 0) : null, 'queued in cloud')}${stat(cloud ? (cloud.busy ? 1 : 0) : null, 'downloading now')}${stat(cloud?.catalogue?.tracks, 'songs in cloud')}</div>
 <div class="trk-h">In progress · ${pending.length}</div>
@@ -243,11 +244,11 @@ ${pending.length ? pending.map(x => {
       const since = x.updatedAt ? now - x.updatedAt : NaN;
       const st = stage(x);
       const isNew = highlight ? x.id === highlight : (x.updatedAt && now - x.updatedAt < 20000);
-      return `<div class="trk-card${isNew ? ' new' : ''}"><div class="row"><div><strong>${E(x.title)}</strong><small>${E(x.artist)}${x.album ? ' · ' + E(x.album) : ''}${x.duration ? ' · ' + (typeof fmt === 'function' ? fmt(x.duration) : Math.round(x.duration) + 's') : ''}</small></div><div class="trk-time">⏱ <span data-since="${x.updatedAt || ''}">${ago(since)}</span><small>since requested</small></div></div>${stepsHTML(st.i, false)}<div class="trk-bar${st.scan ? ' scan' : ''}"><span style="width:${(st.i / (STEPS.length - 1)) * 100}%"></span></div><div class="trk-note">${E(st.note)}${st.retry ? ` <button class="trk-btn" data-trk-retry="${E(reqId(x))}">↻ Try again</button>` : ''}</div></div>`;
+      return `<div class="trk-card${isNew ? ' new' : ''}"><div class="row"><div><strong>${E(x.title)}</strong><small>${E(x.artist)}${x.album ? ' · ' + E(x.album) : ''}${x.duration ? ' · ' + (typeof fmt === 'function' ? fmt(x.duration) : Math.round(x.duration) + 's') : ''}</small></div><div class="trk-time">⏱ <span data-since="${x.updatedAt || ''}">${ago(since)}</span><small>since requested</small></div></div>${stepsHTML(st.i, false, x.videoId)}<div class="trk-bar${st.scan ? ' scan' : ''}"><span style="width:${(st.i / (STEPS.length - 1)) * 100}%"></span></div><div class="trk-note">${E(st.note)}${st.retry ? ` <button class="trk-btn" data-trk-retry="${E(reqId(x))}">↻ Try again</button>` : ''}</div></div>`;
     }).join('') : '<div class="trk-empty">Nothing in flight. Search for any song — if it’s not in your library, tap <b>Get</b> and it will show up here.</div>'}
 ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arrived.slice(0, 30).map(x => {
       const at = arrivals[keyOf(x)], took = at && x.updatedAt ? at - x.updatedAt : NaN;
-      return `<div class="trk-card"><div class="row"><div><strong>${E(x.title)}</strong><small>${E(x.artist)}${x.album ? ' · ' + E(x.album) : ''}</small></div><div class="trk-time">${Number.isFinite(took) ? '✓ took ' + ago(took) : '✓ in library'}<small>${at ? 'landed ' + ago(now - at) + ' ago' : ''}</small></div></div>${stepsHTML(4, true)}<div class="trk-note"><button class="trk-btn go" data-trk-play="${E(keyOf(x))}">▶ Play</button></div></div>`;
+      return `<div class="trk-card"><div class="row"><div><strong>${E(x.title)}</strong><small>${E(x.artist)}${x.album ? ' · ' + E(x.album) : ''}</small></div><div class="trk-time">${Number.isFinite(took) ? '✓ took ' + ago(took) : '✓ in library'}<small>${at ? 'landed ' + ago(now - at) + ' ago' : ''}</small></div></div>${stepsHTML(4, true, x.videoId)}<div class="trk-note"><button class="trk-btn go" data-trk-play="${E(keyOf(x))}">▶ Play</button></div></div>`;
     }).join('') : ''}
 <p class="trk-foot">Requests go straight to your cloud importer, which downloads them one after another (no daily limit) and publishes each to your encrypted vault. The pipeline only shares counts (never titles or peers) for privacy, so the active stage is pipeline-wide. “In your library” is confirmed per song from your encrypted vault. This page refreshes itself every 15 seconds.</p>`;
   }
@@ -268,6 +269,7 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
         if (p) { const t = reqs().map(inLibrary).find(t => t && keyOf(t) === p.dataset.trkPlay); if (t) { try { playTrack(t); } catch {} closeOverlay(); } }
       });
       wrap.addEventListener('submit', e => {
+        const y = e.target.closest('[data-trk-yt]'); if (y) { e.preventDefault(); const v = y.querySelector('input').value.trim(); closeOverlay(); W.AfterhoursInhale?.open?.(v); return; }
         const f = e.target.closest('[data-trk-key]'); if (!f) return;
         e.preventDefault(); const v = f.querySelector('input').value.trim(); if (!v) return;
         lsSet(KEY_LS, v); cloudErr = ''; paint(); sendPending().then(() => pollCloud(true)).then(paint);
@@ -368,6 +370,7 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
     ]],
     ['Getting music', [
       ['⇣', 'Search → Get', 'Search any song. If it isn’t in your library you get ranked MusicBrainz matches (originals first, karaoke/covers filtered) and a Get button that asks for your explicit authorization.', null, null],
+      ['◉', 'Inhale from YouTube', 'Paste a YouTube link (⌘V anywhere, the search box, or the Requests page). Confirm the title and artist, and the cloud importer saves the video’s audio (AAC ~128 kbps) to your encrypted library.', 'inhale', '⌘V'],
       ['◷', 'Request tracker', 'Opens right after you request a song: live stepper, time since requested, real pipeline status (online, queue, downloading, disk) and every arrival with how long it took.', 'requests', null, 1],
       ['🔔', 'Arrival notifications', 'A banner — and a system notification when allowed — the moment a requested song lands in your library, with a one-tap Play.', null, null, 1],
       ['◎', 'Discovery Radar', 'New music picked for you from public metadata and your taste, ready to request.', 'radar', null, 1],
@@ -479,7 +482,14 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
     badge.hidden = !n; badge.textContent = n;
   }
   if (!mountSideNav()) { const mo = new MutationObserver(() => { if (mountSideNav()) { mo.disconnect(); updateBadge(); } }); mo.observe(doc.body, { childList: true, subtree: true }); setTimeout(() => mo.disconnect(), 15000); }
-  setInterval(() => { if (!doc.hidden) updateBadge(); }, 4000); setTimeout(updateBadge, 1500);
+  setInterval(() => { if (!doc.hidden) updateBadge(); }, 4000);
+  // Inhaled YouTube songs are not discovery requests, so acquire.js does not watch them: announce arrivals here.
+  setInterval(() => {
+    if (doc.hidden) return; let list = []; try { list = W.AfterhoursInhale?.items?.() || []; } catch {}
+    const seen = lsGet(ARR_KEY, {}), sent = sentMap();
+    for (const x of list) if (sent[x.id]?.number && !seen[keyOf(x)] && inLibrary(x)) arrived(x);
+    if (list.some(x => sent[x.id]?.number && !inLibrary(x))) refresh(false);
+  }, 6000); setTimeout(updateBadge, 1500);
 
   try { W.AfterhoursHub?.register?.({ id: 'requests', label: 'Requests', icon: '⇣', hint: 'Track songs on the way', order: 4, open: () => openTracker() }); } catch {}
   try { W.AfterhoursHub?.register?.({ id: 'features', label: 'All features', icon: 'ⓘ', hint: 'Everything Afterhours can do', order: 99, open: openFeatures }); } catch {}
