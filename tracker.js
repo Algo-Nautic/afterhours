@@ -398,6 +398,7 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
       ['⚡', 'Load timer', 'The player shows a live “Loading 1.2 s” counter while a song starts and then “Loaded in X s” — measured, never estimated.', null, null],
       ['♫', 'Encrypted cloud streaming', 'Original lossless or verified 320 kbps audio streamed in bounded encrypted segments, decrypted on your device, with an automatic compatibility fallback.', null, null],
       ['⏭', 'Smart prefetch', 'The next track’s encrypted bytes are prefetched (bounded, never decrypted ahead) so skips start fast. Playback health shows P50/P90 startup.', null, null, 1],
+      ['⚡', 'Instant start', 'Songs you replay, touch, or are likely to play next are kept encrypted on this device (up to 400 MB), so they start in milliseconds instead of downloading first.', null, null, 1],
       ['↻', 'Queue, shuffle, repeat, favorites', 'Everything you expect, plus playlists, a playback queue and a sleep timer (15–60 min or end of track).', null, null],
       ['❝', 'Synced lyrics', 'Import .lrc files or opt in to automatic LRCLIB lyrics verified by duration, cached on device. “Wrong lyrics?” and paste-your-own.', null, null],
       ['◍', 'FX Rack', 'Slowed + reverb, nightcore, 8D orbit, lo-fi tape, bass boost, underwater, concert hall and radio with rotary knobs.', 'fx', null],
