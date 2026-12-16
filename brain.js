@@ -177,18 +177,29 @@ When you take actions, end your reply with exactly one fenced block:
 "play" replaces what's playing (first starts now, the rest go to the front of Up Next); "queue" adds after what's playing. Omit unused keys.`;
 
  /* ---------- gateway client ---------- */
- async function complete(messages, { onDelta, signal, maxTokens = 900, temperature = .7 } = {}) {
-  if (!token()) throw Object.assign(new Error('Connect your LLM gateway first.'), { code: 'no-token' });
-  const body = { messages, stream: true, max_tokens: maxTokens, temperature }; if (model()) body.model = model();
+ // The gateway routes each call to a different free model. Reasoning models can spend the whole
+ // token budget thinking and return nothing (finish_reason "length"), so: a roomy budget, a low
+ // reasoning-effort hint, and one automatic retry (usually lands on another model) when the answer
+ // comes back empty or cut off.
+ async function once(messages, { onDelta, signal, maxTokens, temperature }) {
+  const body = { messages, stream: true, max_tokens: maxTokens, temperature, reasoning_effort: 'low' }; if (model()) body.model = model();
   const res = await fetch(GATEWAY + '/chat/completions', { method: 'POST', signal, headers: { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   if (!res.ok || !res.body) {
    let msg = 'Gateway error ' + res.status; try { const j = await res.json(); msg = j?.error?.message || msg; } catch {}
    throw Object.assign(new Error(msg), { code: res.status === 401 ? 'auth' : 'http', status: res.status });
   }
-  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader(); let buf = '', text = '', meta = {};
-  for (;;) { const { done, value } = await reader.read(); if (done) break; const r = sse(buf + value); buf = r.rest;
-   for (const ev of r.events) { if (ev.x_gateway || ev.model) meta = { model: ev.model || meta.model, key: ev.x_gateway?.key || meta.key }; const d = ev.choices?.[0]?.delta?.content ?? ev.choices?.[0]?.message?.content; if (d) { text += d; onDelta?.(text); } } }
-  return { text, meta };
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader(); let buf = '', text = '', meta = {}, finish = null;
+  const eat = events => { for (const ev of events) { if (ev.x_gateway || ev.model) meta = { model: ev.model || meta.model, key: ev.x_gateway?.key || meta.key }; const c = ev.choices?.[0]; if (c?.finish_reason) finish = c.finish_reason; const d = c?.delta?.content ?? c?.message?.content; if (d) { text += d; onDelta?.(text); } } };
+  for (;;) { const { done, value } = await reader.read(); if (done) break; const r = sse(buf + value); buf = r.rest; eat(r.events); }
+  if (buf.trim()) eat(sse(buf + '\n').events);
+  return { text, meta, finish };
+ }
+ const incomplete = r => !r.text.trim() || (r.finish === 'length' && ((r.text.match(/```/g) || []).length % 2 === 1 || r.text.trim().length < 60));
+ async function complete(messages, { onDelta, signal, maxTokens = 2400, temperature = .7, retry = true } = {}) {
+  if (!token()) throw Object.assign(new Error('Connect your LLM gateway first.'), { code: 'no-token' });
+  let r = await once(messages, { onDelta, signal, maxTokens, temperature });
+  if (retry && incomplete(r) && !signal?.aborted) { onDelta?.(''); const r2 = await once(messages, { onDelta, signal, maxTokens: Math.min(6000, maxTokens * 2), temperature }); if (r2.text.trim().length >= r.text.trim().length || !incomplete(r2)) r = { ...r2, retried: true }; }
+  return r;
  }
 
 
@@ -204,7 +215,7 @@ energy: 0 = ambient/sleep, .5 = mid, 1 = peak-hour. valence: 0 = dark/sad, 1 = e
    L.top.length ? `Top artists lately: ${L.top.slice(0, 6).map(x => x[0]).join(', ')}.` : '',
    state ? `This is a live DJ session steer. Current target: ${JSON.stringify(state)}. Return the NEW full target after applying the request.` : '',
    `Library artists: ${artists.slice(0, 400).join(' | ')}`].filter(Boolean).join('\n');
-  const r = await complete([{ role: 'system', content: INTENT_SYS }, { role: 'user', content: `${ctx}\n\nRequest (${mode}): ${text}` }], { maxTokens: 260, temperature: .2, signal });
+  const r = await complete([{ role: 'system', content: INTENT_SYS }, { role: 'user', content: `${ctx}\n\nRequest (${mode}): ${text}` }], { maxTokens: 1500, temperature: .2, signal });
   const { data } = extract(r.text); if (!data) throw new Error('The Brain did not return a usable plan');
   return intent(data, artists);
  }
@@ -239,7 +250,7 @@ energy: 0 = ambient/sleep, .5 = mid, 1 = peak-hour. valence: 0 = dark/sad, 1 = e
   busy = new AbortController();
   try {
    const r = await complete(messages, { signal: busy.signal, onDelta: t => { turn.content = t; live(turn); } });
-   turn.content = r.text || 'No answer came back. Try again.'; turn.model = r.meta.model;
+   turn.content = r.text.trim() ? r.text + (r.finish === 'length' ? '\n\n*…cut off by the model. Tap Retry.*' : '') : 'No answer came back (the model ran out of room). Tap Retry.'; turn.model = r.meta.model; if (!r.text.trim()) turn.error = true;
    const { data } = extract(turn.content);
    if (data) { const p = plan(data, ctx.refs), res = apply(p); turn.actions = { ...p, done: res.done }; turn.undo = res.undo; }
   } catch (e) {
@@ -327,7 +338,7 @@ energy: 0 = ambient/sleep, .5 = mid, 1 = peak-hour. valence: 0 = dark/sad, 1 = e
     const tk = inp.value.trim() || token(); ls.set(MODEL_LS, body.querySelector('#brnModel').value.trim());
     if (!tk) { st.textContent = 'Paste a token first.'; return; }
     const prev = token(); ls.set(TOKEN_LS, tk); st.textContent = 'Testing…';
-    try { const r = await complete([{ role: 'user', content: 'Reply with just: ready' }], { maxTokens: 8, temperature: 0 }); W.AfterhoursKeychain?.sync?.(); st.textContent = `Connected${r.meta.model ? ' · ' + r.meta.model : ''}${W.AfterhoursKeychain ? ' · saving to your encrypted keychain' : ''}.`; setTimeout(() => { if (root) { delete root.dataset.keys; paint(); } }, 700); }
+    try { const r = await complete([{ role: 'user', content: 'Reply with just: ready' }], { maxTokens: 400, temperature: 0, retry: false }); W.AfterhoursKeychain?.sync?.(); st.textContent = `Connected${r.meta.model ? ' · ' + r.meta.model : ''}${W.AfterhoursKeychain ? ' · saving to your encrypted keychain' : ''}.`; setTimeout(() => { if (root) { delete root.dataset.keys; paint(); } }, 700); }
     catch (err) { if (err.code === 'auth') { prev && prev !== tk ? ls.set(TOKEN_LS, prev) : dropToken(); st.textContent = 'That token was rejected. Use a client token (not the admin token).'; } else st.textContent = 'Saved, but the test failed: ' + err.message; }
    } };
  }
@@ -344,6 +355,7 @@ energy: 0 = ambient/sleep, .5 = mid, 1 = peak-hour. valence: 0 = dark/sad, 1 = e
    if (a.discover?.length) h += `<div class="brn-disc">${a.discover.map((x, k) => `<button type="button" data-disc="${i}:${k}"><b>${esc(x.title)} · ${esc(x.artist)}</b>${x.why ? `<small>${esc(x.why)}</small>` : ''}</button>`).join('')}</div>`;
   }
   if (!m.pending && !m.error) h += `<div class="brn-meta">✦ AI · may be wrong${m.model ? ' · ' + esc(m.model) : ''}</div>`;
+  if (!m.pending && i === chat.length - 1 && chat[i - 1]?.role === 'user') h += `<div class="brn-act"><button type="button" data-retry="${i}">↻ Retry</button></div>`;
   return `<div class="brn-m a${m.error ? ' err' : ''}">${h}</div>`;
  }
  function paint() {
@@ -358,6 +370,7 @@ energy: 0 = ambient/sleep, .5 = mid, 1 = peak-hour. valence: 0 = dark/sad, 1 = e
   log.scrollTop = log.scrollHeight;
   log.onclick = e => { const t = e.target.closest('button'); if (!t) return; const d = t.dataset;
    if (d.sg) return ask(SUGGEST[+d.sg][2]);
+   if (d.retry) { if (busy) return; const q = chat[+d.retry - 1]?.content; chat.splice(+d.retry - 1, 2); keep(); return ask(q); }
    if (d.undo) { const m = chat[+d.undo], Q = g('queue'); if (m?.undo && Q) { Q.splice(0, Q.length, ...m.undo.queue); try { g('persist')?.(); g('renderQueue')?.(); } catch {} m.undo = null; say('Up Next restored'); paint(); } }
    if (d.pl) { const m = chat[+d.pl]; if (m?.actions?.playlist && !m.actions.saved) { savePlaylist(m.actions.playlist); m.actions.saved = true; keep(); paint(); } }
    if (d.disc) { const [mi, k] = d.disc.split(':').map(Number), x = chat[mi]?.actions?.discover?.[k]; if (x) findOutside(x); } };
