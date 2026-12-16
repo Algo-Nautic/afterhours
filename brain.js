@@ -14,7 +14,7 @@
  const clean = s => String(s ?? '').replace(/[|\n\r]+/g, ' ').trim();
  // Choose which library tracks the model sees: everything for small libraries; otherwise the
  // tracks most relevant to the question, the current artist, favourite artists, then a spread.
- function pick(tracks, { query = '', limit = 350, boostArtists = [], current = null } = {}) {
+ function pick(tracks, { query = '', limit = 110, boostArtists = [], current = null } = {}) {
   if (tracks.length <= limit) return tracks.slice();
   const q = norm(query).split(' ').filter(w => w.length > 2), boost = new Map(boostArtists.map((a, i) => [norm(a), boostArtists.length - i]));
   const ca = current ? norm(current.artist) : '';
@@ -34,8 +34,9 @@
   const refs = [], lines = [];
   tracks.forEach((t, i) => {
    refs.push(t.id); let f = null; try { f = feat(t); } catch {}
-   const sound = f ? [Number.isFinite(f.energy) ? 'energy ' + f.energy.toFixed(2) : '', Number.isFinite(f.bpm) ? Math.round(f.bpm) + 'bpm' : '', Number.isFinite(f.valence) ? 'mood ' + f.valence.toFixed(2) : ''].filter(Boolean).join(' ') : '';
-   lines.push([i + 1, clean(t.title), clean(t.artist), clean(t.album), t.year || '', sound].join('|').replace(/\|+$/, ''));
+   const d2 = x => x.toFixed(2).replace(/^0/, '');
+   const sound = f ? [Number.isFinite(f.energy) ? 'e' + d2(f.energy) : '', Number.isFinite(f.bpm) ? Math.round(f.bpm) + 'bpm' : '', Number.isFinite(f.valence) ? 'm' + d2(f.valence) : ''].filter(Boolean).join(' ') : '';
+   lines.push([i + 1, clean(t.title).slice(0, 70), clean(t.artist).slice(0, 40), t.year || '', sound].join('|').replace(/\|+$/, ''));
   });
   return { refs, text: lines.join('\n') };
  }
@@ -142,7 +143,7 @@
   const since = Date.now() - 30 * 864e5, mins = new Map(); let plays = 0, skips = 0;
   for (const e of evs) if (e.startedAt >= since && e.artist) { mins.set(e.artist, (mins.get(e.artist) || 0) + (e.listenedSeconds || 0) / 60); plays++; if (e.earlySkip) skips++; }
   const top = [...mins].sort((a, b) => b[1] - a[1]).slice(0, 10);
-  const recent = evs.slice(-15).reverse().map(e => `${new Date(e.startedAt).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })} — ${e.title} · ${e.artist || '?'}${e.earlySkip ? ' (skipped)' : ''}`);
+  const recent = evs.slice(-10).reverse().map(e => `${new Date(e.startedAt).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })} — ${e.title} · ${e.artist || '?'}${e.earlySkip ? ' (skipped)' : ''}`);
   return { top, recent, plays, skips };
  }
  function context(query) {
@@ -158,7 +159,7 @@
    L.top.length ? `Top artists, last 30 days (minutes): ${L.top.map(([a, m]) => `${a} ${Math.round(m)}`).join(', ')}. ${L.plays} plays, ${L.skips} early skips.` : 'No listening has been recorded on this device yet.',
    L.recent.length ? `Recent plays:\n${L.recent.join('\n')}` : '',
    favArtists.length ? `Favourite artists: ${favArtists.join(', ')}.` : '',
-   `Library: ${lib.length} playable tracks${shown.length < lib.length ? `; showing the ${shown.length} most relevant` : ''}. Catalog (#|title|artist|album|year|measured sound):\n${cat.text || '(empty)'}`
+   `Library: ${lib.length} playable tracks${shown.length < lib.length ? `; showing the ${shown.length} most relevant` : ''}. Catalog (#|title|artist|year|measured sound: e=energy 0-1, bpm, m=mood 0-1):\n${cat.text || '(empty)'}`
   ].filter(Boolean);
   return { text: lines.join('\n'), refs: cat.refs, size: lib.length };
  }
@@ -183,22 +184,30 @@ When you take actions, end your reply with exactly one fenced block:
  // comes back empty or cut off.
  async function once(messages, { onDelta, signal, maxTokens, temperature }) {
   const body = { messages, stream: true, max_tokens: maxTokens, temperature, reasoning_effort: 'low' }; if (model()) body.model = model();
-  const res = await fetch(GATEWAY + '/chat/completions', { method: 'POST', signal, headers: { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  // Watchdog: a model that streams only empty "thinking" chunks for 30 s is abandoned (then retried once).
+  const ac = new AbortController(); let stalled = false; const relay = () => ac.abort(); signal?.addEventListener('abort', relay);
+  let dog = setTimeout(() => { stalled = true; ac.abort(); }, 30000);
+  try {
+  const res = await fetch(GATEWAY + '/chat/completions', { method: 'POST', signal: ac.signal, headers: { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   if (!res.ok || !res.body) {
    let msg = 'Gateway error ' + res.status; try { const j = await res.json(); msg = j?.error?.message || msg; } catch {}
    throw Object.assign(new Error(msg), { code: res.status === 401 ? 'auth' : 'http', status: res.status });
   }
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader(); let buf = '', text = '', meta = {}, finish = null;
-  const eat = events => { for (const ev of events) { if (ev.x_gateway || ev.model) meta = { model: ev.model || meta.model, key: ev.x_gateway?.key || meta.key }; const c = ev.choices?.[0]; if (c?.finish_reason) finish = c.finish_reason; const d = c?.delta?.content ?? c?.message?.content; if (d) { text += d; onDelta?.(text); } } };
+  const eat = events => { for (const ev of events) { if (ev.x_gateway || ev.model) meta = { model: ev.model || meta.model, key: ev.x_gateway?.key || meta.key }; const c = ev.choices?.[0]; if (c?.finish_reason) finish = c.finish_reason; const d = c?.delta?.content ?? c?.message?.content; if (d) { if (dog) { clearTimeout(dog); dog = 0; } text += d; onDelta?.(text); } } };
   for (;;) { const { done, value } = await reader.read(); if (done) break; const r = sse(buf + value); buf = r.rest; eat(r.events); }
   if (buf.trim()) eat(sse(buf + '\n').events);
   return { text, meta, finish };
+  } catch (e) {
+   if (stalled && !signal?.aborted) return { text: '', meta: {}, finish: 'stalled' };
+   throw e;
+  } finally { clearTimeout(dog); signal?.removeEventListener('abort', relay); }
  }
  const incomplete = r => !r.text.trim() || (r.finish === 'length' && ((r.text.match(/```/g) || []).length % 2 === 1 || r.text.trim().length < 60));
- async function complete(messages, { onDelta, signal, maxTokens = 2400, temperature = .7, retry = true } = {}) {
+ async function complete(messages, { onDelta, onStatus, signal, maxTokens = 1600, temperature = .7, retry = true } = {}) {
   if (!token()) throw Object.assign(new Error('Connect your LLM gateway first.'), { code: 'no-token' });
   let r = await once(messages, { onDelta, signal, maxTokens, temperature });
-  if (retry && incomplete(r) && !signal?.aborted) { onDelta?.(''); const r2 = await once(messages, { onDelta, signal, maxTokens: Math.min(6000, maxTokens * 2), temperature }); if (r2.text.trim().length >= r.text.trim().length || !incomplete(r2)) r = { ...r2, retried: true }; }
+  if (retry && incomplete(r) && !signal?.aborted) { onDelta?.(''); onStatus?.(r.finish === 'stalled' ? 'That model stalled, trying another' : 'Trying another model'); const r2 = await once(messages, { onDelta, signal, maxTokens: Math.min(6000, maxTokens * 2), temperature }); if (r2.text.trim().length >= r.text.trim().length || !incomplete(r2)) r = { ...r2, retried: true }; }
   return r;
  }
 
@@ -208,13 +217,13 @@ When you take actions, end your reply with exactly one fenced block:
 {"target":{"energy":0-1,"valence":0-1,"dance":0-1,"bright":0-1,"bpm":50-200},"minutes":n,"count":n,"arc":"rise|cooldown|steady|wave|peak","include":["artist"],"exclude":["artist"],"favOnly":bool,"neverPlayed":bool,"forgotten":bool,"similar":bool,"note":"one warm sentence, max 18 words, saying how you read the request"}
 energy: 0 = ambient/sleep, .5 = mid, 1 = peak-hour. valence: 0 = dark/sad, 1 = euphoric. bright: timbre brightness. Omit anything the request doesn't imply. include/exclude must be exact names from the artist list. "similar" means "like what's playing".`;
  async function interpret(text, { mode = 'vibe', state = null, signal } = {}) {
-  const lib = all(), artists = [...new Set(lib.map(t => t.artist).filter(Boolean))];
-  const cur = g('current'), f = cur && feat(cur), L = listening(), now = new Date();
+  const lib = all(), cur = g('current'), f = cur && feat(cur), L = listening(), now = new Date();
+  const artists = [...new Set(lib.map(t => t.artist).filter(Boolean))], shown = [...new Set([cur?.artist, ...L.top.map(x => x[0]), ...artists.filter(a => norm(text).includes(norm(a))), ...artists])].filter(Boolean).slice(0, 150);
   const ctx = [`Local time: ${now.toLocaleString([], { weekday: 'long', hour: '2-digit', minute: '2-digit' })}.`,
    cur ? `Playing: “${cur.title}” by ${cur.artist}${f ? ` (measured energy ${f.energy?.toFixed?.(2)}, ${Math.round(f.bpm || 0)} bpm, mood ${f.valence?.toFixed?.(2) ?? '?'})` : ''}.` : 'Nothing playing.',
    L.top.length ? `Top artists lately: ${L.top.slice(0, 6).map(x => x[0]).join(', ')}.` : '',
    state ? `This is a live DJ session steer. Current target: ${JSON.stringify(state)}. Return the NEW full target after applying the request.` : '',
-   `Library artists: ${artists.slice(0, 400).join(' | ')}`].filter(Boolean).join('\n');
+   `Library artists (most relevant): ${shown.join(' | ')}`].filter(Boolean).join('\n');
   const r = await complete([{ role: 'system', content: INTENT_SYS }, { role: 'user', content: `${ctx}\n\nRequest (${mode}): ${text}` }], { maxTokens: 1500, temperature: .2, signal });
   const { data } = extract(r.text); if (!data) throw new Error('The Brain did not return a usable plan');
   return intent(data, artists);
@@ -249,7 +258,7 @@ energy: 0 = ambient/sleep, .5 = mid, 1 = peak-hour. valence: 0 = dark/sad, 1 = e
   const messages = [{ role: 'system', content: SYSTEM + '\n\n' + ctx.text }, ...history, { role: 'user', content: prompt || text }];
   busy = new AbortController();
   try {
-   const r = await complete(messages, { signal: busy.signal, onDelta: t => { turn.content = t; live(turn); } });
+   const r = await complete(messages, { signal: busy.signal, onDelta: t => { turn.content = t; live(turn); }, onStatus: m => { turn.status = m; live(turn); } });
    turn.content = r.text.trim() ? r.text + (r.finish === 'length' ? '\n\n*…cut off by the model. Tap Retry.*' : '') : 'No answer came back (the model ran out of room). Tap Retry.'; turn.model = r.meta.model; if (!r.text.trim()) turn.error = true;
    const { data } = extract(turn.content);
    if (data) { const p = plan(data, ctx.refs), res = apply(p); turn.actions = { ...p, done: res.done }; turn.undo = res.undo; }
@@ -257,7 +266,12 @@ energy: 0 = ambient/sleep, .5 = mid, 1 = peak-hour. valence: 0 = dark/sad, 1 = e
    if (e.name === 'AbortError') turn.content = (turn.content || '') + '\n\n*Stopped.*';
    else { turn.error = true; turn.content = e.code === 'auth' ? 'The gateway rejected this token. Paste a client token (lgw_…) again.' : e.code === 'no-token' ? e.message : `Couldn’t reach the Brain: ${e.message}`; if (e.code === 'auth') dropToken(); }
   }
-  turn.pending = false; busy = null; keep(); paint();
+  // If the gateway let a play request down, keep the music going with the local Oracle engine.
+  const acted = turn.actions && (turn.actions.play.length || turn.actions.queue.length || turn.actions.dj);
+  if (!acted && (turn.error || !extract(turn.content).prose) && /\b(play|queue|put on|spin|mix|dj|vibe|songs?|tracks?)\b/i.test(text) && W.AfterhoursOracle?.vibe) {
+   try { const r = W.AfterhoursOracle.vibe(text); if (r?.tracks?.length) { turn.error = false; turn.content = `The AI models were too slow just now, so the local engine read “${text}” instead and is playing ${r.tracks.length} measured tracks.`; turn.actions = { play: [], queue: [], playlist: null, discover: [], dj: null, dropped: 0, done: ['▶ ' + (r.tracks[0]?.title || 'Playing'), `+ ${r.tracks.length - 1} up next`] }; turn.model = 'local engine'; } } catch {}
+  }
+  turn.pending = false; turn.status = ''; busy = null; keep(); paint();
  }
 
  /* ---------- UI ---------- */
@@ -382,7 +396,7 @@ energy: 0 = ambient/sleep, .5 = mid, 1 = peak-hour. valence: 0 = dark/sad, 1 = e
  function live(turn) {
   if (!root) return; const log = root.querySelector('.brn-log'), el = log?.lastElementChild; if (!el) return;
   const prose = extract(turn.content).prose || turn.content.replace(/```[\s\S]*$/, '');
-  el.innerHTML = md(prose) || '<span class="brn-dots">Thinking</span>'; log.scrollTop = log.scrollHeight;
+  el.innerHTML = md(prose) || `<span class="brn-dots">${esc(turn.status || 'Thinking')}</span>`; log.scrollTop = log.scrollHeight;
  }
 
  /* ---------- entry points ---------- */

@@ -2,8 +2,8 @@ const assert=require('node:assert/strict'),B=require('../brain.js');
 const T=[{id:'a',title:'Blue in Green',artist:'Miles Davis',album:'Kind of Blue',year:1959},{id:'b',title:'Teardrop',artist:'Massive Attack',album:'Mezzanine'},{id:'c',title:'So What',artist:'Miles Davis',album:'Kind of Blue'}];
 const c=B.catalog(T,t=>t.id==='b'?{energy:.41,bpm:77.4,valence:.2}:null);
 assert.deepEqual(c.refs,['a','b','c']);
-assert.equal(c.text.split('\n')[1],'2|Teardrop|Massive Attack|Mezzanine||energy 0.41 77bpm mood 0.20');
-assert.equal(c.text.split('\n')[0],'1|Blue in Green|Miles Davis|Kind of Blue|1959');
+assert.equal(c.text.split('\n')[1],'2|Teardrop|Massive Attack||e.41 77bpm m.20');
+assert.equal(c.text.split('\n')[0],'1|Blue in Green|Miles Davis|1959');
 assert.equal(B.catalog([{id:'x',title:'A|B\nC',artist:'Z'}]).text,'1|A B C|Z');
 // extract: fenced block, bare object, none
 let r=B.extract('Here you go.\n```json\n{"play":[1,2],"queue":[3]}\n```');
