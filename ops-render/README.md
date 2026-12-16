@@ -26,8 +26,9 @@ Use the root of the public frontend source repository as the build context and `
 The initial app can run unconfigured, serving its UI and health endpoint. To validate a real user-provided source, privately configure the server's environment variables in Render:
 - `INGEST_BEARER`: a new private operator credential, not the user's GitHub token.
 - `GITHUB_OWNER`, `GITHUB_STREAM_REPO`, `GITHUB_MEDIA_REPO`: both designated private vaults.
+- `GITHUB_OVERFLOW_REPOS` (optional, default `afterhours-stream-2,afterhours-media-2`): private overflow vaults. When the stream vault reaches its 3.7 GiB cap, new encrypted parts go to the first overflow vault with room (each also capped at 3.7 GiB). The catalogue always stays in the stream vault, and each part records its `repo`. An overflow vault the tokens cannot reach is skipped and listed as unavailable in `/v1/preflight` `vaults`. Give both the read token and the publish token access to these repos before the stream vault fills.
 - `GITHUB_READ_TOKEN`: existing fine-grained read-only token scoped to both private vaults.
-- `GITHUB_PUBLISH_TOKEN`: separate expiring fine-grained token with Contents read/write access to **only** the stream vault. Never expand the read-only playback token. The original-media vault is accessed only with the read token.
+- `GITHUB_PUBLISH_TOKEN`: separate expiring fine-grained token with Contents read/write access to **only** the stream vault and the overflow vaults. Never expand the read-only playback token. The original-media vault is accessed only with the read token.
 - `VAULT_PASSPHRASE`: private existing vault passphrase, supplied only as a secret, never in Git.
 - `SOURCE_HOSTS`: comma-separated exact hostnames that the owner is entitled to access for direct audio files. Never allow all hostnames or proxy services.
 - `ENABLE_PUBLISH=false` and `CUTOVER_CONFIRMED=not-confirmed` initially. Only after stopping the previous publisher and verifying the approved service configuration, separately enable actual publication (`ENABLE_PUBLISH=true`, `CUTOVER_CONFIRMED=previous-publisher-stopped`).

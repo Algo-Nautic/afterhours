@@ -34,3 +34,5 @@ services:
         sync: false
       - key: GITHUB_MEDIA_REPO
         sync: false
+      - key: GITHUB_OVERFLOW_REPOS
+        sync: false

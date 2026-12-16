@@ -3,11 +3,11 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {randomBytes} from 'node:crypto';
-import {gitBlobHash,digest,vaultKey,sealManifest,loadRemote,selectCandidates,publishTrack,publishCatalogue,verifyPublishedTrack} from '../ops-lite/publisher.mjs';
+import {gitBlobHash,digest,vaultKey,sealManifest,loadRemote,selectCandidates,publishTrack,publishCatalogue,verifyPublishedTrack,pickVault,vaultUsage} from '../ops-lite/publisher.mjs';
 
 class FakeGit {
  constructor(){this.blobs=new Map();this.trees=new Map();this.commits=new Map();this.heads=new Map();this.maxBlob=0;this.advanceCount=0;this.reject=false;this.corrupt=false;this.isPrivate=true;this.dropExisting=false;}
- async private(){if(!this.isPrivate)throw Error('public');}
+ async private(repo){if(!this.isPrivate)throw Error('public');if(this.missing?.has(repo))throw Error('GitHub GET failed: HTTP 404');}
  async putBlob(repo,b){this.maxBlob=Math.max(this.maxBlob,b.length);const h=gitBlobHash(b);this.blobs.set(h,Buffer.from(b));return h;}
  async readBlob(repo,h){const b=this.blobs.get(h);if(!b)throw Error('missing');return this.corrupt&&b.length>500000?Buffer.concat([Buffer.from([b[0]^1]),b.subarray(1)]):Buffer.from(b);}
  async head(repo){return this.heads.get(repo);}
@@ -28,5 +28,15 @@ try{
  for(const fault of ['reject','corrupt','dropExisting']){const a=new FakeGit();await a.init(pass);const old=await loadRemote(a,{stream:'stream',media:'media',pass,write:true});a[fault]=true;await assert.rejects(()=>publishTrack(a,old,candidate,file));assert.equal(a.advanceCount,0);assert.equal(await a.head('stream'),'cs');}
  const reject=new FakeGit();await reject.init(pass);reject.isPrivate=false;await assert.rejects(()=>loadRemote(reject,{stream:'stream',media:'media',pass}));
  const altered={...candidate,row:{...candidate.row,verification:{...candidate.row.verification,sha256:'0'.repeat(64)}}};const check=new FakeGit();await check.init(pass);const old=await loadRemote(check,{stream:'stream',media:'media',pass,write:true});await assert.rejects(()=>publishTrack(check,old,altered,file));assert.equal(check.advanceCount,0);
- console.log('Lite publisher tests passed: exact plaintext SHA, bounded chunk size, retained blobs, atomic ref advance, race/corruption/public/source guards');
+ {// Overflow: a full stream vault sends parts to the first reachable overflow vault; the catalogue stays in stream.
+  const o=new FakeGit();await o.init(pass);o.trees.set('to',new Map([['README.md',{sha:'readme',size:10}]]));o.commits.set('co',{tree:{sha:'to'}});o.heads.set('stream-2','co');o.missing=new Set(['media-2']);
+  const opts={stream:'stream',media:'media',overflow:['media-2','stream-2'],pass,write:true},before=await loadRemote(o,opts);
+  assert.deepEqual(before.overflow.map(x=>x.repo),['stream-2']);assert(before.overflowErrors['media-2']);assert.equal(pickVault(before,100),'stream');
+  before.used=4*1024**3;assert.equal(pickVault(before,100),'stream-2');assert.equal(vaultUsage(before).find(v=>v.repo==='media-2').unavailable,true);
+  const r=await publishTrack(o,before,candidate,file);assert.equal(r.confirmed,true);assert(r.track.parts.every(p=>p.repo==='stream-2'));assert.equal(o.advanceCount,2);
+  const after=await loadRemote(o,opts);assert.equal(after.manifest.tracks[0].parts[0].repo,'stream-2');assert(after.trees['stream-2'].has(r.track.parts[0].file));assert(!after.trees.stream.has(r.track.parts[0].file));assert(after.trees['stream-2'].has('README.md'));assert.equal(await verifyPublishedTrack(o,after,after.manifest.tracks[0]),true);assert(after.overflow[0].used>source.length);
+  const none=new FakeGit();await none.init(pass);const full=await loadRemote(none,{stream:'stream',media:'media',pass,write:true});full.used=4*1024**3;await assert.rejects(()=>publishTrack(none,full,candidate,file),/capacity reached/);assert.equal(none.advanceCount,0);
+  await assert.rejects(()=>loadRemote(o,{...opts,overflow:['stream']}),/independent/);
+ }
+ console.log('Lite publisher tests passed: overflow vaults, exact plaintext SHA, bounded chunk size, retained blobs, atomic ref advance, race/corruption/public/source guards');
 }finally{await fs.rm(tmp,{recursive:true,force:true})}

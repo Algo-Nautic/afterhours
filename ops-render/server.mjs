@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ScopedVaultGitHub,loadRemote,publishTrack,publishCatalogue,encrypt,readWorkerProgress} from '../ops-lite/publisher.mjs';
+import {ScopedVaultGitHub,loadRemote,publishTrack,publishCatalogue,encrypt,readWorkerProgress,vaultUsage} from '../ops-lite/publisher.mjs';
 import {registerDiscovery} from './requests.mjs';
 import {runSoulseekPilot} from './pilot.mjs';
 import {safeEqual,validateRequest,downloadExact,receiveExact,testSoulseekServer,validateAudio,limits} from './core.mjs';
@@ -23,6 +23,7 @@ const config=()=>({
  owner:process.env.GITHUB_OWNER||'',
  stream:process.env.GITHUB_STREAM_REPO||'afterhours-stream',
  media:process.env.GITHUB_MEDIA_REPO||'afterhours-media',
+ overflow:(process.env.GITHUB_OVERFLOW_REPOS??'afterhours-stream-2,afterhours-media-2').split(',').map(x=>x.trim()).filter(Boolean),
  token:process.env.GITHUB_PUBLISH_TOKEN||'',
  readToken:process.env.GITHUB_READ_TOKEN||'',
  pass:process.env.VAULT_PASSPHRASE||'',
@@ -66,7 +67,7 @@ export function createServer(deps={}){
  async function importQueued(c,n){
   busy=true;job={phase:'matching catalogue',requestNumber:n,bytes:null,quality:null,error:null,lastPhase:null,recordingMismatch:null,updatedAt:new Date().toISOString()};let tmp=null;
   try{
-   const api=makeApi(c,true),opts={stream:c.stream,media:c.media,pass:c.pass,write:true},remote=await readRemote(api,opts);
+   const api=makeApi(c,true),opts={stream:c.stream,media:c.media,overflow:c.overflow,pass:c.pass,write:true},remote=await readRemote(api,opts);
    const request=remote.manifest.requests.find(x=>Number(x.number)===n);if(request)labels[String(n)]={title:request.title,artist:request.artist};
    check(request?.versions?.length,'Recording must be in the approved exact-request catalogue');
    if(remote.manifest.tracks.some(t=>Number(t.requestNumber)===n)){stage('already published');return;}
@@ -90,7 +91,7 @@ export function createServer(deps={}){
  async function resume(){
   const c=getConfig();if(!c.enabled||!c.token||!c.owner||!c.readToken||!c.pass)return 0;
   await repairAlbums(c).catch(()=>console.log('Album repair skipped'));
-  const remote=await readRemote(makeApi(c,false),{stream:c.stream,media:c.media,pass:c.pass,write:false});
+  const remote=await readRemote(makeApi(c,false),{stream:c.stream,media:c.media,overflow:c.overflow,pass:c.pass,write:false});
   const have=new Set(remote.manifest.tracks.map(t=>Number(t.requestNumber)));let n=0;
   for(const r of remote.manifest.requests)if(r.discovery?.autoDownload&&r.versions?.length&&!have.has(Number(r.number))){enqueue(Number(r.number));n++;}
   return n;
@@ -100,7 +101,7 @@ export function createServer(deps={}){
  // the requested album. Metadata only: the audio, hashes and request linkage are unchanged.
  async function repairAlbums(c){
   return withWriteLock(async()=>{
-   const api=makeApi(c,true),remote=await readRemote(api,{stream:c.stream,media:c.media,pass:c.pass,write:true});
+   const api=makeApi(c,true),remote=await readRemote(api,{stream:c.stream,media:c.media,overflow:c.overflow,pass:c.pass,write:true});
    const byNumber=new Map(remote.manifest.requests.map(r=>[Number(r.number),r]));let fixed=0;
    const tracks=remote.manifest.tracks.map(t=>{const r=byNumber.get(Number(t.requestNumber)),v=r?.discovery&&r.versions?.[0];if(!v?.album||(r.versions||[]).some(x=>x.album===t.album))return t;fixed++;return {...t,album:v.album};});
    if(!fixed)return 0;
@@ -144,14 +145,14 @@ export function createServer(deps={}){
   if(route==='/v1/status'){
    // User-initiated refresh; the live current-session poll never queries GitHub repeatedly.
    let worker=null,remoteError=false;
-   if(req.headers['x-afterhours-refresh']==='1'){try{const api=makeApi(c,false),remote=await readRemote(api,{stream:c.stream,media:c.media,pass:c.pass,write:false});scan={tracks:remote.manifest.tracks.length,requests:remote.manifest.requests.length,flac:remote.manifest.tracks.filter(t=>t.quality==='FLAC').length,mp3:remote.manifest.tracks.filter(t=>t.quality==='MP3 320').length,checkedAt:new Date().toISOString()};labels=Object.fromEntries(remote.manifest.requests.map(x=>[String(x.number),{title:x.title,artist:x.artist}]));recentPublished=remote.manifest.tracks.slice(-12).reverse().map(t=>({requestNumber:t.requestNumber,title:t.title,artist:t.artist,quality:t.quality,bytes:t.bytes}));worker=await readWorkerProgress(api,remote);}catch{remoteError=true;}}
+   if(req.headers['x-afterhours-refresh']==='1'){try{const api=makeApi(c,false),remote=await readRemote(api,{stream:c.stream,media:c.media,overflow:c.overflow,pass:c.pass,write:false});scan={tracks:remote.manifest.tracks.length,requests:remote.manifest.requests.length,flac:remote.manifest.tracks.filter(t=>t.quality==='FLAC').length,mp3:remote.manifest.tracks.filter(t=>t.quality==='MP3 320').length,checkedAt:new Date().toISOString()};labels=Object.fromEntries(remote.manifest.requests.map(x=>[String(x.number),{title:x.title,artist:x.artist}]));recentPublished=remote.manifest.tracks.slice(-12).reverse().map(t=>({requestNumber:t.requestNumber,title:t.title,artist:t.artist,quality:t.quality,bytes:t.bytes}));worker=await readWorkerProgress(api,remote);}catch{remoteError=true;}}
    return json(res,200,{job,busy,catalogue:scan,worker,remoteError,writeTest,publishingEnabled:c.enabled,recentAttempts:recentAttempts.map(a=>({...a,...labels[String(a.requestNumber)]})),activeRecording:labels[String(job.requestNumber)]||null,recentPublished,queue:[...queue]});
   }
   if(!c.owner||!c.readToken||!c.pass)return json(res,503,{error:'Vault read configuration missing'});
   if(route==='/v1/register'){
    if(!c.enabled||!c.token)return json(res,409,{error:'Cloud publishing disabled'});
    if(busy)return json(res,409,{error:'Another import is running; retry when it completes'});
-   busy=true;try{const body=await readBody(req);const api=makeApi(c,true),remote=await readRemote(api,{stream:c.stream,media:c.media,pass:c.pass,write:true}),r=registerDiscovery(remote.manifest,body);if(!r.existing){const result=await commitMeta(api,remote,r.manifest);check(result.confirmed,'Catalogue change not confirmed');}return json(res,200,{ok:true,requestNumber:r.number,existing:r.existing});}catch(e){return json(res,422,{error:String(e.message||'Could not register recording').slice(0,180)});}finally{busy=false;}
+   busy=true;try{const body=await readBody(req);const api=makeApi(c,true),remote=await readRemote(api,{stream:c.stream,media:c.media,overflow:c.overflow,pass:c.pass,write:true}),r=registerDiscovery(remote.manifest,body);if(!r.existing){const result=await commitMeta(api,remote,r.manifest);check(result.confirmed,'Catalogue change not confirmed');}return json(res,200,{ok:true,requestNumber:r.number,existing:r.existing});}catch(e){return json(res,422,{error:String(e.message||'Could not register recording').slice(0,180)});}finally{busy=false;}
   }
   if(route==='/v1/request'){
    // One call from the player: register the exact authorized recording, then queue its download.
@@ -160,7 +161,7 @@ export function createServer(deps={}){
    try{
     const body=await readBody(req);
     const r=await withWriteLock(async()=>{
-     const api=makeApi(c,true),remote=await readRemote(api,{stream:c.stream,media:c.media,pass:c.pass,write:true}),reg=registerDiscovery(remote.manifest,body);
+     const api=makeApi(c,true),remote=await readRemote(api,{stream:c.stream,media:c.media,overflow:c.overflow,pass:c.pass,write:true}),reg=registerDiscovery(remote.manifest,body);
      const inLibrary=remote.manifest.tracks.some(t=>Number(t.requestNumber)===reg.number);
      const entry=reg.manifest.requests.find(x=>Number(x.number)===reg.number);
      // Older requests (made before in-app requests existed) have no discovery record; the app's request carries
@@ -178,8 +179,8 @@ export function createServer(deps={}){
     return json(res,202,{status:busy&&job.requestNumber===r.number?'downloading':'queued',requestNumber:r.number,position});
    }catch(e){return json(res,422,{error:publicError(e)});}
   }
-  if(route==='/v1/catalogue'){try{const api=makeApi(c,false),remote=await readRemote(api,{stream:c.stream,media:c.media,pass:c.pass,write:false});const available=new Set(remote.manifest.tracks.map(t=>Number(t.requestNumber)));const missing=remote.manifest.requests.filter(r=>!available.has(Number(r.number))).map(r=>({number:Number(r.number),title:r.title,artist:r.artist,album:r.versions?.[0]?.album||'',eligible:!!r.versions?.length}));return json(res,200,{available:remote.manifest.tracks.length,requested:remote.manifest.requests.length,missing,publishingEnabled:c.enabled,soulseekConfigured:!!(c.soulseekUser&&c.soulseekPass&&c.soulseekPeers?.size)});}catch{return json(res,422,{error:'Unable to read private catalogue'});}}
-  if(route==='/v1/preflight'){try{const remote=await readRemote(makeApi(c,false),{stream:c.stream,media:c.media,pass:c.pass,write:false});scan={tracks:remote.manifest.tracks.length,requests:remote.manifest.requests.length,checkedAt:new Date().toISOString()};const publisher=await probePublisher(c,remote);soulseekProbe ||= await probeSoulseek();return json(res,200,{ok:true,...scan,writeConfigured:!!c.token,publisher,soulseek:soulseekProbe,publishingEnabled:c.enabled});}catch{return json(res,422,{error:'Unable to authenticate or verify the private vaults'});}}
+  if(route==='/v1/catalogue'){try{const api=makeApi(c,false),remote=await readRemote(api,{stream:c.stream,media:c.media,overflow:c.overflow,pass:c.pass,write:false});const available=new Set(remote.manifest.tracks.map(t=>Number(t.requestNumber)));const missing=remote.manifest.requests.filter(r=>!available.has(Number(r.number))).map(r=>({number:Number(r.number),title:r.title,artist:r.artist,album:r.versions?.[0]?.album||'',eligible:!!r.versions?.length}));return json(res,200,{available:remote.manifest.tracks.length,requested:remote.manifest.requests.length,missing,publishingEnabled:c.enabled,soulseekConfigured:!!(c.soulseekUser&&c.soulseekPass&&c.soulseekPeers?.size)});}catch{return json(res,422,{error:'Unable to read private catalogue'});}}
+  if(route==='/v1/preflight'){try{const remote=await readRemote(makeApi(c,false),{stream:c.stream,media:c.media,overflow:c.overflow,pass:c.pass,write:false});scan={tracks:remote.manifest.tracks.length,requests:remote.manifest.requests.length,checkedAt:new Date().toISOString()};const publisher=await probePublisher(c,remote);soulseekProbe ||= await probeSoulseek();return json(res,200,{ok:true,...scan,vaults:remote.used===undefined?undefined:vaultUsage(remote),writeConfigured:!!c.token,publisher,soulseek:soulseekProbe,publishingEnabled:c.enabled});}catch{return json(res,422,{error:'Unable to authenticate or verify the private vaults'});}}
   const fileUpload=route==='/v1/upload',pilot=route==='/v1/soulseek-pilot';
   if(pilot&&(!c.soulseekUser||!c.soulseekPass||!c.soulseekPeers?.size))return json(res,503,{error:'Soulseek login or approved peer source policy is missing'});
   if(!fileUpload&&!pilot&&!c.allowed.size)return json(res,503,{error:'Approved source host missing'});
@@ -188,7 +189,7 @@ export function createServer(deps={}){
   try{
    const body=fileUpload?{requestNumber:Number(req.headers['x-afterhours-request-number']),expectedSha256:req.headers['x-afterhours-sha256'],licenseConfirmed:req.headers['x-afterhours-license']==='authorized',licenseBasis:'authorized_file_upload_and_private_storage',publish:req.headers['x-afterhours-publish']==='true'}:await readBody(req);stage('matching catalogue',{requestNumber:Number.isSafeInteger(body.requestNumber)?body.requestNumber:null});check(typeof body.publish==='boolean','Set publish explicitly');
    if(body.publish&&(!c.enabled||!c.token))return json(res,409,{error:'Publishing disabled: this prototype has not been given single-writer ownership'});
-   const api=makeApi(c,body.publish),opts={stream:c.stream,media:c.media,pass:c.pass,write:body.publish},remote=await readRemote(api,opts);
+   const api=makeApi(c,body.publish),opts={stream:c.stream,media:c.media,overflow:c.overflow,pass:c.pass,write:body.publish},remote=await readRemote(api,opts);
    let r,file,bytes,candidate;
    if(pilot){
     check(body.licenseConfirmed===true&&body.licenseBasis==='authorized_soulseek_download_and_private_storage','Confirm permission for this exact source and private storage');
