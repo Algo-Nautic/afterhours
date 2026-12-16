@@ -242,7 +242,7 @@ energy: 0 = ambient/sleep, .5 = mid, 1 = peak-hour. valence: 0 = dark/sad, 1 = e
    L.top.length ? `Top artists lately: ${L.top.slice(0, 6).map(x => x[0]).join(', ')}.` : '',
    state ? `This is a live DJ session steer. Current target: ${JSON.stringify(state)}. Return the NEW full target after applying the request.` : '',
    `Library artists (most relevant): ${shown.join(' | ')}`].filter(Boolean).join('\n');
-  const r = await complete([{ role: 'system', content: INTENT_SYS }, { role: 'user', content: `${ctx}\n\nRequest (${mode}): ${text}` }], { maxTokens: 1500, temperature: .2, signal });
+  const r = await complete([{ role: 'system', content: INTENT_SYS }, { role: 'user', content: `${ctx}\n\nRequest (${mode}): ${text}` }], { maxTokens: 3000, temperature: .2, signal });
   const { data } = extract(r.text); if (!data) throw new Error('The Brain did not return a usable plan');
   return intent(data, artists);
  }

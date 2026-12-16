@@ -686,7 +686,7 @@
    if (thinking) return; thinking = true; panel.classList.add('thinking');
    const cur = typeof current !== 'undefined' ? current : null, local = parse(it.text, { cur });
    window.AfterhoursBrain.interpret(it.text, { mode: 'vibe' }).then(d => {
-    const m = window.AfterhoursBrain.merge(local, d); thinking = false; panel.classList.remove('thinking'); close();
+    const m = window.AfterhoursBrain.merge(local, d, { override: true }); thinking = false; panel.classList.remove('thinking'); close();
     const r = runParsed(m); if (r && m.brainNote) setTimeout(() => toast('✦ ' + m.brainNote), 3600);
    }).catch(e => { thinking = false; panel.classList.remove('thinking'); if (local.recognized) { close(); runParsed(local); toast('Brain unavailable · used the local engine'); } else toast('Brain: ' + e.message); });
    return;

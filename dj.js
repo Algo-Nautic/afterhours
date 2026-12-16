@@ -167,19 +167,35 @@
  }
  // ✦ Brain (optional, LLM gateway): reads the request/steer into measured targets; plan() still picks real measured tracks.
  function brain() { try { return W.AfterhoursBrain?.connected?.() ? W.AfterhoursBrain : null; } catch { return null; } }
+ function localSteer(t) {
+  t = String(t || '').toLowerCase();
+  if (/less of (this|that) artist|no more (of )?(this|him|her|them)|different artist/.test(t)) return 'artist';
+  if (/surprise|something different|random|mix it up/.test(t)) return 'surprise';
+  if (/stay|keep (it|this)|same vibe|don'?t change/.test(t)) return 'stay';
+  if (/calm|chill|soft|slow|mellow|quiet|wind|relax|down|lower|gentle/.test(t)) return 'calm';
+  if (/upbeat|energy|hype|faster|harder|banger|party|pump|louder|dance|up\b|more/.test(t)) return 'more';
+  return null;
+ }
  function brainTune(text, steerMode) {
   const B = brain(), sess = S; if (!B || !sess) return false;
   sess.brainBusy = true; paint();
   B.interpret(text, steerMode ? { mode: 'steer', state: { ...targetOf(sess).t, minutes: sess.minutes || null, avoid: sess.steer.avoid } } : { mode: 'dj' }).then(d => {
    if (S !== sess) return; sess.brainBusy = false;
-   sess.parsed = B.merge(sess.parsed, d, { override: !!steerMode });
+   sess.parsed = B.merge(sess.parsed, d, { override: true });
    if (steerMode) { sess.steer.energy = 0; sess.steer.stay = false; for (const a of d.exclude || []) if (!sess.steer.avoid.includes(a)) sess.steer.avoid.push(a); }
    if (d.minutes && (steerMode || !sess.minutes)) { sess.minutes = d.minutes; sess.endsAt = Date.now() + d.minutes * 6e4; }
    const before = sess.lastPlan?.picks.map(p => p.t.title) || [];
    const r = replan('✦ ' + (d.note || 'Brain tuned the session to your words.'));
    if (steerMode) sess.change = { cmd: 'brain', before, after: r?.picks.map(p => p.t.title) || [] };
    paint();
-  }).catch(e => { if (S !== sess) return; sess.brainBusy = false; if (steerMode) toast('Brain: ' + e.message); paint(); });
+  }).catch(e => {
+   if (S !== sess) return; sess.brainBusy = false;
+   // Gateway too slow or unusable: fall back to the closest built-in steer so the words still do something.
+   const k = steerMode && localSteer(text);
+   if (k) { const msg = STEERS[k](sess), before = sess.lastPlan?.picks.map(p => p.t.title) || []; const r = replan(msg + ' (Brain was unavailable, so this used the built-in steer.)'); sess.change = { cmd: k, before, after: r?.picks.map(p => p.t.title) || [] }; }
+   else if (steerMode) toast('Brain couldn’t answer just now (' + e.message + '). Try a steer button.');
+   paint();
+  });
   return true;
  }
  function end(msg, silent) {
@@ -199,7 +215,7 @@
   if (!S) return false;
   const c = String(cmd || '').toLowerCase().trim(), map = { 'more energy': 'more', more: 'more', energy: 'more', up: 'more', calmer: 'calm', calm: 'calm', 'stay here': 'stay', stay: 'stay', 'surprise me': 'surprise', surprise: 'surprise', 'less of this artist': 'artist', artist: 'artist' };
   if (/^(end|stop)/.test(c)) return stop();
-  const k = map[c]; if (!k) return c ? brainTune(String(cmd).trim(), true) : false;
+  const k = map[c]; if (!k) { if (!c) return false; if (brainTune(String(cmd).trim(), true)) return true; const lk = localSteer(c); return lk ? steer(lk) : false; }
   const msg = STEERS[k](S), before = S.lastPlan?.picks.map(p => p.t.title) || [];
   const r = replan(msg); S.change = { cmd: k, before, after: r.picks.map(p => p.t.title) }; paint(); return true;
  }
