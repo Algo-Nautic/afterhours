@@ -14,19 +14,25 @@ const markers=s=>new Set((String(s||'').toLowerCase().match(/\b(?:live|remix|kar
 const sameMarkers=(a,b)=>{const x=markers(a),y=markers(b);return [...x].every(m=>y.has(m))&&[...y].every(m=>x.has(m));};
 // A transfer that has not started (queued remotely, peer unreachable) or stopped moving is abandoned for the next candidate.
 const START_GRACE=60000,STALL=60000,BUDGET=540000;
-export function eligibleCandidates(request,responses,peers){
- const items=[];
+export function eligibleCandidates(request,responses,peers,stats={}){
+ const items=[];Object.assign(stats,{peers:0,files:0,format:0,name:0,version:0,duration:0});
  for(const response of Array.isArray(responses)?responses:[]){
   if(!peers.has(String(response.username||'').toLowerCase())&&!peers.has('any_licensed_peer'))continue;
-  for(const file of response.files||[]){
+  stats.peers++;
+  for(const file of response.files||[]){stats.files++;
    const fileName=String(file.filename||''),size=Number(file.size);
    if(!Number.isSafeInteger(size)||size<=0||size>maximum)continue;
    const candidate=norm(fileName),flac=/\.flac$/i.test(fileName),mp3=/\.mp3$/i.test(fileName)&&Number(file.bitRate||file.bitrate||0)>=318;
-   if(!flac&&!mp3)continue;
+   if(!flac&&!mp3){stats.format++;continue;}
    // The path must name the title and artist, and carry no different-version marker. Many peers do not report
    // a length: those stay eligible (ranked lower) because ffprobe checks the real duration after download.
    const length=Number(file.length),hasLength=Number.isFinite(length)&&length>0;
-   const match=request.versions.find(v=>{const t=norm(coreTitle(v.title||request.title)),a=artistKey(v.artist||request.artist);return t&&a&&candidate.includes(t)&&candidate.includes(a)&&sameMarkers((v.title||request.title)+' '+(v.album||''),fileName)&&(!hasLength||Math.abs(length-Number(v.duration))<=3);});
+   const named=request.versions.filter(v=>{const t=norm(coreTitle(v.title||request.title)),a=artistKey(v.artist||request.artist);return t&&a&&candidate.includes(t)&&candidate.includes(a);});
+   if(!named.length){stats.name++;continue;}
+   const versioned=named.filter(v=>sameMarkers((v.title||request.title)+' '+(v.album||''),fileName));
+   if(!versioned.length){stats.version++;continue;}
+   const match=versioned.find(v=>!hasLength||Math.abs(length-Number(v.duration))<=3);
+   if(!match){stats.duration++;continue;}
    if(match)items.push({username:response.username,filename:fileName,size,quality:flac?2:1,timed:hasLength,albumMatch:request.versions.some(v=>norm(v.album)&&candidate.includes(norm(v.album))),free:!!response.hasFreeUploadSlot,queue:Number(response.queueLength||0),speed:Number(response.uploadSpeed||0)});
   }
  }
@@ -49,17 +55,20 @@ export async function runSoulseekPilot({request,tmp,stage,username,password,peer
   // Soulseek matches every search word, so search the core title (no subtitles or featuring credits), then the title alone.
   const words=s=>String(s||'').replace(/[^\p{L}\p{N}\s']/gu,' ').replace(/\s+/g,' ').trim();
   const title=words(coreTitle(request.title)),queries=[...new Set([words(request.artist)+' '+title,title].filter(q=>q.replace(/\s/g,'').length>=3))];
-  let candidates=[];
+  let candidates=[];const stats={};const seen={peers:0,files:0,format:0,name:0,version:0,duration:0};
   for(const searchText of queries){
    stage('searching Soulseek');
    const search=await api('/searches','POST',{searchText,searchTimeout:20000});
    check(typeof search?.id==='string','Soulseek search was not started');
    const searchPath='/searches/'+encodeURIComponent(search.id);
    await poll(async()=>{const x=await api(searchPath);return x?.isComplete;},Math.min(deadline,Date.now()+45000));
-   candidates=eligibleCandidates(request,await api(searchPath+'/responses'),peers);
+   candidates=eligibleCandidates(request,await api(searchPath+'/responses'),peers,stats);
+   for(const k in seen)seen[k]+=stats[k];
    if(candidates.length)break;
   }
-  check(candidates.length,'No authorized FLAC or 320 kbps MP3 candidate with matching title, artist and duration found');
+  // Say why nothing qualified, so the Requests page shows more than "not found".
+  const why=[seen.format&&seen.format+' not FLAC/320 kbps MP3',seen.name&&seen.name+' other songs',seen.version&&seen.version+' other versions (live, remix…)',seen.duration&&seen.duration+' wrong length'].filter(Boolean).join(', ');
+  check(candidates.length,'No authorized FLAC or 320 kbps MP3 candidate with matching title, artist and duration found'+(seen.files?' ('+seen.files+' files from '+seen.peers+' peers: '+why+')':' (no search results)'));
   let lastError;for(const best of candidates.slice(0,6)){if(Date.now()>deadline-15000)break;try{stage('queueing authorized peer transfer',{quality:best.quality===2?'FLAC':'MP3 320',bytes:best.size});
   const transferBase='/transfers/downloads/'+encodeURIComponent(best.username),response=await api(transferBase,'POST',[{filename:best.filename,size:best.size}]);
   const transfer=response?.enqueued?.[0];check(transfer?.id,'Soulseek transfer was not enqueued');const transferPath=transferBase+'/'+encodeURIComponent(transfer.id);
