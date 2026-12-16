@@ -89,7 +89,7 @@ All on-device, all reversible, all in the ✦ orb:
 | `sonic.js`, `ambient.js` | On-device audio analysis (tempo, key, energy), live signal API, music-reactive theming |
 | `oracle.js` | Command palette, natural-language vibes, Flow queue ordering, smart shuffle, new arrivals and discovery hand-off |
 | `void.js` | Fullscreen WebGL visualizer and kinetic lyrics (next-line preview, tap a line to jump, ❝ / Y opens a scrollable list of all lines) |
-| `lyrics.js` | Automatic lyrics (on by default, switch in Settings) and the full-screen Lyrics page (❝ Lyrics tab in the top bar): verified LRCLIB match (title, primary artist, duration ±3 s), device-local cache, "Wrong lyrics?" and paste-your-own |
+| `lyrics.js` | Automatic lyrics (on by default, switch in Settings), the full-screen Lyrics page (❝ Lyrics tab in the top bar), and an Aa toggle that shows Hindi/Punjabi/other Indian-script lyrics in Hinglish-style English letters (on device): verified LRCLIB match (title, primary artist, duration ±3 s), device-local cache, "Wrong lyrics?" and paste-your-own |
 | `galaxy.js` | 3D sonic map of the library |
 | `sound.js`, `radar.js`, `acquire.js` | Your Sound taste profile, Discovery Radar, and search-to-request (MusicBrainz matches → explicit authorization → private pipeline) with an Incoming tray |
 | `soundprint.js` | Private context model of the sound you finish vs skip (hour, session momentum), with plain-language reasons; real-data sound glyphs on library rows |

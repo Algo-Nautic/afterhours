@@ -20,3 +20,23 @@ const p=L.pick(t,[rec({id:2,syncedLyrics:'',duration:186}),rec({id:3,albumName:'
 assert.equal(p.id,4,'synced + album match preferred');
 assert.equal(L.pick(t,[rec({id:4})],186,[4]),null,'rejected ids skipped');
 console.log('Lyrics matching tests passed');
+// Indic → Hinglish-style English letters
+const R=s=>L.romanize(s);
+assert.equal(R('तुम ही हो'),'Tum hi ho');
+assert.equal(R('मैं हूँ'),'Main hoon');
+assert.equal(R('समझना'),'Samajhna');
+assert.equal(R('ज़िंदगी'),'Zindagi');
+assert.equal(R('धड़कन'),'Dhadkan');
+assert.equal(R('प्यार'),'Pyaar');
+assert.equal(R('ठीक है'),'Theek hai');
+assert.equal(R('ਮੈਨੂੰ'),'Mainu');
+assert.equal(R('ਸੱਜਣਾ'),'Sajjna');
+assert.equal(R('Love you ज़िंदगी'),'Love you zindagi');
+assert.equal(L.scriptOf([{text:'तुम ही हो अब तुम ही हो'}]),'Hindi');
+assert.equal(L.scriptOf(['ਮੈਂ ਤੇਰਾ ਹੋ ਗਿਆ']),'Punjabi');
+assert.equal(L.scriptOf(['tum hi ho, ab tum hi ho']),null);
+assert.ok(!L.verify({title:'तुम ही हो',artist:'Arijit Singh'},{trackName:'चन्ना मेरेया',artistName:'Arijit Singh',syncedLyrics:'[00:01.00]x',duration:200},200),'different Devanagari titles must not match');
+assert.ok(L.verify({title:'तुम ही हो',artist:'Arijit Singh'},{trackName:'तुम ही हो',artistName:'Arijit Singh',syncedLyrics:'[00:01.00]x',duration:200},200));
+console.log('Hinglish romanization tests passed');
+assert.equal(R('दर्द'),'Dard'); assert.equal(R('इश्क़'),'Ishq'); assert.equal(R('मित्र'),'Mitra'); assert.equal(R('फ़िक्र'),'Fikr'); assert.equal(R('में'),'Mein'); assert.equal(R('जाने'),'Jaane'); assert.equal(R('हमारा'),'Hamara'); assert.equal(R('आँखें'),'Aankhein'); assert.equal(R('सत्य'),'Satya');
+console.log('Final-cluster tests passed');
