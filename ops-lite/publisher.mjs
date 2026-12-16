@@ -58,7 +58,7 @@ export async function loadRemote(api,{stream,media,pass,write=false}){
  const used=[...trees[stream].entries()].filter(([name])=>name.endsWith('.bin')).reduce((n,[,x])=>n+x.size,0);
  return {...opened,raw,trees,stream,media,head:streams,mediaHead,baseTree:streamInfo.tree.sha,used};
 }
-export function qualityFor(v){if(v.codec==='flac')return {quality:'FLAC',mime:'audio/flac'};if(v.codec==='mp3'&&Number(v.audio_bitrate||v.format_bitrate)>=318000)return {quality:'MP3 320',mime:'audio/mpeg'};return null;}
+export function qualityFor(v){if(v.codec==='aac'&&v.source==='youtube')return {quality:'YT AAC',mime:'audio/mp4'};if(v.codec==='flac')return {quality:'FLAC',mime:'audio/flac'};if(v.codec==='mp3'&&Number(v.audio_bitrate||v.format_bitrate)>=318000)return {quality:'MP3 320',mime:'audio/mpeg'};return null;}
 const isExactCandidate=(n,x)=>Number.isSafeInteger(Number(n))&&Number(n)>0&&x?.status==='verified_local'&&x.verification?.valid===true&&SHA.test(x.verification?.sha256||'')&&qualityFor(x.verification)&&typeof x.organized_path==='string'&&x.catalogue_match?.title&&x.catalogue_match?.artist&&x.catalogue_match?.album&&Number.isFinite(x.catalogue_match?.duration)&&Math.abs(Number(x.verification.duration)-x.catalogue_match.duration)<=2;
 export function selectCandidates(progress,upgrades,manifest){
  const by=new Map(manifest.tracks.map(t=>[Number(t.requestNumber),t])),authorized=new Set(manifest.requests.map(r=>Number(r.number))),found=new Map();

@@ -107,6 +107,7 @@ All on-device, all reversible, all in the ✦ orb:
 | `brain.js` | Brain ✦ LLM companion: gateway client (SSE), catalog/context builder, action validation (pure helpers exported for `tests/brain.test.cjs`) |
 | `ask.js`, `vibepad.js`, `foresight.js`, `dna.js` | Ask palette (⌘J), Vibe Pad path planner, Foresight skip-risk + Auto-Level, Taste DNA helix/poster (pure functions exported for tests) |
 | `lucid.js`, `lens.js`, `warp.js`, `fx.js` | Lucid shader scenes, Lyric Lens, Time Warp history tunnel, FX Rack (inserts into `AfterhoursSonic.setInsert`) |
+| `inhale.js` | Paste a YouTube link (⌘V, search box, Requests page or `?inhale=`) → confirm names → the Render importer saves its AAC audio to the vault (`POST /v1/youtube`, see ops-render/README.md) |
 | `tracker.js` | Request tracker page, arrival notifications, player load timer (`afterhours:loadstart/loaded/loadfail` events from app.js) and the All features page |
 | `vault-index.json`, demo files | Public original demo library, not the personal cloud index |
 
