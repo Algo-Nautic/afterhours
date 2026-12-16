@@ -42,6 +42,7 @@
 .trk-dot.off{background:#ff7a7a}
 @keyframes trkPulse{70%{box-shadow:0 0 0 9px transparent}}
 .trk-live .muted{color:var(--muted,#9999a7)}
+.trk-key{display:flex;gap:8px;flex:1 1 100%}.trk-key input{flex:1;min-width:0;border-radius:999px;border:1px solid #ffffff24;background:#0000004d;color:inherit;padding:9px 14px;font-size:16px}
 .trk-h{font:700 12px 'DM Sans',sans-serif;letter-spacing:1.6px;text-transform:uppercase;color:var(--muted,#9999a7);margin:22px 4px 10px}
 .trk-card{position:relative;border:1px solid #ffffff17;border-radius:20px;padding:16px;background:linear-gradient(160deg,#ffffff0d,#ffffff04);margin-bottom:12px;overflow:hidden}
 .trk-card.new{border-color:var(--accent,#c3ef87);animation:trkGlow 2.4s ease-out 2}
@@ -130,9 +131,55 @@
   // The always-on Mac pipeline was retired (Dec 2026); acquisition now runs on demand on Render.
   // A Mac heartbeat older than this is treated as "retired", not as "Soulseek disconnected".
   const RENDER = 'https://afterhours-https-import.onrender.com/';
-  const MAC_STALE = 60 * 60000;
-  const cloudMode = () => !pipe || !pipe.online || (pipe.at && Date.now() - pipe.at > MAC_STALE);
-  const importURL = n => RENDER + (Number.isSafeInteger(Number(n)) && Number(n) > 0 ? '?request=' + encodeURIComponent(n) : '');
+
+  // ---------- cloud downloads: every in-app request goes straight to the Render importer ----------
+  // The importer key stays on this device (localStorage) and is sent only to the importer.
+  const KEY_LS = 'afterhours:importer-key-v1', SENT_LS = 'afterhours:cloud-requests-v1';
+  const importerKey = () => lsGet(KEY_LS, '');
+  let cloud = null, cloudAt = 0, cloudErr = '', sending = false, polling = false;
+  const sentMap = () => lsGet(SENT_LS, {});
+  const reqId = x => x.id || (x.recordingId && x.releaseId ? x.recordingId + ':' + x.releaseId : keyOf(x));
+  async function cloudPost(route, body) {
+    const res = await fetch(RENDER + route.replace(/^\//, ''), { method: 'POST', headers: { Authorization: 'Bearer ' + importerKey(), 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+    let data = {}; try { data = await res.json(); } catch {}
+    return { status: res.status, data };
+  }
+  async function sendRequest(x) {
+    const r = await cloudPost('/v1/request', { recordingId: x.recordingId, releaseId: x.releaseId, title: x.title, artist: x.artist, album: x.album, duration: x.duration, licenseConfirmed: x.licenseConfirmed, licenseBasis: x.licenseBasis, updatedAt: x.updatedAt });
+    const map = sentMap();
+    if (r.status === 401) { cloudErr = 'The importer key was rejected. Enter it again.'; return false; }
+    if (r.status === 200 || r.status === 202) map[reqId(x)] = { number: r.data.requestNumber, at: Date.now() };
+    else if (r.status === 422) map[reqId(x)] = { error: r.data.error || 'Request refused', at: Date.now() };
+    else { cloudErr = r.data.error || 'Cloud importer unavailable (' + r.status + ')'; return false; }
+    lsSet(SENT_LS, map); cloudErr = ''; return true;
+  }
+  async function sendPending() {
+    if (sending || !importerKey()) return;
+    const map = sentMap(), todo = reqs().filter(x => x.recordingId && x.releaseId && !map[reqId(x)] && !inLibrary(x));
+    if (!todo.length) return;
+    sending = true;
+    try { for (const x of todo) if (!(await sendRequest(x))) break; await pollCloud(true); }
+    catch { cloudErr = 'Waking the cloud importer… it can take about a minute.'; }
+    finally { sending = false; repaint(); }
+  }
+  async function pollCloud(force) {
+    if (polling || !importerKey() || (!force && Date.now() - cloudAt < 15000)) return;
+    polling = true;
+    try {
+      const r = await cloudPost('/v1/status');
+      if (r.status === 200) { const was = cloud?.job; cloud = r.data; cloudAt = Date.now(); cloudErr = '';
+        if (cloud.job?.phase === 'published' && (was?.phase !== 'published' || was?.requestNumber !== cloud.job.requestNumber)) refresh(true).then(repaint); }
+      else if (r.status === 401) cloudErr = 'The importer key was rejected. Enter it again.';
+    } catch { cloudErr = 'Waking the cloud importer… it can take about a minute.'; }
+    finally { polling = false; repaint(); }
+  }
+  // Retry: send the same request again (the importer re-queues it).
+  async function retry(id) { const map = sentMap(); delete map[id]; lsSet(SENT_LS, map); await sendPending(); }
+  let repaintFn = null; const repaint = () => { try { repaintFn?.(); } catch {} };
+  const inFlight = () => { const map = sentMap(); return reqs().some(x => map[reqId(x)]?.number && !inLibrary(x)); };
+  // Local check every 4 s (no network unless a new request is waiting); progress poll while downloads are in flight.
+  setInterval(() => { if (doc.hidden || !importerKey()) return; sendPending(); if (inFlight()) pollCloud(false); }, 4000);
+  const PHASE_STEP = p => /publish|encrypt|reserv|verif/.test(p) ? 3 : /search|soulseek|transfer|download|candidate|client/i.test(p) ? 2 : 1;
   async function refresh(force) {
     if (W.AfterhoursVault?.refresh && (force || Date.now() - lastVault > 60000) && reqs().some(x => !inLibrary(x))) {
       lastVault = Date.now();
@@ -148,13 +195,23 @@
 
   // Honest, pipeline-wide stage. Index into STEPS.
   const STEPS = ['Authorized', 'In pipeline queue', 'Finding on Soulseek', 'Verify & encrypt', 'In your library'];
-  function stage() {
-    if (cloudMode()) return { i: 1, note: 'Saved. Tap “Download on Render” to start this download on the cloud importer.', scan: false };
-    const stale = pipe.at && Date.now() - pipe.at > 10 * 60000;
-    if (!pipe.online) return { i: 1, note: 'Pipeline is offline' + (pipe.at ? ' (last seen ' + ago(Date.now() - pipe.at) + ' ago)' : '') + '. It resumes when your Mac is back online.', scan: false };
-    if (pipe.transferring > 0) return { i: 2, note: `Pipeline online · ${pipe.transferring} downloading now · ${pipe.pending} in queue${stale ? ' · status ' + ago(Date.now() - pipe.at) + ' old' : ''}`, scan: true };
-    if (pipe.pending > 0) return { i: 2, note: `Pipeline online · searching Soulseek · ${pipe.pending} in queue${stale ? ' · status ' + ago(Date.now() - pipe.at) + ' old' : ''}`, scan: true };
-    return { i: 1, note: 'Pipeline online · waiting for the request watcher to pick this up.', scan: true };
+  function stage(x) {
+    if (!importerKey()) return { i: 0, note: 'Connect cloud downloads above and this song starts downloading straight away.', scan: false };
+    const s = sentMap()[reqId(x)];
+    if (!s) return { i: 0, note: cloudErr || 'Sending to the cloud importer…', scan: true };
+    if (s.error) return { i: 0, note: 'Not accepted: ' + s.error, scan: false, retry: true };
+    const job = cloud?.job, n = s.number;
+    if (job && job.requestNumber === n && cloud.busy) {
+      const pct = Number.isFinite(job.transferPercent) ? ' · ' + job.transferPercent.toFixed(0) + '%' : '';
+      return { i: PHASE_STEP(job.phase), note: 'Downloading now · ' + job.phase + pct, scan: true };
+    }
+    if (job && job.requestNumber === n && job.phase === 'published') return { i: 3, note: 'Published ' + (job.quality || '') + ' · adding to your library…', scan: true };
+    const pos = (cloud?.queue || []).indexOf(n);
+    if (pos >= 0) return { i: 1, note: 'Queued in the cloud · ' + (pos === 0 ? 'next up' : pos + ' ahead of it'), scan: true };
+    const last = (cloud?.recentAttempts || []).find(a => a.requestNumber === n);
+    if (last?.error) return { i: 1, note: 'Last try failed: ' + last.error, scan: false, retry: true };
+    if (cloudErr) return { i: 1, note: cloudErr, scan: true };
+    return { i: 1, note: cloud ? 'Sent to the cloud importer · waiting for an update' : 'Sent · checking the cloud importer…', scan: true, retry: !!cloud && !polling };
   }
 
   function stepsHTML(cur, done) {
@@ -168,30 +225,30 @@
     const items = reqs().slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
     const pending = items.filter(x => !inLibrary(x)), arrived = items.filter(x => inLibrary(x));
     const arrivals = lsGet(ARR_KEY, {});
-    const st = stage(), now = Date.now();
+    const now = Date.now();
     const notifState = !('Notification' in W) ? 'unsupported' : Notification.permission;
-    const live = cloudMode()
-      ? `<span class="trk-dot on"></span><b>Cloud importer (Render)</b><span class="muted">· downloads start when you tap “Download on Render”${pipe?.lastArrivalAt ? ' · last vault publish ' + ago(now - pipe.lastArrivalAt) + ' ago' : ''}</span><a class="trk-btn go" href="${RENDER}" target="_blank" rel="noopener">⬇ Open importer</a>`
-      : pipe
-      ? `<span class="trk-dot ${pipe.online ? 'on' : 'off'}"></span><b>${pipe.online ? 'Pipeline online' : 'Pipeline offline'}</b><span class="muted">· Soulseek ${pipe.slskdConnected ? 'connected' : 'not connected'}${pipe.at ? ' · updated ' + ago(now - pipe.at) + ' ago' : ''}${pipe.lastArrivalAt ? ' · last vault publish ' + ago(now - pipe.lastArrivalAt) + ' ago' : ''}${Number.isFinite(pipe.diskFreeGB) ? ' · ' + pipe.diskFreeGB + ' GB free' : ''}</span>`
-      : '<span class="trk-dot"></span><b>Pipeline status unavailable</b><span class="muted">· unlock & sync to see live status</span>';
+    const job = cloud?.job, active = cloud?.busy && job?.requestNumber ? (cloud.activeRecording?.title ? cloud.activeRecording.title + ' · ' : '') + job.phase : '';
+    const live = !importerKey()
+      ? `<span class="trk-dot"></span><b>Cloud downloads not connected</b><span class="muted">· paste your importer key once and every request downloads on its own</span><form class="trk-key" data-trk-key><input type="password" autocomplete="off" placeholder="Importer key" aria-label="Importer key" required><button class="trk-btn go">Connect</button></form>`
+      : `<span class="trk-dot ${cloudErr ? 'off' : 'on'}"></span><b>Cloud downloads on</b><span class="muted">· ${E(cloudErr || (active ? 'downloading: ' + active : cloud ? 'idle' : 'checking…'))}${cloud?.queue?.length ? ' · ' + cloud.queue.length + ' queued' : ''}</span><button class="trk-btn" data-trk-forget>Forget key</button>`;
     const stat = (v, l) => `<div class="trk-stat"><b>${v ?? '—'}</b><small>${l}</small></div>`;
     wrap.innerHTML = `
 <div class="trk-top"><h2>Your <span>requests</span></h2><button class="trk-btn" data-trk-refresh>↻ Refresh</button><button class="trk-x" aria-label="Close">✕</button></div>
 <div class="trk-live" aria-live="polite">${live}</div>
 ${notifState === 'default' ? '<div class="trk-notif"><span>🔔 Get a notification the moment a song lands in your library.</span><button class="trk-btn go" data-trk-notify>Turn on</button></div>' : notifState === 'denied' ? '<div class="trk-notif"><span>Notifications are blocked for this site — you will still see an in-app banner. Enable them in browser settings to get alerts.</span></div>' : ''}
-<div class="trk-pipe">${stat(pending.length, 'waiting for you')}${stat(arrived.length, 'arrived')}${stat(pipe?.pending, 'in pipeline queue')}${stat(pipe?.transferring, 'downloading now')}${stat(pipe?.exhausted, 'no exact match found')}${stat(pipe?.verifiedCloud, 'songs in cloud')}</div>
+<div class="trk-pipe">${stat(pending.length, 'waiting for you')}${stat(arrived.length, 'arrived')}${stat(cloud ? (cloud.queue?.length || 0) : null, 'queued in cloud')}${stat(cloud ? (cloud.busy ? 1 : 0) : null, 'downloading now')}${stat(cloud?.catalogue?.tracks, 'songs in cloud')}</div>
 <div class="trk-h">In progress · ${pending.length}</div>
 ${pending.length ? pending.map(x => {
       const since = x.updatedAt ? now - x.updatedAt : NaN;
+      const st = stage(x);
       const isNew = highlight ? x.id === highlight : (x.updatedAt && now - x.updatedAt < 20000);
-      return `<div class="trk-card${isNew ? ' new' : ''}"><div class="row"><div><strong>${E(x.title)}</strong><small>${E(x.artist)}${x.album ? ' · ' + E(x.album) : ''}${x.duration ? ' · ' + (typeof fmt === 'function' ? fmt(x.duration) : Math.round(x.duration) + 's') : ''}</small></div><div class="trk-time">⏱ <span data-since="${x.updatedAt || ''}">${ago(since)}</span><small>since requested</small></div></div>${stepsHTML(st.i, false)}<div class="trk-bar${st.scan ? ' scan' : ''}"><span style="width:${(st.i / (STEPS.length - 1)) * 100}%"></span></div><div class="trk-note">${E(st.note)}${cloudMode() ? ` <a class="trk-btn go" href="${E(importURL(x.number || x.requestNumber))}" target="_blank" rel="noopener">⬇ Download on Render</a>` : ''}</div></div>`;
+      return `<div class="trk-card${isNew ? ' new' : ''}"><div class="row"><div><strong>${E(x.title)}</strong><small>${E(x.artist)}${x.album ? ' · ' + E(x.album) : ''}${x.duration ? ' · ' + (typeof fmt === 'function' ? fmt(x.duration) : Math.round(x.duration) + 's') : ''}</small></div><div class="trk-time">⏱ <span data-since="${x.updatedAt || ''}">${ago(since)}</span><small>since requested</small></div></div>${stepsHTML(st.i, false)}<div class="trk-bar${st.scan ? ' scan' : ''}"><span style="width:${(st.i / (STEPS.length - 1)) * 100}%"></span></div><div class="trk-note">${E(st.note)}${st.retry ? ` <button class="trk-btn" data-trk-retry="${E(reqId(x))}">↻ Try again</button>` : ''}</div></div>`;
     }).join('') : '<div class="trk-empty">Nothing in flight. Search for any song — if it’s not in your library, tap <b>Get</b> and it will show up here.</div>'}
 ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arrived.slice(0, 30).map(x => {
       const at = arrivals[keyOf(x)], took = at && x.updatedAt ? at - x.updatedAt : NaN;
       return `<div class="trk-card"><div class="row"><div><strong>${E(x.title)}</strong><small>${E(x.artist)}${x.album ? ' · ' + E(x.album) : ''}</small></div><div class="trk-time">${Number.isFinite(took) ? '✓ took ' + ago(took) : '✓ in library'}<small>${at ? 'landed ' + ago(now - at) + ' ago' : ''}</small></div></div>${stepsHTML(4, true)}<div class="trk-note"><button class="trk-btn go" data-trk-play="${E(keyOf(x))}">▶ Play</button></div></div>`;
     }).join('') : ''}
-<p class="trk-foot">${cloudMode() ? 'Pipeline counts below are from the retired Mac pipeline’s last report. ' : ''}The pipeline only shares counts (never titles or peers) for privacy, so the active stage is pipeline-wide. “In your library” is confirmed per song from your encrypted vault. This page refreshes itself every 15 seconds.</p>`;
+<p class="trk-foot">Requests go straight to your cloud importer, which downloads them one after another (no daily limit) and publishes each to your encrypted vault. The pipeline only shares counts (never titles or peers) for privacy, so the active stage is pipeline-wide. “In your library” is confirmed per song from your encrypted vault. This page refreshes itself every 15 seconds.</p>`;
   }
 
   function openTracker(id) {
@@ -203,10 +260,19 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
         if (e.target.closest('.trk-x')) return closeOverlay();
         if (e.target.closest('[data-trk-refresh]')) { const b = e.target.closest('button'); b.textContent = '↻ Refreshing…'; await refresh(true); paint(); return; }
         if (e.target.closest('[data-trk-notify]')) { await askNotify(); paint(); return; }
+        if (e.target.closest('[data-trk-forget]')) { localStorage.removeItem(KEY_LS); cloud = null; paint(); return; }
+        const rt = e.target.closest('[data-trk-retry]');
+        if (rt) { rt.textContent = 'Sending…'; await retry(rt.dataset.trkRetry); paint(); return; }
         const p = e.target.closest('[data-trk-play]');
         if (p) { const t = reqs().map(inLibrary).find(t => t && keyOf(t) === p.dataset.trkPlay); if (t) { try { playTrack(t); } catch {} closeOverlay(); } }
       });
-      refresh(true).then(paint);
+      wrap.addEventListener('submit', e => {
+        const f = e.target.closest('[data-trk-key]'); if (!f) return;
+        e.preventDefault(); const v = f.querySelector('input').value.trim(); if (!v) return;
+        lsSet(KEY_LS, v); cloudErr = ''; paint(); sendPending().then(() => pollCloud(true)).then(paint);
+      });
+      repaintFn = paint;
+      refresh(true).then(paint); pollCloud(true);
       let n = 0;
       tick = setInterval(() => {
         if (!openEl) return;
