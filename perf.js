@@ -63,7 +63,7 @@ function nextTrack(){
   try{
     const id=Array.isArray(queue)&&queue.length?queue[0]:null;
     if(id!=null){const t=trackBy(id);return t&&t.vault?t:null}
-    if(typeof settings!=='undefined'&&settings.shuffle)return null;
+    if(typeof settings!=='undefined'&&settings.shuffle){const t=typeof shufflePeek==='function'?shufflePeek():null;return t&&t.vault&&t.id!==current.id?t:null}
     const l=(typeof list==='function'?list():tracks).filter(playable),i=l.findIndex(t=>t.id===current.id);
     const t=i>=0?l[(i+1)%l.length]:null;return t&&t.vault&&t.id!==current.id?t:null;
   }catch{return null}
