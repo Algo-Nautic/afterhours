@@ -48,11 +48,14 @@ function annotate(){
 }
 
 // ---------- prefetch policy ----------
-let doneFor=null;
+// vault.js holds prefetched ciphertext for only 90 s (at most 2 segments / 24 MB), so fetch the next track's
+// first two segments during the last ~70 s of the current one, and fetch them again if a pause let them expire.
+// Runs while the screen is locked or the tab is hidden too: that is when most listening happens.
+const PF_LEAD=70,PF_PARTS=2,PF_REFRESH=75000;
+let doneFor=null; // {key:'currentId>nextId', at}
 function allowed(){
   const c=navigator.connection;
-  if(c&&(c.saveData||/^(slow-2g|2g|3g)$/.test(c.effectiveType||'')))return false;
-  if(document.hidden)return false;
+  if(c&&(c.saveData||/^(slow-2g|2g)$/.test(c.effectiveType||'')))return false;
   if(Number.isFinite(navigator.deviceMemory)&&navigator.deviceMemory<=2)return false;
   return true;
 }
@@ -65,15 +68,24 @@ function nextTrack(){
     const t=i>=0?l[(i+1)%l.length]:null;return t&&t.vault&&t.id!==current.id?t:null;
   }catch{return null}
 }
+async function fetchAhead(n,key){
+  doneFor={key,at:Date.now()};
+  const parts=Math.min(PF_PARTS,Array.isArray(n.vault.parts)?n.vault.parts.length:0);
+  for(let i=0;i<parts;i++){
+    const ok=await window.AfterhoursVault.prefetch(n.vault,i).catch(()=>false);
+    if(!ok)break;
+    if(i===0)lastPrefetch={id:n.id,at:Date.now()};
+  }
+}
 function consider(){
   const a=audioEl();
-  if(!a||a.paused||typeof current==='undefined'||!current?.vault||doneFor===current.id)return;
-  const d=a.duration,t=a.currentTime;if(!Number.isFinite(d)||d<=0)return;
-  if(!(t/d>.5||d-t<=25))return;
-  if(!allowed())return;
-  const n=nextTrack();if(!n||!window.AfterhoursVault?.prefetch)return;
-  doneFor=current.id;
-  window.AfterhoursVault.prefetch(n.vault,0).then(ok=>{if(ok)lastPrefetch={id:n.id,at:Date.now()}}).catch(()=>{});
+  if(!a||a.paused||typeof current==='undefined'||!current?.vault)return;
+  const d=a.duration,t=a.currentTime;if(!Number.isFinite(d)||d<=0||d-t>PF_LEAD)return;
+  if(!allowed()||!window.AfterhoursVault?.prefetch)return;
+  const n=nextTrack();if(!n)return;
+  const key=current.id+'>'+n.id;
+  if(doneFor&&doneFor.key===key&&Date.now()-doneFor.at<PF_REFRESH)return;
+  fetchAhead(n,key);
 }
 
 // ---------- UI ----------
