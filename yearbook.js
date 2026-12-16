@@ -461,7 +461,7 @@
  /* ---- entry points (idempotent) ---- */
  function inject() {
   const mem = document.getElementById('experienceMemory');
-  if (mem && !document.getElementById('yearbookChip') && mem.parentNode) { addStyle(); const b = $('button', 'yb-chip', 'Your year ✦'); b.id = 'yearbookChip'; b.type = 'button'; b.setAttribute('aria-label', 'Your year in Afterhours'); b.onclick = () => open(); mem.after(b); }
+  if (mem && !document.getElementById('yearbookChip') && mem.parentNode) { addStyle(); const b = $('button', 'yb-chip', ''); b.innerHTML = '<span>Your year</span><strong>' + new Date().getFullYear() + ' in Afterhours ✦</strong><small>Replay your year →</small>'; b.id = 'yearbookChip'; b.type = 'button'; b.setAttribute('aria-label', 'Your year in Afterhours'); b.onclick = () => open(); mem.after(b); }
   const st = document.getElementById('settings');
   if (st && !st.querySelector('#yearbookSettings')) { addStyle(); const w = $('div'); w.id = 'yearbookSettings'; w.append($('hr'), $('h3', '', 'Your year & your data'), $('p', '', 'A private replay of your year, plus backup, restore and deletion controls.')); const a = $('button', 'green', 'Your year in Afterhours'), b = $('button', 'green', 'Backup, restore & delete…'); a.type = b.type = 'button'; a.onclick = () => { st.close?.(); open(); }; b.onclick = () => openData(); w.append(a, document.createTextNode(' '), b); st.append(w); }
  }

@@ -8,8 +8,15 @@
  const el = (tag, cls, html) => { const n = document.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n };
  const SPLIT = /\s*(?:,|;|\bfeat\.?|\bft\.|\bfeaturing\b)\s*/i;
  const artistsOf = s => String(s ?? '').split(SPLIT).map(x => x.trim()).filter(Boolean);
- const LABELS = { home: 'Your collection', all: 'All tracks', requestAll: 'Your library', available: 'Available tracks', lossless: 'FLAC tracks', unavailable: 'Not available yet', favorites: 'Favorites', recent: 'Recently played', studio: 'For you' };
+ const LABELS = { home: 'Your collection', all: 'All tracks', requestAll: 'Your library', available: 'Available tracks', lossless: 'FLAC tracks', unavailable: 'Not available yet', favorites: 'Favorites', recent: 'Recently played', studio: 'For you', playlists: 'Playlists' };
  let ctx = null, ready = false, dragId = null, dragQueue = null, toastTimer = null;
+ // Songs removed from the app: hidden on this device (files in the private vault are never touched). id -> {title, artist, at}
+ const removed = new Map((get('removed-songs', []) || []).filter(r => r && r.id).map(r => [r.id, r]));
+ const saveRemoved = () => save('removed-songs', [...removed.values()]);
+ let selecting = false, selView = null; const sel = new Set();
+ let lastView = null, goingBack = false; const back = [];
+ const plUsed = get('cx-pl-used', {}) || {};
+ ctx = get('cx-context', null);
 
  // ---------- data ----------
  function pool() { const seen = new Set(), out = []; for (const t of [...tracks, ...requestedRows]) if (t && !seen.has(t.id)) { seen.add(t.id); out.push(t) } return out }
@@ -17,9 +24,10 @@
  function viewList(v) {
   if (v.startsWith('artist:')) { const k = norm(v.slice(7)); return pool().filter(t => artistsOf(t.artist).some(a => norm(a) === k)).sort((a, b) => byPlayable(a, b) || String(a.album).localeCompare(String(b.album))) }
   if (v.startsWith('album:')) { const k = norm(v.slice(6)); return pool().filter(t => norm(t.album) === k).sort(byPlayable) }
+  if (v === 'playlists') return [];
   return null;
  }
- function title(v) { return v.startsWith('artist:') ? v.slice(7) : v.startsWith('album:') ? v.slice(6) : null }
+ function title(v) { return v === 'playlists' ? 'Playlists' : v.startsWith('artist:') ? v.slice(7) : v.startsWith('album:') ? v.slice(6) : null }
  function label(v) { if (!v) return 'Your library'; if (v.startsWith('pl:')) return playlists.find(p => p.id === v.slice(3))?.name || 'Playlist'; return title(v) || LABELS[v] || 'Your library' }
  const kind = v => v.startsWith('pl:') ? 'pl' : v.startsWith('artist:') ? 'artist' : v.startsWith('album:') ? 'album' : v;
  const playlistOf = v => v?.startsWith('pl:') ? playlists.find(p => p.id === v.slice(3)) : null;
@@ -33,7 +41,7 @@
   view = v; $c('search').value = ''; if ($c('right')?.classList.contains('mobile-open')) { $c('closeRight')?.click(); $c('right')?.classList.remove('mobile-open') } if (document.body.classList.contains('drawer-screen-open')) $c('closeLibraryDrawer')?.click();
   render(); const m = document.querySelector('.main'); m?.scrollTo?.({ top: 0, behavior: 'smooth' }); window.scrollTo({ top: 0, behavior: 'smooth' });
  }
- function setContext(v, ids, q = '') { ctx = { v, ids: ids.slice(), q, label: q ? 'Search “' + q + '”' : label(v) }; paintFrom() }
+ function setContext(v, ids, q = '') { if (v?.startsWith('pl:')) { plUsed[v.slice(3)] = Date.now(); save('cx-pl-used', plUsed) } ctx = { v, ids: ids.slice(), q, label: q ? 'Search “' + q + '”' : label(v) }; save('cx-context', ctx); paintFrom() }
  function source() {
   if (!ctx) return null;
   const pl = !ctx.q && playlistOf(ctx.v);
@@ -82,7 +90,9 @@
   const pl = playlistOf(view);
   for (const tr of $c('rows').querySelectorAll('tr[data-id]')) {
    const t = trackBy(tr.dataset.id); if (!t) continue;
-   tr.draggable = true;
+   tr.draggable = !selecting;
+   tr.classList.toggle('cx-sel', selecting && sel.has(t.id));
+   const tk = tr.querySelector('.track'); if (selecting && tk && !tk.querySelector('.cx-tick')) tk.insertAdjacentHTML('afterbegin', '<span class="cx-tick" aria-hidden="true"></span>');
    const sub = tr.querySelector('.track .sub'); if (sub && !view.startsWith('artist:')) sub.innerHTML = artistLinks(t.artist);
    const al = tr.querySelector('.album-col'); if (al && t.album && !view.startsWith('album:')) al.innerHTML = albumLink(t.album);
    if (pl) { const last = tr.lastElementChild; if (last && !last.querySelector('.cx-remove')) last.insertAdjacentHTML('afterbegin', '<button type="button" class="cx-remove" data-cx="remove" title="Remove from playlist" aria-label="Remove ' + esc(t.title) + ' from playlist">−</button>') }
@@ -90,17 +100,23 @@
  }
  function mosaic(list) { const seen = new Set(), pick = []; for (const t of list) { const k = norm(t.album) || t.id; if (!seen.has(k)) { seen.add(k); pick.push(t) } if (pick.length === 4) break } if (!pick.length) return '<div class="cx-mosaic cx-mosaic-empty">♫</div>'; return '<div class="cx-mosaic n' + pick.length + '">' + pick.map(art).join('') + '</div>' }
  function header() {
-  const q = query(), k = kind(view), show = !q && ['pl', 'artist', 'album', 'favorites', 'recent'].includes(k);
+  const q = query(), k = kind(view), show = !q && ['pl', 'artist', 'album', 'favorites', 'recent', 'playlists'].includes(k);
   let box = $c('cxHeader'); const lib = $c('libraryListing');
   if (!box) { box = el('section', 'cx-header'); box.id = 'cxHeader'; lib.querySelector('.section-head')?.before(box) }
-  lib.classList.toggle('cx-has-header', show); box.hidden = !show; if (!show) return;
+  lib.classList.toggle('cx-has-header', show); lib.classList.toggle('cx-page', show && k === 'playlists'); box.hidden = !show; if (!show) return;
+  box.classList.toggle('cx-header-page', k === 'playlists');
+  if (k === 'playlists') { box.innerHTML = playlistsPage(); return }
   const list = window.list(), ok = list.filter(playable), pl = playlistOf(view);
   const kicker = { pl: 'Playlist', artist: 'Artist', album: 'Album', favorites: 'Collection', recent: 'History' }[k];
   const by = k === 'album' && list[0] ? '<span>' + artistLinks(list[0].artist) + '</span>' : '';
   const meta = [songs(list.length), minutes(list), ok.length < list.length ? ok.length + ' playable' : ''].filter(Boolean).join(' · ');
-  box.innerHTML = mosaic(list) + '<div class="cx-head-copy"><span class="cx-kicker">' + kicker + '</span><h1 class="cx-title">' + esc(label(view)) + '</h1><div class="cx-meta">' + by + '<span>' + esc(meta) + '</span></div><div class="cx-actions">'
+  const backBtn = back.length ? '<button type="button" class="cx-back" data-cx="back" aria-label="Back">‹</button>' : '';
+  box.innerHTML = backBtn + mosaic(list) + '<div class="cx-head-copy"><span class="cx-kicker">' + kicker + '</span><h1 class="cx-title">' + esc(label(view)) + '</h1><div class="cx-meta">' + by + '<span>' + esc(meta) + '</span></div><div class="cx-actions">'
    + '<button type="button" class="green" data-h="play"' + (ok.length ? '' : ' disabled') + '>▶ Play</button><button type="button" data-h="shuffle"' + (ok.length > 1 ? '' : ' disabled') + '>⤨ Shuffle</button><button type="button" data-h="queue"' + (ok.length ? '' : ' disabled') + '>＋ Queue</button>'
-   + (pl ? '<button type="button" data-h="rename">✎ Rename</button><button type="button" data-h="delete" class="cx-danger">Delete</button>' : '')
+   + '</div><div class="cx-actions cx-actions-2">'
+   + (pl ? '<button type="button" data-h="add">＋ Add songs</button>' : '')
+   + (list.length ? '<button type="button" data-h="select">☑ Select</button>' : '')
+   + (pl ? '<button type="button" data-h="rename">✎ Rename</button><button type="button" data-h="dup">⧉ Duplicate</button><button type="button" data-h="delete" class="cx-danger">Delete</button>' : '')
    + (k !== 'pl' && ok.length ? '<button type="button" data-h="save">♡ Save as playlist</button>' : '') + '</div></div>';
  }
  function pivots() {
@@ -115,7 +131,7 @@
  }
  function emptyState() {
   const e = $c('empty'); if (!e) return; const q = query(), pl = playlistOf(view);
-  if (pl && !q) e.innerHTML = '<strong>This playlist is empty.</strong><span>Use ··· → Add to playlist on any song, or drag songs onto “' + esc(pl.name) + '” in the sidebar.</span><button type="button" class="green" data-go="' + (requestedRows.length ? 'requestAll' : 'all') + '">Browse your library</button>';
+  if (pl && !q) e.innerHTML = '<strong>This playlist is empty.</strong><span>Add songs here, or use ··· → Add to playlist on any song.</span><button type="button" class="green" data-h2="add">＋ Add songs</button>';
   else if (view === 'favorites' && !q) e.innerHTML = '<strong>No favorites yet.</strong><span>Tap ♡ on any song and it lands here.</span><button type="button" data-go="' + (requestedRows.length ? 'requestAll' : 'all') + '">Browse your library</button>';
   else if (q) e.innerHTML = '<strong>No songs match “' + esc(q) + '”.</strong><span>Try an artist or album name, or ask in your own words.</span><button type="button" data-cx="ask">✦ Ask about “' + esc(q) + '”</button>';
   else e.textContent = 'Nothing here yet. Add your music or try a different search.';
@@ -131,7 +147,15 @@
   tiles.push('<button type="button" class="cx-tile cx-tile-new" data-cx="new-pl"><div class="cx-mosaic cx-mosaic-empty">＋</div><strong>' + (playlists.length ? 'New playlist' : 'Start a playlist') + '</strong><small>' + (playlists.length ? 'Collect songs for any mood' : 'Your first one takes a second') + '</small></button>');
   box.innerHTML = '<div class="experience-section-head"><div><h2>Your playlists</h2><p>' + (playlists.length ? 'Pick up where you left off.' : 'Gather the songs you return to.') + '</p></div>' + (playlists.length ? '<button type="button" data-cx="new-pl">＋ New</button>' : '') + '</div><div class="cx-shelf-row">' + tiles.join('') + '</div>';
  }
- function onRender() { if (!ready) return; try { decorateRows(); header(); pivots(); emptyState(); sidebar(); shelf() } catch (e) { console.warn('connect render', e) } }
+ function onRender() {
+  if (!ready) return;
+  try {
+   if (view !== lastView) { if (lastView && !goingBack) { back.push(lastView); if (back.length > 20) back.shift() } goingBack = false; lastView = view; if (selecting && selView !== view) stopSelect(true) }
+   if (['home', 'studio'].includes(view)) back.length = 0;
+   document.body.dataset.cxView = query() ? 'search' : kind(view);
+   decorateRows(); header(); pivots(); emptyState(); sidebar(); shelf(); mobileNav(); selBar();
+  } catch (e) { console.warn('connect render', e) }
+ }
 
  // ---------- header / page actions ----------
  document.addEventListener('click', e => {
@@ -143,10 +167,16 @@
    else if (a === 'delete' && pl) deletePlaylist(pl);
    else if (a === 'save') { const p = newPlaylist(label(view), list.filter(playable).map(t => t.id)); if (p) notify('Saved as “' + p.name + '”', 'Open', () => go('pl:' + p.id)) }
    else if (a === 'rename' && pl) rename(pl);
+   else if (a === 'add' && pl) openPicker(pl);
+   else if (a === 'select') startSelect();
+   else if (a === 'dup' && pl) { const p = newPlaylist(pl.name + ' copy', pl.ids); if (p) { go('pl:' + p.id); notify('Duplicated as “' + p.name + '”') } }
    return;
   }
   const c = e.target.closest('[data-cx]'); if (!c) return; const a = c.dataset.cx;
   if (a === 'new-pl') { e.stopPropagation(); askNewPlaylist() }
+  else if (a === 'back') { e.stopPropagation(); goBack() }
+  else if (a === 'pl-sort') { e.stopPropagation(); save('cx-pl-sort', c.dataset.sort); render() }
+  else if (a === 'proxy') { e.stopPropagation(); proxy(c.dataset.target) }
   else if (a === 'play-pl') { e.stopPropagation(); const p = playlists.find(p => p.id === c.dataset.pl); if (p) playList(p.ids.map(trackBy).filter(Boolean), 'pl:' + p.id, { shuffle: null }) }
   else if (a === 'ask') { const q = query(); $c('experienceAsk')?.click(); setTimeout(() => { const i = document.querySelector('dialog[open] input, .oracle input, [class*=oracle] input'); if (i && !i.value) { i.value = q; i.dispatchEvent(new Event('input', { bubbles: true })) } }, 60) }
  });
@@ -162,8 +192,14 @@
  // ---------- rows: context, remove, drag & drop ----------
  function wireRows() {
   const rows = $c('rows');
+  let pressT = 0, pressed = false;
+  rows.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' || selecting) return; const row = e.target.closest('tr[data-id]'); if (!row) return; pressed = false; clearTimeout(pressT); pressT = setTimeout(() => { pressed = true; navigator.vibrate?.(12); startSelect(row.dataset.id) }, 480) });
+  for (const ev of ['pointerup', 'pointercancel', 'pointermove', 'scroll']) rows.addEventListener(ev, e => { if (ev === 'pointermove' && Math.abs(e.movementX) + Math.abs(e.movementY) < 4) return; clearTimeout(pressT) }, { passive: true });
+  rows.addEventListener('contextmenu', e => { if (e.target.closest('tr[data-id]') && matchMedia('(hover:none)').matches) e.preventDefault() });
   rows.addEventListener('click', e => {
    const row = e.target.closest('[data-id]'); if (!row) return;
+   if (pressed) { pressed = false; e.stopPropagation(); e.preventDefault(); return }
+   if (selecting) { e.stopPropagation(); e.preventDefault(); toggleSel(row.dataset.id); return }
    const cx = e.target.closest('[data-cx="remove"]'); if (cx) { e.stopPropagation(); const p = playlistOf(view); if (p) removeFromPlaylist(p, row.dataset.id); return }
    const action = e.target.closest('button')?.dataset.action; if (['fav', 'more', 'cloud-import'].includes(action)) return;
    const t = trackBy(row.dataset.id); if (playable(t)) { const q = query(); setContext(view, window.list().map(t => t.id), q) }
@@ -189,7 +225,7 @@
   $c('createPlaylist').addEventListener('click', e => {
    const ids = JSON.parse(d.dataset.cxIds || '[]'); if (!name.value.trim()) { name.focus(); return }
    e.stopImmediatePropagation(); const p = newPlaylist(name.value, ids); name.value = ''; d.dataset.cxIds = '[]'; d.close();
-   if (p) { go('pl:' + p.id); notify(ids.length ? 'Created “' + p.name + '” with ' + songs(ids.length) : 'Created “' + p.name + '”') }
+   if (p) { go('pl:' + p.id); if (ids.length) notify('Created “' + p.name + '” with ' + songs(ids.length)); else setTimeout(() => openPicker(p), 120) }
   }, true);
   $c('newPlaylist').addEventListener('click', e => { e.stopImmediatePropagation(); askNewPlaylist() }, true);
  }
@@ -213,6 +249,7 @@
    else if (a === 'queue') { d.close(); addQueue([t.id], '“' + t.title + '”') }
    else if (a === 'fav') { fav(t); paintSheet() }
    else if (a === 'remove') { const p = playlistOf(view); d.close(); if (p) removeFromPlaylist(p, t.id) }
+   else if (a === 'remove-app') { d.close(); removeSongs([t.id]) }
   });
   $c('trackActions').addEventListener('click', e => {
    if (!chosen) return; const t = chosen;
@@ -220,6 +257,7 @@
    if (e.target.closest('[data-s="create"]')) { const i = $c('cxNewName'); const pl = newPlaylist(i?.value || '', [t.id]); if (!pl) { i?.focus(); return } d.close(); notify('Created “' + pl.name + '” with “' + t.title + '”', 'Open', () => go('pl:' + pl.id)) }
   });
   $c('trackActions').addEventListener('keydown', e => { if (e.target.id === 'cxNewName' && e.key === 'Enter') { e.preventDefault(); $c('trackActions').querySelector('[data-s="create"]')?.click() } });
+  d.addEventListener('click', e => { if (e.target.closest('[data-s="remove-app"]') && chosen) { d.close(); removeSongs([chosen.id]) } });
   new MutationObserver(() => { if (d.open) paintSheet() }).observe(d, { attributes: true, attributeFilter: ['open'] });
  }
  function paintSheet() {
@@ -229,6 +267,8 @@
   const isFav = favorites.has(t.id);
   $c('cxSheetActions').innerHTML = '<button type="button" class="green" data-s="play"' + (ok ? '' : ' disabled') + '>▶ Play</button><button type="button" data-s="next"' + (ok ? '' : ' disabled') + '>⤒ Play next</button><button type="button" data-s="queue"' + (ok ? '' : ' disabled') + '>＋ Add to queue</button><button type="button" data-s="fav" aria-pressed="' + isFav + '">' + (isFav ? '♥ Favorited' : '♡ Favorite') + '</button>' + (pl && pl.ids.includes(t.id) ? '<button type="button" data-s="remove" class="cx-danger">− Remove from ' + esc(pl.name) + '</button>' : '');
   $c('trackActions').innerHTML = '<div class="cx-sheet-label">Add to playlist</div><div class="cx-pl-list">' + playlists.map(p => { const has = p.ids.includes(t.id); return '<button type="button" class="cx-pl' + (has ? ' on' : '') + '" data-pl="' + esc(p.id) + '" aria-pressed="' + has + '"><span class="cx-check">' + (has ? '✓' : '＋') + '</span><span>' + esc(p.name) + '</span><small>' + songs(p.ids.length) + '</small></button>' }).join('') + '</div><div class="cx-new"><input id="cxNewName" maxlength="60" placeholder="' + (playlists.length ? 'New playlist name' : 'Name your first playlist') + '" aria-label="New playlist name"><button type="button" data-s="create">Create &amp; add</button></div>';
+  let rm = $c('cxSheetRemove'); if (!rm) { rm = el('div', 'cx-sheet-remove'); rm.id = 'cxSheetRemove'; $c('trackDialog').append(rm) }
+  rm.innerHTML = '<button type="button" data-s="remove-app">Remove from Afterhours</button><small>Hides it on this device. Your private vault copy is kept and you can restore it in Settings.</small>';
  }
 
  // ---------- now playing ----------
@@ -243,11 +283,29 @@
    const t = current, a = $c('nowArtist'), ti = $c('nowTitle');
    if (t && a && !a.querySelector('.cx-link')) a.innerHTML = artistLinks(t.artist) + (t.album ? '<span class="cx-sep"> · </span>' + albumLink(t.album) : '');
    if (ti) { ti.classList.toggle('cx-clickable', !!t?.album); ti.title = t?.album ? 'Open album' : '' }
-   paintFrom();
+   paintFrom(); buildNowHead();
+   const hf = $c('cxHeadFrom'); if (hf) { const live = ctx && current && source(); hf.innerHTML = live ? '<small>Playing from</small><b>' + esc(ctx.label) + '</b>' : '<small>Now playing</small><b>' + esc(current ? label(view) : 'Afterhours') + '</b>'; hf.dataset.go = live ? (ctx.q ? (ctx.v || 'all') : ctx.v) : ''; if (!hf.dataset.go) delete hf.dataset.go }
+   const nf = $c('cxNowFav'); if (nf) { const on = !!(t && favorites.has(t.id)); nf.textContent = on ? '♥' : '♡'; nf.classList.toggle('on', on); nf.setAttribute('aria-pressed', String(on)); nf.disabled = !t }
    const fav = $c('miniFav'); if (fav && !$c('cxMiniAdd')) { const b = el('button', 'cx-mini-add', '＋'); b.id = 'cxMiniAdd'; b.type = 'button'; b.title = 'Add to playlist or queue'; b.setAttribute('aria-label', 'Add current song to a playlist or the queue'); b.dataset.cx = 'sheet-now'; fav.after(b) }
    sidebar();
   } catch (e) { console.warn('connect now', e) }
  }
+ // Phone Now Playing: title row with ♡ and ···, "Playing from" in the header, Up next / Lyrics shortcuts.
+ function buildNowHead() {
+  const right = $c('right'), ti = $c('nowTitle'), ar = $c('nowArtist'); if (!right || !ti || !ar || $c('cxNowHead')) return;
+  const head = el('div', 'cx-nowhead'); head.id = 'cxNowHead'; ti.before(head);
+  const copy = el('div', 'cx-nowcopy'); copy.append(ti, ar);
+  const acts = el('div', 'cx-nowacts', '<button type="button" id="cxNowFav" data-cx="now-fav" aria-label="Favorite current song">♡</button><button type="button" data-cx="sheet-now" aria-label="More options for current song">···</button>');
+  head.append(copy, acts);
+  const rt = right.querySelector('.right-title'); if (rt && !$c('cxHeadFrom')) { const hf = el('button', 'cx-headfrom'); hf.type = 'button'; hf.id = 'cxHeadFrom'; rt.querySelector('h2')?.after(hf) }
+  const ea = right.querySelector('.expanded-actions'); if (ea && !ea.querySelector('[data-cx="np-queue"]')) ea.insertAdjacentHTML('afterbegin', '<button type="button" data-cx="np-queue" aria-label="Show up next">≡ Up next</button><button type="button" data-cx="np-lyrics" aria-label="Show lyrics">❝ Lyrics</button>');
+  const tabs = right.querySelector('.tabs'); if (tabs && !$c('cxAbout')) { const ab = el('div', 'cx-about', 'About this song'); ab.id = 'cxAbout'; right.append(ab) }
+ }
+ function showPanel(which) { switchTab(which); const tabs = $c('right')?.querySelector('.tabs'); tabs?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
+ document.addEventListener('click', e => {
+  const c = e.target.closest('[data-cx="now-fav"],[data-cx="np-queue"],[data-cx="np-lyrics"]'); if (!c) return; e.stopPropagation();
+  if (c.dataset.cx === 'now-fav') fav(current); else showPanel(c.dataset.cx === 'np-queue' ? 'queue' : 'lyrics');
+ }, true);
  document.addEventListener('click', e => { if (e.target.closest('[data-cx="sheet-now"]')) { e.stopPropagation(); openTrack(current) } else if (e.target.closest('#nowTitle.cx-clickable') && current?.album) go('album:' + current.album) });
 
  // ---------- up next ----------
@@ -296,6 +354,128 @@
   audio.addEventListener('play', onQueue); audio.addEventListener('pause', onQueue);
  }
 
+ // ---------- remove songs from the app (hide on this device, restore any time) ----------
+ function prune() { if (!removed.size) return; tracks = tracks.filter(t => !removed.has(t.id)); requestedRows = requestedRows.filter(t => !removed.has(t.id)) }
+ function removeSongs(ids) {
+  const list = ids.map(trackBy).filter(t => t && !removed.has(t.id)); if (!list.length) return;
+  for (const t of list) removed.set(t.id, { id: t.id, title: t.title, artist: t.artist, at: Date.now() }); saveRemoved();
+  const gone = new Set(list.map(t => t.id)), oldQueue = queue.slice(); queue.splice(0, queue.length, ...queue.filter(id => !gone.has(id)));
+  const wasPlaying = current && gone.has(current.id) && !audio.paused; persist(); prune(); stopSelect(true); render(); if (wasPlaying) next();
+  notify(list.length === 1 ? 'Removed “' + list[0].title + '” from Afterhours' : songs(list.length) + ' removed from Afterhours', 'Undo', () => restoreSongs(list.map(t => t.id), oldQueue));
+ }
+ function restoreSongs(ids, oldQueue) { for (const id of ids) removed.delete(id); saveRemoved(); if (oldQueue) { queue.splice(0, queue.length, ...oldQueue); persist() } rebuild(); paintRemoved(); }
+ function paintRemoved() {
+  const st = $c('settings'); if (!st) return; let row = $c('cxRemovedRow');
+  if (!row) { row = el('div', 'cx-removed'); row.id = 'cxRemovedRow'; st.append(row) }
+  const items = [...removed.values()].sort((a, b) => b.at - a.at);
+  row.innerHTML = '<hr><h3>Removed songs' + (items.length ? ' · ' + items.length : '') + '</h3><p class="sub">Removed songs are hidden on this device. Your files stay in your private vault.</p>' + (items.length ? '<div class="cx-removed-list">' + items.map(r => '<div><span><b>' + esc(r.title) + '</b><small>' + esc(r.artist || '') + '</small></span><button type="button" data-restore="' + esc(r.id) + '">Restore</button></div>').join('') + '</div><button type="button" data-restore="*">Restore all</button>' : '<p class="sub">Nothing removed. Use ··· → Remove from Afterhours on any song.</p>');
+ }
+ document.addEventListener('click', e => { const b = e.target.closest('[data-restore]'); if (!b) return; const ids = b.dataset.restore === '*' ? [...removed.keys()] : [b.dataset.restore]; restoreSongs(ids); notify(ids.length === 1 ? 'Song restored' : songs(ids.length) + ' restored') });
+
+ // ---------- select several songs ----------
+ function startSelect(id) { selecting = true; selView = view; sel.clear(); if (id) sel.add(id); document.body.classList.add('cx-selecting'); render() }
+ function stopSelect(silent) { if (!selecting) return; selecting = false; sel.clear(); document.body.classList.remove('cx-selecting'); if (!silent) render(); else selBar() }
+ function toggleSel(id) { sel.has(id) ? sel.delete(id) : sel.add(id); $c('rows').querySelector('tr[data-id="' + CSS.escape(id) + '"]')?.classList.toggle('cx-sel', sel.has(id)); selBar() }
+ function selBar() {
+  let b = $c('cxSelBar'); if (!selecting) { if (b) b.hidden = true; return }
+  if (!b) { b = el('div', 'cx-selbar'); b.id = 'cxSelBar'; b.setAttribute('role', 'toolbar'); b.setAttribute('aria-label', 'Selected songs'); document.body.append(b) }
+  const n = sel.size, pl = playlistOf(view), all = window.list();
+  b.hidden = false;
+  b.innerHTML = '<div class="cx-selbar-top"><button type="button" data-sel="done" aria-label="Done selecting">✕</button><b>' + (n ? n + ' selected' : 'Select songs') + '</b><button type="button" data-sel="all">' + (n === all.length && n ? 'None' : 'All') + '</button></div><div class="cx-selbar-acts">'
+   + '<button type="button" data-sel="pl"' + (n ? '' : ' disabled') + '><i>＋</i>Playlist</button><button type="button" data-sel="queue"' + (n ? '' : ' disabled') + '><i>≡</i>Queue</button>'
+   + (pl ? '<button type="button" data-sel="up"' + (n ? '' : ' disabled') + '><i>↑</i>Up</button><button type="button" data-sel="down"' + (n ? '' : ' disabled') + '><i>↓</i>Down</button><button type="button" data-sel="unlist"' + (n ? '' : ' disabled') + '><i>−</i>Remove</button>' : '')
+   + '<button type="button" data-sel="delete" class="cx-danger"' + (n ? '' : ' disabled') + '><i>⌫</i>From app</button></div>';
+ }
+ document.addEventListener('click', e => {
+  const b = e.target.closest('[data-sel]'); if (!b) return; e.stopPropagation(); const a = b.dataset.sel, pl = playlistOf(view);
+  const ids = window.list().map(t => t.id).filter(id => sel.has(id));
+  if (a === 'done') stopSelect();
+  else if (a === 'all') { const all = window.list(); if (sel.size === all.length) sel.clear(); else all.forEach(t => sel.add(t.id)); render() }
+  else if (a === 'pl') choosePlaylist(ids);
+  else if (a === 'queue') { addQueue(ids, songs(ids.length)); stopSelect() }
+  else if (a === 'unlist' && pl) { const old = pl.ids.slice(); pl.ids = pl.ids.filter(id => !sel.has(id)); persist(); stopSelect(); notify(songs(old.length - pl.ids.length) + ' removed from ' + pl.name, 'Undo', () => { pl.ids = old; persist(); render() }) }
+  else if ((a === 'up' || a === 'down') && pl) { const L = pl.ids; if (a === 'up') { for (let i = 1; i < L.length; i++) if (sel.has(L[i]) && !sel.has(L[i - 1])) [L[i - 1], L[i]] = [L[i], L[i - 1]] } else { for (let i = L.length - 2; i >= 0; i--) if (sel.has(L[i]) && !sel.has(L[i + 1])) [L[i + 1], L[i]] = [L[i], L[i + 1]] } persist(); render() }
+  else if (a === 'delete') removeSongs(ids);
+ });
+
+ // ---------- choose a playlist for several songs ----------
+ function dialog(id, cls) { let d = $c(id); if (!d) { d = el('dialog', 'modal cx-sheet ' + cls); d.id = id; document.body.append(d); d.addEventListener('click', e => { if (e.target === d) d.close() }) } return d }
+ function choosePlaylist(ids) {
+  const d = dialog('cxChooser', 'cx-chooser');
+  const paint = () => { d.innerHTML = '<button class="close" type="button" data-ch="close" aria-label="Close">✕</button><h2>Add ' + songs(ids.length) + ' to…</h2><div class="cx-pl-list">' + playlists.map(p => { const have = ids.filter(id => p.ids.includes(id)).length; return '<button type="button" class="cx-pl' + (have === ids.length ? ' on' : '') + '" data-ch="' + esc(p.id) + '"><span class="cx-check">' + (have === ids.length ? '✓' : '＋') + '</span><span>' + esc(p.name) + '</span><small>' + (have ? have + ' already in' : songs(p.ids.length)) + '</small></button>' }).join('') + '</div><div class="cx-new"><input id="cxChooserName" maxlength="60" placeholder="New playlist name" aria-label="New playlist name"><button type="button" data-ch="create">Create</button></div>' };
+  paint();
+  d.onclick = e => {
+   if (e.target === d) return d.close(); const b = e.target.closest('[data-ch]'); if (!b) return; const a = b.dataset.ch;
+   if (a === 'close') return d.close();
+   if (a === 'create') { const p = newPlaylist($c('cxChooserName').value, ids); if (!p) return $c('cxChooserName').focus(); d.close(); stopSelect(); notify('Created “' + p.name + '” with ' + songs(ids.length), 'Open', () => go('pl:' + p.id)); return }
+   const p = playlists.find(x => x.id === a); if (p) { d.close(); stopSelect(); addToPlaylist(p, ids) }
+  };
+  d.onkeydown = e => { if (e.target.id === 'cxChooserName' && e.key === 'Enter') { e.preventDefault(); d.querySelector('[data-ch="create"]').click() } };
+  if (!d.open) d.showModal();
+ }
+
+ // ---------- add songs to a playlist (search + suggestions) ----------
+ function openPicker(p) {
+  if (!p) return; const d = dialog('cxPicker', 'cx-picker'); let q = '';
+  d.innerHTML = '<button class="close" type="button" data-pk="close" aria-label="Close">✕</button><h2>Add to ' + esc(p.name) + '</h2><input id="cxPickQ" class="cx-pick-q" type="search" placeholder="Search your library" aria-label="Search songs to add" autocomplete="off"><div class="cx-pick-list" id="cxPickList"></div><button type="button" class="green cx-pick-done" data-pk="close">Done</button>';
+  const paint = () => {
+   const all = pool().filter(t => !removed.has(t.id)); let html = '';
+   const row = t => { const has = p.ids.includes(t.id); return '<button type="button" class="cx-pick' + (has ? ' on' : '') + '" data-pk="' + esc(t.id) + '">' + art(t) + '<span class="cx-qtext"><b>' + esc(t.title) + '</b><small>' + esc(t.artist || '') + (playable(t) ? '' : ' · not available yet') + '</small></span><span class="cx-check">' + (has ? '✓' : '＋') + '</span></button>' };
+   if (q) { const n = norm(q); const hits = all.filter(t => [t.title, t.artist, t.album].some(v => norm(v).includes(n))).sort(byPlayable).slice(0, 80); html = hits.length ? hits.map(row).join('') : '<p class="cx-qempty">No songs match “' + esc(q) + '”.</p>' }
+   else {
+    const inArt = new Set(p.ids.map(trackBy).filter(Boolean).flatMap(t => artistsOf(t.artist).map(norm)));
+    const sugg = all.filter(t => !p.ids.includes(t.id) && playable(t) && artistsOf(t.artist).some(a => inArt.has(norm(a)))).slice(0, 12);
+    const rec = recent.map(trackBy).filter(t => t && !p.ids.includes(t.id) && !sugg.includes(t)).slice(0, 8);
+    const rest = all.filter(t => !sugg.includes(t) && !rec.includes(t)).sort(byPlayable).slice(0, 60);
+    if (sugg.length) html += '<div class="cx-qh"><span>Suggested for this playlist</span></div>' + sugg.map(row).join('');
+    if (rec.length) html += '<div class="cx-qh"><span>Recently played</span></div>' + rec.map(row).join('');
+    html += '<div class="cx-qh"><span>Your library</span></div>' + rest.map(row).join('');
+   }
+   $c('cxPickList').innerHTML = html;
+  };
+  d.onclick = e => {
+   if (e.target === d) return d.close(); const b = e.target.closest('[data-pk]'); if (!b) return; const id = b.dataset.pk;
+   if (id === 'close') return d.close();
+   const i = p.ids.indexOf(id); if (i >= 0) p.ids.splice(i, 1); else p.ids.push(id); persist();
+   b.classList.toggle('on', i < 0); b.querySelector('.cx-check').textContent = i < 0 ? '✓' : '＋';
+  };
+  d.onclose = () => { render(); };
+  $c('cxPickQ').oninput = e => { q = e.target.value.trim(); paint() };
+  paint(); d.showModal(); if (matchMedia('(hover:hover)').matches) $c('cxPickQ').focus();
+ }
+ document.addEventListener('click', e => { if (e.target.closest('[data-h2="add"]')) { e.stopPropagation(); openPicker(playlistOf(view)) } });
+
+ // ---------- playlists page ----------
+ function playlistsPage() {
+  const sort = get('cx-pl-sort', 'recent');
+  const list = playlists.slice(); if (sort === 'az') list.sort((a, b) => a.name.localeCompare(b.name)); else if (sort === 'size') list.sort((a, b) => b.ids.length - a.ids.length); else list.sort((a, b) => (plUsed[b.id] || 0) - (plUsed[a.id] || 0) || playlists.indexOf(b) - playlists.indexOf(a));
+  const favN = tracks.filter(t => favorites.has(t.id)).length, recN = recent.filter(id => trackBy(id)).length;
+  const tile = p => { const l = p.ids.map(trackBy).filter(Boolean); return '<div class="cx-tile" role="button" tabindex="0" data-go="pl:' + esc(p.id) + '">' + mosaic(l) + '<strong>' + esc(p.name) + '</strong><small>' + songs(l.length) + (minutes(l) ? ' · ' + minutes(l) : '') + '</small><button type="button" class="cx-tile-play" data-cx="play-pl" data-pl="' + esc(p.id) + '" aria-label="Play ' + esc(p.name) + '"' + (l.some(playable) ? '' : ' hidden') + '>▶</button></div>' };
+  return '<div class="cx-plpage"><div class="cx-plpage-head"><h1>Playlists</h1><div class="cx-actions"><button type="button" class="green" data-cx="new-pl">＋ New</button><button type="button" data-cx="proxy" data-target="import">⇧ Import</button></div></div>'
+   + '<div class="cx-pinned"><button type="button" data-go="favorites"><i>♥</i><span><b>Favorites</b><small>' + songs(favN) + '</small></span></button><button type="button" data-go="recent"><i>◷</i><span><b>Recently played</b><small>' + songs(recN) + '</small></span></button></div>'
+   + (playlists.length ? '<div class="cx-sort" role="group" aria-label="Sort playlists">' + [['recent', 'Recent'], ['az', 'A–Z'], ['size', 'Most songs']].map(([k, l]) => '<button type="button" data-cx="pl-sort" data-sort="' + k + '" aria-pressed="' + (sort === k) + '">' + l + '</button>').join('') + '</div>' : '')
+   + '<div class="cx-shelf-row">' + list.map(tile).join('') + '<button type="button" class="cx-tile cx-tile-new" data-cx="new-pl"><div class="cx-mosaic cx-mosaic-empty">＋</div><strong>New playlist</strong><small>Name it, then add songs</small></button></div>'
+   + '<div class="cx-morelinks"><button type="button" data-cx="proxy" data-target="requests">↓ Requests</button><button type="button" data-cx="proxy" data-target="add">＋ Add music</button><button type="button" data-cx="proxy" data-target="settings">⚙ Settings' + (removed.size ? ' · ' + removed.size + ' removed' : '') + '</button></div></div>';
+ }
+ function proxy(what) {
+  const sb = document.querySelector('.sidebar');
+  const target = what === 'import' ? sb?.querySelector('[title="Import playlist"]') : what === 'add' ? $c('importBtn') : what === 'settings' ? $c('settingsBtn') : [...(sb?.querySelectorAll('button') || [])].find(b => /requests/i.test(b.textContent));
+  target?.click();
+ }
+ function goBack() { let v = back.pop(); while (v && (v === view || (v.startsWith('pl:') && !playlistOf(v)))) v = back.pop(); goingBack = true; go(v || 'home') }
+ function mobileNav() {
+  const nav = $c('mobileNav'); if (!nav) return; const k = kind(view);
+  if (k === 'playlists' || k === 'pl' || k === 'favorites' || k === 'recent') nav.querySelectorAll('[data-mobile-nav]').forEach(b => { const on = b.dataset.mobileNav === 'playlists'; b.classList.toggle('active', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current') });
+ }
+ function wirePlus() {
+  // Phone "Playlists" tab opens the Playlists page instead of the drawer.
+  $c('mobileNav')?.addEventListener('click', e => { const b = e.target.closest('[data-mobile-nav="playlists"]'); if (!b) return; e.stopImmediatePropagation(); e.preventDefault(); go('playlists') }, true);
+  // Desktop sidebar: "All playlists" entry.
+  const nav = $c('playlistNav'); if (nav && !document.querySelector('.sidebar [data-view="playlists"]')) nav.insertAdjacentHTML('beforebegin', '<button class="nav" data-view="playlists" title="All playlists"><i>▦</i><span>All playlists</span></button>');
+  const st = $c('settings'); if (st) new MutationObserver(() => { if (st.open) paintRemoved() }).observe(st, { attributes: true, attributeFilter: ['open'] });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && selecting && !document.querySelector('dialog[open]')) stopSelect() });
+ }
+
  // ---------- keyboard ----------
  document.addEventListener('keydown', e => {
   if (e.key !== ' ' || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -306,9 +486,9 @@
 
  function init() {
   if (ready) return; ready = true;
-  try { buildSheet(); wireRows(); wireQueue() } catch (e) { console.warn('connect init', e) }
-  render();
+  try { buildSheet(); wireRows(); wireQueue(); wirePlus() } catch (e) { console.warn('connect init', e) }
+  if (removed.size) prune(); render();
  }
- window.AfterhoursConnect = { render: onRender, now: onNow, queue: onQueue, viewList, title, source, go, openTrack, playNext, notify, context: () => ctx && { ...ctx } };
+ window.AfterhoursConnect = { prune, removeSongs, restoreSongs, render: onRender, now: onNow, queue: onQueue, viewList, title, source, go, openTrack, playNext, notify, context: () => ctx && { ...ctx } };
  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else setTimeout(init, 0);
 })();

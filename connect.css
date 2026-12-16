@@ -31,7 +31,7 @@ button.cx-link{font:inherit!important;padding:0!important;margin:0!important;col
 #libraryListing.cx-has-header #experienceLibraryTools,#libraryListing.cx-has-header #auditChipWrap{display:none}
 #experienceLibraryTools .audit-chip-wrap{display:contents}
 .cx-header{display:flex;gap:22px;align-items:flex-end;margin:4px 0 22px;padding:20px;border-radius:18px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 12%,#1b1d1a),#141418 70%);border:1px solid #2b2f27}
-.cx-header[hidden]{display:none}
+.cx-header[hidden],.cx-pivots[hidden]{display:none!important}
 .cx-mosaic{width:148px;height:148px;flex:none;border-radius:12px;overflow:hidden;display:grid;gap:2px;background:#0e0e11;box-shadow:0 18px 40px -18px #000}
 .cx-mosaic.n1{grid-template-columns:1fr}
 .cx-mosaic.n2{grid-template-columns:1fr 1fr}
@@ -181,3 +181,139 @@ tr.row[draggable=true]{cursor:default}
  .cx-toast{bottom:calc(168px + env(safe-area-inset-bottom))}
  .cx-sheet .cx-sheet-art,.cx-sheet .cx-sheet-art .art{width:56px!important;height:56px!important}
 }
+
+/* ===== Round 2: playlists page, picker, selection, removal, phone Now Playing & page chrome ===== */
+.cx-back{flex:none;align-self:flex-start;width:38px;height:38px;border-radius:50%!important;border:1px solid #34343d!important;font-size:24px!important;line-height:1;padding:0 0 3px!important;color:var(--text)!important;display:grid;place-items:center}
+.cx-actions-2{margin-top:8px}
+.cx-actions-2 button{background:transparent;font-size:12.5px;padding:7px 12px}
+#libraryListing.cx-page>.section-head,#libraryListing.cx-page .table,#libraryListing.cx-page #empty,#libraryListing.cx-page #availabilityTabs,#libraryListing.cx-page #cxPivots,#libraryListing.cx-page #vaultAccessNotice{display:none!important}
+.cx-header.cx-header-page{display:block;background:none;border:0;padding:0}
+.cx-plpage-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.cx-plpage-head h1{font:700 clamp(30px,6vw,44px)/1 'Space Grotesk',sans-serif;margin:0;letter-spacing:-.02em}
+.cx-plpage-head .cx-actions{margin:0}
+.cx-pinned{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.cx-pinned button{display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;background:#1b1b21;border:1px solid #2a2a31;text-align:left;color:var(--text)}
+.cx-pinned button:hover{border-color:#454c3c}
+.cx-pinned i{width:42px;height:42px;flex:none;border-radius:10px;display:grid;place-items:center;font-style:normal;font-size:18px;background:linear-gradient(135deg,var(--accent),#5f8a3a);color:#101510}
+.cx-pinned button:nth-child(2) i{background:linear-gradient(135deg,#a6a0d3,#4f4579);color:#fff}
+.cx-pinned span{display:flex;flex-direction:column;min-width:0}
+.cx-pinned b{font-size:14px}.cx-pinned small{color:var(--muted);font-size:12px}
+.cx-sort{display:flex;gap:6px;margin:0 0 12px}
+.cx-sort button{padding:6px 12px;border-radius:99px;border:1px solid #303038;font-size:12px;color:var(--muted)}
+.cx-sort button[aria-pressed=true]{background:var(--text);color:#141418;border-color:var(--text)}
+.cx-morelinks{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px;padding-top:16px;border-top:1px solid #26262d}
+.cx-morelinks button{padding:9px 14px;border-radius:99px;border:1px solid #303038;font-size:13px;color:var(--text)}
+.cx-header-page .cx-shelf-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-flow:row;overflow:visible}
+
+/* Sheets: close button + remove-from-app */
+.cx-sheet .close{position:absolute;right:16px;top:16px}
+.cx-sheet-remove{border-top:1px solid #33333b;margin-top:6px;padding-top:12px;display:flex;flex-direction:column;gap:4px}
+.cx-sheet-remove button{align-self:flex-start;color:#ffb4a8;font-weight:700;font-size:14px;padding:6px 0}
+.cx-sheet-remove small{color:var(--muted);font-size:12px;line-height:1.4}
+
+/* Add-songs picker */
+dialog.cx-picker{display:none;flex-direction:column;max-height:86vh}
+dialog.cx-picker[open]{display:flex}
+.cx-picker h2{margin:0 40px 12px 0}
+.cx-pick-q{width:100%;background:#141418;border:1px solid #3a3a43;border-radius:12px;padding:12px 14px;color:var(--text);font-size:16px;margin-bottom:6px}
+.cx-pick-q:focus{border-color:var(--accent);outline:none}
+.cx-pick-list{overflow:auto;flex:1;min-height:200px;margin:0 -6px;padding:0 6px}
+.cx-pick{display:flex;align-items:center;gap:12px;width:100%;padding:8px 6px;border-radius:10px;text-align:left;color:var(--text)}
+.cx-pick:hover{background:#2a2a31}
+.cx-pick .art{width:42px!important;height:42px!important;flex:none;border-radius:7px;font-size:15px}
+.cx-pick.on .cx-check{background:var(--accent);border-color:var(--accent);color:#101510}
+.cx-pick-done{margin-top:12px;width:100%;padding:13px;border-radius:12px}
+
+/* Selection */
+.cx-tick{display:none}
+body.cx-selecting #rows td:first-child>button{display:none}
+body.cx-selecting .track .cx-tick{flex:none;margin-right:2px}
+body.cx-selecting .cx-tick{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;border:2px solid #55555f;vertical-align:middle}
+body.cx-selecting tr.cx-sel .cx-tick{background:var(--accent);border-color:var(--accent)}
+body.cx-selecting tr.cx-sel .cx-tick::after{content:'✓';color:#101510;font-size:13px;font-weight:800}
+body.cx-selecting tr.cx-sel{background:color-mix(in srgb,var(--accent) 9%,transparent)}
+body.cx-selecting #rows tr{cursor:pointer;user-select:none;-webkit-user-select:none}
+#rows tr{-webkit-touch-callout:none}
+.cx-selbar{position:fixed;left:50%;transform:translateX(-50%);bottom:104px;z-index:80;width:min(640px,calc(100vw - 20px));background:#f3f1f4;color:#141418;border-radius:18px;padding:10px 12px 12px;box-shadow:0 18px 50px -12px #000}
+.cx-selbar[hidden]{display:none}
+.cx-selbar-top{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.cx-selbar-top b{flex:1;font-size:15px}
+.cx-selbar-top button{color:#141418;font-weight:700;font-size:14px;padding:4px 8px}
+.cx-selbar-acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(52px,1fr));gap:6px}
+.cx-selbar-acts button{min-width:0;white-space:nowrap;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 10px;border-radius:12px;background:#e2dfe6;color:#141418;font-size:12px;font-weight:700}
+.cx-selbar-acts button i{font-style:normal;font-size:16px}
+.cx-selbar-acts button:disabled{opacity:.4}
+.cx-selbar-acts .cx-danger{color:#b3261e!important}
+
+/* Settings: removed songs */
+.cx-removed h3{margin:6px 0 4px}
+.cx-removed-list{display:flex;flex-direction:column;gap:4px;max-height:220px;overflow:auto;margin:8px 0}
+.cx-removed-list>div{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:#18181d}
+.cx-removed-list span{flex:1;min-width:0;display:flex;flex-direction:column}
+.cx-removed-list small{color:var(--muted)}
+.cx-removed button{padding:7px 12px;border-radius:99px;border:1px solid #3a3a43;font-size:12.5px;color:var(--text)}
+
+/* Now Playing head (all sizes) */
+.cx-nowhead{display:flex;align-items:center;gap:10px}
+.cx-nowcopy{flex:1;min-width:0}
+.cx-nowacts{display:flex;gap:4px;flex:none}
+.cx-nowacts button{width:40px;height:40px;border-radius:50%;font-size:20px;display:grid;place-items:center;color:var(--muted);padding:0}
+.cx-nowacts button:hover{color:var(--text)}
+#cxNowFav.on{color:var(--accent)}
+.cx-headfrom,.cx-about{display:none}
+
+@media (max-width:860px){
+ /* page chrome: brand + tool strip only on Home; detail pages get their own header with Back */
+ body:not([data-cx-view=home]) .mobile-brand{display:none}
+ body:not([data-cx-view=home]) .top>button:not(#profile):not(#mobileNow){display:none}
+ body[data-cx-view=pl] .top,body[data-cx-view=artist] .top,body[data-cx-view=album] .top,body[data-cx-view=playlists] .top,body[data-cx-view=favorites] .top,body[data-cx-view=recent] .top{display:none}
+ #experienceLibraryTools{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%}
+ #experienceLibraryTools::-webkit-scrollbar{display:none}
+ #experienceLibraryTools>*,#experienceLibraryTools button{flex:none;white-space:nowrap}
+ .cx-header{position:relative;padding:18px 16px;text-align:left;align-items:stretch!important;overflow:hidden;max-width:100%}
+ .cx-head-copy{width:100%;min-width:0}
+ .cx-actions-2{max-width:100%}
+ .cx-header .cx-back{position:absolute;left:12px;top:12px}
+ .cx-header:not(.cx-header-page) .cx-mosaic{align-self:center;width:min(52vw,200px);height:min(52vw,200px)}
+ .cx-header:not(.cx-header-page) .cx-actions:not(.cx-actions-2) button.green{flex:1 1 100%;padding:14px;font-size:15px}
+ .cx-header:not(.cx-header-page) .cx-actions:not(.cx-actions-2) button:not(.green){flex:1}
+ .cx-actions-2{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+ .cx-actions-2 button{flex:none}
+ .cx-header-page .cx-shelf-row{grid-template-columns:1fr 1fr;gap:12px}
+ .cx-selbar{bottom:calc(150px + env(safe-area-inset-bottom))}
+ body.cx-selecting .mobile-bottom-nav,body.cx-selecting footer.player{visibility:hidden}
+ body.cx-selecting .cx-selbar{bottom:calc(12px + env(safe-area-inset-bottom))}
+ body.cx-selecting .main{padding-bottom:200px}
+ dialog.cx-picker{max-height:92vh;height:92vh}
+
+ /* Now Playing: art → title row → controls → shortcuts → lyrics / up next → about */
+ #right.mobile-open{display:flex!important;flex-direction:column}
+ #right.mobile-open>*{order:20}
+ #right.mobile-open>.right-title{order:0}
+ #right.mobile-open>#nowArt{order:1;width:min(100%,46vh,340px);margin:6px auto 18px}
+ #right.mobile-open>.stage-ly{order:1}
+ #right.mobile-open>.cx-nowhead{order:2;margin-bottom:4px}
+ #right.mobile-open>.mobile-expanded-controls{order:3}
+ #right.mobile-open>#djBar{order:4}
+ #right.mobile-open>.tabs{order:5;scroll-margin-top:60px}
+ #right.mobile-open>#lyricPanel,#right.mobile-open>#queuePanel{order:6;min-height:40vh}
+ #right.mobile-open>.cx-about{order:7;display:block;margin:26px 0 8px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:700}
+ #right.mobile-open>#sonicDna{order:8}
+ #right.mobile-open>#experienceNow{order:9}
+ #right.mobile-open>#cxFrom{display:none}
+ #right.mobile-open .now-title,#right.mobile-open #nowArtist{text-align:left;margin-left:0;margin-right:0}
+ #right.mobile-open .now-title{font-size:clamp(22px,6.4vw,28px);margin-bottom:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #right.mobile-open #nowArtist{margin-bottom:6px;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #right.mobile-open .right-title h2{display:none}
+ #right.mobile-open .cx-headfrom{display:flex;flex-direction:column;align-items:center;flex:1;min-width:0;padding:0 8px!important;font-size:inherit!important;color:var(--text)!important;line-height:1.2}
+ #right.mobile-open .cx-headfrom small{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:700}
+ #right.mobile-open .cx-headfrom b{font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #right.mobile-open #expandedFavorite{display:none}
+ #right.mobile-open .expanded-actions{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+ #right.mobile-open .expanded-actions>button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:10px 4px;font-size:11.5px;border-radius:14px;min-width:0;white-space:nowrap}
+ #right.mobile-open .expanded-actions>span{grid-column:1/-1;text-align:center}
+ #right.mobile-open .pk-row{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:8px;justify-content:flex-start}
+ #right.mobile-open .pk-row>*{flex:none}
+ #right.mobile-open .cx-nowacts button{width:44px;height:44px;font-size:24px}
+}
+@media (max-width:860px) and (max-height:700px){#right.mobile-open>#nowArt{width:min(100%,38vh)}}

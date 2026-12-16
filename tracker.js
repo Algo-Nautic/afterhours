@@ -430,6 +430,8 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
       ['⧉', 'Connections graph', 'Your personal music graph with provenance on every edge.', null, null, 1],
       ['🩺', 'Library audit', 'Library health checks and upgrade suggestions.', null, null, 1],
       ['⇄', 'Connected flows', 'Every song links to its artist, album, playlists and queue: one ··· sheet (Play next, queue, favorite, add to or create playlists), playlist pages with play/shuffle/rename/delete, drag to reorder or add, “Playing from” that next/previous follow, a full Up next, search shortcuts and Undo on every removal.', null, null, 1]
+      ['▦', 'Playlists page & editing', 'A Playlists page (phone tab and sidebar) with Favorites, Recently played, sorting and Import; Add songs with search and suggestions; Select (long-press on phone) to add, queue, move up/down or remove many songs at once; Duplicate playlists.', null, null, 1],
+      ['⌫', 'Remove songs from the app', 'Hide any song from Afterhours from its ··· menu or a selection, with Undo. Restore from Settings → Removed songs. Your private vault copy is never deleted.', null, null, 1],
     ]],
     ['Memory & stats', [
       ['◴', 'Memory', 'Real listening across 7/30/90/365 days: minutes, starts, completion, skips, FLAC time, P50/P90 startup, listening hours, writer/genre affinity. Replay sessions.', 'memory', null, 1],
