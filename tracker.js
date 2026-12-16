@@ -304,6 +304,16 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
       ['↻', 'Queue, shuffle, repeat, favorites', 'Everything you expect, plus playlists, a playback queue and a sleep timer (15–60 min or end of track).', null, null],
       ['❝', 'Synced lyrics', 'Import .lrc files or opt in to automatic LRCLIB lyrics verified by duration, cached on device. “Wrong lyrics?” and paste-your-own.', null, null],
       ['◍', 'FX Rack', 'Slowed + reverb, nightcore, 8D orbit, lo-fi tape, bass boost, underwater, concert hall and radio with rotary knobs.', 'fx', null],
+      ['⏭', 'Lock-screen skip buttons', 'Lock screen, Control Center, AirPods and CarPlay show previous/next track (not ±10 s) with a live scrubber.', null, null],
+      ['⇆', 'Swipe the mini player', 'Swipe ← for next, → for previous, ↑ to open Now Playing. Hold ▶ to talk.', 'pocket', null],
+      ['♥', 'Double-tap to love', 'Double-tap the Now Playing cover to favorite it, with a heart burst.', null, null],
+      ['◎', 'Hold & spin to scratch', 'Hold the Now Playing cover, then spin it like a record to scrub (one turn = 12 s).', null, null],
+      ['✋', 'Gesture Deck', 'Full-screen eyes-free pad: tap play/pause, swipe skip/love/close, hold to hear what’s playing, two fingers for voice. Keeps the screen awake.', 'pocket', null],
+      ['🎙', 'Voice control', '“next”, “play Arijit”, “skip 30 seconds”, “what’s playing”, plus everything Ask understands (“calmer”, “sleep in 20”).', 'pocket', null, 1],
+      ['⤓', 'Flip to pause', 'Opt-in: put the phone face down to pause; pick it up to resume.', 'pocket', null],
+      ['🎲', 'Shake to shuffle', 'Opt-in: three sharp shakes jump to a random song.', 'pocket', null],
+      ['👟', 'Tempo Sync', 'Opt-in: counts your steps and queues the next track whose measured BPM matches your pace. Never uses estimated BPM.', 'pocket', null, 1],
+      ['⟲', 'Resume long mixes', 'Tracks over 10 minutes pick up where you stopped.', null, null, 1],
       ['📱', 'Installable app', 'Add to Home Screen for a full-screen app with lock-screen controls, safe areas, thumb-friendly nav and no accidental zoom.', null, null]
     ]],
     ['Intelligence', [
