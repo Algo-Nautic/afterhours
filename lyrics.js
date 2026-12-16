@@ -17,12 +17,12 @@
     t = t.replace(/[([{][^)\]}]*[)\]}]/g, m => (NOISE.test(m) ? ' ' : m)); // drop noisy bracketed parts
     t = t.replace(/\s[-–—]\s.*$/, m => (NOISE.test(m) ? ' ' : m)); // "Song - Remastered 2011"
     t = t.replace(/\b(feat|ft|featuring)\b\.?.*$/, ' ');
-    return t.replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+    return t.replace(/&/g, ' and ').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
   }
   function artists(s) {
     const a = String(s ?? '').normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase()
       .split(/\s*(?:,|;|\/|&|\bx\b|\band\b|\bfeat\.?|\bft\.?|\bfeaturing\b|\bwith\b|\bvs\.?)\s*/)
-      .map(x => x.replace(/^the\s+/, '').replace(/[^a-z0-9]+/g, ' ').trim()).filter(Boolean);
+      .map(x => x.replace(/^the\s+/, '').replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()).filter(Boolean);
     return a;
   }
   function artistMatch(mine, theirs) {
@@ -44,7 +44,7 @@
   // Is this LRCLIB record a correct match for the track?
   function verify(track, rec, duration) {
     if (!rec || typeof rec !== 'object') return false;
-    if (stripTitle(rec.trackName) !== stripTitle(track.title)) return false;
+    const mt = stripTitle(track.title); if (!mt || stripTitle(rec.trackName) !== mt) return false;
     if (!artistMatch(track.artist, rec.artistName)) return false;
     if (Number.isFinite(duration) && duration > 0) {
       if (!Number.isFinite(rec.duration) || Math.abs(rec.duration - duration) > DUR_TOL) return false;
@@ -59,7 +59,89 @@
     ok.sort((a, b) => (!!b.syncedLyrics - !!a.syncedLyrics) || (album(a) - album(b)) || (d(a) - d(b)));
     return ok[0] || null;
   }
-  const core = { stripTitle, artists, artistMatch, parse, verify, pick };
+
+  // ---------- Indic script -> Hinglish-style English letters ----------
+  // Brahmic scripts share Devanagari's layout, so other blocks are mapped onto it by offset.
+  const V = { 'अ': 'a', 'आ': 'aa', 'इ': 'i', 'ई': 'ee', 'उ': 'u', 'ऊ': 'oo', 'ऋ': 'ri', 'ए': 'e', 'ऐ': 'ai', 'ओ': 'o', 'औ': 'au', 'ऑ': 'o', 'ऍ': 'e', 'ऎ': 'e', 'ऒ': 'o' };
+  const M = { 'ा': 'aa', 'ि': 'i', 'ी': 'ee', 'ु': 'u', 'ू': 'oo', 'ृ': 'ri', 'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au', 'ॉ': 'o', 'ॅ': 'e', 'ॆ': 'e', 'ॊ': 'o' };
+  const C = { 'क': 'k', 'ख': 'kh', 'ग': 'g', 'घ': 'gh', 'ङ': 'n', 'च': 'ch', 'छ': 'chh', 'ज': 'j', 'झ': 'jh', 'ञ': 'n', 'ट': 't', 'ठ': 'th', 'ड': 'd', 'ढ': 'dh', 'ण': 'n', 'त': 't', 'थ': 'th', 'द': 'd', 'ध': 'dh', 'न': 'n', 'ऩ': 'n', 'प': 'p', 'फ': 'ph', 'ब': 'b', 'भ': 'bh', 'म': 'm', 'य': 'y', 'र': 'r', 'ऱ': 'r', 'ल': 'l', 'ळ': 'l', 'ऴ': 'l', 'व': 'v', 'श': 'sh', 'ष': 'sh', 'स': 's', 'ह': 'h' };
+  const NUK = { 'क': 'q', 'ख': 'kh', 'ग': 'gh', 'ज': 'z', 'ड': 'd', 'ढ': 'dh', 'फ': 'f', 'य': 'y' };
+  const INDIC = /[ऀ-෿]/;
+  function toDeva(text) {
+    let out = '';
+    for (const ch of String(text).normalize('NFD')) {
+      const c = ch.codePointAt(0);
+      if (c === 0x0A70) out += 'ं'; // Gurmukhi tippi
+      else if (c === 0x0A71) out += '\u0001'; // Gurmukhi addak: double the next consonant
+      else if (c === 0x0A72 || c === 0x0A73) continue; // Gurmukhi vowel bearers
+      else if (c >= 0x0980 && c <= 0x0DFF) out += String.fromCodePoint(0x0900 + ((c - 0x0900) % 0x80));
+      else out += ch;
+    }
+    return out;
+  }
+  function romanWord(w, keepSchwa, punjabi) {
+    const S = []; let pend = '', pendN = 0, gem = false;
+    const chars = [...w];
+    for (let i = 0; i < chars.length; i++) {
+      const ch = chars[i], nx = chars[i + 1];
+      if (ch === '\u0001') { gem = true; continue; }
+      if (C[ch] !== undefined) {
+        let r = C[ch];
+        if (nx === '़') { r = NUK[ch] ?? r; i++; }
+        if (ch === 'ज' && chars[i + 1] === '्' && chars[i + 2] === 'ञ') { r = 'gy'; i += 2; }
+        if (gem) { r = r[0] + r; gem = false; }
+        const n2 = chars[i + 1];
+        if (n2 === '्') { pend += r; pendN++; i++; continue; }
+        if (M[n2] !== undefined) { S.push({ c: pend + r, n: pendN + 1, v: M[n2] }); i++; }
+        else S.push({ c: pend + r, n: pendN + 1, v: 'a', inh: true });
+        pend = ''; pendN = 0; continue;
+      }
+      if (V[ch] !== undefined) { S.push({ c: pend, n: pendN, v: V[ch] }); pend = ''; pendN = 0; continue; }
+      if (ch === 'ं' || ch === 'ँ') { if (S.length) S[S.length - 1].nas = true; continue; }
+      if (ch === 'ः') { if (S.length) S[S.length - 1].v += 'h'; continue; }
+      if (ch === 'ॐ') { S.push({ c: '', n: 0, v: 'om' }); continue; }
+      if (ch === '़' || ch === '्' || ch === 'ऽ') continue;
+    }
+    if (pend) S.push({ c: pend, n: pendN, v: '' });
+    const n = S.length;
+    if (!keepSchwa) {
+      const last = S[n - 1];
+      if (n > 1 && last.inh && !last.nas && !(last.n >= 2 && /(r|y)$/.test(last.c) && !w.includes('़'))) last.v = ''; // dard, ishq; but mitra, satya
+      for (let i = n - 2; i >= 1; i--) {
+        const s = S[i], nxt = S[i + 1];
+        if (s.inh && !s.nas && s.n === 1 && nxt.v && nxt.n >= 1 && S[i - 1].v && !S[i - 1].nas) s.v = '';
+      }
+    }
+    let out = '';
+    S.forEach((s, i) => {
+      let v = s.v; const final = i === n - 1, closed = !final && !S[i + 1].v;
+      let nas = s.nas;
+      if (punjabi && final && nas && v === 'oo') { v = 'u'; nas = false; } // ਨੂੰ, ਮੈਨੂੰ → nu, mainu
+      else if (final && !nas && (n > 1 || s.c)) v = v === 'aa' ? 'a' : v === 'ee' ? 'i' : v === 'oo' ? 'u' : v;
+      else if (v === 'aa' && !s.nas && !closed && !final && s.c && i > 0) v = 'a'; // hamara, but jaane, saara
+      if (nas && v === 'e') v = 'ei'; // mein, tumhein, aankhein
+      out += s.c + v;
+      if (nas) { const f = S[i + 1]?.c?.[0]; out += f === 'p' || f === 'b' || f === 'm' ? 'm' : 'n'; }
+    });
+    return out;
+  }
+  function romanize(text) {
+    const src = toDeva(text);
+    const punjabi = /[\u0A00-\u0A7F]/.test(String(text));
+    const dravidian = /[஀-෿]/.test(String(text));
+    let r = src.replace(/[ऀ-ॿ\u0001]+/g, w => romanWord(w, dravidian, punjabi).replace(/chchh/g, 'chh'))
+      .replace(/[।॥]/g, '.').replace(/[०-९]/g, d => String(d.codePointAt(0) - 0x0966));
+    return r.replace(/(^|[.!?]\s+)([a-z])/g, (m, a, b) => a + b.toUpperCase());
+  }
+  function scriptOf(lines) {
+    const txt = (Array.isArray(lines) ? lines.map(l => (typeof l === 'string' ? l : l.text)).join(' ') : String(lines ?? ''));
+    let ind = 0, lat = 0, blk = {};
+    for (const ch of txt) { const c = ch.codePointAt(0); if (c >= 0x0900 && c <= 0x0DFF) { ind++; const b = (c - 0x0900) >> 7; blk[b] = (blk[b] || 0) + 1; } else if (/[A-Za-z]/.test(ch)) lat++; }
+    if (ind < 8 || ind < lat * 0.25) return null;
+    const top = +Object.entries(blk).sort((a, b) => b[1] - a[1])[0][0];
+    return ['Hindi', 'Bengali', 'Punjabi', 'Gujarati', 'Odia', 'Tamil', 'Telugu', 'Kannada', 'Malayalam', 'Sinhala'][top] || 'Indic';
+  }
+  const core = { stripTitle, artists, artistMatch, parse, verify, pick, romanize, scriptOf };
   if (typeof module !== 'undefined' && module.exports) { module.exports = core; }
   if (typeof document === 'undefined') return;
 
@@ -100,21 +182,40 @@
     return pick(t, list, duration, rejected);
   }
 
+  // Hindi/Punjabi/other Indian scripts: original script by default, "Aa" shows them in English letters.
+  const ROMAN_KEY = 'afterhours:lyrics-roman';
+  const romanOn = () => { try { return localStorage.getItem(ROMAN_KEY) === '1'; } catch { return false; } };
+  let shown = { kind: 'msg' }, curScript = null;
+  function emit() { try { root.dispatchEvent(new CustomEvent('afterhours:lyrics', { detail: { script: curScript, roman: romanOn() } })); } catch { } renderPage(); }
+  function romanBtn() {
+    if (!curScript) return '';
+    return '<button type="button" class="lyr-rom' + (romanOn() ? ' on' : '') + '" data-lyr="roman" aria-pressed="' + romanOn() + '" title="Switch between ' + esc(curScript) + ' script and English letters">' + (romanOn() ? 'Show ' + esc(curScript) + ' script' : 'Aa · English letters') + '</button>';
+  }
   function showLines(lines) {
-    try { lyricLines = lines; activeLine = -1; } catch { return; }
-    $('lyricPanel').innerHTML = lines.map((l, i) => '<button class="line" data-line="' + i + '">' + esc(l.text) + '</button>').join('') + footer();
+    shown = { kind: 'lines', base: lines }; curScript = scriptOf(lines);
+    const disp = curScript && romanOn() ? lines.map(l => ({ ...l, text: romanize(l.text) })) : lines;
+    try { lyricLines = disp; activeLine = -1; } catch { return; }
+    $('lyricPanel').innerHTML = (curScript ? '<div class="lyr-foot lyr-top">' + romanBtn() + '</div>' : '') + disp.map((l, i) => '<button class="line" data-line="' + i + '">' + esc(l.text) + '</button>').join('') + footer();
     try { updateTime(); } catch { }
+    emit();
   }
   function showPlain(text) {
+    shown = { kind: 'plain', base: text }; curScript = scriptOf(text);
+    const disp = curScript && romanOn() ? romanize(text) : String(text);
     try { lyricLines = []; activeLine = -1; } catch { }
-    $('lyricPanel').innerHTML = '<div class="lyr-plain">' + String(text).split(/\r?\n/).map(l => '<p>' + (esc(l) || '&nbsp;') + '</p>').join('') + '</div>' + footer('Unsynced lyrics');
+    $('lyricPanel').innerHTML = (curScript ? '<div class="lyr-foot lyr-top">' + romanBtn() + '</div>' : '') + '<div class="lyr-plain">' + disp.split(/\r?\n/).map(l => '<p>' + (esc(l) || '&nbsp;') + '</p>').join('') + '</div>' + footer('Unsynced lyrics');
+    emit();
   }
-  function showMsg(html, withFooter = true) { $('lyricPanel').innerHTML = '<div class="empty">' + html + '</div>' + (withFooter ? footer() : ''); }
+  function showMsg(html, withFooter = true) { shown = { kind: 'msg' }; curScript = null; $('lyricPanel').innerHTML = '<div class="empty">' + html + '</div>' + (withFooter ? footer() : ''); emit(); }
+  function toggleRoman() {
+    try { localStorage.setItem(ROMAN_KEY, romanOn() ? '0' : '1'); } catch { }
+    if (shown.kind === 'lines') showLines(shown.base); else if (shown.kind === 'plain') showPlain(shown.base); else emit();
+  }
   let lastSource = null;
   function footer(note) {
     const src = lastSource === 'lrclib' ? 'Lyrics from LRCLIB' : lastSource === 'manual' ? 'Your lyrics' : '';
     const wrong = lastSource === 'lrclib' ? '<button type="button" data-lyr="wrong">Wrong lyrics?</button>' : '';
-    return '<div class="lyr-foot">' + [note, src].filter(Boolean).map(esc).join(' · ') + ' ' + wrong + '<button type="button" data-lyr="paste">' + (lastSource === 'manual' ? 'Edit lyrics' : 'Paste lyrics') + '</button></div>';
+    return '<div class="lyr-foot">' + [note, src].filter(Boolean).map(esc).join(' · ') + ' ' + romanBtn() + wrong + '<button type="button" data-lyr="paste">' + (lastSource === 'manual' ? 'Edit lyrics' : 'Paste lyrics') + '</button></div>';
   }
   function render(t, c) {
     lastSource = c.source;
@@ -175,6 +276,7 @@
     if (act === 'enable') { setOpt(true); syncSetting(); find(t, { force: true }); }
     else if (act === 'retry') find(t, { force: true });
     else if (act === 'paste') pasteDialog(t);
+    else if (act === 'roman') toggleRoman();
     else if (act === 'wrong') {
       const c = await cget(t.id);
       await cput({ id: t.id, source: 'none', rejected: [...new Set([...(c?.rejected || []), c?.lrclibId].filter(x => x != null))], at: 0 });
@@ -199,6 +301,7 @@
       + '.lyr-page{position:fixed;inset:0;z-index:900;display:none;flex-direction:column;background:#0c0c10;color:#f3f1f4;overflow:hidden}.lyr-page.open{display:flex}html.lyr-lock,html.lyr-lock body{overflow:hidden}'
       + '.lyr-bg{position:absolute;inset:-60px;filter:blur(70px) saturate(1.3);opacity:.55;pointer-events:none}.lyr-bg>*{width:100%;height:100%;border-radius:0!important}.lyr-page:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,8,12,.55),rgba(8,8,12,.82));pointer-events:none;z-index:0}'
       + '.lyr-head{position:relative;z-index:1;display:flex;align-items:center;gap:14px;padding:max(18px,env(safe-area-inset-top)) 22px 12px}.lyr-art{width:52px;height:52px;flex:none;border-radius:10px;overflow:hidden}.lyr-art>*{width:100%;height:100%}.lyr-meta{display:flex;flex-direction:column;min-width:0;flex:1}.lyr-meta strong{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lyr-meta span{opacity:.7;font-size:14px}'
+      + '.lyr-hrom{min-width:42px;height:42px;padding:0 12px;margin-right:8px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.25);color:inherit;font-weight:700;cursor:pointer}.lyr-hrom.on{background:#f3f1f4;color:#111}.lyr-hrom[hidden]{display:none}.lyr-foot.lyr-top{margin:0 0 12px;justify-content:flex-start}.lyr-rom.on{background:currentColor}.lyr-rom.on{background:#f3f1f4;color:#111;border-color:#f3f1f4}'
       + '.lyr-close{width:42px;height:42px;border-radius:50%;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.25);color:inherit;font-size:24px;cursor:pointer}'
       + '.lyr-body{position:relative;scroll-behavior:auto;z-index:1;flex:1;overflow-y:auto;padding:0 max(22px,8vw) max(24px,env(safe-area-inset-bottom));outline:none;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 12%,#000 85%,transparent)}'
       + '.lyr-pad{height:38vh}.lyr-l{display:block;width:100%;text-align:left;background:none;border:0;color:inherit;font-family:inherit;font-weight:800;font-size:clamp(24px,4.2vw,46px);line-height:1.22;letter-spacing:-.01em;padding:10px 0;opacity:.38;cursor:pointer;transition:opacity .3s,transform .3s;transform-origin:left center}.lyr-l.past{opacity:.22}.lyr-l.now{opacity:1;transform:scale(1.03)}.lyr-l:hover{opacity:.8}'
@@ -223,8 +326,9 @@
   function buildPage() {
     if (page) return page;
     page = document.createElement('section'); page.id = 'lyricsPage'; page.className = 'lyr-page'; page.setAttribute('role', 'dialog'); page.setAttribute('aria-label', 'Lyrics');
-    page.innerHTML = '<div class="lyr-bg"></div><header class="lyr-head"><div class="lyr-art"></div><div class="lyr-meta"><strong></strong><span></span></div><button type="button" class="lyr-close" aria-label="Close lyrics">×</button></header><div class="lyr-body" tabindex="-1"></div>';
+    page.innerHTML = '<div class="lyr-bg"></div><header class="lyr-head"><div class="lyr-art"></div><div class="lyr-meta"><strong></strong><span></span></div><button type="button" class="lyr-hrom" hidden></button><button type="button" class="lyr-close" aria-label="Close lyrics">×</button></header><div class="lyr-body" tabindex="-1"></div>';
     page.querySelector('.lyr-close').onclick = closePage;
+    page.querySelector('.lyr-hrom').onclick = toggleRoman;
     page.querySelector('.lyr-body').addEventListener('click', e => {
       const b = e.target.closest('[data-pl]'); const a = nowAudio(); const L = curLines();
       if (b && a && L[+b.dataset.pl]) { a.currentTime = L[+b.dataset.pl].time; if (a.paused) a.play().catch(() => { }); return; }
@@ -241,6 +345,8 @@
     page.querySelector('.lyr-bg').innerHTML = artHTML;
     page.querySelector('.lyr-meta strong').textContent = t?.title || 'Nothing playing';
     page.querySelector('.lyr-meta span').textContent = t?.artist || '';
+    const hr = page.querySelector('.lyr-hrom'); hr.hidden = !curScript;
+    if (curScript) { hr.textContent = romanOn() ? curScript : 'Aa'; hr.title = romanOn() ? 'Show in ' + curScript + ' script' : 'Show in English letters'; hr.classList.toggle('on', romanOn()); hr.setAttribute('aria-pressed', String(romanOn())); }
     const body = page.querySelector('.lyr-body'), L = curLines();
     if (L.length) body.innerHTML = '<div class="lyr-pad"></div>' + L.map((l, i) => '<button type="button" class="lyr-l" data-pl="' + i + '">' + esc(l.text) + '</button>').join('') + '<div class="lyr-pad"></div>';
     else {
@@ -277,11 +383,21 @@
     // Hook: run after app.js's own loader; only fill in when the track's own source had no lyrics.
     const orig = root.loadLyrics;
     if (typeof orig === 'function' && !orig.__afterhoursLyrics) {
-      const wrapped = async function (t) { const r = await orig.apply(this, arguments); try { if (t && cur()?.id === t.id && !(lyricLines && lyricLines.length)) await find(t); } catch { } return r; };
+      const wrapped = async function (t) {
+        const r = await orig.apply(this, arguments);
+        try {
+          if (!t || cur()?.id !== t.id) return r;
+          if (lyricLines && lyricLines.length) { // the track's own .lrc / manifest lyrics
+            if (scriptOf(lyricLines)) { lastSource = null; showLines(lyricLines); }
+            else { shown = { kind: 'lines', base: lyricLines }; curScript = null; emit(); }
+          } else await find(t);
+        } catch { }
+        return r;
+      };
       wrapped.__afterhoursLyrics = true; root.loadLyrics = wrapped;
       const t = cur(); if (t && !(lyricLines && lyricLines.length)) find(t); // track restored before we loaded
     }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
-  root.AfterhoursLyrics = { find, optedIn, setOpt, _core: core };
+  root.AfterhoursLyrics = { find, optedIn, setOpt, toggleRoman, state: () => ({ script: curScript, roman: romanOn() }), _core: core };
 })(typeof window === 'undefined' ? globalThis : window);

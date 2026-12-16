@@ -220,7 +220,9 @@ vec3 scene(vec2 fc){
 .vd-lys button:hover{opacity:.85;background:#ffffff12}.vd-lys button.past{opacity:.24}.vd-lys button.now{opacity:1;color:var(--accent,#c3ef87)}
 .vd-lys .vd-lyp{height:30vh}.vd-lys p{opacity:.6}
 .vd.lys-open .vd-ly{right:min(380px,92vw)}
-.vd-lyb.on{background:#ffffffee;color:#000}
+.vd-lyb.on,.vd-rom.on{background:#ffffffee;color:#000}
+.vd-rom[hidden]{display:none}
+.vd-rom{font-size:15px;font-weight:700}
 @media (max-width:820px){.vd-lys{top:36vh;left:0;bottom:calc(170px + env(safe-area-inset-bottom));width:auto;padding:12px 22px;background:#0009;-webkit-mask-image:linear-gradient(transparent,#000 10%,#000 90%,transparent)}.vd-lys .vd-lyp{height:12vh}.vd.lys-open .vd-ly{display:none}}
 @keyframes vdOut{to{opacity:0;transform:translateY(-130px) scale(.88);filter:blur(10px)}}
 .vd-w{display:inline-block;opacity:0;white-space:pre;animation:vdW .75s cubic-bezier(.2,1.6,.3,1) forwards;animation-delay:var(--d)}
@@ -266,6 +268,7 @@ vec3 scene(vec2 fc){
   <div class="vd-hud">
    <div class="vd-top">
     <div class="vd-meta"><h1 class="vd-title"></h1><p class="vd-artist"></p><div class="vd-chips"></div></div>
+    <button class="vd-btn vd-rom" type="button" aria-label="Lyrics in English letters" aria-pressed="false" hidden>Aa</button>
     <button class="vd-btn vd-lyb" type="button" aria-label="All lyrics" aria-pressed="false" title="All lyrics (Y)">❝</button>
     <button class="vd-btn vd-fav" type="button" aria-label="Favourite" title="Favourite (double-tap)">♡</button>
     <button class="vd-btn vd-fs" type="button" aria-label="Fullscreen" title="Fullscreen (F)">⛶</button>
@@ -291,6 +294,8 @@ vec3 scene(vec2 fc){
   el.fav.onclick = () => doFav(null);
   el.lys = q('.vd-lys'); el.lyb = q('.vd-lyb');
   el.lyb.onclick = () => toggleLys();
+  el.rom = q('.vd-rom'); el.rom.onclick = () => { try { window.AfterhoursLyrics?.toggleRoman(); } catch {} };
+  paintRom();
   el.ly.addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { e.stopPropagation(); seekLine(+b.dataset.t); } });
   el.lys.addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { e.stopPropagation(); lysTouched = 0; seekLine(+b.dataset.t); } });
   for (const ev of ['wheel', 'touchmove', 'pointerdown']) el.lys.addEventListener(ev, () => { lysTouched = performance.now(); }, { passive: true });
@@ -521,6 +526,14 @@ vec3 scene(vec2 fc){
   paintFav();
   lyricIdxPrev = -2; clearLyrics();
  }
+ function paintRom() {
+  if (!el.rom) return; let st = null; try { st = window.AfterhoursLyrics?.state?.(); } catch {}
+  el.rom.hidden = !st?.script; if (!st?.script) return;
+  el.rom.textContent = st.roman ? 'अ' : 'Aa'; if (/Punjabi/.test(st.script) && st.roman) el.rom.textContent = 'ੳ';
+  el.rom.title = st.roman ? 'Show in ' + st.script + ' script' : 'Show in English letters';
+  el.rom.classList.toggle('on', !!st.roman); el.rom.setAttribute('aria-pressed', String(!!st.roman));
+ }
+ window.addEventListener('afterhours:lyrics', () => { if (!opened) return; paintRom(); lyricKey = ''; lyricIdxPrev = -2; lysFor = null; });
  function clearLyrics() { el.ly.replaceChildren(); curLy = null; nxEl = null; }
  const JUNK = /^(no sung lyrics|import an lrc|sample synchronized|original instrumental)/i;
  let nxEl = null, lysFor = null, lysTouched = 0;
