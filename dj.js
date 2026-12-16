@@ -66,6 +66,7 @@
   let pool = all.filter(t => !inQ.has(t.id) && t.id !== cur?.id && !exclArt.has(t.artist) && !avoid.has(t.artist) && fb[keyOf(t)]?.value !== 'hide' && !sk.tracks.has(keyOf(t)));
   const fresh = pool.filter(t => !recentIds.has(t.id)); if (fresh.length >= n) pool = fresh;
   if (incArt.size) { const r = pool.filter(t => incArt.has(t.artist)); if (r.length) pool = r; }
+  if (p.brainTracks?.length) { const bt = new Map(p.brainTracks.map((id, i) => [id, i])), r = pool.filter(t => bt.has(t.id)).sort((a, b) => bt.get(a.id) - bt.get(b.id)); if (r.length) pool = r; }
   if (p.favOnly) { const r = pool.filter(t => favorites.has(t.id)); if (r.length) pool = r; }
   if (p.neverPlayed) { const r = pool.filter(t => !history(t, j).n); if (r.length) pool = r; }
   if (p.forgotten) { const cut = Date.now() - 14 * 864e5, r = pool.filter(t => { const h = history(t, j); return !h.last || h.last < cut; }); if (r.length) pool = r; }

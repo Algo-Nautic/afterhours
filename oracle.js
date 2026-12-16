@@ -355,7 +355,7 @@
   const cur = typeof current !== 'undefined' ? current : null;
   const ctx = { j: journal(), cur, sp: window.AfterhoursSoundprint?.context?.() };
   if (p.similar && !cur) { toast('Play something first, then ask for more like it'); return null; }
-  const { picked, notes } = selectTracks(p, ctx);
+  const bt = brainPicks(p), { picked, notes } = bt.length >= 3 ? { picked: bt, notes: [] } : selectTracks(p, ctx);
   if (!picked.length) { toast('Nothing playable to build from yet'); return null; }
   const pool = picked.map(x => x.t);
   const seed = p.similar && cur ? cur : picked[0].t;
@@ -373,10 +373,12 @@
   toast('✦ ' + summary(p, seq.length, mins || null) + (notes.length ? ' (' + notes[0] + ')' : '') + (why ? ' · ' + why : ''));
   return { tracks: seq, chips: p.chips, reason: why || null };
  }
+ // ✦ Brain picked specific library tracks by name (most tracks have no audio measurements): use them as the pool.
+ function brainPicks(p) { const ids = p?.brainTracks || []; if (!ids.length) return []; const cur = typeof current !== 'undefined' ? current : null; return ids.map(trackBy).filter(t => t && playable(t) && t.id !== cur?.id).map(t => ({ t })); }
  // Plan a flow for a vibe without touching playback (used by Brain's local fallback for "queue …").
  function preview(text, n) {
   const cur = typeof current !== 'undefined' ? current : null, p = parse(text, { cur });
-  const { picked } = selectTracks(p, { j: journal(), cur, sp: window.AfterhoursSoundprint?.context?.() });
+  const bt = brainPicks(p), { picked } = bt.length >= 3 ? { picked: bt } : selectTracks(p, { j: journal(), cur, sp: window.AfterhoursSoundprint?.context?.() });
   if (!picked.length) return [];
   const pool = picked.map(x => x.t), seq = buildFlow(p.similar && cur ? cur : pool[0], { length: pool.length + 1, arc: p.arc || (p.hasDims ? 'steady' : 'wave'), pool, base: p.peak ? .9 : p.target.energy });
   const inQ = new Set(queueNow()); return (seq.length ? seq : pool).filter(t => t.id !== cur?.id && !inQ.has(t.id)).slice(0, n || p.count || 8);

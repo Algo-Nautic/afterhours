@@ -93,7 +93,7 @@
 
  // Turn a model's intent JSON into fields Oracle/DJ already understand. Artists must exist in the library.
  const ARC_OK = ['rise', 'cooldown', 'steady', 'wave', 'peak'];
- function intent(data, artists = []) {
+ function intent(data, artists = [], refs = []) {
   const d = data && typeof data === 'object' ? data : {}, out = { target: {} }, num = (x, a, b) => { const n = Number(x); return Number.isFinite(n) ? Math.max(a, Math.min(b, n)) : null; };
   const t = d.target && typeof d.target === 'object' ? d.target : d;
   for (const k of ['energy', 'valence', 'dance', 'bright']) { const v = num(t[k], 0, 1); if (v != null) out.target[k] = v; }
@@ -105,6 +105,7 @@
   for (const k of ['include', 'exclude']) out[k] = [...new Set((Array.isArray(d[k]) ? d[k] : []).map(a => byNorm.get(norm(a))).filter(Boolean))].slice(0, 12);
   for (const k of ['favOnly', 'neverPlayed', 'forgotten', 'similar']) if (d[k] === true) out[k] = true;
   out.note = clean(d.note).slice(0, 220);
+  const seen = new Set(); out.tracks = (Array.isArray(d.tracks) ? d.tracks : []).map(n => refs[Number(n) - 1]).filter(id => id != null && !seen.has(id) && seen.add(id)).slice(0, 40);
   return out;
  }
  // Merge an intent into an Oracle parse result. override=true lets the intent replace targets (DJ steering).
@@ -117,6 +118,7 @@
   for (const k of ['include', 'exclude']) for (const a of it[k] || []) if (!o[k].includes(a)) o[k].push(a);
   if (override && it.exclude?.length) o.include = o.include.filter(a => !it.exclude.includes(a));
   for (const k of ['favOnly', 'neverPlayed', 'forgotten', 'similar']) if (it[k]) o[k] = true;
+  if (it.tracks?.length) o.brainTracks = it.tracks.slice();
   const tg = o.target, bits = [];
   if (tg.energy != null) bits.push(tg.energy < .4 ? 'energy ↓' : tg.energy > .7 ? 'energy ↑' : 'energy ~');
   if (tg.valence != null) bits.push(tg.valence < .4 ? 'moody' : tg.valence > .65 ? 'bright mood' : 'mood ~');
@@ -125,6 +127,7 @@
   if (it.include?.length) bits.push('by ' + it.include.slice(0, 2).join(', '));
   if (it.exclude?.length) bits.push('not ' + it.exclude.slice(0, 2).join(', '));
   if (it.minutes) bits.push(it.minutes + ' min');
+  if (it.tracks?.length) bits.push(it.tracks.length + ' picked by name');
   o.chips.push(...bits.map(t => ({ k: 'brain', t: '✦ ' + t })));
   o.recognized = o.chips.length > 0; o.hasDims = Object.keys(tg).length > 0 || !!o.camelot; o.brainNote = it.note || ''; o.brain = true;
   return o;
@@ -232,19 +235,22 @@ Format: put everything the listener should read inside <reply>…</reply> (no ca
 
  /* ---------- interpreter for Oracle / DJ: words → measured targets; local engines pick the tracks ---------- */
  const INTENT_SYS = `You translate a listener's request into targets for a local music engine that picks tracks by measured audio features. Reply with ONLY one JSON object, no prose:
-{"target":{"energy":0-1,"valence":0-1,"dance":0-1,"bright":0-1,"bpm":50-200},"minutes":n,"count":n,"arc":"rise|cooldown|steady|wave|peak","include":["artist"],"exclude":["artist"],"favOnly":bool,"neverPlayed":bool,"forgotten":bool,"similar":bool,"note":"one warm sentence, max 18 words, saying how you read the request"}
-energy: 0 = ambient/sleep, .5 = mid, 1 = peak-hour. valence: 0 = dark/sad, 1 = euphoric. bright: timbre brightness. Omit anything the request doesn't imply. include/exclude must be exact names from the artist list. "similar" means "like what's playing".`;
+{"target":{"energy":0-1,"valence":0-1,"dance":0-1,"bright":0-1,"bpm":50-200},"minutes":n,"count":n,"arc":"rise|cooldown|steady|wave|peak","include":["artist"],"exclude":["artist"],"favOnly":bool,"neverPlayed":bool,"forgotten":bool,"similar":bool,"tracks":[#,...],"note":"one warm sentence, max 18 words, saying how you read the request"}
+energy: 0 = ambient/sleep, .5 = mid, 1 = peak-hour. valence: 0 = dark/sad, 1 = euphoric. bright: timbre brightness. Omit anything the request doesn't imply. include/exclude must be exact names from the artist list. "similar" means "like what's playing".
+Most tracks have no audio measurements, so ALSO use your knowledge of the songs: "tracks" = catalog # of the 8–25 songs that best fit the request, best first (fewer if few fit). Never invent numbers.`;
  async function interpret(text, { mode = 'vibe', state = null, signal } = {}) {
   const lib = all(), cur = g('current'), f = cur && feat(cur), L = listening(), now = new Date();
-  const artists = [...new Set(lib.map(t => t.artist).filter(Boolean))], shown = [...new Set([cur?.artist, ...L.top.map(x => x[0]), ...artists.filter(a => norm(text).includes(norm(a))), ...artists])].filter(Boolean).slice(0, 150);
+  const artists = [...new Set(lib.map(t => t.artist).filter(Boolean))], shown = [...new Set([cur?.artist, ...L.top.map(x => x[0]), ...artists.filter(a => norm(text).includes(norm(a))), ...artists])].filter(Boolean).slice(0, 80);
+  const cat = catalog(pick(lib, { query: text, limit: 140, current: cur, boostArtists: L.top.map(x => x[0]) }), feat);
   const ctx = [`Local time: ${now.toLocaleString([], { weekday: 'long', hour: '2-digit', minute: '2-digit' })}.`,
    cur ? `Playing: “${cur.title}” by ${cur.artist}${f ? ` (measured energy ${f.energy?.toFixed?.(2)}, ${Math.round(f.bpm || 0)} bpm, mood ${f.valence?.toFixed?.(2) ?? '?'})` : ''}.` : 'Nothing playing.',
    L.top.length ? `Top artists lately: ${L.top.slice(0, 6).map(x => x[0]).join(', ')}.` : '',
    state ? `This is a live DJ session steer. Current target: ${JSON.stringify(state)}. Return the NEW full target after applying the request.` : '',
-   `Library artists (most relevant): ${shown.join(' | ')}`].filter(Boolean).join('\n');
+   `Library artists (most relevant): ${shown.join(' | ')}`,
+   `Catalog sample (#|title|artist|year|measured sound if any):\n${cat.text}`].filter(Boolean).join('\n');
   const r = await complete([{ role: 'system', content: INTENT_SYS }, { role: 'user', content: `${ctx}\n\nRequest (${mode}): ${text}` }], { maxTokens: 3000, temperature: .2, signal });
   const { data } = extract(r.text); if (!data) throw new Error('The Brain did not return a usable plan');
-  return intent(data, artists);
+  return intent(data, artists, cat.refs);
  }
  /* ---------- conversation + actions ---------- */
  let chat = ls.get(CHAT_LS, []), busy = null, root = null;
