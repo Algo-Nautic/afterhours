@@ -5,6 +5,7 @@ import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import os from 'node:os';
 import {hashFile} from '../ops-lite/publisher.mjs';
 
 const exec=promisify(execFile);
@@ -38,18 +39,29 @@ export function guessMeta(info){
  if(!artist)artist=channel;
  return {videoId:info.id,title:title||'Untitled',artist:artist||'Unknown artist',album:clip(info.album)||'YouTube',duration:Math.round(Number(info.duration)||0),channel,videoTitle:clip(info.title),thumbnail:'https://i.ytimg.com/vi/'+info.id+'/hqdefault.jpg'};
 }
-const ytdlpArgs=['--no-playlist','--no-warnings','--no-progress','--ignore-config','--no-cache-dir','--js-runtimes','node','--socket-timeout','20'];
+const ytdlpArgs=['--no-playlist','--no-progress','--ignore-config','--no-cache-dir','--js-runtimes','node','--socket-timeout','20'];
+// yt-dlp runs with a writable HOME/cache in the temp dir (the container user has no home directory).
+const ytEnv=()=>({...process.env,HOME:os.tmpdir(),XDG_CACHE_HOME:path.join(os.tmpdir(),'yt-cache')});
+// The free Render instance has a fraction of a CPU: unpacking yt-dlp and solving YouTube's player
+// challenge in Node can take minutes, so the limits are generous.
+const PROBE_MS=240000,DOWNLOAD_MS=480000;
+const stripAnsi=s=>String(s||'').replace(/\x1b\[[0-9;]*m/g,'');
 function ytError(e){
- const s=String(e?.stderr||e?.message||'');
+ const s=stripAnsi(e?.stderr||'');
+ // Operator log: the tail of yt-dlp's own output (video ids only; no credentials are involved).
+ console.error('yt-dlp failed',JSON.stringify({code:e?.code,signal:e?.signal,killed:!!e?.killed,tail:s.trim().split('\n').slice(-6),message:String(e?.message||'').split('\n')[0].slice(0,200)}));
+ if(e?.code==='ENOENT')return Error('YouTube downloader (yt-dlp) is not installed on the importer');
+ if(e?.killed||e?.signal==='SIGTERM')return Error('YouTube took too long to answer the cloud importer. Try again.');
  if(/sign in to confirm|not a bot/i.test(s))return Error('YouTube blocked the cloud server (bot check). Try again later.');
- if(/private video|members-only|age|confirm your age/i.test(s))return Error('YouTube video is private, members-only or age-restricted');
- if(/unavailable|removed|not available|does not exist/i.test(s))return Error('YouTube video is unavailable');
- if(/max-filesize|File is larger/i.test(s))return Error('YouTube audio exceeds the size cap');
- return Error('YouTube download failed');
+ if(/private video|members-only|age-restricted|confirm your age/i.test(s))return Error('YouTube video is private, members-only or age-restricted');
+ if(/video unavailable|video has been removed|this video is not available|does not exist/i.test(s))return Error('YouTube video is unavailable');
+ if(/File is larger than max-filesize|max-filesize/i.test(s))return Error('YouTube audio exceeds the size cap');
+ const last=s.split('\n').map(x=>x.trim()).filter(x=>/^ERROR:/i.test(x)).pop()||s.split('\n').map(x=>x.trim()).filter(Boolean).pop()||String(e?.message||'').split('\n')[0];
+ return Error('YouTube download failed: '+last.replace(/^ERROR:\s*/i,'').slice(0,160));
 }
 export async function probeYouTube(id,{binary='yt-dlp'}={}){
  check(ID.test(id),'YouTube link is not valid');
- let out;try{out=(await exec(binary,[...ytdlpArgs,'-J','--',watchURL(id)],{timeout:60000,maxBuffer:16*1024*1024})).stdout;}catch(e){throw ytError(e);}
+ let out;try{out=(await exec(binary,[...ytdlpArgs,'-J','--',watchURL(id)],{timeout:PROBE_MS,maxBuffer:32*1024*1024,env:ytEnv()})).stdout;}catch(e){throw ytError(e);}
  const info=JSON.parse(out);check(info.id===id,'YouTube video is unavailable');
  check(!info.is_live,'YouTube live streams cannot be inhaled');
  const d=Number(info.duration);check(Number.isFinite(d)&&d>=15&&d<=7200,'YouTube video must be between 15 seconds and 2 hours');
@@ -62,10 +74,13 @@ export async function inhaleYouTube({request,tmp,stage,binary='yt-dlp'}){
  const yt=request.youtube;check(yt&&ID.test(yt.videoId),'Recording must be in the approved exact-request catalogue');
  const v=request.versions[0],raw=path.join(tmp,'yt-source.m4a'),file=path.join(tmp,'yt-audio.m4a');
  stage('downloading from YouTube');
- try{await exec(binary,[...ytdlpArgs,'-f','140/bestaudio[ext=m4a][acodec^=mp4a]','--max-filesize',String(MAX_BYTES),'-o',raw,'--',watchURL(yt.videoId)],{timeout:300000,maxBuffer:4*1024*1024});}catch(e){throw ytError(e);}
+ try{await exec(binary,[...ytdlpArgs,'-f','140/bestaudio[acodec^=mp4a]/bestaudio','--max-filesize',String(MAX_BYTES),'-o',raw,'--',watchURL(yt.videoId)],{timeout:DOWNLOAD_MS,maxBuffer:8*1024*1024,env:ytEnv()});}catch(e){throw ytError(e);}
  const st=await fs.stat(raw).catch(()=>null);check(st&&st.size>0&&st.size<=MAX_BYTES,'YouTube download failed');
  stage('checking YouTube audio');
- await exec('ffmpeg',['-nostdin','-v','error','-i',raw,'-map','0:a:0','-c','copy','-map_metadata','-1','-metadata','title='+v.title,'-metadata','artist='+v.artist,'-metadata','album='+v.album,'-movflags','+faststart','-f','mp4',file],{timeout:90000,maxBuffer:1024*1024});
+ // Keep YouTube's AAC as-is; if only Opus was offered, convert it to AAC so every browser can play it.
+ const src=JSON.parse((await exec('ffprobe',['-v','error','-select_streams','a:0','-show_entries','stream=codec_name','-of','json',raw],{timeout:15000})).stdout).streams?.[0]?.codec_name;
+ check(src,'YouTube download had no audio');
+ await exec('ffmpeg',['-nostdin','-v','error','-i',raw,'-map','0:a:0',...(src==='aac'?['-c','copy']:['-c:a','aac','-b:a','160k']),'-map_metadata','-1','-metadata','title='+v.title,'-metadata','artist='+v.artist,'-metadata','album='+v.album,'-movflags','+faststart','-f','mp4',file],{timeout:300000,maxBuffer:1024*1024});
  await fs.unlink(raw).catch(()=>{});
  const {stdout}=await exec('ffprobe',['-v','error','-show_entries','format=duration,bit_rate:stream=codec_name,codec_type,bit_rate','-of','json',file],{timeout:15000,maxBuffer:1024*1024});
  const p=JSON.parse(stdout),streams=(p.streams||[]).filter(x=>x.codec_type==='audio');check(streams.length===1&&streams[0].codec_name==='aac','YouTube audio was not AAC');

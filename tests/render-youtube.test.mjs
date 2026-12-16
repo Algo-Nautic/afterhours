@@ -67,3 +67,17 @@ assert.deepEqual([tags.title,tags.artist,tags.album],['Tone','Synth','Tests']);
 await assert.rejects(inhaleYouTube({request:{...request,versions:[{...request.versions[0],duration:200}]},tmp:await fs.mkdtemp(path.join(tmp,'b')),stage:()=>{},binary:bin}),/length differs/);
 await fs.rm(tmp,{recursive:true,force:true});
 console.log('render-youtube: ok');
+// --- an Opus-only download is converted to AAC; yt-dlp errors are surfaced, not hidden
+{
+ const t2=await fs.mkdtemp(path.join(os.tmpdir(),'ah-yt-test2-')),opus=path.join(t2,'fake-opus'),bad=path.join(t2,'fake-bad');
+ await fs.writeFile(opus,'#!/bin/sh\nout=""\nwhile [ $# -gt 0 ]; do if [ "$1" = "-o" ]; then out="$2"; fi; shift; done\nexec ffmpeg -nostdin -v error -f lavfi -i sine=frequency=330:duration=20 -c:a libopus -b:a 128k -f webm "$out"\n',{mode:0o755});
+ await fs.writeFile(bad,'#!/bin/sh\necho "ERROR: [youtube] abc: Requested format is not available" >&2\nexit 1\n',{mode:0o755});
+ const req={number:8,title:'Opus',artist:'Synth',versions:[{title:'Opus',artist:'Synth',album:'Tests',duration:20}],youtube:{videoId:'dQw4w9WgXcQ'}};
+ const o=await inhaleYouTube({request:req,tmp:t2,stage:()=>{},binary:opus});assert.equal(o.candidate.row.verification.codec,'aac');
+ const err=console.error;console.error=()=>{};
+ try{await assert.rejects(inhaleYouTube({request:req,tmp:await fs.mkdtemp(path.join(t2,'c')),stage:()=>{},binary:bad}),/YouTube download failed: \[youtube\] abc: Requested format is not available/);
+  await assert.rejects(inhaleYouTube({request:req,tmp:await fs.mkdtemp(path.join(t2,'d')),stage:()=>{},binary:path.join(t2,'missing')}),/not installed/);}
+ finally{console.error=err;}
+ await fs.rm(t2,{recursive:true,force:true});
+ console.log('render-youtube: opus fallback + error surfacing ok');
+}
