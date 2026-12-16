@@ -27,6 +27,20 @@ async function chunk(session,id,i){
   client.postMessage({type:'vault-stream-chunk',id,index:i},[c.port2]);
  });
 }
+// Progressive segment: the page sends decrypted pieces as they arrive, so playback starts after the first few KB.
+function chunkProgressive(session,id,i,onPiece){
+ return self.clients.get(session.client).then(client=>{if(!client)throw Error('Vault page unavailable.');
+  return new Promise((resolve,reject)=>{
+   const c=new MessageChannel();let got=0,timer=0;const arm=()=>{clearTimeout(timer);timer=setTimeout(()=>{c.port1.close();reject(Error('Audio segment timed out'))},60000)};arm();
+   c.port1.onmessage=e=>{const m=e.data||{};arm();
+    if(m.ok&&m.piece instanceof ArrayBuffer){got+=m.piece.byteLength;if(got>session.parts[i]){clearTimeout(timer);c.port1.close();reject(Error('Audio segment too long'));return}onPiece(m.piece);return}
+    clearTimeout(timer);c.port1.close();
+    if(m.ok&&m.buffer instanceof ArrayBuffer&&m.buffer.byteLength===session.parts[i]&&got===0){onPiece(m.buffer);resolve();return}
+    if(m.ok&&m.done&&got===session.parts[i]){resolve();return}
+    reject(Error('Audio segment unavailable'))};
+   client.postMessage({type:'vault-stream-chunk',id,index:i,progressive:true},[c.port2]);
+  })});
+}
 self.addEventListener('fetch',e=>{
  const url=new URL(e.request.url),prefix=new URL('__vault_audio__/',self.registration.scope).pathname;
  if(url.origin!==self.location.origin||!url.pathname.startsWith(prefix))return;
@@ -38,20 +52,27 @@ self.addEventListener('fetch',e=>{
   if(r.partial)headers['Content-Range']='bytes '+r.start+'-'+r.end+'/'+s.bytes;
   if(e.request.method==='HEAD')return new Response(null,{status:r.partial?206:200,headers});
   if(e.request.method!=='GET')return new Response(null,{status:405});
-  let i=0,offset=0,cancelled=false;
+  let i=0,offset=0,cancelled=false,cur=null;
   while(i<s.parts.length&&offset+s.parts[i]<=r.start){offset+=s.parts[i];i++}
   const stream=new ReadableStream({
    async pull(controller){
-    if(cancelled||i>=s.parts.length||offset>r.end){controller.close();return}
-    try{
-     const length=s.parts[i],buf=await chunk(s,id,i);
+    for(;;){
      if(cancelled)return;
-     const start=Math.max(0,r.start-offset),end=Math.min(length,r.end-offset+1);
-     controller.enqueue(new Uint8Array(buf,start,end-start));offset+=length;i++;
-     if(offset>r.end||i>=s.parts.length)controller.close();
-    }catch(err){if(!cancelled)controller.error(err)}
+     if(i>=s.parts.length||offset>r.end){controller.close();return}
+     if(!cur){const c=cur={q:[],pos:0,done:false,err:null,wake:null};const ping=()=>{const w=c.wake;c.wake=null;w&&w()};
+      chunkProgressive(s,id,i,piece=>{if(!cancelled){c.q.push(piece);ping()}}).then(()=>{c.done=true;ping()},err=>{c.err=err;ping()})}
+     if(cur.q.length){
+      const piece=cur.q.shift(),from=offset+cur.pos,to=from+piece.byteLength-1;cur.pos+=piece.byteLength;
+      const a=Math.max(from,r.start),b=Math.min(to,r.end);
+      if(b>=a)controller.enqueue(new Uint8Array(piece,a-from,b-a+1));
+      if(to>=r.end){cancelled=true;controller.close();return}
+      if(b>=a)return;continue}
+     if(cur.err){controller.error(cur.err);return}
+     if(cur.done){if(cur.pos!==s.parts[i]){controller.error(Error('Audio segment size mismatch'));return}offset+=s.parts[i];i++;cur=null;continue}
+     await new Promise(res=>{cur.wake=res});
+    }
    },
-   cancel(){cancelled=true}
+   cancel(){cancelled=true;if(cur){const w=cur.wake;cur.wake=null;w&&w()}}
   });
   return new Response(stream,{status:r.partial?206:200,headers});
  })());
