@@ -20,7 +20,7 @@ Open the ✦ orb (or the **Intelligence** section in the sidebar) for:
 
 - **Ask Oracle** (⌘K / Ctrl+K or `/`): fuzzy search across tracks, artists and playlists, app commands (prefix `>`), and local natural-language vibes such as "chill late night 30 min" or "120 bpm hype". Oracle shows how it read the request, then builds a queue with **Flow** ordering (harmonic Camelot neighbours, tempo proximity and an energy arc). Its "For right now" suggestions come from time of day and your own listening pattern. "New arrivals" surfaces tracks that recently landed from the private library pipeline. "Find more by <artist>" opens the existing discovery screen, where each exact recording still needs your explicit authorization; Oracle never requests downloads itself.
 - **Sonic DNA**: on-device analysis of tempo, key/mode (Camelot), energy, brightness and danceability. Demo/local files are analysed in idle time; streamed tracks are analysed live while they play. Values appear only after real analysis; unanalysed tracks show "—". Results stay in this browser's local storage and are never uploaded.
-- **The Void** (`V`): fullscreen audio-reactive WebGL scenes (Nebula, Warp Tunnel, Liquid Chrome, Kaleido) with kinetic synced lyrics and swipe gestures.
+- **The Void** (`V`): fullscreen audio-reactive WebGL scenes (Nebula, Warp Tunnel, Liquid Chrome, Kaleido) with kinetic synced lyrics and swipe gestures It shows the current and next lyric line; tap either (or ❝ / `Y`) to see all lyrics.
 - **Sonic Galaxy** (`G`): the library as a 3D star map positioned by sound, artist or listening time, with the queue drawn as a flight path and new arrivals blooming in as the library grows.
 - **Ambient colour**: the interface accent, glow and beat pulse follow the playing track.
 
@@ -32,6 +32,7 @@ Live audio analysis routes playback through Web Audio. On iPhone this can stop a
 - **Living stage:** Now Playing has an audio-reactive ink-flow backdrop tinted by the track's key, kinetic synced lyrics, and track-change transitions. Settings → Living player switches between Vivid (default) and Calm. It is automatically Calm with reduced motion or data saver.
 - **Soundprint:** learns privately which tempo/energy/key moves you finish versus skip by time of day and session flow, and feeds Oracle vibes, Flow, smart shuffle and Radar. It stays silent until there is enough real evidence.
 - **Search → Soulseek:** searching for a song you do not have shows ranked MusicBrainz matches. "Get" asks for explicit authorization for that exact recording before the private pipeline acquires it.
+- **Lyrics page:** tap any lyric (Now Playing or over the artwork) to open the scrollable page. The current line fills word by word, karaoke-style; word timing is spread across the line's synced time.
 - **Request tracker:** saving a request opens a tracking page (also ✦ → Requests, or tap the Incoming pill) with a live stepper, time since requested, real counts-only pipeline status and every arrival with how long it took. When a song lands you get a banner and, if allowed, a system notification.
 - **All features:** ✦ → All features lists everything Afterhours can do, searchable, with Open buttons.
 

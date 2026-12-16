@@ -296,10 +296,11 @@ vec3 scene(vec2 fc){
   el.lyb.onclick = () => toggleLys();
   el.rom = q('.vd-rom'); el.rom.onclick = () => { try { window.AfterhoursLyrics?.toggleRoman(); } catch {} };
   paintRom();
-  el.ly.addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { e.stopPropagation(); seekLine(+b.dataset.t); } });
+  el.ly.addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { e.stopPropagation(); toggleLys(); } });
   el.lys.addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { e.stopPropagation(); lysTouched = 0; seekLine(+b.dataset.t); } });
   for (const ev of ['wheel', 'touchmove', 'pointerdown']) el.lys.addEventListener(ev, () => { lysTouched = performance.now(); }, { passive: true });
-  if (lysPref()) toggleLys(true);
+  // Default layout is the current + next line; tap the lyrics (or ❝ / Y) to see them all.
+  toggleLys(false);
   // seeking
   const seekTo = e => { const r = el.seek.getBoundingClientRect(), a = aud(); const d = a.duration || cur()?.duration || 0; if (d) a.currentTime = clamp((e.clientX - r.left) / r.width) * d; };
   el.seek.addEventListener('pointerdown', e => { e.stopPropagation(); el.seek.setPointerCapture(e.pointerId); el.seek._d = true; seekTo(e); });
@@ -543,7 +544,7 @@ vec3 scene(vec2 fc){
   let n = null; for (let j = idx + 1; L && j < L.length && j <= idx + 3; j++) { const x = L[j].text?.trim(); if (x && x !== '♪') { n = L[j]; break; } }
   const ok = n && !JUNK.test(n.text.trim());
   if (!nxEl || !nxEl.isConnected) { nxEl = document.createElement('div'); nxEl.className = 'vd-nx'; el.ly.appendChild(nxEl); }
-  nxEl.textContent = ok ? n.text.trim() : ''; if (ok) { nxEl.dataset.t = n.time; nxEl.title = 'Jump to next line'; } else delete nxEl.dataset.t;
+  nxEl.textContent = ok ? n.text.trim() : ''; if (ok) { nxEl.dataset.t = n.time; nxEl.title = 'Show all lyrics'; } else delete nxEl.dataset.t;
  }
  function toggleLys(force) {
   const on = force ?? el.lys.hidden; el.lys.hidden = !on; root.classList.toggle('lys-open', on);
@@ -581,7 +582,7 @@ vec3 scene(vec2 fc){
   if (curLy) { const o = curLy; o.classList.add('out'); setTimeout(() => o.remove(), 950); curLy = null; }
   setNext(L, idx);
   if (idx < 0 || !L?.[idx]?.text?.trim() || /^(no sung lyrics|import an lrc|sample synchronized|original instrumental)/i.test(L[idx].text.trim())) return;
-  const d = document.createElement('div'); d.className = 'vd-ln'; d.dataset.t = L[idx].time; d.title = 'Replay this line';
+  const d = document.createElement('div'); d.className = 'vd-ln'; d.dataset.t = L[idx].time; d.title = 'Show all lyrics';
   const words = L[idx].text.trim().split(/\s+/);
   const rm = reduced();
   words.forEach((w, i) => { const s = document.createElement('span'); s.className = 'vd-w'; s.textContent = w + (i < words.length - 1 ? ' ' : ''); s.style.setProperty('--d', rm ? '0s' : Math.min(i * 70, 1200) + 'ms'); d.appendChild(s); });

@@ -304,7 +304,7 @@
       + '.lyr-hrom{min-width:42px;height:42px;padding:0 12px;margin-right:8px;border-radius:999px;border:1px solid #ffffff24;background:#ffffff0d;color:inherit;font-weight:700;cursor:pointer}.lyr-hrom.on{background:var(--accent,#c3ef87);border-color:var(--accent,#c3ef87);color:#111412}.lyr-hrom[hidden]{display:none}.lyr-foot.lyr-top{margin:0 0 12px;justify-content:flex-start}.lyr-rom.on{background:currentColor}.lyr-rom.on{background:#f3f1f4;color:#111;border-color:#f3f1f4}'
       + '.lyr-close{width:42px;height:42px;border-radius:50%;border:1px solid #ffffff24;background:#ffffff0d;color:inherit;font-size:22px;cursor:pointer}.lyr-close:hover{border-color:var(--accent,#c3ef87);color:var(--accent,#c3ef87)}'
       + '.lyr-body{position:relative;scroll-behavior:auto;z-index:1;flex:1;overflow-y:auto;padding:0 max(22px,8vw) max(24px,env(safe-area-inset-bottom));outline:none;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 12%,#000 85%,transparent)}'
-      + '.lyr-pad{height:38vh}.lyr-l{display:block;width:100%;text-align:left;background:none;border:0;color:inherit;font-family:"Space Grotesk","DM Sans",sans-serif;font-weight:700;font-size:clamp(24px,4.2vw,44px);line-height:1.2;letter-spacing:-.02em;padding:10px 0;opacity:.34;cursor:pointer;transition:opacity .3s,transform .3s;transform-origin:left center}.lyr-l.past{opacity:.22}.lyr-l.now{opacity:1;transform:scale(1.03);color:var(--accent,#c3ef87);text-shadow:0 0 28px color-mix(in srgb,var(--accent,#c3ef87) 45%,transparent)}.lyr-l:hover{opacity:.8}'
+      + '.lyr-pad{height:38vh}.lyr-l{display:block;width:100%;text-align:left;background:none;border:0;color:inherit;font-family:"Space Grotesk","DM Sans",sans-serif;font-weight:700;font-size:clamp(24px,4.2vw,44px);line-height:1.2;letter-spacing:-.02em;padding:10px 0;opacity:.34;cursor:pointer;transition:opacity .3s,transform .3s;transform-origin:left center}.lyr-l.past{opacity:.22}.lyr-l.now{opacity:1;transform:scale(1.03);color:var(--accent,#c3ef87);text-shadow:0 0 28px color-mix(in srgb,var(--accent,#c3ef87) 45%,transparent)}.lyr-l:hover{opacity:.8}.lyr-l.now .lyr-w{color:#ffffff5c;transition:color .15s}.lyr-l.now .lyr-w.sung{color:var(--accent,#c3ef87)}.lyr-l.now .lyr-w.sing{color:transparent;background:linear-gradient(90deg,var(--accent,#c3ef87) var(--p,0%),#ffffff5c var(--p,0%));-webkit-background-clip:text;background-clip:text}'
       + '.lyr-static{padding:20vh 0;font-size:clamp(18px,2.4vw,26px);line-height:1.6}.lyr-static .line{display:block;background:none;border:0;color:inherit;font:inherit;padding:4px 0;text-align:left}.lyr-static .lyr-foot{justify-content:flex-start;font-size:13px}'
       + '@media(prefers-reduced-motion:reduce){.lyr-l,.lyr-page{transition:none;animation:none}}';
     document.head.append(s);
@@ -348,14 +348,43 @@
     const hr = page.querySelector('.lyr-hrom'); hr.hidden = !curScript;
     if (curScript) { hr.textContent = romanOn() ? curScript : 'Aa'; hr.title = romanOn() ? 'Show in ' + curScript + ' script' : 'Show in English letters'; hr.classList.toggle('on', romanOn()); hr.setAttribute('aria-pressed', String(romanOn())); }
     const body = page.querySelector('.lyr-body'), L = curLines();
-    if (L.length) body.innerHTML = '<div class="lyr-pad"></div>' + L.map((l, i) => '<button type="button" class="lyr-l" data-pl="' + i + '">' + esc(l.text) + '</button>').join('') + '<div class="lyr-pad"></div>';
+    if (L.length) body.innerHTML = '<div class="lyr-pad"></div>' + L.map((l, i) => '<button type="button" class="lyr-l" data-pl="' + i + '">' + words(l.text) + '</button>').join('') + '<div class="lyr-pad"></div>';
     else {
       const panel = $('lyricPanel'); const clone = panel ? panel.cloneNode(true) : document.createElement('div');
       clone.removeAttribute('id'); clone.className = 'lyr-static';
       body.innerHTML = ''; body.append(clone);
     }
-    pageLine = -2; tick(true);
+    pageLine = -2; tick(true); karaKick();
   }
+  // ---------- karaoke: words fill in as they are sung ----------
+  // LRC timing is per line, so each word's moment is spread across the line by word length.
+  const words = txt => String(txt || '').trim().split(/\s+/).filter(Boolean).map(w => '<span class="lyr-w">' + esc(w) + '</span>').join(' ');
+  let karaRaf = 0, karaLine = -1, karaSpans = null, karaTimes = null;
+  function karaPrep(L, i) {
+    karaLine = i; karaSpans = null; karaTimes = null;
+    const b = page?.querySelector('[data-pl="' + i + '"]'); if (!b || !L[i]) return;
+    karaSpans = [...b.querySelectorAll('.lyr-w')]; if (!karaSpans.length) return;
+    const start = L[i].time, gap = (L[i + 1]?.time ?? start + 6) - start;
+    const chars = karaSpans.reduce((n, s) => n + s.textContent.length + 1, 0);
+    const dur = Math.max(0.6, Math.min(gap * 0.92, Math.max(1, chars * 0.075)));
+    let acc = 0; karaTimes = karaSpans.map(s => { const a = start + dur * acc / chars; acc += s.textContent.length + 1; return [a, start + dur * acc / chars]; });
+  }
+  function karaFrame() {
+    karaRaf = 0;
+    if (karaUpdate()) karaRaf = requestAnimationFrame(karaFrame);
+  }
+  function karaUpdate() {
+    if (!page?.classList.contains('open')) return false;
+    const a = nowAudio(), L = curLines();
+    if (a && L.length) {
+      const i = L.findLastIndex(l => l.time <= a.currentTime);
+      if (i !== karaLine) { page.querySelectorAll('.lyr-w.sung,.lyr-w.sing').forEach(w => { w.classList.remove('sung', 'sing'); w.style.removeProperty('--p'); }); karaPrep(L, i); }
+      if (karaSpans) { const t = a.currentTime; karaSpans.forEach((w, j) => { const [s0, s1] = karaTimes[j], p = Math.max(0, Math.min(1, (t - s0) / (s1 - s0))); w.classList.toggle('sung', p >= 1); w.classList.toggle('sing', p > 0 && p < 1); if (p > 0 && p < 1) w.style.setProperty('--p', (p * 100).toFixed(1) + '%'); }); }
+      return !a.paused;
+    }
+    return false;
+  }
+  const karaKick = () => { karaLine = -1; if (!karaRaf) karaRaf = requestAnimationFrame(karaFrame); };
   function tick(jump) {
     if (!page?.classList.contains('open')) return;
     const a = nowAudio(), L = curLines(); if (!a || !L.length) return;
@@ -374,7 +403,7 @@
 
   function start() {
     addStyle(); injectSettings(); buildChip();
-    const a = nowAudio(); if (a) { a.addEventListener('timeupdate', () => tick(false)); a.addEventListener('seeked', () => tick(true)); }
+    const a = nowAudio(); if (a) { a.addEventListener('timeupdate', () => { tick(false); karaUpdate(); }); a.addEventListener('seeked', () => { tick(true); karaKick(); }); a.addEventListener('play', karaKick); }
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && page?.classList.contains('open')) { e.stopPropagation(); closePage(); } }, true);
     let rp = 0; const pnl = $('lyricPanel');
     if (pnl) new MutationObserver(() => { if (rp) return; rp = requestAnimationFrame(() => { rp = 0; renderPage(); }); }).observe(pnl, { childList: true, subtree: true });
