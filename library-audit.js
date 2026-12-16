@@ -251,7 +251,7 @@
     if (tabs && !document.getElementById('auditChipWrap')) {
       const w = E('div', '', 'audit-chip-wrap'); w.id = 'auditChipWrap';
       const b = E('button', '', 'audit-chip'); b.type = 'button'; b.setAttribute('aria-haspopup', 'dialog'); b.append(E('i', '✚'), E('span', 'Library health')); b.onclick = open;
-      w.append(b); tabs.before(w); refreshChips();
+      w.append(b); const tools = document.getElementById('experienceLibraryTools'); if (tools) tools.append(w); else tabs.before(w); refreshChips();
     }
     const st = document.getElementById('settings');
     if (st && !st.querySelector('#auditSettingsRow')) {

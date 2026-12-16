@@ -428,7 +428,8 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
       ['📻', 'Artist Radio', 'Queues related artists and tracks from your shared playlists.', null, null, 1],
       ['✣', 'Taste rules', 'More / Less / Hide / Reset per recording plus saved dynamic rules by quality, history, credits and favorites. Fully reversible with taste undo.', 'taste-rules', null, 1],
       ['⧉', 'Connections graph', 'Your personal music graph with provenance on every edge.', null, null, 1],
-      ['🩺', 'Library audit', 'Library health checks and upgrade suggestions.', null, null, 1]
+      ['🩺', 'Library audit', 'Library health checks and upgrade suggestions.', null, null, 1],
+      ['⇄', 'Connected flows', 'Every song links to its artist, album, playlists and queue: one ··· sheet (Play next, queue, favorite, add to or create playlists), playlist pages with play/shuffle/rename/delete, drag to reorder or add, “Playing from” that next/previous follow, a full Up next, search shortcuts and Undo on every removal.', null, null, 1]
     ]],
     ['Memory & stats', [
       ['◴', 'Memory', 'Real listening across 7/30/90/365 days: minutes, starts, completion, skips, FLAC time, P50/P90 startup, listening hours, writer/genre affinity. Replay sessions.', 'memory', null, 1],
