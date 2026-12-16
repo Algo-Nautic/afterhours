@@ -12,15 +12,3 @@ export function registerDiscovery(manifest,r){
  if(!p.tracks.some(x=>canonical(x.title)===canonical(request.title)&&canonical(x.artist)===canonical(request.artist)&&canonical(x.album)===canonical(r.album)))p.tracks.push({position:p.tracks.length+1,title:request.title,artist:request.artist,album:r.album.trim(),duration:r.duration});
  return {manifest:{...manifest,requests:[...manifest.requests,request],playlists},number,existing:false};
 }
-// A YouTube video the owner pasted and confirmed. The tags are the owner's confirmed title/artist/album.
-const ytId=/^[A-Za-z0-9_-]{11}$/;
-export function registerYouTube(manifest,r){
- if(!r||r.licenseConfirmed!==true||r.licenseBasis!=='user_authorized_youtube_audio_and_private_storage'||!ytId.test(r.videoId)||![r.title,r.artist,r.album].every(x=>typeof x==='string'&&x.trim().length>0&&x.length<=299)||!Number.isSafeInteger(r.duration)||r.duration<15||r.duration>7200)throw Error('A valid, explicitly authorized YouTube video is required');
- const existing=manifest.requests.find(x=>x.youtube?.videoId===r.videoId);
- if(existing)return {manifest,number:Number(existing.number),existing:true};
- const number=Math.max(0,...manifest.requests.map(x=>Number(x.number)||0))+1,title=r.title.trim(),artist=r.artist.trim(),album=r.album.trim();
- const request={number,title,artist,versions:[{title,artist,album,duration:r.duration}],youtube:{videoId:r.videoId,licenseBasis:r.licenseBasis,authorizedAt:Number.isFinite(r.updatedAt)?r.updatedAt:Date.now(),autoDownload:true}};
- const playlists=manifest.playlists.map(p=>({...p,tracks:[...(p.tracks||[])]}));let p=playlists.find(x=>x.id==='afterhours-youtube');if(!p){p={id:'afterhours-youtube',name:'Inhaled from YouTube',tracks:[]};playlists.push(p);}
- p.tracks.push({position:p.tracks.length+1,title,artist,album,duration:r.duration});
- return {manifest:{...manifest,requests:[...manifest.requests,request],playlists},number,existing:false};
-}

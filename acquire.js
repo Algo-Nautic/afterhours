@@ -233,6 +233,12 @@ body:has(#right.mobile-open) .acq-tray,body:has(dialog[open]) .acq-tray,html.hub
     }
   }
 
+  // Opens the existing authorization dialog for one ranked recording (dated releases first).
+  function getRecording(r) {
+    const rels = (r.releases || []).slice().sort((a, b) => (a.date ? 0 : 1) - (b.date ? 0 : 1) || String(a.date || '').localeCompare(String(b.date || '')));
+    window.AfterhoursDiscovery?.request?.(Object.assign({}, r, { releases: rels }));
+  }
+  const statusOf = r => libraryTrack(r) ? 'library' : isRequested(r) ? 'requested' : (!r.duration || !r.releases?.length) ? 'unverifiable' : 'ok';
   doc.addEventListener('click', e => {
     const g = e.target.closest?.('[data-acq-get]'), pl = e.target.closest?.('[data-acq-play]');
     const el = e.target.closest?.('.acq-panel');
@@ -240,9 +246,7 @@ body:has(#right.mobile-open) .acq-tray,body:has(dialog[open]) .acq-tray,html.hub
     if (g) {
       const r = el.__list[+g.dataset.acqGet];
       if (!r) return;
-      const rels = (r.releases || []).slice().sort((a, b) => (a.date ? 0 : 1) - (b.date ? 0 : 1) || String(a.date || '').localeCompare(String(b.date || '')));
-      const rec = Object.assign({}, r, { releases: rels });
-      if (window.AfterhoursDiscovery?.request) window.AfterhoursDiscovery.request(rec);
+      if (window.AfterhoursDiscovery?.request) getRecording(r);
       else {
         q('[data-view="studio"]')?.click();
         const dq = q('#discoverQuery'); if (dq) { dq.value = r.artist; dq.focus(); }
@@ -327,5 +331,5 @@ body:has(#right.mobile-open) .acq-tray,body:has(dialog[open]) .acq-tray,html.hub
   q('#discoveryDialog')?.addEventListener('close', () => setTimeout(() => poll(false), 400));
   setTimeout(() => poll(false), 2500);
 
-  window.AfterhoursAcquire = { poll: () => poll(true), search: v => { const s = q('#search'); if (s && s.value.trim() !== String(v).trim()) s.value = v; return search(v); }, tray: () => ({ pending: authorised().filter(x => !libraryTrack(x)).map(x => ({ title: x.title, artist: x.artist, stage: stageOf(x)[0] })), pipeline: pipe ? { online: !!pipe.online, pending: pipe.pending } : null }), _loop: loop };
+  window.AfterhoursAcquire = { find: lookup, get: getRecording, statusOf, firstRelease, yearOf, libraryTrack, poll: () => poll(true), search: v => { const s = q('#search'); if (s && s.value.trim() !== String(v).trim()) s.value = v; return search(v); }, tray: () => ({ pending: authorised().filter(x => !libraryTrack(x)).map(x => ({ title: x.title, artist: x.artist, stage: stageOf(x)[0] })), pipeline: pipe ? { online: !!pipe.online, pending: pipe.pending } : null }), _loop: loop };
 })();

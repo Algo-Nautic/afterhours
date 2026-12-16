@@ -4,8 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {ScopedVaultGitHub,loadRemote,publishTrack,publishCatalogue,encrypt,readWorkerProgress} from '../ops-lite/publisher.mjs';
-import {registerDiscovery,registerYouTube} from './requests.mjs';
-import {youtubeId,probeYouTube,inhaleYouTube,YT_BASIS} from './youtube.mjs';
+import {registerDiscovery} from './requests.mjs';
 import {runSoulseekPilot} from './pilot.mjs';
 import {safeEqual,validateRequest,downloadExact,receiveExact,testSoulseekServer,validateAudio,limits} from './core.mjs';
 const here=path.dirname(fileURLToPath(import.meta.url));
@@ -14,7 +13,7 @@ const here=path.dirname(fileURLToPath(import.meta.url));
 const MAX_MONTHLY_RAW=Math.round((Number(process.env.MONTHLY_RAW_LIMIT_GB)>0?Number(process.env.MONTHLY_RAW_LIMIT_GB):2.5)*1e9);
 // The player (GitHub Pages) calls /v1/request and /v1/status directly with the importer key.
 const APP_ORIGINS=new Set(['https://algo-nautic.github.io',...(process.env.APP_ORIGINS||'').split(',').map(x=>x.trim()).filter(Boolean)]);
-const KNOWN_ERRORS=['Expected source SHA-256','Album, artist, title or recording duration','Source host is not','Recording must be in','Source SHA-256 differs','Only genuine FLAC','Source must return','Source exceeds','Existing lossless','Confirm permission','Source resolves','Source transfer','Monthly prototype import budget','Concurrent update','GitHub ','Invalid source URL','Only ordinary HTTPS','Recording must','Source changed','Unapproved source quality','Private vault capacity','Soulseek pilot','Soulseek client','Soulseek transfer','Soulseek search','Soulseek completed','No exact authorized','A valid, explicitly authorized','YouTube'];
+const KNOWN_ERRORS=['Expected source SHA-256','Album, artist, title or recording duration','Source host is not','Recording must be in','Source SHA-256 differs','Only genuine FLAC','Source must return','Source exceeds','Existing lossless','Confirm permission','Source resolves','Source transfer','Monthly prototype import budget','Concurrent update','GitHub ','Invalid source URL','Only ordinary HTTPS','Recording must','Source changed','Unapproved source quality','Private vault capacity','Soulseek pilot','Soulseek client','Soulseek transfer','Soulseek search','Soulseek completed','No exact authorized','A valid, explicitly authorized'];
 const publicError=e=>{const msg=String(e?.message||'');return KNOWN_ERRORS.some(prefix=>msg.startsWith(prefix))?msg.slice(0,200):'Import could not be verified. No unverified recording was published.';};
 const check=(v,m)=>{if(!v)throw Error(m);};
 const json=(r,code,body)=>{r.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});r.end(JSON.stringify(body));};
@@ -45,7 +44,7 @@ export function createServer(deps={}){
  const recentAttempts=[];let busy=false,scan=null,labels={},recentPublished=[],writeTest=null,writeTestRunning=false,soulseekProbe=null;
  let job={phase:'idle',requestNumber:null,updatedAt:new Date().toISOString()};
  const stage=(phase,extra={})=>{job={...job,...extra,phase,updatedAt:new Date().toISOString()};};
- const runPilot=deps.runSoulseekPilot||runSoulseekPilot,runYouTube=deps.inhaleYouTube||inhaleYouTube,probeYT=deps.probeYouTube||probeYouTube;
+ const runPilot=deps.runSoulseekPilot||runSoulseekPilot;
  // Every catalogue write (registration, allowance reservation + track publication) runs under one
  // lock and starts from a fresh read, so an in-app request can never overwrite a publish in progress.
  let writeChain=Promise.resolve();
@@ -72,7 +71,7 @@ export function createServer(deps={}){
    check(request?.versions?.length,'Recording must be in the approved exact-request catalogue');
    if(remote.manifest.tracks.some(t=>Number(t.requestNumber)===n)){stage('already published');return;}
    tmp=await fs.mkdtemp(path.join(os.tmpdir(),'afterhours-render-'));
-   const outcome=request.youtube?await runYouTube({request,tmp,stage}):await runPilot({request,tmp,stage,username:c.soulseekUser,password:c.soulseekPass,peers:c.soulseekPeers});
+   const outcome=await runPilot({request,tmp,stage,username:c.soulseekUser,password:c.soulseekPass,peers:c.soulseekPeers});
    stage('verified',{quality:outcome.candidate.quality});
    const result=await publishVerified(api,opts,outcome.candidate,outcome.file,outcome.bytes);
    scan={tracks:result.uploadedTracks,requests:remote.manifest.requests.length,checkedAt:new Date().toISOString()};
@@ -92,7 +91,7 @@ export function createServer(deps={}){
   const c=getConfig();if(!c.enabled||!c.token||!c.owner||!c.readToken||!c.pass)return 0;
   const remote=await readRemote(makeApi(c,false),{stream:c.stream,media:c.media,pass:c.pass,write:false});
   const have=new Set(remote.manifest.tracks.map(t=>Number(t.requestNumber)));let n=0;
-  for(const r of remote.manifest.requests)if((r.discovery?.autoDownload||r.youtube?.autoDownload)&&r.versions?.length&&!have.has(Number(r.number))){enqueue(Number(r.number));n++;}
+  for(const r of remote.manifest.requests)if(r.discovery?.autoDownload&&r.versions?.length&&!have.has(Number(r.number))){enqueue(Number(r.number));n++;}
   return n;
  }
  async function probePublisher(c,remote){
@@ -126,34 +125,13 @@ export function createServer(deps={}){
   if(route==='/ui.js'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'application/javascript','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});return res.end(await fs.readFile(path.join(here,'ui.js')));}
   if(route==='/dashboard.css'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'text/css','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});return res.end(await fs.readFile(path.join(here,'dashboard.css')));}
   if(route==='/style.css'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'text/css','Cache-Control':'no-store'});return res.end(await fs.readFile(path.join(here,'style.css')));}
-  if(!((route==='/v1/import'||route==='/v1/register'||route==='/v1/request'||route==='/v1/youtube'||route==='/v1/catalogue'||route==='/v1/soulseek-pilot'||route==='/v1/upload'||route==='/v1/preflight'||route==='/v1/status')&&req.method==='POST'))return json(res,404,{error:'Not found'});
+  if(!((route==='/v1/import'||route==='/v1/register'||route==='/v1/request'||route==='/v1/catalogue'||route==='/v1/soulseek-pilot'||route==='/v1/upload'||route==='/v1/preflight'||route==='/v1/status')&&req.method==='POST'))return json(res,404,{error:'Not found'});
   const c=getConfig();if(!c.bearer||!safeEqual(req.headers.authorization,'Bearer '+c.bearer))return json(res,401,{error:'Unauthorized'});
   if(route==='/v1/status'){
    // User-initiated refresh; the live current-session poll never queries GitHub repeatedly.
    let worker=null,remoteError=false;
    if(req.headers['x-afterhours-refresh']==='1'){try{const api=makeApi(c,false),remote=await readRemote(api,{stream:c.stream,media:c.media,pass:c.pass,write:false});scan={tracks:remote.manifest.tracks.length,requests:remote.manifest.requests.length,flac:remote.manifest.tracks.filter(t=>t.quality==='FLAC').length,mp3:remote.manifest.tracks.filter(t=>t.quality==='MP3 320').length,checkedAt:new Date().toISOString()};labels=Object.fromEntries(remote.manifest.requests.map(x=>[String(x.number),{title:x.title,artist:x.artist}]));recentPublished=remote.manifest.tracks.slice(-12).reverse().map(t=>({requestNumber:t.requestNumber,title:t.title,artist:t.artist,quality:t.quality,bytes:t.bytes}));worker=await readWorkerProgress(api,remote);}catch{remoteError=true;}}
    return json(res,200,{job,busy,catalogue:scan,worker,remoteError,writeTest,publishingEnabled:c.enabled,recentAttempts:recentAttempts.map(a=>({...a,...labels[String(a.requestNumber)]})),activeRecording:labels[String(job.requestNumber)]||null,recentPublished,queue:[...queue]});
-  }
-  if(route==='/v1/youtube'){
-   // Paste a YouTube link: {url, preview:true} returns the video's best-guess title/artist/album;
-   // {url, title, artist, album, licenseConfirmed, licenseBasis} registers it and queues the audio.
-   try{
-    const body=await readBody(req),id=youtubeId(body?.url);
-    if(body.preview===true){const meta=await probeYT(id);return json(res,200,{ok:true,...meta,licenseBasis:YT_BASIS});}
-    if(!c.owner||!c.readToken||!c.pass)return json(res,503,{error:'Vault read configuration missing'});
-    if(!c.enabled||!c.token)return json(res,409,{error:'Cloud publishing disabled'});
-    const meta=await probeYT(id);
-    const r=await withWriteLock(async()=>{
-     const api=makeApi(c,true),remote=await readRemote(api,{stream:c.stream,media:c.media,pass:c.pass,write:true});
-     const reg=registerYouTube(remote.manifest,{videoId:id,title:body.title,artist:body.artist,album:body.album,duration:meta.duration,licenseConfirmed:body.licenseConfirmed,licenseBasis:body.licenseBasis,updatedAt:body.updatedAt});
-     if(!reg.existing){const result=await commitMeta(api,remote,reg.manifest);check(result.confirmed,'Catalogue change not confirmed');}
-     const entry=reg.manifest.requests.find(x=>Number(x.number)===reg.number);if(entry)labels[String(reg.number)]={title:entry.title,artist:entry.artist};
-     return {...reg,inLibrary:remote.manifest.tracks.some(t=>Number(t.requestNumber)===reg.number),entry};
-    });
-    if(r.inLibrary)return json(res,200,{status:'in_library',requestNumber:r.number,title:r.entry?.title,artist:r.entry?.artist});
-    const position=enqueue(r.number);
-    return json(res,202,{status:busy&&job.requestNumber===r.number?'downloading':'queued',requestNumber:r.number,position,title:r.entry?.title,artist:r.entry?.artist,duration:meta.duration});
-   }catch(e){return json(res,422,{error:publicError(e)});}
   }
   if(!c.owner||!c.readToken||!c.pass)return json(res,503,{error:'Vault read configuration missing'});
   if(route==='/v1/register'){
