@@ -34,7 +34,7 @@ Live audio analysis routes playback through Web Audio. On iPhone this can stop a
 - **Search → Soulseek:** searching for a song you do not have shows ranked MusicBrainz matches. "Get" asks for explicit authorization for that exact recording before the private pipeline acquires it.
 - **Lyrics page:** tap any lyric (Now Playing or over the artwork) to open the scrollable page. The current line fills word by word, karaoke-style; word timing is spread across the line's synced time.
 - **Request tracker:** saving a request opens a tracking page (also ✦ → Requests, or tap the Incoming pill) with a live stepper, time since requested, real counts-only pipeline status and every arrival with how long it took. When a song lands you get a banner and, if allowed, a system notification.
-- **All features:** ✦ → All features lists everything Afterhours can do, searchable, with Open buttons.
+- **All features:** the ⓘ Features button in the top bar (also ✦ → All features) lists everything Afterhours can do, searchable, with Open buttons.
 
 ## Install on iPhone
 

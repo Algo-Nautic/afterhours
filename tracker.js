@@ -94,6 +94,8 @@
 .feat .tag2.ai{background:linear-gradient(90deg,var(--accent,#c3ef87),#7af0ff);color:#111}
 .feat footer button{margin-left:auto;border:1px solid var(--accent,#c3ef87);background:none;color:var(--accent,#c3ef87);border-radius:999px;padding:5px 12px;font:600 12px 'DM Sans',sans-serif;cursor:pointer}
 .feat-sec{grid-column:1/-1;font:700 12px 'DM Sans',sans-serif;letter-spacing:1.6px;text-transform:uppercase;color:var(--muted,#9999a7);margin:16px 4px 2px}
+.feat-chip{display:flex;align-items:center;justify-content:center;gap:7px;min-height:43px;padding:0 14px;border-radius:12px;border:1px solid #455b43;background:#263226;color:#d3f4ae;font:700 14px 'DM Sans',system-ui,sans-serif;white-space:nowrap;cursor:pointer}.feat-chip i{font-style:normal;font-size:17px}.feat-chip:hover{border-color:var(--accent,#c3ef87)}
+@media(max-width:760px){.feat-chip{padding:0 10px;min-width:43px}.feat-chip span{display:none}}
 @media(max-width:560px){.trk-steps{gap:2px}.trk-step{font-size:10px}.trk-step i{width:24px;height:24px;font-size:11px}.trk-step:not(:last-child)::after{top:12px;left:calc(50% + 13px);right:calc(-50% + 13px)}.trk-card .row{flex-direction:column}.trk-time{text-align:left}}
 @media(prefers-reduced-motion:reduce){.trk,.trk-land,.trk-card.new,.trk-dot.on,.trk-step.now i,.trk-bar.scan span,.ldt.loading::before{animation:none}}`;
   doc.head.appendChild(css);
@@ -373,6 +375,20 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
 
   try { W.AfterhoursHub?.register?.({ id: 'requests', label: 'Requests', icon: '⇣', hint: 'Track songs on the way', order: 4, open: () => openTracker() }); } catch {}
   try { W.AfterhoursHub?.register?.({ id: 'features', label: 'All features', icon: 'ⓘ', hint: 'Everything Afterhours can do', order: 99, open: openFeatures }); } catch {}
+
+  // Top-bar ⓘ Features button, next to Ask / Lyrics.
+  function mountFeatChip() {
+    if (q('#featuresChip')) return true;
+    const anchor = q('#lyricsChip') || q('#djChip') || q('#experienceAsk');
+    if (!anchor) return false;
+    const b = doc.createElement('button');
+    b.id = 'featuresChip'; b.type = 'button'; b.className = 'feat-chip'; b.title = 'All features'; b.setAttribute('aria-label', 'All features');
+    b.innerHTML = '<i aria-hidden="true">ⓘ</i><span>Features</span>';
+    b.onclick = openFeatures;
+    anchor.insertAdjacentElement('afterend', b);
+    return true;
+  }
+  if (!mountFeatChip() || !q('#lyricsChip')) { const mo = new MutationObserver(() => { if (q('#lyricsChip') && q('#featuresChip') && q('#lyricsChip').nextElementSibling !== q('#featuresChip')) q('#lyricsChip').after(q('#featuresChip')); if (mountFeatChip() && q('#lyricsChip')) mo.disconnect(); }); mo.observe(doc.body, { childList: true, subtree: true }); setTimeout(() => mo.disconnect(), 15000); }
 
   W.AfterhoursTracker = { open: openTracker, features: openFeatures, close: closeOverlay, arrived, notify: askNotify, loadHistory: () => loadHist.slice() };
 })();
