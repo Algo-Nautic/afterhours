@@ -178,8 +178,21 @@
   async function retry(id) { const map = sentMap(); delete map[id]; lsSet(SENT_LS, map); await sendPending(); }
   let repaintFn = null; const repaint = () => { try { repaintFn?.(); } catch {} };
   const inFlight = () => { const map = sentMap(); return reqs().some(x => map[reqId(x)]?.number && !inLibrary(x)); };
+  // A sent request the idle importer has no record of (not queued, not running, no recent attempt) was lost,
+  // e.g. by a restart before its auto-download flag was saved. Re-send it; the importer re-queues it.
+  const resent = {};
+  function resendLost() {
+    if (!cloud || cloud.busy || cloud.queue?.length || Date.now() - cloudAt > 20000) return;
+    const map = sentMap(), seen = new Set((cloud.recentAttempts || []).map(a => a.requestNumber));
+    for (const x of reqs()) {
+      const id = reqId(x), s = map[id];
+      const r = resent[id] || { at: 0, n: 0 };
+      if (!s?.number || inLibrary(x) || seen.has(s.number) || Date.now() - (s.at || 0) < 120000 || Date.now() - r.at < 60000 || r.n >= 3) continue;
+      resent[id] = { at: Date.now(), n: r.n + 1 }; retry(id); return;
+    }
+  }
   // Local check every 4 s (no network unless a new request is waiting); progress poll while downloads are in flight.
-  setInterval(() => { if (doc.hidden || !importerKey()) return; sendPending(); if (inFlight()) pollCloud(false); }, 4000);
+  setInterval(() => { if (doc.hidden || !importerKey()) return; sendPending(); if (inFlight()) { pollCloud(false); resendLost(); } }, 4000);
   const PHASE_STEP = p => /publish|encrypt|reserv|verif|check/.test(p) ? 3 : /search|soulseek|transfer|download|candidate|client/i.test(p) ? 2 : 1;
   async function refresh(force) {
     if (W.AfterhoursVault?.refresh && (force || Date.now() - lastVault > 60000) && reqs().some(x => !inLibrary(x))) {
