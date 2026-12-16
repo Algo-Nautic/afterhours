@@ -64,7 +64,7 @@ export function createServer(deps={}){
  const queue=[];let draining=false;
  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
  async function importQueued(c,n){
-  busy=true;job={phase:'matching catalogue',requestNumber:n,bytes:null,quality:null,error:null,lastPhase:null,updatedAt:new Date().toISOString()};let tmp=null;
+  busy=true;job={phase:'matching catalogue',requestNumber:n,bytes:null,quality:null,error:null,lastPhase:null,recordingMismatch:null,updatedAt:new Date().toISOString()};let tmp=null;
   try{
    const api=makeApi(c,true),opts={stream:c.stream,media:c.media,pass:c.pass,write:true},remote=await readRemote(api,opts);
    const request=remote.manifest.requests.find(x=>Number(x.number)===n);if(request)labels[String(n)]={title:request.title,artist:request.artist};
@@ -77,8 +77,8 @@ export function createServer(deps={}){
    scan={tracks:result.uploadedTracks,requests:remote.manifest.requests.length,checkedAt:new Date().toISOString()};
    recentPublished=[{requestNumber:n,...labels[String(n)],quality:result.track.quality,bytes:result.track.bytes},...recentPublished.filter(x=>Number(x.requestNumber)!==n)].slice(0,12);
    stage('published',{quality:result.track.quality,bytes:result.track.bytes});
-  }catch(e){const failedPhase=job.phase;stage('failed',{lastPhase:failedPhase,error:publicError(e)});}
-  finally{if(tmp)await fs.rm(tmp,{recursive:true,force:true}).catch(()=>{});recentAttempts.unshift({requestNumber:n,phase:job.phase,quality:job.quality,error:job.error||null,updatedAt:job.updatedAt});if(recentAttempts.length>30)recentAttempts.pop();busy=false;}
+  }catch(e){const failedPhase=job.phase;stage('failed',{lastPhase:failedPhase,error:publicError(e),...(e.recordingMismatch?{recordingMismatch:e.recordingMismatch}:{})});console.log('Request',n,'failed at',failedPhase+':',job.error);}
+  finally{if(tmp)await fs.rm(tmp,{recursive:true,force:true}).catch(()=>{});if(job.phase==='published')console.log('Request',n,'published',job.quality||'');recentAttempts.unshift({requestNumber:n,phase:job.phase,quality:job.quality,error:job.error||null,...(job.recordingMismatch?{recordingMismatch:job.recordingMismatch}:{}),updatedAt:job.updatedAt});if(recentAttempts.length>30)recentAttempts.pop();busy=false;}
  }
  async function drain(){
   if(draining)return;draining=true;
