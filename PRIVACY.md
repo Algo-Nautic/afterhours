@@ -31,7 +31,9 @@ Included in backups ("Your year" / Settings > Backup) unless marked excluded. Th
 `afterhours-device-credentials` / `device`: only if you tick "Remember this device". Passphrase + token are AES-GCM encrypted with a non-extractable key stored in the same browser profile (bound to the page origin). Never exported by backup. Removed by "Lock & forget this device" or the optional checkbox in Delete local data.
 
 ### Cache Storage / service worker
-`vault-stream-sw.js` streams decrypted audio for playback; decrypted audio is not persisted by this code. Imported local audio files you choose are stored in this browser only.
+`vault-stream-sw.js` streams decrypted audio for playback; decrypted audio is not persisted by this code.
+
+`afterhours-cipher-v1` (vault.js + instant.js): a bounded cache (default 400 MB, least recently used removed first) of **still-encrypted** vault segments, so songs you replay, touch, or are likely to play next start from this device instead of GitHub. It never holds decrypted audio, the passphrase, the token or the key; without the vault passphrase the bytes cannot be read. Its file list is kept in localStorage `afterhours:cipher-lru-v1`. `AfterhoursVault.clearCache()` empties it. Imported local audio files you choose are stored in this browser only.
 
 ## 2. Cloud: stats Worker + D1 (your Cloudflare account)
 
