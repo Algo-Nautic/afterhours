@@ -26,3 +26,8 @@ const files=[{filename:'@@x\\99 Percent - Does Ya Mama Know.mp3',size:7e6,bitRat
 const c=eligibleCandidates(mama,[{username:'p',files,hasFreeUploadSlot:true}],new Set(['any_licensed_peer']));
 assert.deepEqual(c.map(x=>x.filename),['@@x\\99 Percent - Does Ya Mama Know.mp3']);
 console.log('render-match ok');
+// Rejection reasons are counted for the "not found" message.
+const stats={};
+eligibleCandidates(mama,[{username:'p',files:[{filename:'x\\99 Percent - Does Ya Mama Know.m4a',size:5e6},{filename:'x\\Other - Song.mp3',size:5e6,bitRate:320},{filename:'x\\99 Percent - Does Ya Mama Know (Live).mp3',size:5e6,bitRate:320},{filename:'x\\99 Percent - Does Ya Mama Know.mp3',size:5e6,bitRate:320,length:300}]}],new Set(['any_licensed_peer']),stats);
+assert.deepEqual(stats,{peers:1,files:4,format:1,name:1,version:1,duration:1});
+console.log('render-match stats ok');
