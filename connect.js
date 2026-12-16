@@ -12,7 +12,11 @@
  let ctx = null, ready = false, dragId = null, dragQueue = null, toastTimer = null;
  // Songs removed from the app: hidden on this device (files in the private vault are never touched). id -> {title, artist, at}
  const removed = new Map((get('removed-songs', []) || []).filter(r => r && r.id).map(r => [r.id, r]));
- const saveRemoved = () => save('removed-songs', [...removed.values()]);
+ const isRemoved = id => { const r = removed.get(id); return !!r && r.r !== 0 };
+ const removedCount = () => [...removed.values()].filter(r => r.r !== 0).length;
+ // Synced across devices (encrypted, newest change per song wins; restores are kept as r:0 so they sync too).
+ let removedDoc = null;
+ const saveRemoved = () => { save('removed-songs', [...removed.values()]); removedDoc?.changed() };
  let selecting = false, selView = null; const sel = new Set();
  let lastView = null, goingBack = false; const back = [];
  const plUsed = get('cx-pl-used', {}) || {};
@@ -268,7 +272,7 @@
   $c('cxSheetActions').innerHTML = '<button type="button" class="green" data-s="play"' + (ok ? '' : ' disabled') + '>▶ Play</button><button type="button" data-s="next"' + (ok ? '' : ' disabled') + '>⤒ Play next</button><button type="button" data-s="queue"' + (ok ? '' : ' disabled') + '>＋ Add to queue</button><button type="button" data-s="fav" aria-pressed="' + isFav + '">' + (isFav ? '♥ Favorited' : '♡ Favorite') + '</button>' + (pl && pl.ids.includes(t.id) ? '<button type="button" data-s="remove" class="cx-danger">− Remove from ' + esc(pl.name) + '</button>' : '');
   $c('trackActions').innerHTML = '<div class="cx-sheet-label">Add to playlist</div><div class="cx-pl-list">' + playlists.map(p => { const has = p.ids.includes(t.id); return '<button type="button" class="cx-pl' + (has ? ' on' : '') + '" data-pl="' + esc(p.id) + '" aria-pressed="' + has + '"><span class="cx-check">' + (has ? '✓' : '＋') + '</span><span>' + esc(p.name) + '</span><small>' + songs(p.ids.length) + '</small></button>' }).join('') + '</div><div class="cx-new"><input id="cxNewName" maxlength="60" placeholder="' + (playlists.length ? 'New playlist name' : 'Name your first playlist') + '" aria-label="New playlist name"><button type="button" data-s="create">Create &amp; add</button></div>';
   let rm = $c('cxSheetRemove'); if (!rm) { rm = el('div', 'cx-sheet-remove'); rm.id = 'cxSheetRemove'; $c('trackDialog').append(rm) }
-  rm.innerHTML = '<button type="button" data-s="remove-app">Remove from Afterhours</button><small>Hides it on this device. Your private vault copy is kept and you can restore it in Settings.</small>';
+  rm.innerHTML = '<button type="button" data-s="remove-app">Remove from Afterhours</button><small>Hides it on all your devices. Your private vault copy is kept and you can restore it in Settings.</small>';
  }
 
  // ---------- now playing ----------
@@ -355,22 +359,22 @@
  }
 
  // ---------- remove songs from the app (hide on this device, restore any time) ----------
- function prune() { if (!removed.size) return; tracks = tracks.filter(t => !removed.has(t.id)); requestedRows = requestedRows.filter(t => !removed.has(t.id)) }
+ function prune() { if (!removedCount()) return; tracks = tracks.filter(t => !isRemoved(t.id)); requestedRows = requestedRows.filter(t => !isRemoved(t.id)) }
  function removeSongs(ids) {
-  const list = ids.map(trackBy).filter(t => t && !removed.has(t.id)); if (!list.length) return;
-  for (const t of list) removed.set(t.id, { id: t.id, title: t.title, artist: t.artist, at: Date.now() }); saveRemoved();
+  const list = ids.map(trackBy).filter(t => t && !isRemoved(t.id)); if (!list.length) return;
+  for (const t of list) removed.set(t.id, { id: t.id, title: t.title, artist: t.artist, at: Date.now(), r: 1 }); saveRemoved();
   const gone = new Set(list.map(t => t.id)), oldQueue = queue.slice(); queue.splice(0, queue.length, ...queue.filter(id => !gone.has(id)));
   const wasPlaying = current && gone.has(current.id) && !audio.paused; persist(); prune(); stopSelect(true); render(); if (wasPlaying) next();
   notify(list.length === 1 ? 'Removed “' + list[0].title + '” from Afterhours' : songs(list.length) + ' removed from Afterhours', 'Undo', () => restoreSongs(list.map(t => t.id), oldQueue));
  }
- function restoreSongs(ids, oldQueue) { for (const id of ids) removed.delete(id); saveRemoved(); if (oldQueue) { queue.splice(0, queue.length, ...oldQueue); persist() } rebuild(); paintRemoved(); }
+ function restoreSongs(ids, oldQueue) { for (const id of ids) { const r = removed.get(id); if (r) removed.set(id, { ...r, r: 0, at: Date.now() }) } saveRemoved(); if (oldQueue) { queue.splice(0, queue.length, ...oldQueue); persist() } rebuild(); paintRemoved(); }
  function paintRemoved() {
   const st = $c('settings'); if (!st) return; let row = $c('cxRemovedRow');
   if (!row) { row = el('div', 'cx-removed'); row.id = 'cxRemovedRow'; st.append(row) }
-  const items = [...removed.values()].sort((a, b) => b.at - a.at);
-  row.innerHTML = '<hr><h3>Removed songs' + (items.length ? ' · ' + items.length : '') + '</h3><p class="sub">Removed songs are hidden on this device. Your files stay in your private vault.</p>' + (items.length ? '<div class="cx-removed-list">' + items.map(r => '<div><span><b>' + esc(r.title) + '</b><small>' + esc(r.artist || '') + '</small></span><button type="button" data-restore="' + esc(r.id) + '">Restore</button></div>').join('') + '</div><button type="button" data-restore="*">Restore all</button>' : '<p class="sub">Nothing removed. Use ··· → Remove from Afterhours on any song.</p>');
+  const items = [...removed.values()].filter(r => r.r !== 0).sort((a, b) => b.at - a.at);
+  row.innerHTML = '<hr><h3>Removed songs' + (items.length ? ' · ' + items.length : '') + '</h3><p class="sub">Removed songs are hidden on all your devices. Your files stay in your private vault.</p>' + (items.length ? '<div class="cx-removed-list">' + items.map(r => '<div><span><b>' + esc(r.title) + '</b><small>' + esc(r.artist || '') + '</small></span><button type="button" data-restore="' + esc(r.id) + '">Restore</button></div>').join('') + '</div><button type="button" data-restore="*">Restore all</button>' : '<p class="sub">Nothing removed. Use ··· → Remove from Afterhours on any song.</p>');
  }
- document.addEventListener('click', e => { const b = e.target.closest('[data-restore]'); if (!b) return; const ids = b.dataset.restore === '*' ? [...removed.keys()] : [b.dataset.restore]; restoreSongs(ids); notify(ids.length === 1 ? 'Song restored' : songs(ids.length) + ' restored') });
+ document.addEventListener('click', e => { const b = e.target.closest('[data-restore]'); if (!b) return; const ids = b.dataset.restore === '*' ? [...removed.values()].filter(r => r.r !== 0).map(r => r.id) : [b.dataset.restore]; restoreSongs(ids); notify(ids.length === 1 ? 'Song restored' : songs(ids.length) + ' restored') });
 
  // ---------- select several songs ----------
  function startSelect(id) { selecting = true; selView = view; sel.clear(); if (id) sel.add(id); document.body.classList.add('cx-selecting'); render() }
@@ -419,7 +423,7 @@
   if (!p) return; const d = dialog('cxPicker', 'cx-picker'); let q = '';
   d.innerHTML = '<button class="close" type="button" data-pk="close" aria-label="Close">✕</button><h2>Add to ' + esc(p.name) + '</h2><input id="cxPickQ" class="cx-pick-q" type="search" placeholder="Search your library" aria-label="Search songs to add" autocomplete="off"><div class="cx-pick-list" id="cxPickList"></div><button type="button" class="green cx-pick-done" data-pk="close">Done</button>';
   const paint = () => {
-   const all = pool().filter(t => !removed.has(t.id)); let html = '';
+   const all = pool().filter(t => !isRemoved(t.id)); let html = '';
    const row = t => { const has = p.ids.includes(t.id); return '<button type="button" class="cx-pick' + (has ? ' on' : '') + '" data-pk="' + esc(t.id) + '">' + art(t) + '<span class="cx-qtext"><b>' + esc(t.title) + '</b><small>' + esc(t.artist || '') + (playable(t) ? '' : ' · not available yet') + '</small></span><span class="cx-check">' + (has ? '✓' : '＋') + '</span></button>' };
    if (q) { const n = norm(q); const hits = all.filter(t => [t.title, t.artist, t.album].some(v => norm(v).includes(n))).sort(byPlayable).slice(0, 80); html = hits.length ? hits.map(row).join('') : '<p class="cx-qempty">No songs match “' + esc(q) + '”.</p>' }
    else {
@@ -455,7 +459,7 @@
    + '<div class="cx-pinned"><button type="button" data-go="favorites"><i>♥</i><span><b>Favorites</b><small>' + songs(favN) + '</small></span></button><button type="button" data-go="recent"><i>◷</i><span><b>Recently played</b><small>' + songs(recN) + '</small></span></button></div>'
    + (playlists.length ? '<div class="cx-sort" role="group" aria-label="Sort playlists">' + [['recent', 'Recent'], ['az', 'A–Z'], ['size', 'Most songs']].map(([k, l]) => '<button type="button" data-cx="pl-sort" data-sort="' + k + '" aria-pressed="' + (sort === k) + '">' + l + '</button>').join('') + '</div>' : '')
    + '<div class="cx-shelf-row">' + list.map(tile).join('') + '<button type="button" class="cx-tile cx-tile-new" data-cx="new-pl"><div class="cx-mosaic cx-mosaic-empty">＋</div><strong>New playlist</strong><small>Name it, then add songs</small></button></div>'
-   + '<div class="cx-morelinks"><button type="button" data-cx="proxy" data-target="requests">↓ Requests</button><button type="button" data-cx="proxy" data-target="add">＋ Add music</button><button type="button" data-cx="proxy" data-target="settings">⚙ Settings' + (removed.size ? ' · ' + removed.size + ' removed' : '') + '</button></div></div>';
+   + '<div class="cx-morelinks"><button type="button" data-cx="proxy" data-target="requests">↓ Requests</button><button type="button" data-cx="proxy" data-target="add">＋ Add music</button><button type="button" data-cx="proxy" data-target="settings">⚙ Settings' + (removedCount() ? ' · ' + removedCount() + ' removed' : '') + '</button></div></div>';
  }
  function proxy(what) {
   const sb = document.querySelector('.sidebar');
@@ -487,7 +491,11 @@
  function init() {
   if (ready) return; ready = true;
   try { buildSheet(); wireRows(); wireQueue(); wirePlus() } catch (e) { console.warn('connect init', e) }
-  if (removed.size) prune(); render();
+  removedDoc = window.AfterhoursSync?.doc('removed-songs', {
+   local: () => Object.fromEntries(removed),
+   apply: v => { const before = removedCount(); removed.clear(); for (const [id, r] of Object.entries(v || {})) if (r && typeof r === 'object') removed.set(id, { ...r, id }); save('removed-songs', [...removed.values()]); rebuild(); if ($c('settings')?.open) paintRemoved(); const n = removedCount() - before; if (n > 0) notify(songs(n) + ' removed on another device') }
+  }) || null;
+  if (removedCount()) prune(); render();
  }
  window.AfterhoursConnect = { prune, removeSongs, restoreSongs, render: onRender, now: onNow, queue: onQueue, viewList, title, source, go, openTrack, playNext, notify, context: () => ctx && { ...ctx } };
  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else setTimeout(init, 0);

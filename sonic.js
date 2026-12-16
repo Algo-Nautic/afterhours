@@ -116,9 +116,36 @@
     const f = Object.assign({}, partial, { estimated: false, analyzedAt: Date.now() });
     f.bpm = Math.round(clamp(f.bpm, 60, 200));
     store[k] = f; estCache.delete(k); persistStore();
-    emit('features', k, f);
+    emit('features', k, f); featDoc?.changed();
     return f;
   }
+  // ---------- shared pre-calculated analysis (encrypted sync across devices) ----------
+  const r3 = v => Math.round(clamp(+v || 0) * 1000);
+  function exportFeatures() {
+    const out = {};
+    for (const [k, f] of Object.entries(store)) if (f && !f.estimated && (f.algo || 1) >= 2) out[k] = [f.bpm, Math.max(0, NOTES.indexOf(f.key)), f.mode === 'minor' ? 1 : 0, r3(f.energy), r3(f.brightness), r3(f.danceability), r3(f.valence), r3(f.confidence), f.algo || 2, Math.round((f.analyzedAt || 0) / 1000)];
+    return out;
+  }
+  function importFeatures(map) {
+    let n = 0;
+    for (const [k, a] of Object.entries(map || {})) {
+      if (!Array.isArray(a) || a.length < 9 || (a[8] || 0) < 2 || (store[k] && !store[k].estimated)) continue;
+      const pc = Math.max(0, Math.min(11, a[1] | 0)), minor = !!a[2];
+      store[k] = { bpm: a[0], key: NOTES[pc], mode: minor ? 'minor' : 'major', camelot: camelot(pc, minor), energy: a[3] / 1000, brightness: a[4] / 1000, danceability: a[5] / 1000, valence: a[6] / 1000, confidence: a[7] / 1000, algo: a[8], estimated: false, analyzedAt: (a[9] || 0) * 1000, source: 'synced' };
+      estCache.delete(k); n++;
+    }
+    if (n) { persistStore(); for (const k of Object.keys(map)) if (store[k]?.source === 'synced') emit('features', k, store[k]); refreshLibUi(); }
+    return n;
+  }
+  let featDoc = null;
+  setTimeout(() => {
+    featDoc = window.AfterhoursSync?.doc('sonic-features', {
+      every: 120000,
+      local: exportFeatures,
+      merge: (local, remote) => { const value = { ...(remote || {}) }; let push = false, pull = false; for (const [k, a] of Object.entries(local)) if (!value[k]) { value[k] = a; push = true; } for (const k of Object.keys(remote || {})) if (!local[k]) pull = true; return { value, pull, push }; },
+      apply: importFeatures
+    }) || null;
+  }, 0);
   function buildFeatures({ chroma, rms, centroid, bpm, regularity }) {
     const kd = detectKey(chroma);
     const energy = clamp((20 * Math.log10(Math.max(rms, 1e-5)) + 38) / 30);
@@ -271,7 +298,10 @@
   const LIB_KEY = 'afterhours:sonic-library';
   const FAIL_KEY = 'afterhours:sonic-failed-v1';
   const PART_MB = 4.19, MIN_GAP = 4000, MIN_SEC = 10;
-  let libOn = lsGet(LIB_KEY, false) === true;
+  // On by default on computers (results are shared with every device through the encrypted sync, so each
+  // song is analysed once); phones stay opt-in to spare mobile data and battery.
+  const coarse = (() => { try { return matchMedia('(hover:none) and (pointer:coarse)').matches; } catch { return false; } })();
+  let libOn = (() => { const v = lsGet(LIB_KEY, null); return v === null ? !coarse : v === true; })();
   const libFailed = new Set(Array.isArray(lsGet(FAIL_KEY, [])) ? lsGet(FAIL_KEY, []) : []);
   const softFails = new Map();
   let libRunning = false, libTimer = null, libBusy = false;
@@ -286,6 +316,20 @@
       seen.set(k, t);
     }
     return seen;
+  }
+  // Analyse what is most likely to play next first: current, queue, the list playing, recent, favorites, playlists.
+  function priorityOrder(m) {
+    const out = new Map(), add = t => { const k = t && sonicKey(t); if (k && m.has(k) && !out.has(k)) out.set(k, m.get(k)); };
+    try {
+      const by = id => { try { return trackBy(id); } catch { return null; } };
+      add(cur()); (typeof queue !== 'undefined' ? queue : []).forEach(id => add(by(id)));
+      (window.AfterhoursConnect?.source?.() || []).forEach(add);
+      (typeof recent !== 'undefined' ? recent : []).slice(0, 60).forEach(id => add(by(id)));
+      (typeof favorites !== 'undefined' ? [...favorites] : []).forEach(id => add(by(id)));
+      (typeof playlists !== 'undefined' ? playlists : []).forEach(p => (p.ids || []).forEach(id => add(by(id))));
+    } catch {}
+    for (const [k, t] of m) if (!out.has(k)) out.set(k, t);
+    return out;
   }
   function progress() {
     const m = vaultList(); let analysedN = 0, failedN = 0;
@@ -319,7 +363,7 @@
     if (!libOn || libBusy) return;
     libRunning = false;
     if (!window.AfterhoursVault?.readPart || document.hidden || netBlocked() || userBuffering()) { refreshLibUi(); return schedule(5000); }
-    const m = vaultList(); let pick = null, pk = null;
+    const m = priorityOrder(vaultList()); let pick = null, pk = null;
     for (const [k, t] of m) { if (store[k] && !store[k].estimated || libFailed.has(k) || inflight.has(k) || (softFails.get(k) || 0) >= 3) continue; pick = t; pk = k; break; }
     if (!pick) { refreshLibUi(); return schedule(60000); }
     libBusy = true; libRunning = true; inflight.add(pk); refreshLibUi();
@@ -613,5 +657,5 @@
     if (ctx.state === 'suspended') ctx.resume().catch(() => {});
     return true;
   }
-  window.AfterhoursSonic = { isReal, live, setLive, frame, features, analyzed, all, hue, compat, on, sonicKey, analyze, progress, graph, setInsert };
+  window.AfterhoursSonic = { exportFeatures, importFeatures, setLibrary, isReal, live, setLive, frame, features, analyzed, all, hue, compat, on, sonicKey, analyze, progress, graph, setInsert };
 })();

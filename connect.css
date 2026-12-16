@@ -317,3 +317,28 @@ body.cx-selecting #rows tr{cursor:pointer;user-select:none;-webkit-user-select:n
  #right.mobile-open .cx-nowacts button{width:44px;height:44px;font-size:24px}
 }
 @media (max-width:860px) and (max-height:700px){#right.mobile-open>#nowArt{width:min(100%,38vh)}}
+
+/* Listening insights (insight.js) */
+.in-wrap{margin:8px 0 26px}
+.in-note{color:var(--muted);font-size:13px;margin:-4px 0 12px}
+.in-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.in-card{background:#17171c;border:1px solid #26262d;border-radius:16px;padding:16px}
+.in-card.in-wide{grid-column:1/-1}
+.in-card h3{margin:0 0 12px;font:700 13px 'Space Grotesk',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.in-bars{display:flex;flex-direction:column;gap:8px}
+.in-bars>div{display:grid;grid-template-columns:110px 1fr 42px;align-items:center;gap:10px;font-size:13px}
+.in-bars span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.in-bars i{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--accent),#7fb35a);width:var(--w)}
+.in-bars b{text-align:right;font-size:12px}
+.in-week{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;height:110px;align-items:end}
+.in-week>div{display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
+.in-week i{width:100%;max-width:34px;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,var(--accent),#4f6f37);height:var(--h)}
+.in-week span{font-size:11px;color:var(--muted)}
+.in-stats{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.in-stats>div{display:flex;flex-direction:column}
+.in-stats b{font:700 22px 'Space Grotesk',sans-serif}
+.in-stats span{font-size:12px;color:var(--muted)}
+.in-foot{margin:12px 0 0;font-size:12px;color:var(--muted)}
+.in-chips{display:flex;flex-wrap:wrap;gap:6px}
+.in-chips button{padding:7px 12px;border-radius:99px;border:1px solid #303038;font-size:12.5px;color:var(--text)}
+@media (max-width:860px){.in-grid{grid-template-columns:1fr}.in-bars>div{grid-template-columns:96px 1fr 40px}}
