@@ -260,6 +260,8 @@ body:has(#right.mobile-open) .acq-tray,body:has(dialog[open]) .acq-tray,html.hub
 
   function onInput() {
     clearTimeout(timer);
+    // findall.js shows the full catalogue (and falls back to search() itself when it can't).
+    if (window.AfterhoursFind) return removePanel();
     const v = q('#search')?.value.trim() || '';
     if (v.length < 3) return removePanel();
     timer = setTimeout(() => search(v), 650);

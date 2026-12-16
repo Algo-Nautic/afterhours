@@ -1,5 +1,7 @@
 // A single on-demand, bounded Soulseek experiment. Never exposes the slskd API or shares any user music.
 import {spawn} from 'node:child_process';
+import {mkdirSync} from 'node:fs';
+import os from 'node:os';
 import {randomBytes} from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -13,7 +15,7 @@ const artistKey=s=>norm(String(s||'').replace(/%/g,' percent ').replace(/&/g,' a
 const markers=s=>new Set((String(s||'').toLowerCase().match(/\b(?:live|remix|karaoke|cover|instrumental|acoustic|sped up|slowed|nightcore|8d)\b/g)||[]));
 const sameMarkers=(a,b)=>{const x=markers(a),y=markers(b);return [...x].every(m=>y.has(m))&&[...y].every(m=>x.has(m));};
 // A transfer that has not started (queued remotely, peer unreachable) or stopped moving is abandoned for the next candidate.
-const START_GRACE=60000,STALL=60000,BUDGET=540000;
+const START_GRACE=30000,STALL=60000,BUDGET=540000,IDLE=4*60*1000,BATCH=3,MAX_CANDIDATES=9;
 export function eligibleCandidates(request,responses,peers,stats={}){
  const items=[];Object.assign(stats,{peers:0,files:0,format:0,name:0,version:0,duration:0});
  for(const response of Array.isArray(responses)?responses:[]){
@@ -39,62 +41,129 @@ export function eligibleCandidates(request,responses,peers,stats={}){
  // A free upload slot matters most on a time budget: a queued peer may not start for hours.
  return items.sort((a,b)=>Number(b.free)-Number(a.free)||Number(b.timed)-Number(a.timed)||b.quality-a.quality||Number(b.albumMatch)-Number(a.albumMatch)||a.queue-b.queue||b.speed-a.speed);
 }
-async function walk(dir){let items=[];for(const entry of await fs.readdir(dir,{withFileTypes:true})){const p=path.join(dir,entry.name);if(entry.isDirectory())items.push(...await walk(p));else if(entry.isFile())items.push(p);}return items;}
+async function walk(dir){let items=[];for(const entry of await fs.readdir(dir,{withFileTypes:true}).catch(()=>[])){const p=path.join(dir,entry.name);if(entry.isDirectory())items.push(...await walk(p));else if(entry.isFile())items.push(p);}return items;}
+const baseName=f=>String(f).replaceAll('\\','/').split('/').at(-1);
+// One warm slskd process is shared by every job; it exits after IDLE ms with no job or warm request.
+let client=null,closing=Promise.resolve();
+async function stopClient(c){
+ if(client===c)client=null;clearTimeout(c.idle);
+ closing=closing.then(async()=>{if(c.proc&&!c.exited){c.proc.kill('SIGTERM');for(let i=0;i<20&&!c.exited;i++)await sleep(100);if(!c.exited)c.proc.kill('SIGKILL');}await fs.rm(c.dir,{recursive:true,force:true}).catch(()=>{});});
+ return closing;
+}
+const touch=c=>{clearTimeout(c.idle);c.idle=setTimeout(()=>{if(c.jobs>0)touch(c);else stopClient(c);},IDLE);c.idle.unref?.();};
+async function rawApi(c,route,method='GET',body){check(!c.exited,'Soulseek client exited');const r=await fetch(base+route,{method,headers:{'X-API-Key':c.apiKey,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),redirect:'error',signal:AbortSignal.timeout(10000)});check(r.ok,'Soulseek client API request failed');const text=await r.text();return text?JSON.parse(text):null;}
+async function pollUntil(c,fn,until,ms=1500){while(Date.now()<until&&!c.exited){const value=await fn().catch(()=>null);if(value)return value;await sleep(ms);}throw Error('Soulseek pilot timed out');}
+const loggedIn=c=>rawApi(c,'/application').then(x=>x?.server?.isLoggedIn===true);
+function startClient({username,password,binary='/slskd/slskd'}){
+ const dir=path.join(os.tmpdir(),'afterhours-slskd-'+randomBytes(6).toString('hex')),app=path.join(dir,'client'),downloads=path.join(dir,'downloads'),incomplete=path.join(dir,'incomplete'),emptyShare=path.join(dir,'empty-share'),home=path.join(dir,'home');
+ for(const p of [app,downloads,incomplete,emptyShare,home])mkdirSync(p,{recursive:true,mode:0o700});
+ const apiKey=randomBytes(32).toString('hex'),c={dir,downloads,apiKey,username,exited:false,jobs:0,proc:null,idle:null,ready:null};
+ const env={PATH:'/usr/local/bin:/usr/bin:/bin',HOME:home,TMPDIR:dir,DOTNET_EnableDiagnostics:'0',DOTNET_BUNDLE_EXTRACT_BASE_DIR:path.join(dir,'.net'),DOTNET_gcServer:'0',DOTNET_GCHeapHardLimit:'0x10000000',DOTNET_GCConserveMemory:'9',APP_DIR:app,SLSKD_APP_DIR:app,SLSKD_SLSK_USERNAME:username,SLSKD_SLSK_PASSWORD:password,SLSKD_HTTP_IP_ADDRESS:'127.0.0.1',SLSKD_HTTPS_IP_ADDRESS:'127.0.0.1',SLSKD_HTTP_PORT:'5030',SLSKD_HTTPS_PORT:'5031',SLSKD_SLSK_LISTEN_PORT:'50300',SLSKD_DOWNLOADS_DIR:downloads,SLSKD_INCOMPLETE_DIR:incomplete,SLSKD_SHARED_DIR:emptyShare,SLSKD_REMOTE_CONFIGURATION:'false',SLSKD_NO_DISK_LOGGER:'true',SLSKD_API_KEY:apiKey};
+ c.ready=(async()=>{
+  await closing;
+  c.proc=spawn(binary,['--app-dir',app],{env,cwd:app,stdio:'ignore'});c.proc.on('exit',()=>{c.exited=true;if(client===c){client=null;clearTimeout(c.idle);}});c.proc.on('error',()=>{c.exited=true;});
+  await pollUntil(c,()=>loggedIn(c),Date.now()+60000);
+ })();
+ c.ready.catch(()=>{if(client===c)stopClient(c);});
+ return c;
+}
+async function ensureClient(o){
+ if(client&&(client.exited||client.username!==o.username))stopClient(client);
+ if(!client)client=startClient(o);
+ const c=client;touch(c);
+ try{await c.ready;}catch{await stopClient(c);throw Error('Soulseek client did not start or log in');}
+ // A client that lost its Soulseek login is restarted rather than reused.
+ if(!await loggedIn(c).catch(()=>false)&&!await pollUntil(c,()=>loggedIn(c),Date.now()+20000).catch(()=>false)){await stopClient(c);throw Error('Soulseek client is not logged in');}
+ return c;
+}
+// Start (or keep alive) the shared client ahead of the first job. Never rejects.
+export function warmSoulseek({username,password,binary}={}){
+ if(!username||!password)return Promise.resolve(false);
+ return ensureClient({username,password,binary}).then(()=>true,()=>false);
+}
+export const soulseekClientState=()=>!client||client.exited?'cold':'warm';
+async function searchOnce(api,searchText,request,peers,stats,deadline){
+ const s=await api('/searches','POST',{searchText,searchTimeout:20000});check(typeof s?.id==='string','Soulseek search was not started');
+ const p='/searches/'+encodeURIComponent(s.id),t0=Date.now();let items=[];
+ try{while(true){
+  const [info,res]=await Promise.all([api(p).catch(()=>null),api(p+'/responses').catch(()=>null)]);
+  if(res)items=eligibleCandidates(request,res,peers,stats);const age=Date.now()-t0;
+  // Proceed once a free-slot peer is in (3 s), any eligible peer is in (7 s) or the search ends.
+  if(info?.isComplete||(items.some(x=>x.free)&&age>=3000)||(items.length&&age>=7000)||age>=45000||Date.now()>=deadline-15000)break;
+  await sleep(1200);
+ }}finally{await api(p,'PUT').catch(()=>{});api(p,'DELETE').catch(()=>{});}
+ return items;
+}
+// Races up to batch.length candidate transfers. The first to finish AND pass finish() wins; the rest are cancelled.
+export async function raceTransfers({api,batch,deadline,finish,stage=()=>{},nap=sleep,startGrace=START_GRACE,stall=STALL,pollMs=2500}){
+ let done=false,wake;const stop=new Promise(r=>wake=r),paths=[],pct=new Map(),wait=ms=>Promise.race([nap(ms),stop]);
+ const lane=async(best,i)=>{
+  const tb='/transfers/downloads/'+encodeURIComponent(best.username),response=await api(tb,'POST',[{filename:best.filename,size:best.size}]);
+  const transfer=response?.enqueued?.[0];check(transfer?.id,'Soulseek transfer was not enqueued');const tp=tb+'/'+encodeURIComponent(transfer.id);paths[i]=tp;
+  const began=Date.now();let lastBytes=-1,movedAt=Date.now(),success=false;
+  while(Date.now()<deadline&&!done){
+   const t=await api(tp),state=String(t?.state||'').toLowerCase(),got=Number(t?.bytesTransferred||0);
+   pct.set(i,Math.max(0,Math.min(100,Number(t.percentComplete||0))));stage('downloading Soulseek recording',{transferPercent:Math.max(...pct.values())});
+   if(state.includes('succeeded')){success=true;break;}
+   if(/errored|cancell?ed|rejected|aborted|timed.?out|failed/.test(state))throw Error('Soulseek transfer failed ('+state.slice(0,40)+')');
+   if(got!==lastBytes){lastBytes=got;movedAt=Date.now();}
+   if(got===0&&Date.now()-began>startGrace)throw Error('Soulseek transfer did not start (peer busy or unreachable)');
+   if(got>0&&Date.now()-movedAt>stall)throw Error('Soulseek transfer stalled');
+   await wait(pollMs);
+  }
+  check(success||done,'Soulseek transfer did not finish within the pilot time budget');
+  check(success,'Soulseek transfer was cancelled');
+  stage('checking exact recording');return finish(best);
+ };
+ let lastError,won=-1;
+ try{
+  return await new Promise((resolve,reject)=>{let left=batch.length;
+   batch.forEach((best,i)=>lane(best,i).then(v=>{if(won<0){won=i;done=true;wake();resolve(v);}},e=>{if(!done&&(!lastError?.recordingMismatch||e.recordingMismatch))lastError=e;if(--left===0&&won<0)reject(lastError||Error('Soulseek transfer failed'));}));
+  });
+ }finally{done=true;wake();await Promise.all(paths.map((p,i)=>i!==won&&p?api(p,'DELETE').catch(()=>{}):null));}
+}
 export async function runSoulseekPilot({request,tmp,stage,username,password,peers,binary='/slskd/slskd'}){
  check(username&&password&&peers.size,'Soulseek pilot credentials or approved peer allowlist missing');
- const app=path.join(tmp,'client'),downloads=path.join(tmp,'downloads'),incomplete=path.join(tmp,'incomplete'),emptyShare=path.join(tmp,'empty-share'),home=path.join(tmp,'home');
- await Promise.all([app,downloads,incomplete,emptyShare,home].map(p=>fs.mkdir(p,{recursive:true,mode:0o700})));
- const apiKey=randomBytes(32).toString('hex'),deadline=Date.now()+BUDGET;let exited=false,proc;
- const env={PATH:'/usr/local/bin:/usr/bin:/bin',HOME:home,TMPDIR:tmp,DOTNET_EnableDiagnostics:'0',DOTNET_BUNDLE_EXTRACT_BASE_DIR:path.join(tmp,'.net'),DOTNET_gcServer:'0',DOTNET_GCHeapHardLimit:'0x10000000',DOTNET_GCConserveMemory:'9',APP_DIR:app,SLSKD_APP_DIR:app,SLSKD_SLSK_USERNAME:username,SLSKD_SLSK_PASSWORD:password,SLSKD_HTTP_IP_ADDRESS:'127.0.0.1',SLSKD_HTTPS_IP_ADDRESS:'127.0.0.1',SLSKD_HTTP_PORT:'5030',SLSKD_HTTPS_PORT:'5031',SLSKD_SLSK_LISTEN_PORT:'50300',SLSKD_DOWNLOADS_DIR:downloads,SLSKD_INCOMPLETE_DIR:incomplete,SLSKD_SHARED_DIR:emptyShare,SLSKD_REMOTE_CONFIGURATION:'false',SLSKD_NO_DISK_LOGGER:'true',SLSKD_API_KEY:apiKey};
- async function api(route,method='GET',body){check(!exited&&Date.now()<deadline,'Soulseek pilot time budget exhausted');const r=await fetch(base+route,{method,headers:{'X-API-Key':apiKey,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),redirect:'error',signal:AbortSignal.timeout(10000)});check(r.ok,'Soulseek client API request failed');const text=await r.text();return text?JSON.parse(text):null;}
- async function poll(fn,until,ms=1500){while(Date.now()<until&&!exited){const value=await fn().catch(()=>null);if(value)return value;await sleep(ms);}throw Error('Soulseek pilot timed out');}
+ const deadline=Date.now()+BUDGET;
+ if(soulseekClientState()==='cold')stage('starting isolated Soulseek client');
+ const c=await ensureClient({username,password,binary});c.jobs++;touch(c);
+ const api=(route,method,body)=>{check(Date.now()<deadline,'Soulseek pilot time budget exhausted');return rawApi(c,route,method,body);};
+ const used=[];
  try{
-  stage('starting isolated Soulseek client');
-  proc=spawn(binary,['--app-dir',app],{env,cwd:app,stdio:'ignore'});proc.on('exit',()=>exited=true);proc.on('error',()=>exited=true);
-  await poll(async()=>{const x=await api('/application');return x?.server?.isLoggedIn===true;},Math.min(deadline,Date.now()+60000));
   // Soulseek matches every search word, so search the core title (no subtitles or featuring credits), then the title alone.
   const words=s=>String(s||'').replace(/[^\p{L}\p{N}\s']/gu,' ').replace(/\s+/g,' ').trim();
   const title=words(coreTitle(request.title)),queries=[...new Set([words(request.artist)+' '+title,title].filter(q=>q.replace(/\s/g,'').length>=3))];
   let candidates=[];const stats={};const seen={peers:0,files:0,format:0,name:0,version:0,duration:0};
   for(const searchText of queries){
    stage('searching Soulseek');
-   const search=await api('/searches','POST',{searchText,searchTimeout:20000});
-   check(typeof search?.id==='string','Soulseek search was not started');
-   const searchPath='/searches/'+encodeURIComponent(search.id);
-   await poll(async()=>{const x=await api(searchPath);return x?.isComplete;},Math.min(deadline,Date.now()+45000));
-   candidates=eligibleCandidates(request,await api(searchPath+'/responses'),peers,stats);
+   candidates=await searchOnce(api,searchText,request,peers,stats,deadline);
    for(const k in seen)seen[k]+=stats[k];
    if(candidates.length)break;
   }
   // Say why nothing qualified, so the Requests page shows more than "not found".
   const why=[seen.format&&seen.format+' not FLAC/320 kbps MP3',seen.name&&seen.name+' other songs',seen.version&&seen.version+' other versions (live, remix…)',seen.duration&&seen.duration+' wrong length'].filter(Boolean).join(', ');
   check(candidates.length,'No authorized FLAC or 320 kbps MP3 candidate with matching title, artist and duration found'+(seen.files?' ('+seen.files+' files from '+seen.peers+' peers: '+why+')':' (no search results)'));
-  let lastError;for(const best of candidates.slice(0,6)){if(Date.now()>deadline-15000)break;try{stage('queueing authorized peer transfer',{quality:best.quality===2?'FLAC':'MP3 320',bytes:best.size});
-  const transferBase='/transfers/downloads/'+encodeURIComponent(best.username),response=await api(transferBase,'POST',[{filename:best.filename,size:best.size}]);
-  const transfer=response?.enqueued?.[0];check(transfer?.id,'Soulseek transfer was not enqueued');const transferPath=transferBase+'/'+encodeURIComponent(transfer.id);
-  stage('downloading Soulseek recording',{transferPercent:0});
-  let success=false;const began=Date.now();let lastBytes=-1,movedAt=Date.now();
-  try{
-   while(Date.now()<deadline&&!exited){
-    const t=await api(transferPath),state=String(t?.state||'').toLowerCase(),got=Number(t?.bytesTransferred||0);
-    stage('downloading Soulseek recording',{transferPercent:Math.max(0,Math.min(100,Number(t.percentComplete||0)))});
-    if(state.includes('succeeded')){success=true;break;}
-    if(/errored|cancell?ed|rejected|aborted|timed.?out|failed/.test(state))throw Error('Soulseek transfer failed ('+state.slice(0,40)+')');
-    if(got!==lastBytes){lastBytes=got;movedAt=Date.now();}
-    if(got===0&&Date.now()-began>START_GRACE)throw Error('Soulseek transfer did not start (peer busy or unreachable)');
-    if(got>0&&Date.now()-movedAt>STALL)throw Error('Soulseek transfer stalled');
-    await sleep(2500);
-   }
-  }finally{if(!success)await api(transferPath,'DELETE').catch(()=>{});}
-  check(success,'Soulseek transfer did not finish within the pilot time budget');
-  stage('checking exact recording');
-  const name=best.filename.replaceAll('\\','/').split('/').at(-1);
-  const matches=[];for(const f of await walk(downloads))if(path.basename(f)===name&&(await fs.stat(f)).size===best.size)matches.push(f);
-  check(matches.length===1,'Soulseek completed file could not be located unambiguously');
-  const file=matches[0],h=await hashFile(file);let candidate;try{candidate=await validateAudio(file,request,h.sha256,{allowAlternateRelease:true,pathHint:best.filename});}catch(e){await fs.unlink(file).catch(()=>{});throw e;}
-  return {file,bytes:h.bytes,sha:h.sha256,candidate};
- }catch(e){if(!lastError?.recordingMismatch||e.recordingMismatch)lastError=e;stage('trying another candidate');}}throw lastError||Error('Soulseek pilot time budget exhausted');
- } finally{
-  if(proc&&!exited){proc.kill('SIGTERM');for(let i=0;i<10&&!exited;i++)await sleep(100);if(!exited)proc.kill('SIGKILL');}
+  // Locate the finished file by basename+size, move it into the job's tmp (the server deletes tmp), then verify it.
+  const finish=async best=>{
+   const name=baseName(best.filename),matches=[];for(const f of await walk(c.downloads)){if(path.basename(f)!==name)continue;const st=await fs.stat(f).catch(()=>null);if(st?.size===best.size)matches.push({f,t:st.mtimeMs});}
+   check(matches.length>0,'Soulseek completed file could not be located unambiguously');
+   const src=matches.sort((a,b)=>b.t-a.t)[0].f,file=path.join(tmp,randomBytes(6).toString('hex')+path.extname(name));
+   await fs.copyFile(src,file);await fs.unlink(src).catch(()=>{});
+   const h=await hashFile(file);try{return {file,bytes:h.bytes,sha:h.sha256,candidate:await validateAudio(file,request,h.sha256,{allowAlternateRelease:true,pathHint:best.filename})};}catch(e){await fs.unlink(file).catch(()=>{});throw e;}
+  };
+  const rest=candidates.slice(0,MAX_CANDIDATES);let lastError;
+  while(rest.length&&Date.now()<deadline-15000){
+   const batch=[];for(let i=0;i<rest.length&&batch.length<BATCH;){if(batch.some(b=>b.username===rest[i].username))i++;else batch.push(...rest.splice(i,1));}
+   used.push(...batch);stage('queueing authorized peer transfer',{quality:batch[0].quality===2?'FLAC':'MP3 320',bytes:batch[0].size});
+   try{return await raceTransfers({api,batch,deadline,finish,stage});}
+   catch(e){if(!lastError?.recordingMismatch||e.recordingMismatch)lastError=e;stage('trying another candidate');}
+  }
+  throw lastError||Error('Soulseek pilot time budget exhausted');
+ }finally{
+  c.jobs--;touch(c);
+  // Remove this job's transfer records and any leftover files so the warm client's disk and list stay small.
+  if(used.length)rawApi(c,'/transfers/downloads/all/completed','DELETE').catch(()=>{});
+  const names=new Set(used.map(x=>baseName(x.filename)));
+  for(const f of await walk(c.downloads))if(names.has(path.basename(f)))await fs.unlink(f).catch(()=>{});
  }
 }

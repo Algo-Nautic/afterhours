@@ -5,7 +5,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {ScopedVaultGitHub,loadRemote,publishTrack,publishCatalogue,encrypt,readWorkerProgress,vaultUsage} from '../ops-lite/publisher.mjs';
 import {registerDiscovery} from './requests.mjs';
-import {runSoulseekPilot} from './pilot.mjs';
+import {runSoulseekPilot,warmSoulseek} from './pilot.mjs';
 import {safeEqual,validateRequest,downloadExact,receiveExact,testSoulseekServer,validateAudio,limits} from './core.mjs';
 const here=path.dirname(fileURLToPath(import.meta.url));
 // No per-day limit. The only cap is monthly raw audio, sized to stay inside the free plan's 5 GB
@@ -46,6 +46,9 @@ export function createServer(deps={}){
  let job={phase:'idle',requestNumber:null,updatedAt:new Date().toISOString()};
  const stage=(phase,extra={})=>{job={...job,...extra,phase,updatedAt:new Date().toISOString()};};
  const runPilot=deps.runSoulseekPilot||runSoulseekPilot;
+ // Tests that inject a pilot never spawn slskd: their default warm is a no-op.
+ const warmFn=deps.warm||(deps.runSoulseekPilot?()=>Promise.resolve(false):warmSoulseek);let warmedAt=0;
+ let warmOkAt=0;const warm=c=>{if(!c.soulseekUser||!c.soulseekPass)return 'unconfigured';const ready=Date.now()-warmOkAt<200000;try{Promise.resolve(warmFn({username:c.soulseekUser,password:c.soulseekPass})).then(ok=>{if(ok)warmOkAt=Date.now();},()=>{});}catch{}return ready?'ready':'warming';};
  // Every catalogue write (registration, allowance reservation + track publication) runs under one
  // lock and starts from a fresh read, so an in-app request can never overwrite a publish in progress.
  let writeChain=Promise.resolve();
@@ -140,8 +143,9 @@ export function createServer(deps={}){
   if(route==='/ui.js'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'application/javascript','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});return res.end(await fs.readFile(path.join(here,'ui.js')));}
   if(route==='/dashboard.css'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'text/css','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});return res.end(await fs.readFile(path.join(here,'dashboard.css')));}
   if(route==='/style.css'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'text/css','Cache-Control':'no-store'});return res.end(await fs.readFile(path.join(here,'style.css')));}
-  if(!((route==='/v1/import'||route==='/v1/register'||route==='/v1/request'||route==='/v1/catalogue'||route==='/v1/soulseek-pilot'||route==='/v1/upload'||route==='/v1/preflight'||route==='/v1/status')&&req.method==='POST'))return json(res,404,{error:'Not found'});
+  if(!((route==='/v1/import'||route==='/v1/register'||route==='/v1/request'||route==='/v1/catalogue'||route==='/v1/soulseek-pilot'||route==='/v1/upload'||route==='/v1/preflight'||route==='/v1/status'||route==='/v1/warm')&&req.method==='POST'))return json(res,404,{error:'Not found'});
   const c=getConfig();if(!c.bearer||!safeEqual(req.headers.authorization,'Bearer '+c.bearer))return json(res,401,{error:'Unauthorized'});
+  if(route==='/v1/warm')return json(res,200,{ok:true,soulseek:warm(c),busy,queue:[...queue]});
   if(route==='/v1/status'){
    // User-initiated refresh; the live current-session poll never queries GitHub repeatedly.
    let worker=null,remoteError=false;
@@ -175,7 +179,7 @@ export function createServer(deps={}){
      return {...reg,inLibrary};
     });
     if(r.inLibrary)return json(res,200,{status:'in_library',requestNumber:r.number});
-    const position=enqueue(r.number);
+    warm(c);const position=enqueue(r.number);
     return json(res,202,{status:busy&&job.requestNumber===r.number?'downloading':'queued',requestNumber:r.number,position});
    }catch(e){return json(res,422,{error:publicError(e)});}
   }

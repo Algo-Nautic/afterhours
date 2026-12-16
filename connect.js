@@ -473,7 +473,14 @@
  }
  function wirePlus() {
   // Phone "Playlists" tab opens the Playlists page instead of the drawer.
-  $c('mobileNav')?.addEventListener('click', e => { const b = e.target.closest('[data-mobile-nav="playlists"]'); if (!b) return; e.stopImmediatePropagation(); e.preventDefault(); go('playlists') }, true);
+  let drawerPass = false;
+  $c('mobileNav')?.addEventListener('click', e => { const b = e.target.closest('[data-mobile-nav="playlists"]'); if (!b || drawerPass) return; e.stopImmediatePropagation(); e.preventDefault(); go('playlists') }, true);
+  // Phone: ☰ in the top bar opens the library drawer (mobile.js toggles it from the Playlists tab click).
+  const top = document.querySelector('.main > .top');
+  if (top && !$c('cxMenu')) {
+   top.insertAdjacentHTML('afterbegin', '<button id="cxMenu" class="cx-menu" type="button" aria-label="Open menu" aria-controls="mobileLibraryDrawer"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span></button>');
+   $c('cxMenu').addEventListener('click', () => { const b = $c('mobileNav')?.querySelector('[data-mobile-nav="playlists"]'); if (!b) return; drawerPass = true; try { b.click() } finally { drawerPass = false } });
+  }
   // Desktop sidebar: "All playlists" entry.
   const nav = $c('playlistNav'); if (nav && !document.querySelector('.sidebar [data-view="playlists"]')) nav.insertAdjacentHTML('beforebegin', '<button class="nav" data-view="playlists" title="All playlists"><i>▦</i><span>All playlists</span></button>');
   const st = $c('settings'); if (st) new MutationObserver(() => { if (st.open) paintRemoved() }).observe(st, { attributes: true, attributeFilter: ['open'] });

@@ -163,8 +163,10 @@
     catch { cloudErr = 'Waking the cloud importer… it can take about a minute.'; }
     finally { sending = false; repaint(); }
   }
+  // While a one-tap "Get" is waiting (findall.js), poll every tick so the song plays the moment it lands.
+  let hotUntil = 0;
   async function pollCloud(force) {
-    if (polling || !importerKey() || (!force && Date.now() - cloudAt < 15000)) return;
+    if (polling || !importerKey() || (!force && Date.now() - cloudAt < (Date.now() < hotUntil ? 2500 : 15000))) return;
     polling = true;
     try {
       const r = await cloudPost('/v1/status');
@@ -193,6 +195,17 @@
   }
   // Local check every 4 s (no network unless a new request is waiting); progress poll while downloads are in flight.
   setInterval(() => { if (doc.hidden || !importerKey()) return; sendPending(); if (inFlight()) { pollCloud(false); resendLost(); } }, 4000);
+  // Fast lane for findall.js: send right away, poll every 2.5 s, and wake Render (+ log Soulseek in) before the tap.
+  setInterval(() => { if (Date.now() < hotUntil && !doc.hidden && importerKey() && inFlight()) pollCloud(false); }, 2500);
+  async function kick() { hotUntil = Date.now() + 20 * 60000; await sendPending(); await pollCloud(true); }
+  let warmAt = 0;
+  function warm() {
+    if (!importerKey() || Date.now() - warmAt < 120000) return;
+    warmAt = Date.now();
+    // /v1/warm starts the Soulseek login; on an older importer it 404s, but the request still wakes Render.
+    cloudPost('/v1/warm').catch(() => {});
+  }
+  const cloudState = () => ({ connected: !!importerKey(), cloud, error: cloudErr, sent: sentMap(), reqId });
   const PHASE_STEP = p => /publish|encrypt|reserv|verif|check/.test(p) ? 3 : /search|soulseek|transfer|download|candidate|client/i.test(p) ? 2 : 1;
   async function refresh(force) {
     if (W.AfterhoursVault?.refresh && (force || Date.now() - lastVault > 60000) && reqs().some(x => !inLibrary(x))) {
@@ -386,6 +399,7 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
     ]],
     ['Getting music', [
       ['⇣', 'Search → Get', 'Search any song. If it isn’t in your library you get ranked MusicBrainz matches (originals first, karaoke/covers filtered) and a Get button that asks for your explicit authorization.', null, null],
+      ['⌕', 'Search everything, one-tap play', 'Type in the search box and see every song, artist and album out there (Apple Music catalogue, with cover art), not only your library. Tap a song you don’t have: it is matched to the exact MusicBrainz recording, sent to the cloud importer at once, and plays the moment it lands. Typing wakes the importer and logs Soulseek in ahead of time.', null, null, 1],
       ['◉', 'Inhale from YouTube', 'Paste a YouTube link (⌘V anywhere, the search box, or the Requests page). It finds the exact recording on MusicBrainz; tap Get and the cloud importer fetches it from Soulseek (FLAC when available).', 'inhale', '⌘V'],
       ['◷', 'Request tracker', 'Opens right after you request a song: live stepper, time since requested, real pipeline status (online, queue, downloading, disk) and every arrival with how long it took.', 'requests', null, 1],
       ['🔔', 'Arrival notifications', 'A banner — and a system notification when allowed — the moment a requested song lands in your library, with a one-tap Play.', null, null, 1],
@@ -524,5 +538,5 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
   }
   if (!mountFeatChip() || !q('#lyricsChip')) { const mo = new MutationObserver(() => { if (q('#lyricsChip') && q('#featuresChip') && q('#lyricsChip').nextElementSibling !== q('#featuresChip')) q('#lyricsChip').after(q('#featuresChip')); if (mountFeatChip() && q('#lyricsChip')) mo.disconnect(); }); mo.observe(doc.body, { childList: true, subtree: true }); setTimeout(() => mo.disconnect(), 15000); }
 
-  W.AfterhoursTracker = { open: openTracker, features: openFeatures, close: closeOverlay, arrived, notify: askNotify, loadHistory: () => loadHist.slice() };
+  W.AfterhoursTracker = { open: openTracker, features: openFeatures, close: closeOverlay, arrived, notify: askNotify, loadHistory: () => loadHist.slice(), kick, warm, cloudState, refreshLibrary: () => refresh(true) };
 })();
