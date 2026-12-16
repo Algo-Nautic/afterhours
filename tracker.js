@@ -363,6 +363,9 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
 
   // ---------- features page ----------
   const F = [
+    ['Brain', [
+      ['✦', 'Brain — AI music companion', 'Chat with an AI that knows your library, what’s playing, Up Next and your recorded listening. It plays and queues from your library, builds playlists from measured energy and tempo, tells the story behind a song, reads your taste and suggests real recordings to find (which still go through Search → Get for your OK). ⌘I, the ✦ Brain chip, or “Ask Brain” in ⌘J. Runs through your own LLM gateway with a client token kept on this device.', 'brain', null, 1]
+    ]],
     ['Getting music', [
       ['⇣', 'Search → Get', 'Search any song. If it isn’t in your library you get ranked MusicBrainz matches (originals first, karaoke/covers filtered) and a Get button that asks for your explicit authorization.', null, null],
       ['◷', 'Request tracker', 'Opens right after you request a song: live stepper, time since requested, real pipeline status (online, queue, downloading, disk) and every arrival with how long it took.', 'requests', null, 1],
