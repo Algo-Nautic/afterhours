@@ -138,10 +138,27 @@ function readPart(t,i){
  if(!t||!Array.isArray(t.parts)||!Number.isSafeInteger(i)||i<0||i>=t.parts.length)return Promise.reject(Error('Invalid vault segment.'));
  return readChunk(t,i);
 }
-async function audioBlob(t,signal){
+async function buildBlob(t,signal){
  const parts=[];for(const i of t.parts.keys())parts.push(await readChunk(t,i,signal));return new Blob(parts,{type:t.mime||'application/octet-stream'});
 }
+// iPhone background playback: the streaming path needs the service worker, which iOS suspends once the app is in the
+// background or the screen is locked. Whole decrypted tracks are held in memory (current + next only) so the player can
+// switch to a plain blob before that happens. Cleared on lock.
+const held=new Map(),HELD_MAX=2;
+function holdBlob(t){
+ if(!key||!t||!Array.isArray(t.parts))return Promise.resolve(null);
+ let p=held.get(t.id);if(p){held.delete(t.id);held.set(t.id,p);return p}
+ p=buildBlob(t);held.set(t.id,p);p.catch(()=>{if(held.get(t.id)===p)held.delete(t.id)});
+ while(held.size>HELD_MAX)held.delete(held.keys().next().value);
+ return p;
+}
+async function audioBlob(t,signal){
+ const p=held.get(t?.id);
+ if(p){try{const b=await p;if(signal?.aborted)throw new DOMException('Cancelled','AbortError');return b}catch(e){if(e?.name==='AbortError')throw e}}
+ return buildBlob(t,signal);
+}
 let stream=null,workerReady=null;
+const IOS=typeof navigator!=='undefined'&&(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1));
 function prepareStreaming(){
  if(!('serviceWorker' in navigator))return Promise.resolve(false);
  if(!workerReady)workerReady=(async()=>{try{
@@ -174,6 +191,7 @@ function closeStream(){
 }
 async function openStream(t){
  if(!Number.isSafeInteger(t.bytes)||!Array.isArray(t.parts)||!t.parts.every(p=>Number.isSafeInteger(p.bytes)&&p.bytes>0)||t.parts.reduce((n,p)=>n+p.bytes,0)!==t.bytes)return null;
+ if(IOS&&typeof document!=='undefined'&&document.hidden)return null;
  if(!await prepareStreaming())return null;closeStream();
  const controller=navigator.serviceWorker.controller;if(!controller)return null;
  const id=crypto.randomUUID(),s={id,track:t,abort:new AbortController(),cache:new Map()};stream=s;
@@ -182,10 +200,10 @@ async function openStream(t){
  return new URL('__vault_audio__/'+id,location.href).href;
 }
 async function refresh(){if(!privateToken||!key)return null;let chosen=catalogueRepo;let r=await privateFetch('vault-index.json',privateToken,undefined,'afterhours-stream');if(r.ok){chosen='afterhours-stream'}else if(catalogueRepo==='afterhours-media'){await r.body?.cancel();r=await privateFetch('vault-index.json',privateToken,undefined,'afterhours-media')}if(!r.ok)throw Error('Private library refresh failed');const v=await r.json();if(v.salt!==vaultSalt||v.version!==1||v.iterations!==600000)throw Error('Vault key changed; unlock again.');const parsed=JSON.parse(dec.decode(await decrypt(key,v.iv,from64(v.ciphertext),'afterhours-manifest-v1')));if(!Array.isArray(parsed.tracks))throw Error('Invalid catalogue');catalogueRepo=chosen;catalogue=parsed.tracks;playlists=Array.isArray(parsed.playlists)?parsed.playlists:[];requests=Array.isArray(parsed.requests)?parsed.requests:[];statsSync=parsed.statsSync||null;return catalogue;}
-function lock(){closeStream();prefetched.clear();key=null;ctrKey=null;base=null;catalogue=[];privateToken=null;vaultSalt=null;playlists=[];requests=[];statsSync=null;window.AfterhoursStats?.disconnect()}
+function lock(){closeStream();held.clear();prefetched.clear();key=null;ctrKey=null;base=null;catalogue=[];privateToken=null;vaultSalt=null;playlists=[];requests=[];statsSync=null;window.AfterhoursStats?.disconnect()}
 function getPlaylists(){return playlists}
 function getRequests(){return requests}
 function getCatalogueRepo(){return catalogueRepo}
 function getStatsSync(){return statsSync}
-window.AfterhoursVault=Object.freeze({unlock,audioBlob,openStream,closeStream,prepareStreaming,lock,refresh,getPlaylists,getRequests,getCatalogueRepo,getStatsSync,readPart,prefetch,warm,warmHead,hasHead,isCached,clearCache});
+window.AfterhoursVault=Object.freeze({unlock,audioBlob,holdBlob,openStream,closeStream,prepareStreaming,lock,refresh,getPlaylists,getRequests,getCatalogueRepo,getStatsSync,readPart,prefetch,warm,warmHead,hasHead,isCached,clearCache});
 })();

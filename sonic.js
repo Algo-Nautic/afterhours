@@ -411,6 +411,8 @@
       srcNode = ctx.createMediaElementSource(a);
       analyser = ctx.createAnalyser(); analyser.fftSize = 2048; analyser.smoothingTimeConstant = 0.75;
       srcNode.connect(analyser); analyser.connect(ctx.destination);
+      // iOS interrupts the context when the screen locks; resume it so routed audio keeps sounding.
+      ctx.onstatechange = () => { if (ctx.state !== 'running' && ctx.state !== 'closed' && !a.paused) ctx.resume().catch(() => {}); };
       fData = new Uint8Array(analyser.frequencyBinCount); wData = new Uint8Array(analyser.fftSize);
       tapped = true;
     } catch (e) { console.warn('sonic: live tap unavailable', e); tapped = false; }
