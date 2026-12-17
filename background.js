@@ -54,9 +54,48 @@
       const ok = t => (t && t.vault && t.id !== c.id ? t : null);
       if (Array.isArray(queue) && queue.length) return ok(trackBy(queue[0]));
       if (settings?.shuffle) return ok(typeof shufflePeek === 'function' ? shufflePeek() : null);
-      const l = (typeof list === 'function' ? list() : tracks).filter(playable), i = l.findIndex(t => t.id === c.id);
+      const l = source(), i = l.findIndex(t => t.id === c.id);
       return i >= 0 ? ok(l[(i + 1) % l.length]) : null;
     } catch { return null; }
+  }
+  function source() {
+    const l = (typeof playSource === 'function' ? playSource() : typeof list === 'function' ? list() : tracks).filter(playable);
+    return l.length ? l : tracks.filter(playable);
+  }
+  function prevGuess() {
+    try {
+      const c = cur(); if (!c || a.currentTime > 3) return null; // previous() just restarts the song
+      const l = source(), i = l.findIndex(t => t.id === c.id);
+      const t = l[(i - 1 + l.length) % l.length];
+      return t && t.vault && t.id !== c.id ? t : null;
+    } catch { return null; }
+  }
+
+  // Lock screen / Control Center next & previous. playTrack() stops the current song, then decrypts the next one.
+  // With the app hidden, iOS suspends a page that has gone silent, so the next song never started and the music
+  // just stopped. While hidden, keep the current song playing until the target track is whole in memory, then switch.
+  let skipping = 0;
+  function gapless(action, handler) {
+    const guess = action === 'nexttrack' ? nextGuess : prevGuess;
+    return async details => {
+      const t = document.hidden && !a.paused ? guess() : null;
+      if (!t || !V()?.holdBlob) return handler(details);
+      if (skipping) return; // one skip at a time while the next song loads in the background
+      const mine = skipping = Date.now();
+      try { await Promise.race([V().holdBlob(t.vault), new Promise(r => setTimeout(r, 25000))]); } catch {}
+      if (skipping !== mine) return;
+      skipping = 0;
+      handler(details);
+    };
+  }
+  const ms = navigator.mediaSession;
+  if (ms?.setActionHandler) {
+    const set = ms.setActionHandler.bind(ms);
+    ms.setActionHandler = (action, handler) => set(action, typeof handler === 'function' && (action === 'nexttrack' || action === 'previoustrack') ? gapless(action, handler) : handler);
+    for (const [action, name] of [['nexttrack', 'next'], ['previoustrack', 'previous']]) {
+      const f = typeof window[name] === 'function' ? window[name] : null;
+      if (f) try { ms.setActionHandler(action, () => f()); } catch {}
+    }
   }
   function holdNext() {
     if (!document.hidden || a.paused || !cur()?.vault || !V()?.holdBlob) return;
@@ -67,6 +106,7 @@
 
   a.addEventListener('playing', () => { if (streamed()) holdCurrent(); if (document.hidden) toBlob(); });
   a.addEventListener('loadstart', () => {
+    skipping = 0;
     nextHeld = null;
     if (myURL && (a.currentSrc || a.src) !== myURL) { URL.revokeObjectURL(myURL); myURL = null; }
   });
