@@ -306,7 +306,15 @@
       + '.lyr-body{position:relative;scroll-behavior:auto;z-index:1;flex:1;overflow-y:auto;padding:0 max(22px,8vw) max(24px,env(safe-area-inset-bottom));outline:none;scrollbar-width:none;-webkit-mask-image:linear-gradient(transparent,#000 12%,#000 85%,transparent)}'
       + '.lyr-pad{height:38vh}.lyr-l{display:block;width:100%;text-align:left;background:none;border:0;color:inherit;font-family:"Space Grotesk","DM Sans",sans-serif;font-weight:700;font-size:clamp(24px,4.2vw,44px);line-height:1.2;letter-spacing:-.02em;padding:10px 0;opacity:.34;cursor:pointer;transition:opacity .3s,transform .3s;transform-origin:left center}.lyr-l.past{opacity:.22}.lyr-l.now{opacity:1;transform:scale(1.03);color:var(--accent,#c3ef87);text-shadow:0 0 28px color-mix(in srgb,var(--accent,#c3ef87) 45%,transparent)}.lyr-l:hover{opacity:.8}.lyr-l.now .lyr-w{color:#ffffff5c;transition:color .15s}.lyr-l.now .lyr-w.sung{color:var(--accent,#c3ef87)}.lyr-l.now .lyr-w.sing{color:transparent;background:linear-gradient(90deg,var(--accent,#c3ef87) var(--p,0%),#ffffff5c var(--p,0%));-webkit-background-clip:text;background-clip:text}'
       + '.lyr-static{padding:20vh 0;font-size:clamp(18px,2.4vw,26px);line-height:1.6}.lyr-static .line{display:block;background:none;border:0;color:inherit;font:inherit;padding:4px 0;text-align:left}.lyr-static .lyr-foot{justify-content:flex-start;font-size:13px}'
-      + '@media(prefers-reduced-motion:reduce){.lyr-l,.lyr-page{transition:none;animation:none}}';
+      + '@media(prefers-reduced-motion:reduce){.lyr-l,.lyr-page{transition:none;animation:none}}'
+      // Phone Now Playing: a steady page. Lyrics live in a fixed-height card that scrolls on its own,
+      // the page itself never moves sideways, and the current line changes colour, not size (no re-wrapping).
+      + '#right.mobile-open{overflow-x:hidden;touch-action:pan-y;overscroll-behavior:contain}'
+      + '#right.mobile-open>#lyricPanel{height:min(52vh,430px);min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:0 2px;-webkit-mask-image:linear-gradient(transparent,#000 14%,#000 82%,transparent);mask-image:linear-gradient(transparent,#000 14%,#000 82%,transparent)}'
+      + '#right.mobile-open>#lyricPanel::-webkit-scrollbar{display:none}'
+      + '#right.mobile-open>#lyricPanel>.line:first-of-type{margin-top:18vh}#right.mobile-open>#lyricPanel>.line:last-of-type{margin-bottom:22vh}'
+      + '#right.mobile-open>#lyricPanel .line{font-size:21px;line-height:1.3;transition:color .25s,opacity .25s;opacity:.55}#right.mobile-open>#lyricPanel .line.current{font-size:21px;opacity:1}'
+      + '#right.mobile-open>#queuePanel{min-height:0}';
     document.head.append(s);
   }
 
@@ -401,8 +409,31 @@
   }
   function closePage() { if (!page) return; page.classList.remove('open'); chip?.classList.remove('on'); chip?.setAttribute('aria-pressed', 'false'); document.documentElement.classList.remove('lyr-lock'); }
 
+  // app.js follows the current line with scrollIntoView, which also scrolls the whole Now Playing
+  // sheet on a phone (the page jumps every line, even while you are reading the artwork).
+  // Follow inside the lyrics box only, and not while the listener is scrolling it themselves.
+  let userScrollAt = 0;
+  function steadyFollow() {
+    const proto = root.Element && Element.prototype, native = proto?.scrollIntoView;
+    if (!native || native.__afterhoursSteady) return;
+    const steady = function (opts) {
+      const box = this.parentElement;
+      if (box && box.id === 'lyricPanel' && this.classList?.contains('line')) {
+        if (Date.now() - userScrollAt < 3500 || box.scrollHeight <= box.clientHeight + 1) return;
+        const top = box.scrollTop + this.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight * 0.4 + this.offsetHeight / 2;
+        const smooth = opts?.behavior === 'smooth' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+        box.scrollTo({ top: Math.max(0, top), behavior: smooth ? 'smooth' : 'auto' });
+        return;
+      }
+      return native.apply(this, arguments);
+    };
+    steady.__afterhoursSteady = true; proto.scrollIntoView = steady;
+    const panel = $('lyricPanel');
+    if (panel) ['touchstart', 'wheel', 'pointerdown'].forEach(ev => panel.addEventListener(ev, () => { userScrollAt = Date.now(); }, { passive: true }));
+  }
+
   function start() {
-    addStyle(); injectSettings(); buildChip();
+    addStyle(); injectSettings(); buildChip(); steadyFollow();
     const a = nowAudio(); if (a) { a.addEventListener('timeupdate', () => { tick(false); karaUpdate(); }); a.addEventListener('seeked', () => { tick(true); karaKick(); }); a.addEventListener('play', karaKick); }
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && page?.classList.contains('open')) { e.stopPropagation(); closePage(); } }, true);
     let rp = 0; const pnl = $('lyricPanel');
