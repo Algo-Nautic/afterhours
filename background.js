@@ -74,20 +74,59 @@
   // Lock screen / Control Center next & previous. playTrack() stops the current song, then decrypts the next one.
   // With the app hidden, iOS suspends a page that has gone silent, so the next song never started and the music
   // just stopped. While hidden, keep the current song playing until the target track is whole in memory, then switch.
-  let skipping = 0;
+  // The lock screen shows the song it is moving to (with "loading…") right away, and pressing again while it loads
+  // moves one further, so a song can be skipped before it ever plays.
+  let pending = null;
+  function candidates(action) {
+    const c = cur(); if (!c) return [];
+    const out = [], seen = new Set([c.id]); let add = (t, q = 0) => { if (t && !seen.has(t.id) && playable(t)) { seen.add(t.id); out.push({ t, q }); } };
+    const l = source(), i = l.findIndex(t => t.id === c.id), n = l.length;
+    if (action === 'nexttrack') {
+      const Q = Array.isArray(queue) ? queue.length : 0; // past the queue, every queued song was skipped too
+      if (Q) queue.forEach((id, k) => add(trackBy(id), k + 1));
+      const add0 = add; add = (t) => add0(t, Q);
+      if (settings?.shuffle && n > 1) {
+        add(typeof shufflePeek === 'function' ? shufflePeek() : null);
+        const rest = l.slice(); for (let k = rest.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [rest[k], rest[j]] = [rest[j], rest[k]]; }
+        rest.forEach(t => add(t));
+      } else for (let k = 1; k < n; k++) add(l[(Math.max(i, 0) + k) % n]);
+    } else for (let k = 1; k < n; k++) add(l[((i < 0 ? 0 : i) - k + n * 2) % n]);
+    return out;
+  }
+  function showLoading(t) {
+    const ms = navigator.mediaSession; if (!ms || typeof MediaMetadata === 'undefined') return;
+    try {
+      const art = ms.metadata?.artwork?.length ? [...ms.metadata.artwork] : [{ src: new URL('icon-512.png', location.href).href, sizes: '512x512', type: 'image/png' }];
+      ms.metadata = new MediaMetadata({ title: t.title || 'Afterhours', artist: (t.artist ? t.artist + ' · ' : '') + 'loading…', album: t.album || 'Afterhours', artwork: art });
+    } catch {}
+  }
+  function restore() {
+    const c = cur(), ms = navigator.mediaSession; if (!c || !ms || typeof MediaMetadata === 'undefined') return;
+    try { ms.metadata = new MediaMetadata({ title: c.title || 'Afterhours', artist: c.artist || '', album: c.album || 'Afterhours', artwork: pending?.art || [] }); } catch {}
+  }
+  function commit(p) {
+    pending = null;
+    const { t, q } = p.list[p.at];
+    try { if (q && Array.isArray(queue)) { queue.splice(0, q); if (typeof persist === 'function') persist(); } } catch {}
+    try { if (p.action === 'nexttrack') shuffleNext = null; } catch {}
+    playTrack(t);
+  }
   function gapless(action, handler) {
-    const guess = action === 'nexttrack' ? nextGuess : prevGuess;
     return async details => {
-      const t = document.hidden && !a.paused ? guess() : null;
-      if (!t || !V()?.holdBlob) return handler(details);
-      if (skipping) return; // one skip at a time while the next song loads in the background
-      const mine = skipping = Date.now();
-      try { await Promise.race([V().holdBlob(t.vault), new Promise(r => setTimeout(r, 25000))]); } catch {}
-      if (skipping !== mine) return;
-      skipping = 0;
-      handler(details);
+      if (pending && pending.action !== action) { restore(); pending = null; return; } // e.g. previous while next loads: stay
+      if (!pending) {
+        if (!document.hidden || a.paused || !cur() || typeof playTrack !== 'function') return handler(details);
+        if (action === 'previoustrack' && a.currentTime > 3) return handler(details); // previous() restarts the song
+        const list = candidates(action); if (!list.length) return handler(details);
+        pending = { action, list, at: 0, art: navigator.mediaSession?.metadata?.artwork ? [...navigator.mediaSession.metadata.artwork] : [] };
+      } else if (pending.at + 1 < pending.list.length) pending.at++;
+      const p = pending, at = p.at, t = p.list[at].t;
+      showLoading(t);
+      try { if (t.vault && V()?.holdBlob) await Promise.race([V().holdBlob(t.vault), new Promise(r => setTimeout(r, 25000))]); } catch {}
+      if (pending === p && p.at === at) commit(p);
     };
   }
+  window.AfterhoursSkip = Object.freeze({ loading: () => !!pending });
   const ms = navigator.mediaSession;
   if (ms?.setActionHandler) {
     const set = ms.setActionHandler.bind(ms);
@@ -106,7 +145,7 @@
 
   a.addEventListener('playing', () => { if (streamed()) holdCurrent(); if (document.hidden) toBlob(); });
   a.addEventListener('loadstart', () => {
-    skipping = 0;
+    if (pending && cur()) pending = null; // the song changed some other way (it ended, or a tap in the app)
     nextHeld = null;
     if (myURL && (a.currentSrc || a.src) !== myURL) { URL.revokeObjectURL(myURL); myURL = null; }
   });
