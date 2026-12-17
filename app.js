@@ -98,7 +98,7 @@ $('serverImport').onclick=async()=>{let url=$('manifest').value.trim();$('import
     if(token&&AfterhoursVault.getPlaylists().length)importMetadata({playlists:AfterhoursVault.getPlaylists()});rebuild();window.AfterhoursStats?.configure(AfterhoursVault.getStatsSync());
     if(refreshTimer)clearInterval(refreshTimer);
     updateAccessNotice(token);$('refreshVaultAccess').onclick=()=>refreshAccess(token,true);if(token)refreshTimer=setInterval(()=>{if(!document.hidden)refreshAccess(token)},60000);
-    if(token&&AfterhoursVault.getCatalogueRepo()==='afterhours-media'){setDeviceStatus('High-resolution vault connected. Add afterhours-stream to the read-only GitHub token to see all new songs.');toast('High-resolution vault connected; extend token access for new songs.')}else toast(automatic?'Remembered device unlocked':'Encrypted library unlocked');
+    if(token&&AfterhoursVault.getCatalogueRepo()==='afterhours-media'){setDeviceStatus('High-resolution vault connected. Add afterhours-stream to the read-only GitHub token to see all new songs.');toast('High-resolution vault connected; extend token access for new songs.')}else if(!automatic)toast('Encrypted library unlocked');
     return true;
    }catch(e){openDialog();status.textContent=automatic?'Saved access could not be restored. Try again or enter a new token.':'Could not unlock. Check the passphrase and the read-only token for afterhours-media.';return false}
    finally{submit.disabled=false;$('vaultRetry').disabled=false}
@@ -112,7 +112,7 @@ $('serverImport').onclick=async()=>{let url=$('manifest').value.trim();$('import
   form.onsubmit=async e=>{e.preventDefault();const password=$('vaultPassword').value;let token=tokenInput.value.trim();if(!token&&window.AfterhoursSealed&&await AfterhoursSealed.available()){try{token=await AfterhoursSealed.open(password)}catch(err){status.textContent=/passphrase/i.test(err.message)?'Wrong passphrase. Try again.':'Could not open the saved library access.';return}}await unlockWith(password,token,$('vaultRemember').checked);};
   $('vaultRetry').onclick=async()=>{if(saved)await unlockWith(saved.password,saved.token,true,true)};
   try{saved=await AfterhoursDevice.load()}catch{setDeviceStatus('Saved access is not available in this browser.')}
-  if(saved){$('vaultRetry').hidden=false;openDialog();await unlockWith(saved.password,saved.token,true,true)}
+  if(saved){$('vaultRetry').hidden=false;await unlockWith(saved.password,saved.token,true,true)}
   else{setDeviceStatus('Access is not remembered yet.');openDialog()}
  }catch{}
 })();

@@ -385,8 +385,23 @@
     W.addEventListener('devicemotion', onMotion); W.addEventListener('deviceorientation', onOrient);
   }
   function detachMotion() { if (!attached || needMotion()) return; attached = false; W.removeEventListener('devicemotion', onMotion); W.removeEventListener('deviceorientation', onOrient); }
-  // iOS forgets motion permission between launches: re-ask on the first tap if a motion feature is on.
-  if (needMotion()) { if (motionOK) attachMotion(); else D.addEventListener('pointerup', function once() { D.removeEventListener('pointerup', once); askMotion(); }, { once: true }); }
+  // Opening the app never shows the motion prompt. iOS often still holds the earlier grant, so listen
+  // silently first: any devicemotion event proves access and nothing is asked. Only if none arrive is
+  // the prompt deferred to the first time you press Play (when flip/shake/tempo actually matter).
+  function probeMotion() {
+    return new Promise(res => {
+      let done = false; const fin = ok => { if (done) return; done = true; W.removeEventListener('devicemotion', hit); res(ok); };
+      const hit = () => fin(true); W.addEventListener('devicemotion', hit); setTimeout(() => fin(false), 900);
+    });
+  }
+  if (needMotion()) {
+    if (motionOK) attachMotion();
+    else probeMotion().then(ok => {
+      if (ok) { motionOK = true; attachMotion(); return; }
+      const onPlay = e => { if (!e.target.closest?.('#play,.play,.expanded-play,.pk-ring')) return; D.removeEventListener('click', onPlay, true); askMotion(); };
+      D.addEventListener('click', onPlay, true);
+    });
+  }
 
   // Tempo Sync: when the current track is nearly over, queue the measured-BPM track closest to your cadence.
   let syncedFor = null;
