@@ -23,7 +23,14 @@
     clearTimeout(holdTimer);
     const t = cur(); if (!t?.vault || !V()?.holdBlob) return;
     // Let the stream use the network first, then decrypt the whole track (mostly from the encrypted on-device cache).
-    holdTimer = setTimeout(() => { if (cur()?.id === t.id) V().holdBlob(t.vault).catch(() => {}); }, document.hidden ? 0 : 4000);
+    holdTimer = setTimeout(() => { if (cur()?.id === t.id) V().holdBlob(t.vault).then(() => holdAhead(t), () => {}); }, document.hidden ? 0 : 4000);
+  }
+  // Once the current song is whole in memory, hold the next one too, so a lock-screen skip switches at once
+  // instead of waiting for the next song to download and decrypt (vault.js keeps exactly current + next).
+  function holdAhead(t) {
+    if (cur()?.id !== t.id || pending) return;
+    const n = nextGuess(); if (!n || nextHeld === n.id) return;
+    nextHeld = n.id; V().holdBlob(n.vault).catch(() => { if (nextHeld === n.id) nextHeld = null; });
   }
 
   async function toBlob() {
@@ -100,7 +107,11 @@
       ms.metadata = new MediaMetadata({ title: t.title || 'Afterhours', artist: (t.artist ? t.artist + ' · ' : '') + 'loading…', album: t.album || 'Afterhours', artwork: art });
     } catch {}
   }
+  // While the target loads, the old song keeps playing (a silent page gets suspended by iOS) but muted,
+  // so the skip is heard straight away.
+  function hush(on) { try { a.muted = !!on; } catch {} }
   function restore() {
+    hush(false);
     const c = cur(), ms = navigator.mediaSession; if (!c || !ms || typeof MediaMetadata === 'undefined') return;
     try { ms.metadata = new MediaMetadata({ title: c.title || 'Afterhours', artist: c.artist || '', album: c.album || 'Afterhours', artwork: pending?.art || [] }); } catch {}
   }
@@ -109,6 +120,7 @@
     const { t, q } = p.list[p.at];
     try { if (q && Array.isArray(queue)) { queue.splice(0, q); if (typeof persist === 'function') persist(); } } catch {}
     try { if (p.action === 'nexttrack') shuffleNext = null; } catch {}
+    hush(false);
     playTrack(t);
   }
   function gapless(action, handler) {
@@ -122,7 +134,12 @@
       } else if (pending.at + 1 < pending.list.length) pending.at++;
       const p = pending, at = p.at, t = p.list[at].t;
       showLoading(t);
-      try { if (t.vault && V()?.holdBlob) await Promise.race([V().holdBlob(t.vault), new Promise(r => setTimeout(r, 25000))]); } catch {}
+      try {
+        if (t.vault && V()?.holdBlob) {
+          const hp = V().holdBlob(t.vault).then(() => 1, () => 1), wait = ms => new Promise(r => setTimeout(() => r(0), ms));
+          if (!(await Promise.race([hp, wait(150)]))) { if (pending === p) hush(true); await Promise.race([hp, wait(25000)]); }
+        }
+      } catch {}
       if (pending === p && p.at === at) commit(p);
     };
   }
@@ -143,9 +160,10 @@
     nextHeld = n.id; V().holdBlob(n.vault).catch(() => { nextHeld = null; });
   }
 
-  a.addEventListener('playing', () => { if (streamed()) holdCurrent(); if (document.hidden) toBlob(); });
+  a.addEventListener('playing', () => { if (streamed()) holdCurrent(); else { const t = cur(); if (t?.vault) setTimeout(() => holdAhead(t), 3000); } if (document.hidden) toBlob(); });
   a.addEventListener('loadstart', () => {
     if (pending && cur()) pending = null; // the song changed some other way (it ended, or a tap in the app)
+    hush(false);
     nextHeld = null;
     if (myURL && (a.currentSrc || a.src) !== myURL) { URL.revokeObjectURL(myURL); myURL = null; }
   });
