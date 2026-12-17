@@ -297,6 +297,8 @@ body.cx-selecting #rows tr{cursor:pointer;user-select:none;-webkit-user-select:n
  #right.mobile-open>#djBar{order:4}
  #right.mobile-open>.tabs{order:5;scroll-margin-top:60px}
  #right.mobile-open>#lyricPanel,#right.mobile-open>#queuePanel{order:6;min-height:40vh}
+ /* the sheet scrolls; never squash its sections, or long lyrics spill over the BPM/Key/Energy chips */
+ #right.mobile-open>:not(.stage-bg){flex-shrink:0}
  #right.mobile-open>.cx-about{order:7;display:block;margin:26px 0 8px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:700}
  #right.mobile-open>#sonicDna{order:8}
  #right.mobile-open>#experienceNow{order:9}
