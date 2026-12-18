@@ -15,6 +15,7 @@
   const a = document.getElementById('audio'), V = () => window.AfterhoursVault;
   if (!a) return;
   const cur = () => (typeof current !== 'undefined' ? current : null);
+  const loadingNow = () => (typeof loadingTrack !== 'undefined' ? loadingTrack : null); // being fetched; `current` is null meanwhile
   const req = () => (typeof playRequest !== 'undefined' ? playRequest : 0);
   const streamed = () => /__vault_audio__\//.test(a.currentSrc || a.src || '');
   let myURL = null, holdTimer = 0, swapping = false, nextHeld = null;
@@ -85,7 +86,7 @@
   // moves one further, so a song can be skipped before it ever plays.
   let pending = null;
   function candidates(action) {
-    const c = cur(); if (!c) return [];
+    const c = cur() || loadingNow(); if (!c) return [];
     const out = [], seen = new Set([c.id]); let add = (t, q = 0) => { if (t && !seen.has(t.id) && playable(t)) { seen.add(t.id); out.push({ t, q }); } };
     const l = source(), i = l.findIndex(t => t.id === c.id), n = l.length;
     if (action === 'nexttrack') {
@@ -109,7 +110,21 @@
   }
   // While the target loads, the old song keeps playing (a silent page gets suspended by iOS) but muted,
   // so the skip is heard straight away.
-  function hush(on) { try { a.muted = !!on; } catch {} }
+  // It loops while muted, so reaching its end can't start yet another song.
+  let hushed = false, wasMuted = false;
+  function hush(on) {
+    if (!!on === hushed) return;
+    hushed = !!on;
+    try { if (on) { wasMuted = !!a.muted; a.muted = true; a.loop = true; } else { a.muted = wasMuted; a.loop = false; } } catch {}
+  }
+  // playTrack() calls this instead of emptying the player before a vault song is ready. With an empty player iOS drops
+  // the widget to "Not Playing" (and may suspend the page), which is what fast repeated skips ran into.
+  function keepAlive() {
+    if (!(a.currentSrc || a.src) || a.error) return false;
+    hush(true);
+    if (a.paused) a.play().catch(() => {});
+    return true;
+  }
   function restore() {
     hush(false);
     const c = cur(), ms = navigator.mediaSession; if (!c || !ms || typeof MediaMetadata === 'undefined') return;
@@ -120,17 +135,21 @@
     const { t, q } = p.list[p.at];
     try { if (q && Array.isArray(queue)) { queue.splice(0, q); if (typeof persist === 'function') persist(); } } catch {}
     try { if (p.action === 'nexttrack') shuffleNext = null; } catch {}
-    hush(false);
-    playTrack(t);
+    playTrack(t); // unmuted again once the new song is in the player (loadstart)
   }
   function gapless(action, handler) {
     return async details => {
-      if (pending && pending.action !== action) { restore(); pending = null; return; } // e.g. previous while next loads: stay
+      if (pending && pending.action !== action) { // e.g. previous while next loads: stay
+        const back = pending.from; if (!back) restore(); pending = null;
+        if (back) playTrack(back); return;
+      }
       if (!pending) {
-        if (!document.hidden || a.paused || !cur() || typeof playTrack !== 'function') return handler(details);
-        if (action === 'previoustrack' && a.currentTime > 3) return handler(details); // previous() restarts the song
+        if (!document.hidden || a.paused || !(cur() || loadingNow()) || typeof playTrack !== 'function') return handler(details);
+        if (action === 'previoustrack' && cur() && a.currentTime > 3) return handler(details); // previous() restarts the song
         const list = candidates(action); if (!list.length) return handler(details);
-        pending = { action, list, at: 0, art: navigator.mediaSession?.metadata?.artwork ? [...navigator.mediaSession.metadata.artwork] : [] };
+        // Pressed again while playTrack() is still fetching the last target: drop that load, this press goes past it.
+        const from = cur() ? null : loadingNow(); if (from) playRequest++;
+        pending = { action, list, at: 0, from, req: req(), art: navigator.mediaSession?.metadata?.artwork ? [...navigator.mediaSession.metadata.artwork] : [] };
       } else if (pending.at + 1 < pending.list.length) pending.at++;
       const p = pending, at = p.at, t = p.list[at].t;
       showLoading(t);
@@ -162,13 +181,13 @@
 
   a.addEventListener('playing', () => { if (streamed()) holdCurrent(); else { const t = cur(); if (t?.vault) setTimeout(() => holdAhead(t), 3000); } if (document.hidden) toBlob(); });
   a.addEventListener('loadstart', () => {
-    if (pending && cur()) pending = null; // the song changed some other way (it ended, or a tap in the app)
-    hush(false);
+    if (pending && cur() && pending.req !== req()) pending = null; // the song changed some other way (it ended, or a tap in the app)
+    if (!pending && cur()) hush(false);
     nextHeld = null;
     if (myURL && (a.currentSrc || a.src) !== myURL) { URL.revokeObjectURL(myURL); myURL = null; }
   });
   a.addEventListener('timeupdate', holdNext);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { toBlob(); holdNext(); } });
   addEventListener('pagehide', toBlob);
-  window.AfterhoursBackground = Object.freeze({ toBlob, state: () => ({ streamed: streamed(), held: !!myURL, nextHeld }) });
+  window.AfterhoursBackground = Object.freeze({ toBlob, keepAlive, release: () => hush(false), state: () => ({ streamed: streamed(), held: !!myURL, nextHeld }) });
 })();
