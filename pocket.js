@@ -72,6 +72,7 @@
   let lastPos = 0;
   function position(force) {
     const ms = navigator.mediaSession, a = aud(); if (!ms?.setPositionState || !a) return;
+    if (window.AfterhoursBackground?.state?.().silent) return; // the short silent clip that bridges a load: keep the last song's progress
     const now = Date.now(); if (!force && now - lastPos < 4000) return; lastPos = now;
     try { if (Number.isFinite(a.duration) && a.duration > 0) ms.setPositionState({ duration: a.duration, playbackRate: a.playbackRate || 1, position: Math.min(a.duration, Math.max(0, a.currentTime)) }); } catch {}
   }

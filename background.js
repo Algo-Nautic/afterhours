@@ -206,5 +206,5 @@
   a.addEventListener('timeupdate', holdNext);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { toBlob(); holdNext(); } });
   addEventListener('pagehide', toBlob);
-  window.AfterhoursBackground = Object.freeze({ toBlob, keepAlive, release: () => hush(false), state: () => ({ streamed: streamed(), held: !!myURL, nextHeld }) });
+  window.AfterhoursBackground = Object.freeze({ toBlob, keepAlive, release: () => hush(false), state: () => ({ streamed: streamed(), held: !!myURL, nextHeld, silent: onSilence() }) });
 })();
