@@ -47,15 +47,17 @@ function startJob(p,url){
   st={buf:new Uint8Array(p.bytes+16),got:0,finished:false,error:null,ping:new Set()};
   const notify=()=>{for(const f of [...st.ping])f()};
   // A download that stops moving for 25 s fails (and is dropped from jobs) instead of leaving "loading…" forever.
-  const ac=new AbortController();let stall=0;const bump=()=>{clearTimeout(stall);stall=setTimeout(()=>ac.abort(),25000)};bump();
+  const ac=new AbortController();let stall=0;
+  st.cancel=()=>{st.cancelled=true;if(jobs.get(p.file)===st){jobs.delete(p.file);inflight.delete(p.file)}ac.abort()};
+  const bump=()=>{clearTimeout(stall);stall=setTimeout(()=>ac.abort(),25000)};bump();
   st.done=(async()=>{try{const res=privateToken?await privateFetch(p.file,privateToken,ac.signal,p.repo||'afterhours-media'):await fetch(url,{cache:'no-store',signal:ac.signal});if(!res.ok){await res.body?.cancel();throw Error('Encrypted track unavailable.')}
     if(res.body?.getReader){const rd=res.body.getReader();for(;;){const {done,value}=await rd.read();if(done)break;bump();
       if(st.got+value.length>st.buf.length){const b=new Uint8Array(Math.max(st.buf.length*2,st.got+value.length));b.set(st.buf.subarray(0,st.got));st.buf=b}
       st.buf.set(value,st.got);st.got+=value.length;notify()}}
     else{const d=new Uint8Array(await res.arrayBuffer());st.buf=d;st.got=d.length}
     const d=st.got===st.buf.length?st.buf.buffer:st.buf.slice(0,st.got).buffer;ccPut(p.file,d);ccDrop(p.file+'.h');return d}
-    catch(e){if(ac.signal.aborted)throw Error('Download stalled. Check your connection.');throw e}finally{clearTimeout(stall)}})();
-  st.done.then(()=>{st.finished=true},e=>{st.finished=true;st.error=e}).finally(()=>{jobs.delete(p.file);inflight.delete(p.file);notify()});
+    catch(e){if(st.cancelled)throw new DOMException('Cancelled','AbortError');if(ac.signal.aborted)throw Error('Download stalled. Check your connection.');throw e}finally{clearTimeout(stall)}})();
+  st.done.then(()=>{st.finished=true},e=>{st.finished=true;st.error=e}).finally(()=>{if(jobs.get(p.file)===st){jobs.delete(p.file);inflight.delete(p.file)}notify()});
   jobs.set(p.file,st);inflight.set(p.file,st.done);return st;
 }
 function fetchCipher(p,url,signal){
@@ -87,6 +89,7 @@ async function readChunk(t,i,signal){
   if(!cipher){cipher=await ccGet(p.file);local=!!cipher}
   if(!cipher)cipher=await fetchCipher(p,url,signal);
   let result;try{result=await decrypt(k,p.iv,cipher,t.id+':'+i)}catch(e){if(!local)throw e;ccDrop(p.file);result=await decrypt(k,p.iv,await fetchCipher(p,url,signal),t.id+':'+i)}
+  if(signal?.aborted)throw new DOMException('Cancelled','AbortError'); // before reading ahead: a skipped song must not start another download
   // Read ahead: start the following segment now so playback never waits at a segment boundary.
   if(i+1<t.parts.length&&!lru()[t.parts[i+1].file])prefetch(t,i+1);
   if(signal?.aborted)throw new DOMException('Cancelled','AbortError');
@@ -147,17 +150,24 @@ async function buildBlob(t,signal){
 // iPhone background playback: the streaming path needs the service worker, which iOS suspends once the app is in the
 // background or the screen is locked. Whole decrypted tracks are held in memory (current + next only) so the player can
 // switch to a plain blob before that happens. Cleared on lock.
-const held=new Map(),done=new Map(),HELD_MAX=2;
+const held=new Map(),done=new Map(),builds=new Map(),HELD_MAX=2;
 function holdBlob(t){
  if(!key||!t||!Array.isArray(t.parts))return Promise.resolve(null);
  let p=held.get(t.id);if(p){held.delete(t.id);held.set(t.id,p);return p}
- p=buildBlob(t);held.set(t.id,p);p.then(b=>{if(held.get(t.id)===p)done.set(t.id,b)},()=>{if(held.get(t.id)===p)held.delete(t.id)});
+ const ac=new AbortController();p=buildBlob(t,ac.signal);builds.set(p,{id:t.id,ac});const over=()=>builds.delete(p);p.then(over,over);held.set(t.id,p);p.then(b=>{if(held.get(t.id)===p)done.set(t.id,b)},()=>{if(held.get(t.id)===p)held.delete(t.id)});
  while(held.size>HELD_MAX){const k=held.keys().next().value;held.delete(k);done.delete(k)}
  return p;
 }
 // A held track that has finished decrypting, returned synchronously: lets a lock-screen skip or a song ending switch
 // the player inside that same event (iOS is strictest about starting audio from a backgrounded page after awaits).
 function heldNow(t){const b=done.get(t?.id);if(b&&held.has(t.id)){const p=held.get(t.id);held.delete(t.id);held.set(t.id,p);return b}return null}
+// Skipping: stop every download that isn't for one of these tracks, so the song you land on gets the whole connection.
+// Finished work stays (held songs in memory, segments already in the on-device cache).
+function focus(...keep){
+ const ids=new Set(),files=new Set();for(const t of keep)if(t){ids.add(t.id);for(const p of t.parts||[])files.add(p.file)}
+ for(const [p,b] of [...builds])if(!ids.has(b.id)){builds.delete(p);if(held.get(b.id)===p)held.delete(b.id);b.ac.abort()}
+ for(const [f,st] of [...jobs])if(!files.has(f))st.cancel();
+}
 async function audioBlob(t,signal){
  const p=held.get(t?.id);
  if(p){try{const b=await p;if(signal?.aborted)throw new DOMException('Cancelled','AbortError');return b}catch(e){if(e?.name==='AbortError')throw e}}
@@ -206,10 +216,10 @@ async function openStream(t){
  return new URL('__vault_audio__/'+id,location.href).href;
 }
 async function refresh(){if(!privateToken||!key)return null;let chosen=catalogueRepo;let r=await privateFetch('vault-index.json',privateToken,undefined,'afterhours-stream');if(r.ok){chosen='afterhours-stream'}else if(catalogueRepo==='afterhours-media'){await r.body?.cancel();r=await privateFetch('vault-index.json',privateToken,undefined,'afterhours-media')}if(!r.ok)throw Error('Private library refresh failed');const v=await r.json();if(v.salt!==vaultSalt||v.version!==1||v.iterations!==600000)throw Error('Vault key changed; unlock again.');const parsed=JSON.parse(dec.decode(await decrypt(key,v.iv,from64(v.ciphertext),'afterhours-manifest-v1')));if(!Array.isArray(parsed.tracks))throw Error('Invalid catalogue');catalogueRepo=chosen;catalogue=parsed.tracks;playlists=Array.isArray(parsed.playlists)?parsed.playlists:[];requests=Array.isArray(parsed.requests)?parsed.requests:[];statsSync=parsed.statsSync||null;return catalogue;}
-function lock(){closeStream();held.clear();done.clear();prefetched.clear();key=null;ctrKey=null;base=null;catalogue=[];privateToken=null;vaultSalt=null;playlists=[];requests=[];statsSync=null;window.AfterhoursStats?.disconnect()}
+function lock(){closeStream();focus();held.clear();done.clear();prefetched.clear();key=null;ctrKey=null;base=null;catalogue=[];privateToken=null;vaultSalt=null;playlists=[];requests=[];statsSync=null;window.AfterhoursStats?.disconnect()}
 function getPlaylists(){return playlists}
 function getRequests(){return requests}
 function getCatalogueRepo(){return catalogueRepo}
 function getStatsSync(){return statsSync}
-window.AfterhoursVault=Object.freeze({unlock,audioBlob,holdBlob,heldNow,openStream,closeStream,prepareStreaming,lock,refresh,getPlaylists,getRequests,getCatalogueRepo,getStatsSync,readPart,prefetch,warm,warmHead,hasHead,isCached,clearCache});
+window.AfterhoursVault=Object.freeze({unlock,audioBlob,holdBlob,focus,heldNow,openStream,closeStream,prepareStreaming,lock,refresh,getPlaylists,getRequests,getCatalogueRepo,getStatsSync,readPart,prefetch,warm,warmHead,hasHead,isCached,clearCache});
 })();
