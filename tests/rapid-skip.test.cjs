@@ -21,8 +21,8 @@ function make(hidden, ready = []) {
   const T = n => ({ id: 't' + n, title: 'Song ' + n, artist: 'A', vault: { id: 't' + n } }), all = [1, 2, 3, 4, 5, 6].map(T);
   const fetchBlob = v => held.includes(v.id) ? Promise.resolve({ id: v.id }) : new Promise((res, rej) => (gates[v.id] = gates[v.id] || []).push({ res: () => res({ id: v.id }), rej }));
   const ctx = { document: { hidden, getElementById: () => audio, addEventListener() {} }, location: { href: 'https://x/' }, navigator: { userAgent: 'iPhone', platform: 'iPhone', mediaSession: ms },
-    MediaMetadata: function (m) { Object.assign(this, m); }, URL: Object.assign(function (p, b) { this.href = b + p; }, { createObjectURL: b => 'blob:' + b.id, revokeObjectURL() {} }),
-    setTimeout: (f, n) => { if (n === 150) Promise.resolve().then(f); return 0; }, clearTimeout() {}, addEventListener() {}, dispatchEvent() {}, Event: function () {}, CustomEvent: function () {}, AbortController, performance, Math, audio,
+    MediaMetadata: function (m) { Object.assign(this, m); }, URL: Object.assign(function (p, b) { this.href = b + p; }, { createObjectURL: b => b.id ? 'blob:' + b.id : 'blob:silence', revokeObjectURL() {} }),
+    setTimeout: (f, n) => { if (n === 150) Promise.resolve().then(f); return 0; }, clearTimeout() {}, addEventListener() {}, dispatchEvent() {}, Event: function () {}, CustomEvent: function () {}, AbortController, performance, Math, audio, Blob, ArrayBuffer, DataView,
     playable: () => true, playSource: () => all, trackBy: id => all.find(t => t.id === id), persist() {}, save() {}, loadLyrics() {}, toast() {},
     AfterhoursVault: { holdBlob: fetchBlob, audioBlob: fetchBlob, openStream: async () => null, closeStream() {} } };
   ctx.window = ctx; ctx.all = all; vm.createContext(ctx);
@@ -41,13 +41,13 @@ const alive = (s, m) => {
   for (const hidden of [true, false]) for (const spaced of [true, false]) {
     const m = `${hidden ? 'locked' : 'open'}, ${spaced ? 'spaced' : 'burst'}`, s = make(hidden); s.seen.length = 0;
     for (let i = 0; i < 4; i++) { s.press('nexttrack'); if (spaced) { await tick(); assert.strictEqual(s.ms.metadata.title, 'Song ' + (i + 2), m); assert.match(s.ms.metadata.artist, /loading/); } }
-    await tick(); alive(s, m); assert(s.audio.muted && s.audio.loop, m + ': old song silent and looping');
+    await tick(); alive(s, m); assert(!s.audio.muted && s.audio.loop && s.audio.src === 'blob:silence', m + ': a looping silent clip plays (not a muted song: iOS suspends a muted page)');
     for (const id of ['t3', 't2', 't4']) await s.open(id); // skipped songs arriving late change nothing
     assert.notStrictEqual(s.cur(), 't2', m);
     await s.open('t5');
     assert.strictEqual(s.cur(), 't5', m); assert.strictEqual(s.audio.src, 'blob:t5', m); alive(s, m);
     assert.strictEqual(s.ms.metadata.title, 'Song 5'); assert.strictEqual(s.ms.metadata.artist, 'A', m + ': loading label gone');
-    assert(!s.audio.muted && !s.audio.loop, m + ': audible again');
+    assert(!s.audio.muted && !s.audio.loop, m + ': audible again, no loop');
   }
   { // locked, first target already in memory, second tap lands before the switch has finished
     const s = make(true, ['t2']); s.seen.length = 0; s.press('nexttrack');
@@ -66,6 +66,19 @@ const alive = (s, m) => {
   }
   { // the user's own mute survives a skip
     const s = make(false); s.audio.muted = true; s.press('nexttrack'); await tick(); await s.open('t2'); assert(s.audio.muted && !s.audio.loop);
+  }
+  { // locked, a song ends on its own and the next one is not in memory yet: silence keeps the page awake (not muted, not paused)
+    const s = make(true); s.audio.paused = true; s.audio.currentTime = 200; // 'ended'
+    vm.runInContext('next()', s.ctx); await tick();
+    assert.strictEqual(s.audio.src, 'blob:silence'); assert(!s.audio.muted && !s.audio.paused && s.audio.loop, 'silent clip playing');
+    assert.strictEqual(s.ms.metadata.title, 'Song 2'); assert.notStrictEqual(s.ms.playbackState, 'none');
+    await s.open('t2'); assert.strictEqual(s.cur(), 't2'); assert.strictEqual(s.audio.src, 'blob:t2'); assert(!s.audio.paused && !s.audio.loop && !s.audio.muted);
+  }
+  { // locked widget Next, then Previous before it loads: the old song comes back where it was
+    const s = make(true); s.audio.currentTime = 1; s.press('nexttrack'); await tick();
+    assert.strictEqual(s.audio.src, 'blob:silence');
+    s.press('previoustrack'); await tick(); await s.open('t1');
+    assert.strictEqual(s.cur(), 't1'); assert.strictEqual(s.audio.src, 'blob:t1'); assert(!s.audio.loop);
   }
   console.log('rapid-skip.test ok');
 })().catch(e => { console.error(e); process.exit(1); });

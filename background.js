@@ -108,26 +108,43 @@
       ms.metadata = new MediaMetadata({ title: t.title || 'Afterhours', artist: (t.artist ? t.artist + ' · ' : '') + 'loading…', album: t.album || 'Afterhours', artwork: art });
     } catch {}
   }
-  // While the target loads, the old song keeps playing (a silent page gets suspended by iOS) but muted,
-  // so the skip is heard straight away.
-  // It loops while muted, so reaching its end can't start yet another song.
-  let hushed = false, wasMuted = false;
-  function hush(on) {
-    if (!!on === hushed) return;
-    hushed = !!on;
-    try { if (on) { wasMuted = !!a.muted; a.muted = true; a.loop = true; } else { a.muted = wasMuted; a.loop = false; } } catch {}
+  // While the target loads, the player plays a short looping silent clip instead of the old song.
+  // iOS suspends a backgrounded page whose audio is paused *or muted* (a muted element does not count as playing),
+  // so muting the old song left the page asleep and the next song never started (lock-screen Next, a song ending).
+  // A silent clip is real, unmuted playback, so iOS keeps the page running until the next song is decrypted.
+  // Switching the source happens synchronously inside the remote-command / 'ended' handler, which iOS allows.
+  let hushed = false, silentURL = null, gap = null;
+  function silence() {
+    if (silentURL) return silentURL;
+    const rate = 8000, n = rate / 2, b = new ArrayBuffer(44 + n * 2), v = new DataView(b), w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+    return (silentURL = URL.createObjectURL(new Blob([b], { type: 'audio/wav' })));
   }
-  // playTrack() calls this instead of emptying the player before a vault song is ready. With an empty player iOS drops
-  // the widget to "Not Playing" (and may suspend the page), which is what fast repeated skips ran into.
+  const onSilence = () => !!silentURL && (a.currentSrc || a.src) === silentURL;
+  function hush(on) {
+    if (!!on === hushed) { if (on && a.paused) a.play().catch(() => {}); return; }
+    hushed = !!on;
+    try {
+      if (on) {
+        const c = cur(); gap = c && !onSilence() ? { id: c.id, at: a.currentTime } : null;
+        a.loop = true; a.src = silence(); a.play().catch(() => {});
+      } else a.loop = false;
+    } catch {}
+  }
+  // playTrack() calls this instead of emptying the player before a vault song is ready. With an empty, paused or muted
+  // player iOS drops the widget to "Not Playing" and suspends the page, which stopped lock-screen skips and auto-advance.
   function keepAlive() {
-    if (!(a.currentSrc || a.src) || a.error) return false;
-    hush(true);
-    if (a.paused) a.play().catch(() => {});
-    return true;
+    try { hush(true); return true; } catch { return false; }
   }
   function restore() {
-    hush(false);
-    const c = cur(), ms = navigator.mediaSession; if (!c || !ms || typeof MediaMetadata === 'undefined') return;
+    const g = gap; hush(false); gap = null;
+    const c = cur(), ms = navigator.mediaSession;
+    if (g && c && c.id === g.id && onSilence()) { // the old song was replaced by silence: bring it back where it was
+      a.addEventListener('loadedmetadata', function seek() { a.removeEventListener('loadedmetadata', seek); try { a.currentTime = g.at; } catch {} });
+      playTrack(c); return;
+    }
+    if (!c || !ms || typeof MediaMetadata === 'undefined') return;
     try { ms.metadata = new MediaMetadata({ title: c.title || 'Afterhours', artist: c.artist || '', album: c.album || 'Afterhours', artwork: pending?.art || [] }); } catch {}
   }
   function commit(p) {
@@ -135,7 +152,7 @@
     const { t, q } = p.list[p.at];
     try { if (q && Array.isArray(queue)) { queue.splice(0, q); if (typeof persist === 'function') persist(); } } catch {}
     try { if (p.action === 'nexttrack') shuffleNext = null; } catch {}
-    playTrack(t); // unmuted again once the new song is in the player (loadstart)
+    playTrack(t); // the silent clip stops looping once the new song is in the player (loadstart)
   }
   function gapless(action, handler) {
     return async details => {
@@ -182,7 +199,7 @@
   a.addEventListener('playing', () => { if (streamed()) holdCurrent(); else { const t = cur(); if (t?.vault) setTimeout(() => holdAhead(t), 3000); } if (document.hidden) toBlob(); });
   a.addEventListener('loadstart', () => {
     if (pending && cur() && pending.req !== req()) pending = null; // the song changed some other way (it ended, or a tap in the app)
-    if (!pending && cur()) hush(false);
+    if (!pending && cur() && !onSilence()) hush(false);
     nextHeld = null;
     if (myURL && (a.currentSrc || a.src) !== myURL) { URL.revokeObjectURL(myURL); myURL = null; }
   });
