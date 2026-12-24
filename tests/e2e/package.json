@@ -1,0 +1,1 @@
+{"name":"afterhours-e2e","private":true,"type":"module","scripts":{"test":"node playback.e2e.mjs","bench":"node bench.mjs"},"devDependencies":{"playwright":"^1.50.0"}}

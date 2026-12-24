@@ -315,7 +315,7 @@
   function actFor(s) {
     if (libraryTrack(s)) return `<button class="fa-act lib" data-fa="${list.indexOf(s)}" aria-label="Play ${E(s.title)}">▶</button>`;
     const w = wanted[sKey(s)];
-    if (!w) return `<button class="fa-act" data-fa="${list.indexOf(s)}" aria-label="Get and play ${E(s.title)}">▶ Get</button>`;
+    if (!w) return `<button class="fa-act" data-fa="${list.indexOf(s)}" aria-label="Get ${E(s.title)}, not in your library yet">＋ Get</button>`;
     const label = { matching: 'Finding…', sending: 'Sending…', waking: 'Waking…', queued: w.pos ? 'Queued #' + w.pos : 'Queued', searching: 'Searching…', downloading: Math.round(w.pct || 0) + '%', saving: 'Almost…', nokey: 'Connect', nomatch: 'Not found', fail: 'Retry' }[w.phase] || '…';
     const cls = /fail|nomatch/.test(w.phase) ? 'fail' : w.phase === 'nokey' ? '' : 'busy';
     const pct = { matching: 10, sending: 18, waking: 15, queued: 22, searching: 35, downloading: 40 + 0.5 * (w.pct || 0), saving: 95 }[w.phase] || 0;

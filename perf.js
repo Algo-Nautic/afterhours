@@ -1,7 +1,7 @@
 'use strict';
 (() => {
 // Performance intelligence: real measured startup latency (journal loadMs), bounded encrypted prefetch policy,
-// and plain-language device/network advice. Local only; nothing leaves this device.
+// (prefetching itself lives in prefetch.js) and plain-language device/network advice. Local only; nothing leaves this device.
 const KEY='afterhours:perf-v1',DAY=864e5,MIN_ADVICE=5;
 const lsGet=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
@@ -33,59 +33,16 @@ function advice(a=analyse()){
 }
 
 // ---------- recording per play (source path, network, prefetch hit) ----------
-let lastPrefetch=null; // {id,at}
 const audioEl=()=>typeof audio!=='undefined'?audio:document.querySelector('audio');
 function netNow(){const c=navigator.connection;return c?(c.type==='cellular'?'cellular':c.effectiveType||c.type||null):null}
 function annotate(){
   const a=audioEl();if(!a||typeof current==='undefined'||!current)return;
   const ev=journalEvents()[0];if(!ev||!Number.isFinite(ev.loadMs)||store.plays[ev.id])return;
   const src=/^blob:/.test(a.currentSrc||a.src||'')?'blob':/__vault_audio__/.test(a.currentSrc||a.src||'')?'stream':null;
-  const began=ev.startedAt-ev.loadMs;
-  const hit=!!(current.vault&&lastPrefetch&&lastPrefetch.id===current.id&&began>=lastPrefetch.at-1500&&began-lastPrefetch.at<=90000);
+  // Hit: the song was already in memory or on this device (at least its opening) when it was asked for.
+  const s=window.AfterhoursPlayback?.session?.(),hit=!!(current.vault&&s&&s.id===current.id&&['memory','device','started'].includes(s.source));
   store.plays[ev.id]={src,net:netNow(),hit,at:ev.startedAt};store.order.push(ev.id);persist();
-  if(hit)lastPrefetch=null;
   refresh();
-}
-
-// ---------- prefetch policy ----------
-// vault.js holds prefetched ciphertext for only 90 s (at most 2 segments / 24 MB), so fetch the next track's
-// first two segments during the last ~70 s of the current one, and fetch them again if a pause let them expire.
-// Runs while the screen is locked or the tab is hidden too: that is when most listening happens.
-const PF_LEAD=70,PF_PARTS=2,PF_REFRESH=75000;
-let doneFor=null; // {key:'currentId>nextId', at}
-function allowed(){
-  const c=navigator.connection;
-  if(c&&(c.saveData||/^(slow-2g|2g)$/.test(c.effectiveType||'')))return false;
-  if(Number.isFinite(navigator.deviceMemory)&&navigator.deviceMemory<=2)return false;
-  return true;
-}
-function nextTrack(){
-  try{
-    const id=Array.isArray(queue)&&queue.length?queue[0]:null;
-    if(id!=null){const t=trackBy(id);return t&&t.vault?t:null}
-    if(typeof settings!=='undefined'&&settings.shuffle){const t=typeof shufflePeek==='function'?shufflePeek():null;return t&&t.vault&&t.id!==current.id?t:null}
-    const l=(typeof playSource==='function'?playSource():typeof list==='function'?list():tracks).filter(playable),i=l.findIndex(t=>t.id===current.id);
-    const t=i>=0?l[(i+1)%l.length]:null;return t&&t.vault&&t.id!==current.id?t:null;
-  }catch{return null}
-}
-async function fetchAhead(n,key){
-  doneFor={key,at:Date.now()};
-  const parts=Math.min(PF_PARTS,Array.isArray(n.vault.parts)?n.vault.parts.length:0);
-  for(let i=0;i<parts;i++){
-    const ok=await window.AfterhoursVault.prefetch(n.vault,i).catch(()=>false);
-    if(!ok)break;
-    if(i===0)lastPrefetch={id:n.id,at:Date.now()};
-  }
-}
-function consider(){
-  const a=audioEl();
-  if(!a||a.paused||typeof current==='undefined'||!current?.vault)return;
-  const d=a.duration,t=a.currentTime;if(!Number.isFinite(d)||d<=0||d-t>PF_LEAD)return;
-  if(!allowed()||!window.AfterhoursVault?.prefetch)return;
-  const n=nextTrack();if(!n)return;
-  const key=current.id+'>'+n.id;
-  if(doneFor&&doneFor.key===key&&Date.now()-doneFor.at<PF_REFRESH)return;
-  fetchAhead(n,key);
 }
 
 // ---------- UI ----------
@@ -177,10 +134,8 @@ decorate();new MutationObserver(decorate).observe(document.body,{childList:true,
 const a0=audioEl();
 if(a0){
   a0.addEventListener('playing',()=>setTimeout(annotate,0));
-  let lt=0;a0.addEventListener('timeupdate',()=>{const n=performance.now();if(n-lt<1000)return;lt=n;consider()});
-  a0.addEventListener('loadstart',()=>{});
-}
+  }
 // reset the per-track prefetch latch whenever the track changes
-let lastId=null;setInterval(()=>{const id=typeof current!=='undefined'&&current?current.id:null;if(id!==lastId){lastId=id;doneFor=null;if(pop&&!pop.hidden)refresh()}},1500);
-window.AfterhoursPerf=Object.freeze({analyse,advice,summarize,percentile:pct,open:()=>open(document.getElementById('nowQuality')),refresh,prefetchState:()=>({lastPrefetch,doneFor})});
+let lastId=null;setInterval(()=>{const id=typeof current!=='undefined'&&current?current.id:null;if(id!==lastId){lastId=id;if(pop&&!pop.hidden)refresh()}},1500);
+window.AfterhoursPerf=Object.freeze({analyse,advice,summarize,percentile:pct,open:()=>open(document.getElementById('nowQuality')),refresh});
 })();

@@ -8,7 +8,7 @@ const assert=require('assert'),fs=require('fs'),path=require('path'),{webcrypto}
   const key=await subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},mat,{name:'AES-GCM',length:256},false,['encrypt']);
   const seal=async(data,aad)=>{const iv=webcrypto.getRandomValues(new Uint8Array(12));return {iv:b64(iv),ct:new Uint8Array(await subtle.encrypt({name:'AES-GCM',iv,additionalData:enc.encode(aad)},key,data))}};
   const id='t1',audio=[new Uint8Array(1000).fill(1),new Uint8Array(500).fill(2)],files={},parts=[];
-  for(let i=0;i<2;i++){const s=await seal(audio[i],id+':'+i),f='0123456789abcdef0123456789abcdef-'+i+'.bin';files[f]=s.ct;parts.push({file:f,iv:s.iv,bytes:s.ct.byteLength})}
+  for(let i=0;i<2;i++){const s=await seal(audio[i],id+':'+i),f='0123456789abcdef0123456789abcdef-'+i+'.bin';files[f]=s.ct;parts.push({file:f,iv:s.iv,bytes:audio[i].length})}
   const track={id,title:'x',parts,bytes:parts.reduce((n,p)=>n+p.bytes,0)};
   const m=await seal(enc.encode(JSON.stringify({tracks:[track]})),'afterhours-manifest-v1');
   files['vault-index.json']=enc.encode(JSON.stringify({version:1,kdf:'PBKDF2-SHA256',iterations:600000,salt:b64(salt),iv:m.iv,ciphertext:b64(m.ct)}));

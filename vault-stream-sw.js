@@ -41,9 +41,25 @@ function chunkProgressive(session,id,i,onPiece){
    client.postMessage({type:'vault-stream-chunk',id,index:i,progressive:true},[c.port2]);
   })});
 }
+// App shell: always the network first, so an update is never hidden. The saved copy is used only when the network
+// fails (or a page load gets no answer for 5 s), which lets the app open offline.
+const SHELL='afterhours-shell-v1',ASSET=/\.(?:js|css|png|webmanifest|json)$/;
+async function shell(req,url){
+ const c=await caches.open(SHELL),nav=req.mode==='navigate',id=nav?new URL('./',self.registration.scope).href:url.href,head=req.method==='HEAD';
+ const saved=async()=>head?c.match(id+'?head'):await c.match(id)||(nav?null:await c.match(id,{ignoreSearch:true}));
+ const net=fetch(req).then(res=>{if(res.ok&&res.type==='basic'&&head)c.put(id+'?head',new Response(null,{status:200,headers:res.headers})).catch(()=>{});
+  else if(res.ok&&res.type==='basic'){const copy=res.clone();(async()=>{for(const k of await c.keys(id,{ignoreSearch:true}))if(k.url!==id&&!k.url.endsWith('?head'))await c.delete(k);await c.put(id,copy)})().catch(()=>{})}return res});
+ if(!nav)return net.catch(async err=>{const hit=await saved();if(hit)return hit;throw err});
+ let timer;const slow=new Promise(r=>{timer=setTimeout(async()=>r(await saved()),5000)});
+ try{return await Promise.race([net,slow.then(hit=>hit||net)])}catch(err){const hit=await saved();if(hit)return hit;throw err}finally{clearTimeout(timer);net.catch(()=>{})}
+}
 self.addEventListener('fetch',e=>{
- const url=new URL(e.request.url),prefix=new URL('__vault_audio__/',self.registration.scope).pathname;
- if(url.origin!==self.location.origin||!url.pathname.startsWith(prefix))return;
+ const url=new URL(e.request.url),scope=new URL(self.registration.scope),prefix=new URL('__vault_audio__/',scope).pathname;
+ if(url.origin!==self.location.origin)return;
+ if(!url.pathname.startsWith(prefix)){
+  const rel=url.pathname.slice(scope.pathname.length),own=url.pathname.startsWith(scope.pathname)&&!rel.startsWith('ops-');
+  if(own&&(e.request.mode==='navigate'?rel===''||rel==='index.html':ASSET.test(rel))&&(e.request.method==='GET'||e.request.method==='HEAD'))e.respondWith(shell(e.request,url));
+  return}
  e.respondWith((async()=>{
   const id=url.pathname.slice(prefix.length),s=sessions.get(id);if(!s)return new Response('Vault stream expired',{status:404});
   const r=getRange(e.request.headers.get('Range'),s.bytes);

@@ -3,14 +3,24 @@
 const from64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)), enc=new TextEncoder(), dec=new TextDecoder();
 let key=null, ctrKey=null, catalogue=[], base=null, privateToken=null, vaultSalt=null, playlists=[], requests=[], statsSync=null, catalogueRepo='afterhours-media';
 const allowedRepos=new Set(['afterhours-media','afterhours-stream','afterhours-stream-2','afterhours-media-2']);
-async function privateFetch(file,token,signal,repo='afterhours-media'){if(!allowedRepos.has(repo))throw Error('Unapproved private repository.');const mediaApi='https://api.github.com/repos/Algo-Nautic/'+repo+'/contents/';if(!/^(vault-index\.json|[a-f0-9]{32}-\d+\.bin)$/.test(file))throw Error('Invalid private media path.');return fetch(mediaApi+encodeURIComponent(file)+'?ref=main',{headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github.raw+json'},cache:'no-store',signal});}
+async function privateFetch(file,token,signal,repo='afterhours-media',extra=null){if(!allowedRepos.has(repo))throw Error('Unapproved private repository.');const mediaApi='https://api.github.com/repos/Algo-Nautic/'+repo+'/contents/';if(!/^(vault-index\.json|[a-f0-9]{32}-\d+\.bin)$/.test(file))throw Error('Invalid private media path.');return fetch(mediaApi+encodeURIComponent(file)+'?ref=main',{headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github.raw+json',...(extra?.etag?{'If-None-Match':extra.etag}:{})},cache:'no-store',signal,...(extra?.low?{priority:'low'}:{})});}
 async function decrypt(k,iv,bytes,aad){return crypto.subtle.decrypt({name:'AES-GCM',iv:from64(iv),additionalData:enc.encode(aad)},k,bytes)}
 function trusted(u){return u.origin===location.origin || (u.origin==='https://raw.githubusercontent.com'&& u.pathname.startsWith('/Algo-Nautic/afterhours-media/'));}
-async function unlock(indexUrl,password,token=null){
+// The last library index, still encrypted, so a remembered device opens at once (and offline) and refreshes behind it.
+const IX_KEY=()=>new URL('__cipher__/library-index',location.href).href;let indexTag=null,fromCache=false;
+async function indexSave(v,repo,etag){try{const c=await cc();await c?.put(IX_KEY(),new Response(JSON.stringify({v,repo,etag}),{headers:{'Content-Type':'application/json'}}))}catch{}}
+async function indexLoad(){try{const r=await (await cc())?.match(IX_KEY());const x=r&&await r.json();return x?.v?.ciphertext&&allowedRepos.has(x.repo)?x:null}catch{return null}}
+async function forgetIndex(){try{await (await cc())?.delete(IX_KEY())}catch{}}
+async function unlock(indexUrl,password,token=null,{cached=false}={}){
+  if(cached&&token){const x=await indexLoad();if(x)try{return await openIndex(new URL(indexUrl,location.href),x.v,x.repo,password,token,x.etag,true)}catch{}}
   const u=new URL(indexUrl,location.href);
   if(!trusted(u))throw Error('Vault source must be Afterhours GitHub Pages or its designated GitHub media repository.');
   let r,chosen='afterhours-media';if(token){const extended=await privateFetch('vault-index.json',token,undefined,'afterhours-stream');if(extended.ok){r=extended;chosen='afterhours-stream'}else{await extended.body?.cancel();r=await privateFetch('vault-index.json',token)}}else r=await fetch(u,{cache:'no-store'});if(!r.ok)throw Error(token?'Private GitHub library access denied. Use a read-only token limited to afterhours-media.':'Encrypted library not available.');
-  const v=await r.json();
+  const v=await r.json(),etag=r.headers?.get?.('etag')||null,items=await openIndex(u,v,chosen,password,token,etag,false);
+  if(token)indexSave(v,chosen,etag);return items;
+}
+async function openIndex(u,v,chosen,password,token,etag,stale){
+  if(!trusted(u))throw Error('Vault source must be Afterhours GitHub Pages or its designated GitHub media repository.');
   if(v.version!==1||v.kdf!=='PBKDF2-SHA256'||v.iterations!==600000)throw Error('Unknown vault format.');
   const material=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveBits']);
   // One PBKDF2 run, two non-extractable views of the same key: AES-GCM (verify + decrypt) and AES-CTR (the keystream
@@ -19,7 +29,7 @@ async function unlock(indexUrl,password,token=null){
   const k=await crypto.subtle.importKey('raw',bits,{name:'AES-GCM'},false,['decrypt']);let ck=null;try{ck=await crypto.subtle.importKey('raw',bits,{name:'AES-CTR'},false,['decrypt'])}catch{}new Uint8Array(bits).fill(0);
   const plain=await decrypt(k,v.iv,from64(v.ciphertext),'afterhours-manifest-v1');
   const parsed=JSON.parse(dec.decode(plain));if(!Array.isArray(parsed.tracks))throw Error('Invalid vault manifest.');
-  key=k;ctrKey=ck;base=u;privateToken=token;vaultSalt=v.salt;catalogueRepo=chosen;catalogue=parsed.tracks;playlists=Array.isArray(parsed.playlists)?parsed.playlists:[];requests=Array.isArray(parsed.requests)?parsed.requests:[];statsSync=parsed.statsSync||null;return catalogue;
+  key=k;ctrKey=ck;base=u;privateToken=token;vaultSalt=v.salt;catalogueRepo=chosen;catalogue=parsed.tracks;playlists=Array.isArray(parsed.playlists)?parsed.playlists:[];requests=Array.isArray(parsed.requests)?parsed.requests:[];statsSync=parsed.statsSync||null;indexTag=etag;fromCache=stale;return catalogue;
 }
 // Bounded prefetch: ciphertext only (never decrypted), max 2 entries, 90 s TTL, 24 MB total.
 const prefetched=new Map(),PF_MAX=2,PF_TTL=90000,PF_BYTES=24*1048576;
@@ -31,47 +41,90 @@ const CC_NAME='afterhours-cipher-v1',CC_LRU='afterhours:cipher-lru-v1',CC_MAX=Ma
 const ccKey=f=>new URL('__cipher__/'+f,location.href).href;let ccOpen=null,ccLru=null;
 function cc(){if(!ccOpen)ccOpen=('caches' in self?caches.open(CC_NAME):Promise.reject(Error('no cache'))).catch(()=>null);return ccOpen}
 function lru(){if(!ccLru){try{ccLru=JSON.parse(localStorage.getItem(CC_LRU)||'{}')||{}}catch{ccLru={}}}return ccLru}
-let lruTimer=0;function lruSave(){clearTimeout(lruTimer);lruTimer=setTimeout(()=>{try{localStorage.setItem(CC_LRU,JSON.stringify(ccLru||{}))}catch{}},400)}
-async function ccGet(file){const l=lru();if(!l[file])return null;try{const c=await cc();const r=c&&await c.match(ccKey(file));if(!r){delete l[file];lruSave();return null}const d=await r.arrayBuffer();l[file].at=Date.now();lruSave();return d}catch{return null}}
-async function ccPut(file,data){try{const c=await cc();if(!c)return;const l=lru();l[file]={at:Date.now(),bytes:data.byteLength};let total=0;for(const e of Object.values(l))total+=e.bytes||0;
- if(total>CC_MAX){for(const [f,e] of Object.entries(l).sort((a,b)=>a[1].at-b[1].at)){if(total<=CC_MAX*.85||f===file)continue;total-=e.bytes||0;delete l[f];c.delete(ccKey(f)).catch(()=>{})}}
- lruSave();await c.put(ccKey(file),new Response(data.slice(0),{headers:{'Content-Type':'application/octet-stream'}}))}catch{delete lru()[file];lruSave()}}
-async function ccDrop(file){delete lru()[file];lruSave();try{(await cc())?.delete(ccKey(file))}catch{}}
+let lruTimer=0;
+// Several tabs share this cache: merge with what other tabs wrote instead of overwriting it.
+const gone=new Set();
+function lruSave(){clearTimeout(lruTimer);lruTimer=setTimeout(()=>{try{const other=JSON.parse(localStorage.getItem(CC_LRU)||'{}')||{},l=lru();for(const [f,e] of Object.entries(other))if(!l[f]&&!gone.has(f))l[f]=e;gone.clear();localStorage.setItem(CC_LRU,JSON.stringify(l))}catch{}},400)}
+// Real counters for the diagnostics page. prefetchWasted = fetched ahead, then cancelled or evicted without being played.
+const stat={hits:0,misses:0,netBytes:0,netMs:0,prefetched:0,prefetchUsed:0,prefetchWasted:0,retries:0,corrupt:0,evicted:0,requests:0,shared:0,failures:0};
+async function ccGet(file){const l=lru();if(!l[file])return null;try{const c=await cc();const r=c&&await c.match(ccKey(file));if(!r){delete l[file];lruSave();return null}const d=await r.arrayBuffer(),e=l[file];if(e){e.at=Date.now();e.n=(e.n||0)+1;if(e.pf){stat.prefetchUsed+=e.bytes||0;delete e.pf}lruSave()}return d}catch{return null}}
+// Eviction order: least recently used first, with up to ~5 days of extra life for segments that are played often.
+// Offline downloads (pin) and the playing/next songs (shield) are never evicted.
+const shield=new Set(),worth=e=>e.at+Math.min(20,e.n||0)*6*3600e3;
+async function evict(target,keep){const l=lru(),c=await cc();let total=0;for(const e of Object.values(l))total+=e.bytes||0;
+ for(const [f,e] of Object.entries(l).sort((a,b)=>worth(a[1])-worth(b[1]))){if(total<=target)break;if(f===keep||e.pin||shield.has(f.replace(/\.h$/,'')))continue;total-=e.bytes||0;if(e.pf)stat.prefetchWasted+=e.bytes||0;stat.evicted++;delete l[f];gone.add(f);c?.delete(ccKey(f)).catch(()=>{})}
+ lruSave();return total}
+const limit=()=>CC_MAX+Object.values(lru()).reduce((n,e)=>n+(e.pin?e.bytes||0:0),0);
+async function ccPut(file,data,pf=false){const c=await cc();if(!c)return false;const l=lru(),old=l[file];
+ l[file]={at:Date.now(),bytes:data.byteLength,n:old?.n||0,...(old?.pin||pins.has(file)?{pin:1}:{}),...(pf?{pf:1}:{})};gone.delete(file);
+ const put=()=>c.put(ccKey(file),new Response(data.slice(0),{headers:{'Content-Type':'application/octet-stream'}}));
+ try{let total=0;for(const e of Object.values(l))total+=e.bytes||0;const max=limit();if(total>max)await evict(max*.85,file);lruSave();
+  try{await put()}catch(e){if(e?.name!=='QuotaExceededError')throw e;await evict(total*.6,file);await put()}   // device storage is full: make room once
+  return true}catch{delete lru()[file];gone.add(file);lruSave();return false}}
+async function ccDrop(file){delete lru()[file];gone.add(file);lruSave();try{(await cc())?.delete(ccKey(file))}catch{}}
+// Offline downloads: files listed here stay until they are removed by hand.
+const pins=new Set();
+function pinFiles(files,on){for(const f of files){on?pins.add(f):pins.delete(f);const e=lru()[f];if(e){if(on)e.pin=1;else delete e.pin}}lruSave()}
+function protect(list){shield.clear();for(const t of list)for(const p of t?.parts||[])shield.add(p.file)}
+// Startup check: forget records whose data the browser removed, and delete data no record points to.
+async function reconcile(){try{const c=await cc();if(!c)return;const have=new Set((await c.keys()).map(r=>r.url.split('/__cipher__/')[1])),l=lru();let n=0;
+ for(const f of Object.keys(l))if(!have.has(f)){delete l[f];gone.add(f);n++}
+ const other=JSON.parse(localStorage.getItem(CC_LRU)||'{}')||{};for(const f of have)if(f!=='library-index'&&!l[f]&&!other[f]&&!jobs.has(f)){await c.delete(ccKey(f));n++}
+ if(n)lruSave();return n}catch{}}
 function isCached(t,i=0){const p=t?.parts?.[i];return !!(p&&lru()[p.file])}
-async function clearCache(){ccLru={};lruSave();ccOpen=null;try{await caches.delete(CC_NAME)}catch{}}
+async function clearCache(keepOffline=false){
+ if(keepOffline){const l=lru();for(const [f,e] of Object.entries(l))if(!e.pin)await ccDrop(f);return}
+ pins.clear();ccLru={};clearTimeout(lruTimer);try{localStorage.setItem(CC_LRU,'{}')}catch{}ccOpen=null;try{await caches.delete(CC_NAME)}catch{}}
+function cached(t){const ps=t?.parts||[],l=lru();let n=0,bytes=0;for(const p of ps)if(l[p.file]){n++;bytes+=l[p.file].bytes||0}return {parts:n,of:ps.length,bytes,full:!!ps.length&&n===ps.length}}
+function stats(){const v=Object.values(lru());let bytes=0,pinned=0;for(const e of v){bytes+=e.bytes||0;if(e.pin)pinned+=e.bytes||0}return {...stat,entries:v.length,bytes,pinned,max:CC_MAX,held:done.size,active:[...jobs].map(([file,j])=>({file,got:j.got,background:!!j.bg}))}}
 const inflight=new Map(),jobs=new Map();
 // One network fetch per segment, shared by playback, prefetch and warm-up; result lands in the on-device cache.
 // The body is read as a stream into one buffer, so a player can decrypt and play the bytes that have already arrived.
-function startJob(p,url){
-  let st=jobs.get(p.file);if(st)return st;
-  st={buf:new Uint8Array(p.bytes+16),got:0,finished:false,error:null,ping:new Set()};
+const RETRIES=4,STALL=15000,OFFLINE_WAIT=45000,isOffline=()=>typeof navigator!=='undefined'&&navigator.onLine===false;
+function startJob(p,url,bg=false){
+  let st=jobs.get(p.file);if(st){stat.shared++;if(!bg)st.bg=false;return st}
+  st={buf:new Uint8Array(p.bytes+16),got:0,finished:false,error:null,ping:new Set(),bg};stat.requests++;
   const notify=()=>{for(const f of [...st.ping])f()};
-  // A download that stops moving for 25 s fails (and is dropped from jobs) instead of leaving "loading…" forever.
-  const ac=new AbortController();let stall=0;
-  st.cancel=()=>{st.cancelled=true;if(jobs.get(p.file)===st){jobs.delete(p.file);inflight.delete(p.file)}ac.abort()};
-  const bump=()=>{clearTimeout(stall);stall=setTimeout(()=>ac.abort(),25000)};bump();
-  st.done=(async()=>{try{const res=privateToken?await privateFetch(p.file,privateToken,ac.signal,p.repo||'afterhours-media'):await fetch(url,{cache:'no-store',signal:ac.signal});if(!res.ok){await res.body?.cancel();throw Error('Encrypted track unavailable.')}
-    if(res.body?.getReader){const rd=res.body.getReader();for(;;){const {done,value}=await rd.read();if(done)break;bump();
-      if(st.got+value.length>st.buf.length){const b=new Uint8Array(Math.max(st.buf.length*2,st.got+value.length));b.set(st.buf.subarray(0,st.got));st.buf=b}
-      st.buf.set(value,st.got);st.got+=value.length;notify()}}
-    else{const d=new Uint8Array(await res.arrayBuffer());st.buf=d;st.got=d.length}
-    const d=st.got===st.buf.length?st.buf.buffer:st.buf.slice(0,st.got).buffer;ccPut(p.file,d);ccDrop(p.file+'.h');return d}
-    catch(e){if(st.cancelled)throw new DOMException('Cancelled','AbortError');if(ac.signal.aborted)throw Error('Download stalled. Check your connection.');throw e}finally{clearTimeout(stall)}})();
+  let ac=null,wake=null;
+  st.cancel=()=>{st.cancelled=true;if(jobs.get(p.file)===st){jobs.delete(p.file);inflight.delete(p.file)}if(bg)stat.prefetchWasted+=st.got;ac?.abort();wake?.()};
+  // One attempt. A dropped connection is retried with growing pauses, and the bytes that already arrived are kept: the
+  // API ignores Range requests, so a retry skips over them. A download that stops moving counts as a drop.
+  async function pull(){
+    ac=new AbortController();let stall=0,seen=0;const from=st.got,t0=performance.now(),bump=()=>{clearTimeout(stall);stall=setTimeout(()=>ac.abort(),STALL)};bump();
+    try{const res=privateToken?await privateFetch(p.file,privateToken,ac.signal,p.repo||'afterhours-media',{low:bg}):await fetch(url,{cache:'no-store',signal:ac.signal});
+      if(!res.ok){await res.body?.cancel();throw Object.assign(Error('Encrypted track unavailable.'),{final:!(res.status>=500||res.status===429)})}
+      if(res.body?.getReader){const rd=res.body.getReader();for(;;){const {done,value}=await rd.read();if(done)break;bump();
+        const skip=Math.min(value.length,Math.max(0,from-seen));seen+=value.length;if(skip===value.length)continue;const v=skip?value.subarray(skip):value;
+        if(st.got+v.length>st.buf.length){const b=new Uint8Array(Math.max(st.buf.length*2,st.got+v.length));b.set(st.buf.subarray(0,st.got));st.buf=b}
+        st.buf.set(v,st.got);st.got+=v.length;notify()}}
+      else{const d=new Uint8Array(await res.arrayBuffer());st.buf=d;st.got=d.length}
+      if(p.bytes&&st.got<p.bytes+16)throw Error('Encrypted track incomplete.');
+      stat.netMs+=performance.now()-t0;stat.netBytes+=st.got-from;
+    }finally{clearTimeout(stall)}
+  }
+  const pause=n=>new Promise(r=>{let timer=0;const end=()=>{clearTimeout(timer);if(typeof removeEventListener==='function')removeEventListener('online',end);wake=null;r()};wake=end;
+    if(isOffline()){addEventListener('online',end);timer=setTimeout(end,OFFLINE_WAIT)}else timer=setTimeout(end,Math.min(6000,400*2**n)*(.75+Math.random()/2))});
+  st.done=(async()=>{for(let n=0;;n++){try{await pull();break}catch(e){
+      if(st.cancelled)throw new DOMException('Cancelled','AbortError');
+      if(e.final||n>=RETRIES||(st.bg&&n>=1)){stat.failures++;throw ac?.signal.aborted?Error('Download stalled. Check your connection.'):e}
+      stat.retries++;await pause(n);if(st.cancelled)throw new DOMException('Cancelled','AbortError')}}
+    const d=st.got===st.buf.length?st.buf.buffer:st.buf.slice(0,st.got).buffer,ahead=bg&&st.bg;if(bg){stat.prefetched+=st.got;if(!ahead)stat.prefetchUsed+=st.got}
+    ccPut(p.file,d,ahead);ccDrop(p.file+'.h');return d})();
   st.done.then(()=>{st.finished=true},e=>{st.finished=true;st.error=e}).finally(()=>{if(jobs.get(p.file)===st){jobs.delete(p.file);inflight.delete(p.file)}notify()});
   jobs.set(p.file,st);inflight.set(p.file,st.done);return st;
 }
-function fetchCipher(p,url,signal){
-  const job=startJob(p,url).done;
+function fetchCipher(p,url,signal,bg=false){
+  const job=startJob(p,url,bg).done;
   if(!signal)return job;
   return new Promise((resolve,reject)=>{if(signal.aborted)return reject(new DOMException('Cancelled','AbortError'));const stop=()=>reject(new DOMException('Cancelled','AbortError'));signal.addEventListener('abort',stop,{once:true});job.then(resolve,reject).finally(()=>signal.removeEventListener('abort',stop))});
 }
-async function prefetch(t,i=0){
+async function prefetch(t,i=0,{background=false}={}){
   if(!key||!base||!t||!catalogue.some(x=>x.id===t.id)||!Array.isArray(t.parts)||!Number.isSafeInteger(i)||i<0||i>=t.parts.length)return false;
   const p=t.parts[i];
   if(!p||!/^[a-f0-9]{32}-\d+\.bin$/.test(p.file)||!Number.isSafeInteger(p.bytes)||p.bytes<=0||p.bytes>PF_BYTES)return false;
   if(lru()[p.file]||prefetched.has(p.file))return true;
   const url=new URL(p.file,base);if(!trusted(url))return false;
-  try{const data=await fetchCipher(p,url);if(await cc())return true;
+  try{const data=await fetchCipher(p,url,null,background);if(await cc())return true;
     // No Cache Storage (e.g. private browsing): keep it in the small in-memory prefetch instead.
     prefetchSweep();let total=data.byteLength;for(const e of prefetched.values())total+=e.data.byteLength;
     while(prefetched.size&&(prefetched.size>=PF_MAX||total>PF_BYTES)){const [f,e]=prefetched.entries().next().value;total-=e.data.byteLength;prefetched.delete(f)}
@@ -87,8 +140,9 @@ async function readChunk(t,i,signal){
   const url=new URL(p.file,u);if(!trusted(url))throw Error('Untrusted segment source.');
   let cipher=takePrefetch(p.file),local=false;
   if(!cipher){cipher=await ccGet(p.file);local=!!cipher}
+  if(cipher)stat.hits++;else stat.misses++;
   if(!cipher)cipher=await fetchCipher(p,url,signal);
-  let result;try{result=await decrypt(k,p.iv,cipher,t.id+':'+i)}catch(e){if(!local)throw e;ccDrop(p.file);result=await decrypt(k,p.iv,await fetchCipher(p,url,signal),t.id+':'+i)}
+  let result;try{result=await decrypt(k,p.iv,cipher,t.id+':'+i)}catch(e){if(!local)throw e;stat.corrupt++;await ccDrop(p.file);result=await decrypt(k,p.iv,await fetchCipher(p,url,signal),t.id+':'+i)}
   if(signal?.aborted)throw new DOMException('Cancelled','AbortError'); // before reading ahead: a skipped song must not start another download
   // Read ahead: start the following segment now so playback never waits at a segment boundary.
   if(i+1<t.parts.length&&!lru()[t.parts[i+1].file])prefetch(t,i+1);
@@ -110,7 +164,7 @@ async function streamPart(t,i,signal,emit){
   if(!ctrKey||!ivOk||prefetched.has(p.file)||lru()[p.file]){emit(await readChunk(t,i,signal));return}
   let pos=0;const plainLen=p.bytes;
   // Cached encrypted head: sound before the network has even answered.
-  const head=await ccGet(p.file+'.h');aborted();
+  const head=await ccGet(p.file+'.h');aborted();if(head)stat.hits++;else stat.misses++;
   const st=startJob(p,url);
   if(head&&head.byteLength>=16&&st.got<head.byteLength){const n=Math.min(head.byteLength-head.byteLength%16,plainLen);if(n>0){emit(await ctrPlain(p,head.slice(0,n),0));pos=n}}
   while(pos<plainLen){
@@ -137,7 +191,7 @@ async function warmHead(t,i=0){
   try{const res=privateToken?await privateFetch(p.file,privateToken,ac.signal,p.repo||'afterhours-media'):await fetch(url,{cache:'no-store',signal:ac.signal});if(!res.ok||!res.body?.getReader){await res.body?.cancel();return false}
     const rd=res.body.getReader(),buf=new Uint8Array(HEAD);let got=0;
     while(got<HEAD){const {done,value}=await rd.read();if(done)break;const n=Math.min(value.length,HEAD-got);buf.set(value.subarray(0,n),got);got+=n}
-    ac.abort();if(got<HEAD)return false;await ccPut(p.file+'.h',buf.buffer);return true}catch{ac.abort();return false}
+    ac.abort();if(got<HEAD)return false;stat.netBytes+=got;stat.prefetched+=got;await ccPut(p.file+'.h',buf.buffer,true);return true}catch{ac.abort();return false}
 }
 function hasHead(t,i=0){const p=t?.parts?.[i];return !!(p&&(lru()[p.file]||lru()[p.file+'.h']))}
 function readPart(t,i){
@@ -168,6 +222,8 @@ function focus(...keep){
  for(const [p,b] of [...builds])if(!ids.has(b.id)){builds.delete(p);if(held.get(b.id)===p)held.delete(b.id);b.ac.abort()}
  for(const [f,st] of [...jobs])if(!files.has(f))st.cancel();
 }
+// Prefetch that is no longer wanted (queue changed): stop background downloads not listed in `keep`. Playback is untouched.
+function cancelPrefetch(keep){const files=new Set();for(const t of keep)for(const p of t?.parts||[])files.add(p.file);let n=0;for(const [f,st] of [...jobs])if(st.bg&&!files.has(f)){st.cancel();n++}return n}
 async function audioBlob(t,signal){
  const p=held.get(t?.id);
  if(p){try{const b=await p;if(signal?.aborted)throw new DOMException('Cancelled','AbortError');return b}catch(e){if(e?.name==='AbortError')throw e}}
@@ -215,11 +271,13 @@ async function openStream(t){
  if(!acknowledged||stream!==s){if(stream===s)closeStream();return null}
  return new URL('__vault_audio__/'+id,location.href).href;
 }
-async function refresh(){if(!privateToken||!key)return null;let chosen=catalogueRepo;let r=await privateFetch('vault-index.json',privateToken,undefined,'afterhours-stream');if(r.ok){chosen='afterhours-stream'}else if(catalogueRepo==='afterhours-media'){await r.body?.cancel();r=await privateFetch('vault-index.json',privateToken,undefined,'afterhours-media')}if(!r.ok)throw Error('Private library refresh failed');const v=await r.json();if(v.salt!==vaultSalt||v.version!==1||v.iterations!==600000)throw Error('Vault key changed; unlock again.');const parsed=JSON.parse(dec.decode(await decrypt(key,v.iv,from64(v.ciphertext),'afterhours-manifest-v1')));if(!Array.isArray(parsed.tracks))throw Error('Invalid catalogue');catalogueRepo=chosen;catalogue=parsed.tracks;playlists=Array.isArray(parsed.playlists)?parsed.playlists:[];requests=Array.isArray(parsed.requests)?parsed.requests:[];statsSync=parsed.statsSync||null;return catalogue;}
+async function refresh(){if(!privateToken||!key)return null;let chosen=catalogueRepo;const k0=key;let r=await privateFetch('vault-index.json',privateToken,undefined,'afterhours-stream',{etag:catalogueRepo==='afterhours-stream'?indexTag:null});if(r.status===304){fromCache=false;return null}if(r.ok){chosen='afterhours-stream'}else if(catalogueRepo==='afterhours-media'){await r.body?.cancel();r=await privateFetch('vault-index.json',privateToken,undefined,'afterhours-media')}if(!r.ok)throw Object.assign(Error('Private library refresh failed'),{status:r.status});const v=await r.json(),etag=r.headers?.get?.('etag')||null;if(v.salt!==vaultSalt||v.version!==1||v.iterations!==600000)throw Error('Vault key changed; unlock again.');const parsed=JSON.parse(dec.decode(await decrypt(key,v.iv,from64(v.ciphertext),'afterhours-manifest-v1')));if(!Array.isArray(parsed.tracks))throw Error('Invalid catalogue');if(key!==k0)return null;indexTag=etag;fromCache=false;indexSave(v,chosen,etag);catalogueRepo=chosen;catalogue=parsed.tracks;playlists=Array.isArray(parsed.playlists)?parsed.playlists:[];requests=Array.isArray(parsed.requests)?parsed.requests:[];statsSync=parsed.statsSync||null;return catalogue;}
 function lock(){closeStream();focus();held.clear();done.clear();prefetched.clear();key=null;ctrKey=null;base=null;catalogue=[];privateToken=null;vaultSalt=null;playlists=[];requests=[];statsSync=null;window.AfterhoursStats?.disconnect()}
 function getPlaylists(){return playlists}
 function getRequests(){return requests}
 function getCatalogueRepo(){return catalogueRepo}
 function getStatsSync(){return statsSync}
-window.AfterhoursVault=Object.freeze({unlock,audioBlob,holdBlob,focus,heldNow,openStream,closeStream,prepareStreaming,lock,refresh,getPlaylists,getRequests,getCatalogueRepo,getStatsSync,readPart,prefetch,warm,warmHead,hasHead,isCached,clearCache});
+function isStale(){return fromCache}
+if(typeof document!=='undefined')setTimeout(reconcile,8000);
+window.AfterhoursVault=Object.freeze({unlock,audioBlob,holdBlob,focus,heldNow,openStream,closeStream,prepareStreaming,lock,refresh,getPlaylists,getRequests,getCatalogueRepo,getStatsSync,readPart,prefetch,warm,warmHead,hasHead,isCached,clearCache,cached,stats,protect,pinFiles,cancelPrefetch,forgetIndex,isStale,reconcile});
 })();

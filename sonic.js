@@ -665,5 +665,5 @@
     if (ctx.state === 'suspended') ctx.resume().catch(() => {});
     return true;
   }
-  window.AfterhoursSonic = { exportFeatures, importFeatures, setLibrary, isReal, live, setLive, frame, features, analyzed, all, hue, compat, on, sonicKey, analyze, progress, graph, setInsert };
+  window.AfterhoursSonic = { exportFeatures, importFeatures, setLibrary, isReal, live, setLive, frame, features, analyzed, all, hue, compat, on, sonicKey, analyze, progress, graph, setInsert, inserted: () => !!insertNodes };
 })();

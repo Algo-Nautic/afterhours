@@ -1,0 +1,83 @@
+// Test rig: the real app in real Chromium, against an in-memory encrypted vault served by a stand-in for the GitHub API.
+// Audio is synthetic (ffmpeg noise + tones). No real library, account or network is touched.
+import http from 'node:http';
+import https from 'node:https';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {execFileSync} from 'node:child_process';
+import {randomBytes} from 'node:crypto';
+import {fileURLToPath} from 'node:url';
+import {encrypt,vaultKey,sealManifest} from '../../ops-lite/publisher.mjs';
+export const REPO=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
+const MiB=1048576,sleep=ms=>new Promise(r=>setTimeout(r,ms));
+export const PASS='synthetic-test-passphrase',TOKEN='github_pat_synthetic_test_only';
+
+export function buildVault({long=14,short=6,longSeconds=60,shortSeconds=8,filler=0}={}){
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ah-rig-')),files=new Map(),tracks=[];
+ const header={version:1,kdf:'PBKDF2-SHA256',iterations:600000,salt:randomBytes(16).toString('base64')},key=vaultKey(PASS,header);
+ const add=(title,seconds,i)=>{
+  const f=path.join(dir,i+'.flac');execFileSync('ffmpeg',['-v','error','-f','lavfi','-i',`anoisesrc=d=${seconds}:c=pink:a=0.2:seed=${i+1}:r=44100`,'-f','lavfi','-i',`sine=f=${220+i*20}:d=${seconds}:r=44100`,'-filter_complex','[0][1]amix=2,aformat=channel_layouts=stereo','-sample_fmt','s16',f]);
+  const b=fs.readFileSync(f),id=randomBytes(16).toString('hex'),parts=[];let o=0,n=0;
+  while(o<b.length){const s=Math.min(n?4*MiB:512*1024,b.length-o),{iv,data}=encrypt(key,b.subarray(o,o+s),id+':'+n),file=id+'-'+n+'.bin';files.set(file,data);parts.push({file,iv,bytes:s,repo:'afterhours-stream'});o+=s;n++;}
+  tracks.push({id,title,artist:'Artist '+(i%5),album:'Album '+(i%4),duration:seconds,quality:'FLAC',mime:'audio/flac',bytes:b.length,parts});
+ };
+ for(let i=0;i<long;i++)add('Long '+String(i).padStart(2,'0'),longSeconds,i);
+ for(let i=0;i<short;i++)add('Short '+String(i).padStart(2,'0'),shortSeconds,long+i);
+ for(let i=0;i<filler;i++){const id=randomBytes(16).toString('hex');tracks.push({id,title:'Filler '+i,artist:'Artist '+(i%400),album:'Album '+(i%900),duration:200,quality:'FLAC',mime:'audio/flac',bytes:100,parts:[{file:id+'-0.bin',iv:'AAAAAAAAAAAAAAAA',bytes:100,repo:'afterhours-stream'}]});}
+ files.set('vault-index.json',sealManifest(header,key,{tracks,requests:[],playlists:[]}));fs.rmSync(dir,{recursive:true});
+ return {files,tracks};
+}
+export async function startRig({root=REPO,vault,net={}}){
+ const cond={ttfb:1100,mbps:40,offline:false,failNext:0,cutAfter:0,...net},log=[];
+ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'ah-cert-'));execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','2','-keyout',tmp+'/k','-out',tmp+'/c','-subj','/CN=api.github.com'],{stdio:'ignore'});
+ const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Max-Age':'600'};
+ const api=https.createServer({key:fs.readFileSync(tmp+'/k'),cert:fs.readFileSync(tmp+'/c')},async(req,res)=>{
+  if(req.method==='OPTIONS'){res.writeHead(204,cors);return res.end();}
+  const u=new URL(req.url,'https://x'),file=u.pathname.split('/').pop(),body=u.pathname.includes('/afterhours-stream/')?vault.files.get(file):null,rec={file,at:Date.now(),sent:0,aborted:false};
+  if(cond.offline){req.socket.destroy();return;}
+  log.push(rec);res.setMaxListeners(0);res.on('close',()=>{rec.aborted=!res.writableFinished;});
+  await sleep(cond.ttfb);
+  if(cond.failNext>0){cond.failNext--;rec.failed=true;res.writeHead(502,cors);return res.end();}
+  if(!body){res.writeHead(404,cors);return res.end();}
+  res.writeHead(200,{...cors,'Content-Type':'application/octet-stream','Content-Length':body.length});
+  const step=64*1024,t0=Date.now();
+  for(let o=0;o<body.length&&!res.destroyed;o+=step){
+   if(cond.offline||cond.cutAfter&&o>=cond.cutAfter){cond.cutAfter=0;res.destroy();return;}
+   if(!res.write(body.subarray(o,o+step)))await new Promise(r=>{res.once('drain',r);res.once('close',r);});rec.sent=Math.min(body.length,o+step);
+   const due=(o+step)*8/(cond.mbps*1e6)*1000-(Date.now()-t0);if(due>4)await sleep(due);
+  }
+  res.end();
+ });
+ const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.wav':'audio/wav','.png':'image/png','.webmanifest':'application/manifest+json'};
+ const site=http.createServer((req,res)=>{let p=decodeURIComponent(new URL(req.url,'http://x').pathname);if(p==='/')p='/index.html';if(cond.siteDown){req.socket.destroy();return;}const f=path.join(root,p);if(!f.startsWith(root)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){res.writeHead(404);return res.end();}res.writeHead(200,{'Content-Type':types[path.extname(f)]||'application/octet-stream','Cache-Control':'no-cache'});res.end(req.method==='HEAD'?undefined:fs.readFileSync(f));});
+ await new Promise(r=>api.listen(0,'127.0.0.1',r));await new Promise(r=>site.listen(0,'127.0.0.1',r));
+ fs.rmSync(tmp,{recursive:true});
+ return {cond,log,url:'http://localhost:'+site.address().port+'/',apiPort:api.address().port,stop(){api.closeAllConnections();site.closeAllConnections();api.close();site.close();}};
+}
+export async function launch(rig,{profile}={}){
+ const {chromium}=await import('playwright');
+ const args=['--host-resolver-rules=MAP api.github.com 127.0.0.1:'+rig.apiPort+', MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1','--ignore-certificate-errors','--autoplay-policy=no-user-gesture-required','--mute-audio'];
+ // Use Playwright's own Chromium, or the newest one already installed.
+ let executablePath=chromium.executablePath();
+ if(!fs.existsSync(executablePath)){const base=path.resolve(executablePath.split(/chromium-\d+/)[0]),tail=executablePath.split(/chromium-\d+\//)[1];executablePath=fs.readdirSync(base).filter(d=>/^chromium-\d+$/.test(d)).sort((a,b)=>b.slice(9)-a.slice(9)).map(d=>path.join(base,d,tail)).find(f=>fs.existsSync(f));if(!executablePath)throw Error('Run: npx playwright install chromium');}
+ const dir=profile||fs.mkdtempSync(path.join(os.tmpdir(),'ah-prof-'));
+ const ctx=await chromium.launchPersistentContext(dir,{headless:true,executablePath,args,ignoreHTTPSErrors:true,viewport:{width:1280,height:860}});
+ return {ctx,dir,async close(){await ctx.close();if(!profile)fs.rmSync(dir,{recursive:true,force:true});}};
+}
+export async function open(ctx,rig,{unlock=true}={}){
+ const page=ctx.pages()[0]?.url()==='about:blank'?ctx.pages()[0]:await ctx.newPage();page.errors=[];page.on('pageerror',e=>page.errors.push(String(e)));
+ const t0=Date.now();await page.goto(rig.url,{waitUntil:'load'});
+ if(unlock){await page.waitForSelector('#vaultDialog[open]');await page.evaluate(([p,t])=>{vaultPassword.value=p;vaultGitHubToken.value=t;vaultForm.requestSubmit()},[PASS,TOKEN]);}
+ await page.waitForFunction(()=>tracks.some(t=>t.vault),null,{timeout:30000});page.libraryMs=Date.now()-t0;
+ await page.evaluate(()=>{
+  // Sound is "started" when the media clock really moves on the requested song.
+  window.T={
+   byTitle:s=>tracks.find(t=>t.title===s),
+   async until(f,ms=20000){const t=performance.now();while(!f()){if(performance.now()-t>ms)throw Error('timed out: '+f);await new Promise(r=>setTimeout(r,2))}return performance.now()-t},
+   async start(id,act){const t=performance.now();act();await T.until(()=>current?.id===id&&!audio.paused&&audio.readyState>=3&&audio.currentTime>0&&!audio.seeking);return performance.now()-t}};
+  settings.autoNext=true;settings.volume=audio.volume=.5});
+ return page;
+}
+export const stats=v=>{const s=v.slice().sort((a,b)=>a-b),q=p=>Math.round(s[Math.min(s.length-1,Math.ceil(p*s.length)-1)]);return {n:s.length,p50:q(.5),p95:q(.95),p99:q(.99),max:Math.round(s.at(-1))};};
+export {sleep};
