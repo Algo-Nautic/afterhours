@@ -101,7 +101,8 @@ All on-device, all reversible, all in the ✦ orb:
 | `soundprint.js` | Private context model of the sound you finish vs skip (hour, session momentum), with plain-language reasons; real-data sound glyphs on library rows |
 | `sleeves.js`, `stage.js` | Living sleeves (generative cover art drawn from each track's measured sound; plain provisional sleeves until analysed) and the living Now Playing stage (Vivid/Calm) |
 | `graph.js`, `journey.js` | Personal music graph with provenance on every edge (Connections); Journey engine (learned transitions, pins, shape) in Up next |
-| `dj.js`, `perf.js` | Personal DJ sessions with steering and confidence labels; playback health (P50/P90 startup) and bounded encrypted next-track prefetch |
+| `playback.js`, `prefetch.js`, `diag.js` | Playback service (gapless, crossfade, availability, measurements), the single prefetch queue, and playback settings, offline songs and diagnostics. See [ARCHITECTURE.md](ARCHITECTURE.md) and [PERFORMANCE.md](PERFORMANCE.md) |
+| `dj.js`, `perf.js` | Personal DJ sessions with steering and confidence labels; playback health (P50/P90 startup) |
 | `taste.js`, `library-audit.js`, `memory2.js` | Taste undo history and recommendation quality; library health audit and upgrade suggestions; Memory 2.0 capsules, YTD, replay and export (extensions over ChatGPT's APIs) |
 | `continuity.js`, `yearbook.js`, `PRIVACY.md` | Opt-in encrypted cross-device resume; yearly replay, backup/restore and deletion controls; privacy audit |
 | `stats-worker/pipeline-publisher.mjs` | Read-only, counts-only, encrypted pipeline status publisher for the owner's pipeline host |

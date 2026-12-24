@@ -36,6 +36,14 @@ git diff --check
 python3 -m http.server 8766 --bind 127.0.0.1
 ```
 
+For playback changes, also run the browser checks (synthetic audio, no account or real library; needs ffmpeg and openssl):
+
+```sh
+cd tests/e2e && npm install && npm test   # playback, offline, retries, crossfade, large library
+npm run bench                             # timings; pass another app folder to compare
+node ios.mjs                              # then open the printed address on an iPhone simulator
+```
+
 Test desktop and mobile demo playback, navigation, search, queue, playlists, available/unavailable filters, seeking, lyrics, and smart mixes. Test changed private features using only authorized credentials locally; never paste credentials into code, logs, commits or screenshots. Check that listening events remain encrypted and retry offline, and that discovery imports cannot proceed without explicit authorization for the exact recording. Verify media availability from the committed private index and referenced chunks, not staged files.
 
 Private operations: preserve genuine FLAC bytes, do not treat transcoding as a lossless upgrade, and do not delete local originals unless the remote copy verifies byte-for-byte. Keep both media vaults private. Never duplicate a running local worker or touch its live state from a frontend task. For a new private media-vault or access-scope change, coordinate with the owner first.
