@@ -1,0 +1,51 @@
+// Library search ranking and the instant catalogue preview.
+const fs = require('fs'), path = require('path'), assert = require('assert');
+const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+
+// app.js: searchTracks
+const app = read('app.js');
+const src = app.slice(app.indexOf('const foldText='), app.indexOf('// While searching, draw'));
+const searchTracks = new Function(src + ';return searchTracks')();
+const T = (title, artist, album = 'X') => ({ title, artist, album });
+const lib = [T('Acoustic Creep Medley', 'Someone'), T('Creep', 'Radiohead', 'Pablo Honey'), T('Halo', 'Beyoncé'), T('Creeping Death', 'Metallica'), T('केसरिया', 'Arijit Singh')];
+const names = q => searchTracks(lib, q).map(t => t.title);
+assert.deepStrictEqual(names('creep'), ['Creep', 'Creeping Death', 'Acoustic Creep Medley'], 'exact title, then prefix, then contains');
+assert.deepStrictEqual(names('creep radiohead'), ['Creep'], 'title and artist together');
+assert.deepStrictEqual(names('radiohead  creep'), ['Creep'], 'word order does not matter');
+assert.deepStrictEqual(names('beyonce'), ['Halo'], 'accents ignored');
+assert.deepStrictEqual(names('केसरिया'), ['केसरिया'], 'Devanagari');
+assert.deepStrictEqual(names('zzz'), []);
+assert.strictEqual(searchTracks(lib, '  '), lib, 'no query keeps the list');
+lib[1].title = 'Karma Police';
+assert.deepStrictEqual(names('karma'), ['Karma Police'], 'edited metadata is re-read');
+
+// findall.js: cached answers, previews, one request per search
+(async () => {
+  const store = new Map(), noop = () => {};
+  const el = () => ({ style: {}, dataset: {}, appendChild: noop, addEventListener: noop, remove: noop });
+  global.window = { addEventListener: noop };
+  global.document = { querySelector: () => null, createElement: el, head: el(), body: el(), addEventListener: noop };
+  global.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  global.setInterval = noop;
+  global.CustomEvent = class {};
+  let calls = 0;
+  const song = (trackName, artistName) => ({ wrapperType: 'track', kind: 'song', trackName, artistName, collectionName: 'A', collectionId: 1, artistId: artistName, trackTimeMillis: 200000 });
+  global.fetch = async () => { calls++; return { ok: true, json: async () => ({ results: [song('Creep', 'Radiohead'), song('Halo', 'Beyoncé')] }) }; };
+  const load = () => { delete global.window.AfterhoursFind; new Function(read('findall.js'))(); return global.window.AfterhoursFind; };
+  let F = load();
+  assert.deepStrictEqual(F._preview('creep'), [], 'nothing known yet');
+  await Promise.all([F.search('radiohead'), F.search('radiohead')]);
+  assert.strictEqual(calls, 1, 'the same search in flight is shared');
+  assert.deepStrictEqual(F._preview('radio cre').map(s => s.title), ['Creep']);
+  assert.deepStrictEqual(F._preview('beyonce').map(s => s.title), ['Halo']);
+  await F.search('radiohead');
+  assert.strictEqual(calls, 1, 'repeat search needs no network');
+  await new Promise(r => setTimeout(r, 900));
+  F = load(); await F.search('radiohead');
+  assert.strictEqual(calls, 1, 'still cached after a reload');
+  const old = JSON.parse(store.get('afterhours:find-cache-v1')); old[0][1].at -= 4 * 86400000; store.set('afterhours:find-cache-v1', JSON.stringify(old));
+  F = load(); await F.search('radiohead');
+  assert.strictEqual(calls, 2, 'expired answers are fetched again');
+  console.log('search: ok');
+  process.exit(0);
+})().catch(e => { console.error(e); process.exit(1); });
