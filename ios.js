@@ -152,6 +152,29 @@
   }
   if (studio) { segment(); new MutationObserver(ms => { if (ms.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && n !== seg && !n.dataset.ahS))) segment(); }).observe(studio, { childList: true }); }
 
-  small.addEventListener('change', () => { gatherChips(); sync(); segment(); });
+
+  /* ---------- Now Playing: Visualize next to Up next / Lyrics; chips become icon-over-label tiles ---------- */
+  const vis = $('experienceNowVisual'), visHome = vis && { parent: vis.parentNode, next: vis.nextSibling };
+  const escH = v => String(v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  function tile(b) {
+    if (!b || b.querySelector(':scope > .ah-ic')) return;
+    const m = b.textContent.trim().match(/^(\S+)\s+(.+)$/); if (!m) return;
+    b.innerHTML = `<span class="ah-ic" aria-hidden="true">${escH(m[1])}</span><span class="ah-lb">${escH(m[2])}</span>`;
+  }
+  let tiling = false;
+  function npChips() {
+    if (tiling || !sheet) return; tiling = true;
+    try {
+      const ea = sheet.querySelector('.expanded-actions');
+      if (vis && ea) {
+        if (small.matches) { if (vis.parentNode !== ea) { const lyr = ea.querySelector('[data-cx="np-lyrics"]'); lyr ? lyr.after(vis) : ea.prepend(vis); } }
+        else if (vis.parentNode !== visHome.parent) { visHome.parent.insertBefore(vis, visHome.next?.parentNode === visHome.parent ? visHome.next : null); vis.textContent = '◉ Visualize'; }
+      }
+      if (small.matches) sheet.querySelectorAll('.expanded-actions > button, .pk-row > button').forEach(tile);
+    } finally { tiling = false; }
+  }
+  if (sheet) { npChips(); new MutationObserver(() => npChips()).observe(sheet, { childList: true, subtree: true, characterData: true }); }
+
+  small.addEventListener('change', () => { gatherChips(); sync(); segment(); npChips(); });
   W.AfterhoursIOS = Object.freeze({ close: () => close(0), haptic: tick });
 })();
