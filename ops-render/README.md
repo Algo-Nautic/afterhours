@@ -71,3 +71,9 @@ Soulseek copies of the right song often carry different tags from the MusicBrain
 Search uses the artist plus core title, then the core title alone. Peers that report no length stay eligible, and ffprobe checks the real duration. Peers with a free upload slot are tried first. A transfer that hasn't started after 60 s, or makes no progress for 60 s, is cancelled and the next of up to six candidates is tried, within a nine-minute budget. Each outcome is logged as `Request <n> published|failed at <phase>: <error>`, and `/v1/status` includes the observed and approved tags (`recordingMismatch`) when a downloaded file is rejected.
 
 Tests: `node tests/render-match.test.mjs`.
+
+## Files the owner already has
+
+`POST /v1/owned` (importer key, CORS-allowed for the player) takes one audio file as the body, with `X-Afterhours-SHA256`, `X-Afterhours-License: owned` and `X-Afterhours-Meta` (base64url JSON: title, artist, album). Limit 200 MB in, 100 MB stored. ALAC, WAV and AIFF become FLAC, and the decoded samples must match before anything is stored. AAC is re-wrapped without re-encoding; FLAC and MP3 are stored as they are. DRM-protected and damaged files are refused. The song fills a matching missing request, upgrades a lossy copy to FLAC, or gets a new catalogue entry in the "My imports" playlist. New entries carry no `discovery` record, so they can never queue a download. Two files may upload at once; checking and publishing run one at a time under the shared write lock and the monthly budget. `POST /v1/owned-check` takes `{hashes:[…]}` and returns the ones already in the vault.
+
+Tests: `node tests/owned-import.test.mjs`.

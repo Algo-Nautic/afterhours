@@ -7,6 +7,7 @@ import {ScopedVaultGitHub,loadRemote,publishTrack,publishCatalogue,encrypt,readW
 import {registerDiscovery} from './requests.mjs';
 import {runSoulseekPilot,warmSoulseek} from './pilot.mjs';
 import {safeEqual,validateRequest,downloadExact,receiveExact,testSoulseekServer,validateAudio,limits} from './core.mjs';
+import {parseOwned,prepareOwned,placeOwned,OwnedError,OWNED_MAX_BYTES} from './owned.mjs';
 const here=path.dirname(fileURLToPath(import.meta.url));
 // No per-day limit. The only cap is monthly raw audio, sized to stay inside the free plan's 5 GB
 // outbound bandwidth (base64 upload overhead included). Raise MONTHLY_RAW_LIMIT_GB on a paid plan.
@@ -14,7 +15,7 @@ const MAX_MONTHLY_RAW=Math.round((Number(process.env.MONTHLY_RAW_LIMIT_GB)>0?Num
 // The player (GitHub Pages) calls /v1/request and /v1/status directly with the importer key.
 const APP_ORIGINS=new Set(['https://algo-nautic.github.io',...(process.env.APP_ORIGINS||'').split(',').map(x=>x.trim()).filter(Boolean)]);
 const KNOWN_ERRORS=['Expected source SHA-256','Album, artist, title or recording duration','Source host is not','Recording must be in','Source SHA-256 differs','Only genuine FLAC','Source must return','Source exceeds','Existing lossless','Confirm permission','Source resolves','Source transfer','Monthly prototype import budget','Concurrent update','GitHub ','Invalid source URL','Only ordinary HTTPS','Recording must','Source changed','Unapproved source quality','Private vault capacity','Soulseek pilot','Soulseek client','Soulseek transfer','Soulseek search','Soulseek completed','No exact authorized','No authorized','A valid, explicitly authorized'];
-const publicError=e=>{const msg=String(e?.message||'');return KNOWN_ERRORS.some(prefix=>msg.startsWith(prefix))?msg.slice(0,300):'Import could not be verified. No unverified recording was published.';};
+const publicError=e=>{if(e instanceof OwnedError)return e.message;const msg=String(e?.message||'');return KNOWN_ERRORS.some(prefix=>msg.startsWith(prefix))?msg.slice(0,300):'Import could not be verified. No unverified recording was published.';};
 const check=(v,m)=>{if(!v)throw Error(m);};
 const json=(r,code,body)=>{r.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});r.end(JSON.stringify(body));};
 const readBody=async req=>{let b='',n=0;for await(const c of req){n+=c.length;if(n>32768)throw Error('Request is too large');b+=c.toString('utf8');}return JSON.parse(b);};
@@ -63,6 +64,28 @@ export function createServer(deps={}){
    stage('encrypting and publishing');const result=await commitTrack(api,reserved,candidate,file,{renderImportUsage:usage});
    check(result.confirmed,'Publication was not confirmed');return result;
   });
+ }
+ // Files the owner already has. Up to two are received at once; checking and publishing run one at a time.
+ let ownedChain=Promise.resolve(),receiving=0;
+ async function importOwned(c,req){
+  const {sha,meta}=parseOwned(req.headers),tmp=await fs.mkdtemp(path.join(os.tmpdir(),'afterhours-owned-'));
+  try{
+   const file=path.join(tmp,'source');receiving++;try{await receiveExact(req,file,sha,{limit:OWNED_MAX_BYTES});}finally{receiving--;}
+   const run=ownedChain.then(async()=>{
+    const prepared=await prepareOwned(file,sha),api=makeApi(c,true),opts={stream:c.stream,media:c.media,overflow:c.overflow,pass:c.pass,write:true};
+    return withWriteLock(async()=>{
+     const fresh=await readRemote(api,opts),place=placeOwned(fresh.manifest,meta,prepared);
+     if(place.existing)return {status:'in_library',title:place.existing.title,artist:place.existing.artist,album:place.existing.album,quality:place.existing.quality};
+     // Catalogue entry and upload allowance are written together, then the audio.
+     const usage=reserveUsage(fresh.manifest,prepared.bytes),reservation=await commitMeta(api,fresh,{...place.manifest,renderImportUsage:usage});
+     check(reservation.confirmed,'Could not confirm import allowance reservation');
+     const reserved=await readRemote(api,opts);check(reserved.head===reservation.commit,'Concurrent update; stop and retry');
+     const result=await commitTrack(api,reserved,place.candidate,prepared.file,{renderImportUsage:usage});check(result.confirmed,'Publication was not confirmed');
+     const as=place.candidate.row.catalogue_match;return {status:'published',requestNumber:place.candidate.number,title:as.title,artist:as.artist,album:as.album,quality:prepared.quality,bytes:prepared.bytes};
+    });
+   });
+   ownedChain=run.catch(()=>{});return await run;
+  }finally{await fs.rm(tmp,{recursive:true,force:true}).catch(()=>{});}
  }
  // In-app requests: registered, then downloaded one at a time, in the order they were made.
  const queue=[];let draining=false;
@@ -134,7 +157,7 @@ export function createServer(deps={}){
   if(origin&&APP_ORIGINS.has(origin)&&route.startsWith('/v1/')){res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Vary','Origin');}
   if(req.method==='OPTIONS'&&route.startsWith('/v1/')){
    if(!origin||!APP_ORIGINS.has(origin)){res.writeHead(403);return res.end();}
-   res.writeHead(204,{'Access-Control-Allow-Methods':'POST','Access-Control-Allow-Headers':'Authorization, Content-Type','Access-Control-Max-Age':'600'});return res.end();
+   res.writeHead(204,{'Access-Control-Allow-Methods':'POST','Access-Control-Allow-Headers':'Authorization, Content-Type, X-Afterhours-SHA256, X-Afterhours-License, X-Afterhours-Meta','Access-Control-Max-Age':'600'});return res.end();
   }
   if(route==='/healthz'&&req.method==='GET')return json(res,200,{ok:true,service:'afterhours-https-ingest',mode:getConfig().enabled?'publish-enabled':'validate-only'});
   if(route==='/'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'",'X-Content-Type-Options':'nosniff'});return res.end(await fs.readFile(path.join(here,'index.html')));}
@@ -143,7 +166,7 @@ export function createServer(deps={}){
   if(route==='/ui.js'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'application/javascript','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});return res.end(await fs.readFile(path.join(here,'ui.js')));}
   if(route==='/dashboard.css'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'text/css','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});return res.end(await fs.readFile(path.join(here,'dashboard.css')));}
   if(route==='/style.css'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'text/css','Cache-Control':'no-store'});return res.end(await fs.readFile(path.join(here,'style.css')));}
-  if(!((route==='/v1/import'||route==='/v1/register'||route==='/v1/request'||route==='/v1/catalogue'||route==='/v1/soulseek-pilot'||route==='/v1/upload'||route==='/v1/preflight'||route==='/v1/status'||route==='/v1/warm')&&req.method==='POST'))return json(res,404,{error:'Not found'});
+  if(!((route==='/v1/import'||route==='/v1/register'||route==='/v1/request'||route==='/v1/catalogue'||route==='/v1/soulseek-pilot'||route==='/v1/upload'||route==='/v1/preflight'||route==='/v1/status'||route==='/v1/warm'||route==='/v1/owned'||route==='/v1/owned-check')&&req.method==='POST'))return json(res,404,{error:'Not found'});
   const c=getConfig();if(!c.bearer||!safeEqual(req.headers.authorization,'Bearer '+c.bearer))return json(res,401,{error:'Unauthorized'});
   if(route==='/v1/warm')return json(res,200,{ok:true,soulseek:warm(c),busy,queue:[...queue]});
   if(route==='/v1/status'){
@@ -153,6 +176,15 @@ export function createServer(deps={}){
    return json(res,200,{job,busy,catalogue:scan,worker,remoteError,writeTest,publishingEnabled:c.enabled,recentAttempts:recentAttempts.map(a=>({...a,...labels[String(a.requestNumber)]})),activeRecording:labels[String(job.requestNumber)]||null,recentPublished,queue:[...queue]});
   }
   if(!c.owner||!c.readToken||!c.pass)return json(res,503,{error:'Vault read configuration missing'});
+  if(route==='/v1/owned-check'){
+   // Which of these files are already in the vault? Lets the player skip uploading them.
+   try{const {hashes}=await readBody(req);if(!Array.isArray(hashes)||hashes.length>400)return json(res,422,{error:'Send up to 400 checksums'});const remote=await readRemote(makeApi(c,false),{stream:c.stream,media:c.media,overflow:c.overflow,pass:c.pass,write:false}),known=new Set(remote.manifest.tracks.flatMap(t=>[t.sourceSha,t.sha256]));return json(res,200,{have:hashes.filter(h=>typeof h==='string'&&known.has(h)),publishingEnabled:c.enabled&&!!c.token});}catch{return json(res,422,{error:'Unable to read private catalogue'});}
+  }
+  if(route==='/v1/owned'){
+   if(!c.enabled||!c.token){req.resume();return json(res,409,{error:'Cloud publishing disabled'});}
+   if(receiving>=2){req.resume();return json(res,429,{error:'Two files are already uploading; retry shortly'});}
+   try{return json(res,200,await importOwned(c,req));}catch(e){req.resume();console.log('Owned file import failed:',String(e?.message||e).slice(0,200));return json(res,422,{error:publicError(e)});}
+  }
   if(route==='/v1/register'){
    if(!c.enabled||!c.token)return json(res,409,{error:'Cloud publishing disabled'});
    if(busy)return json(res,409,{error:'Another import is running; retry when it completes'});
