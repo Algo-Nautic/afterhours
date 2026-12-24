@@ -279,7 +279,8 @@ body:has(#right.mobile-open) .acq-tray,body:has(dialog[open]) .acq-tray,html.hub
     return ['Requested', 'Waiting for your library pipeline'];
   }
   function snack(t) {
-    if (!tray) return;
+    const announce = () => { if (window.AfterhoursTracker?.arrived) { try { window.AfterhoursTracker.arrived(t); } catch {} } else { try { toast('Now in your library: ' + t.title); } catch {} } };
+    if (!tray) return announce(); // the tray isn't drawn yet: still say it arrived
     const d = doc.createElement('div');
     d.className = 'acq-snack';
     d.innerHTML = `<span>Now in your library: <b>${E(t.title)}</b></span><button class="acq-btn ghost">Play</button>`;
@@ -309,7 +310,7 @@ body:has(#right.mobile-open) .acq-tray,body:has(dialog[open]) .acq-tray,html.hub
       let pending = items.filter(x => !libraryTrack(x));
       if (!light && pending.length && window.AfterhoursVault?.refresh && Date.now() - lastRefresh > 120000) {
         lastRefresh = Date.now();
-        try { await AfterhoursVault.refresh(); render(); pending = items.filter(x => !libraryTrack(x)); } catch {}
+        try { if (window.AfterhoursRefreshLibrary) await window.AfterhoursRefreshLibrary(); else { await AfterhoursVault.refresh(); render(); } pending = items.filter(x => !libraryTrack(x)); } catch {}
       }
       if (!light) { try { pipe = (await window.AfterhoursStats?.pipeline?.()) || null; } catch { pipe = null; } }
       // arrivals

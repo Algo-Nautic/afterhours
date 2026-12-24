@@ -211,20 +211,20 @@
  let st = { on: true, learn: {}, thought: null, chosen: 0, ...ls.get(LS, {}) };
  const lyrC = ls.get(LYR, {}), vibeC = ls.get(VIBE, {});
  const save = () => ls.set(LS, st);
- let lastDoors = [], lastPlan = [], forId = null, flowPick = null, asked = null, startedAt = 0, prevWasAuto = null, dirty = false;
+ let lastDoors = [], lastPlan = [], forId = null, flowPick = null, userPick = null /* a door you tapped: yours, not Flow's */, asked = null, startedAt = 0, prevWasAuto = null, dirty = false;
 
  function library() { try { return (TA()?.library?.() || g('tracks') || []).filter(t => { try { return g('playable')(t); } catch { return true; } }); } catch { return []; } }
  function journal() { try { return TA()?.journal?.() || {}; } catch { return {}; } }
  function profile(t, j) {
   const k = keyOf(t), r = j.tracks?.[k] || {}, f = (() => { try { return S()?.isReal?.(t) ? S().features(t) : null; } catch { return null; } })();
-  const lyr = lyrC[k] && lyrC[k] !== 0 ? lyrC[k] : null, vb = vibeC[k] || null;
+  const lyr = lyrC[k] && lyrC[k] !== 0 ? lyrC[k] : null, vb = vibeC[k] && !vibeC[k].x ? vibeC[k] : null;
   let e = null, val = null;
   if (f) { e = { v: f.energy, c: 1, src: 'sound' }; val = { v: f.valence, c: .7, src: 'sound' }; }
   if (vb) { if (!e) e = { v: vb.e, c: .6, src: 'brain' }; if (!val) val = { v: vb.m, c: .6, src: 'brain' }; else val = { v: val.v * .5 + vb.m * .5, c: .8, src: 'mix' }; }
   if (lyr) { if (!val) val = { v: lyr.valence, c: .4, src: 'lyrics' }; if (!e && lyr.intensity != null) e = { v: .25 + lyr.intensity * .6, c: .3, src: 'lyrics' }; }
   let sp = null; try { sp = SP()?.score?.(t) || null; } catch {}
   const fbv = journal().tasteFeedback?.[k]?.value;
-  return { t, key: k, artist: t.artist, album: t.album, year: +t.year || null, tags: t.vault?.features?.tags || [], writers: t.vault?.features?.writers || [], e, val, bpm: f?.bpm || null, cam: f?.keyConfident !== false ? f?.camelot : null, lyr, vibe: vb ? { themes: vb.th } : null, st: { n: r.count || 0, comp: r.completions || 0, skips: r.skips || 0, last: r.last || 0 }, fb: fbv, sp };
+  return { t, key: k, artist: t.artist, album: t.album, year: +t.year || null, tags: t.vault?.features?.tags || [], writers: (t.vault?.features?.writers || []).map(w => w?.name).filter(Boolean), e, val, bpm: f?.bpm || null, cam: f?.keyConfident !== false ? f?.camelot : null, lyr, vibe: vb ? { themes: vb.th } : null, st: { n: r.count || 0, comp: r.completions || 0, skips: r.skips || 0, last: r.last || 0 }, fb: fbv, sp };
  }
  function context(j, lib) {
   const evs = (j.events || []).slice().sort((a, b) => (a.startedAt || 0) - (b.startedAt || 0)), trans = new Map(), recent = new Map(), recentArtists = new Map();
@@ -245,13 +245,13 @@
  /* --------- queue integration: one auto pick, only when your queue is empty --------- */
  function syncPick() {
   const Q = g('queue'); if (!Q) return;
-  if (flowPick && Q.includes(flowPick) && Q.length > 1) { Q.splice(Q.indexOf(flowPick), 1); flowPick = null; commit(false); return; } // you're steering
+  if (flowPick && Q.includes(flowPick) && Q.length > 1) { if (flowPick !== userPick) Q.splice(Q.indexOf(flowPick), 1); flowPick = null; commit(false); return; } // you're steering
   // A playlist, album or artist you started plays through first; Flow takes over when it runs out (like autoplay).
-  if (inContext()) { if (flowPick && Q.length === 1 && Q[0] === flowPick) { Q.splice(0, 1); flowPick = null; commit(); } return; }
+  if (inContext()) { if (flowPick && Q.length === 1 && Q[0] === flowPick && flowPick !== userPick) { Q.splice(0, 1); flowPick = null; commit(); } return; }
   if (!st.on || !lastDoors.length) return;
   const want = lastDoors[0].x.t.id;
-  if (!Q.length) { Q.push(want); flowPick = want; commit(); }
-  else if (Q.length === 1 && Q[0] === flowPick && flowPick !== want && !chosenFor) { Q[0] = want; flowPick = want; commit(); }
+  if (!Q.length) { Q.push(want); flowPick = want; userPick = null; commit(); }
+  else if (Q.length === 1 && Q[0] === flowPick && flowPick !== want && !chosenFor && flowPick !== userPick) { Q[0] = want; flowPick = want; userPick = null; commit(); }
  }
  function inContext() {
   try {
@@ -267,7 +267,7 @@
   const d = lastDoors[i], Q = g('queue'); if (!d || !Q) return;
   const id = d.x.t.id;
   if (flowPick && Q[0] === flowPick) Q.shift(); const at = Q.indexOf(id); if (at >= 0) Q.splice(at, 1);
-  Q.unshift(id); flowPick = Q.length === 1 ? id : null; chosenFor = forId;
+  Q.unshift(id); flowPick = Q.length === 1 ? id : null; userPick = flowPick; chosenFor = forId;
   st.learn = core.learnFrom(st.learn, d, lastDoors.filter((_, k) => k !== i)); st.chosen++; save();
   commit(); hideAsk();
   toast(`${DOORS[d.door].glyph} Next: ${d.x.t.title}` + (d.why[0] ? ' — ' + d.why[0] : ''));
@@ -335,7 +335,7 @@
  function coverage() { const lib = library(); let sound = 0, lyr = 0, vb = 0; for (const t of lib) { const k = keyOf(t); try { if (S()?.isReal?.(t)) sound++; } catch {} if (lyrC[k]) lyr++; if (vibeC[k]?.th !== undefined || vibeC[k]?.e != null) vb++; } return { n: lib.length, sound, lyr, vb }; }
  function river() {
   const cur = g('current'); if (!cur || !lastPlan.length) return '';
-  const j = journal(), recent = (j.events || []).slice(-4, -1).map(e => library().find(t => keyOf(t) === e.trackKey)).filter(Boolean);
+  const j = journal(), recent = (j.events || []).slice(1, 4).reverse().map(e => library().find(t => keyOf(t) === e.trackKey)).filter(Boolean);
   const nextId = (g('queue') || [])[0], nodes = [...recent.map(t => ({ t, kind: 'past' })), { t: cur, kind: 'now' }];
   const nt = nextId && library().find(t => t.id === nextId); if (nt) nodes.push({ t: nt, kind: 'next' });
   for (const p of lastPlan) if (nodes.length < 10 && !nodes.some(n => n.t.id === p.x.t.id)) nodes.push({ t: p.x.t, kind: 'plan' });
@@ -364,7 +364,7 @@
   const b = e.target.closest('[data-fl],[data-fl-i]'); if (!b || !b.closest('#flowBox,#flowAsk')) return; e.stopPropagation();
   if (b.dataset.flI != null) return choose(+b.dataset.flI, b.closest('#flowAsk') && e.detail === 2 ? 'now' : 'tap');
   const a = b.dataset.fl;
-  if (a === 'toggle') { st.on = !st.on; save(); if (!st.on && flowPick) { const Q = g('queue'); const i = Q?.indexOf(flowPick); if (i >= 0) Q.splice(i, 1); flowPick = null; } else syncPick(); commit(); }
+  if (a === 'toggle') { st.on = !st.on; save(); if (!st.on && flowPick && flowPick !== userPick) { const Q = g('queue'); const i = Q?.indexOf(flowPick); if (i >= 0) Q.splice(i, 1); flowPick = null; } else syncPick(); commit(); }
   else if (a === 'clear') { st.thought = null; save(); dirty = true; refresh(); }
   else if (a === 'lock') { const Q = g('queue'); if (!Q) return; if (flowPick && Q[0] === flowPick) { Q.shift(); flowPick = null; } const add = lastPlan.map(p => p.x.t.id).filter(id => !Q.includes(id)); Q.push(...add); chosenFor = forId; commit(); toast('Flow path queued · ' + add.length + ' songs'); }
   else if (a === 'ask-x') hideAsk();
@@ -372,7 +372,7 @@
  function onSubmit(e) {
   if (!e.target.matches?.('[data-fl="thought"]')) return; e.preventDefault();
   const v = $('flowThought')?.value.trim(); if (!v) return;
-  st.thought = readThought(v); save(); chosenFor = null; dirty = true; refresh(); thoughtBrain(v);
+  st.thought = readThought(v); save(); chosenFor = null; userPick = null; dirty = true; refresh(); thoughtBrain(v);
   toast('Flow steering toward “' + st.thought.text + '”');
  }
  /* --------- "What's next?" prompt near the end of a song --------- */
@@ -400,8 +400,8 @@
   const cur = g('current'); if (!cur || cur.id === forId) return;
   // a Flow auto-pick skipped within 20 s teaches the engine too
   if (prevWasAuto && Date.now() - startedAt < 2e4 && prevWasAuto.id !== cur.id) { const d = prevWasAuto.d; st.learn = core.learnFrom(st.learn, { comp: {} }, [d], .1); save(); }
-  prevWasAuto = flowPick && cur.id === flowPick && chosenFor !== forId ? { id: cur.id, d: lastDoors.find(d => d.x.t.id === cur.id) || { comp: {} } } : null;
-  if (cur.id === flowPick) flowPick = null;
+  prevWasAuto = flowPick && cur.id === flowPick && chosenFor !== forId && cur.id !== userPick ? { id: cur.id, d: lastDoors.find(d => d.x.t.id === cur.id) || { comp: {} } } : null;
+  if (cur.id === flowPick) flowPick = null; if (cur.id === userPick) userPick = null;
   startedAt = Date.now(); chosenFor = null; asked = null; hideAsk(); compute(); syncPick(); paint();
   setTimeout(enrichLyrics, 2500); setTimeout(enrichVibes, 6000);
  }
@@ -416,6 +416,6 @@
   if (g('current')) onTrack(); else paint();
   setInterval(() => { if (g('current') && !g('audio').paused) { enrichLyrics(); enrichVibes(); } }, 45e3);
  }
- W.AfterhoursFlow = { ...core, doors: () => lastDoors, plan: () => lastPlan, choose, ask: () => { compute(); showAsk(); }, refresh: () => { dirty = true; refresh(); }, state: () => ({ on: st.on, learn: st.learn, thought: st.thought, flowPick, lyrics: Object.keys(lyrC).length, vibes: Object.keys(vibeC).length }), _core: core };
+ W.AfterhoursFlow = { ...core, doors: () => lastDoors, plan: () => lastPlan, choose, ask: () => { compute(); showAsk(); }, refresh: () => { dirty = true; refresh(); }, state: () => ({ on: st.on, learn: st.learn, thought: st.thought, flowPick: flowPick === userPick ? null : flowPick, lyrics: Object.keys(lyrC).length, vibes: Object.keys(vibeC).length }), _core: core };
  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })(typeof window !== 'undefined' ? window : globalThis);

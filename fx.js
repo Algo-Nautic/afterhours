@@ -29,6 +29,7 @@
   'Concert Hall': { reverb: .5, room: 4.8, tone: 14000 },
   'Radio': { tone: 3200, hp: 450, crush: .5, tape: .2 }
  };
+ const speedPreset = p => p === 'Off' || Math.abs((PRESETS[p].speed || 1) - 1) >= .1; // the only presets that do anything on iPhone
  let st = { ...BASE }, preset = 'Off', chain = null, root = null, raf = 0, orbitPhase = 0, wowPhase = 0, tick = 0, saved = null, onKey;
  try { saved = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch {}
  const persist = () => { try { localStorage.setItem(KEY, JSON.stringify({ preset, st })); } catch {} };
@@ -61,6 +62,7 @@
  const ramp = (p, v, ctx) => { try { p.setTargetAtTime(v, ctx.currentTime, .05); } catch { p.value = v; } };
  const needsGraph = s => s.reverb > 0 || s.tone < 19999 || s.bass || s.orbit || s.crush || s.tape || s.hp > 20;
  function applyState() {
+  if (isIOS) st = { ...BASE, speed: st.speed, keepPitch: st.keepPitch }; // no Web Audio routing on iPhone
   const a = aud();
   if (a) { a.playbackRate = st.speed; a.preservesPitch = a.mozPreservesPitch = a.webkitPreservesPitch = !!st.keepPitch; }
   if (!needsGraph(st)) { if (chain) S()?.setInsert?.(null, null); paint(); return true; }
@@ -100,10 +102,10 @@
   for (const K of KNOBS) { const el = root.querySelector(`[data-k="${K.k}"]`); if (!el) continue; const n = toNorm(K, st[K.k]);
    el.style.setProperty('--a', (-135 + n * 270) + 'deg'); el.style.setProperty('--n', n); el.setAttribute('aria-valuenow', st[K.k]); el.setAttribute('aria-valuetext', K.fmt(st[K.k])); el.querySelector('output').textContent = K.fmt(st[K.k]); }
   const kp = root.querySelector('#fxKeep'); if (kp) kp.checked = !!st.keepPitch;
-  const live = !!S()?.graph && !!chain; root.querySelector('.fx-status').textContent = live ? 'Web Audio chain active · nothing leaves this device' : (S()?.live?.() ? 'Ready' : 'Speed only until live audio is enabled');
+  const live = !!S()?.graph && !!chain; root.querySelector('.fx-status').textContent = live ? 'Web Audio chain active · nothing leaves this device' : (isIOS ? 'Speed only on iPhone' : S()?.live?.() ? 'Ready' : 'Speed only until live audio is enabled');
  }
  function explainGraph() {
-  if (!root) return; const m = root.querySelector('.fx-warn'); m.hidden = false;
+  const m = root?.querySelector('.fx-warn'); if (m) m.hidden = false;
  }
  function knob(K) { return `<div class="fx-knob" role="slider" tabindex="0" data-k="${K.k}" aria-label="${K.label}" aria-valuemin="${K.min}" aria-valuemax="${K.max}"><div class="fx-dial"><i></i></div><span>${K.label}</span><output></output></div>`; }
  function bindKnob(el) {
@@ -126,7 +128,7 @@
  .fx canvas{width:100%;height:46px;display:block;border-radius:10px;background:#0a0a0d;margin-bottom:12px}
  .fx-pads{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-bottom:14px}
  .fx-pad{padding:12px 8px;border-radius:12px;background:#ffffff0a;border:1px solid #ffffff14;font:600 12px 'Space Grotesk',sans-serif;transition:transform .15s,box-shadow .2s}
- .fx-pad:active{transform:scale(.95)}.fx-pad[aria-pressed=true]{background:linear-gradient(135deg,var(--accent),#7af0ff);color:#101013;box-shadow:0 0 24px -4px var(--accent)}
+ .fx-pad:active{transform:scale(.95)}.fx-pad:disabled,.fx-knob[aria-disabled=true]{opacity:.35;cursor:default;pointer-events:none}.fx-pad[aria-pressed=true]{background:linear-gradient(135deg,var(--accent),#7af0ff);color:#101013;box-shadow:0 0 24px -4px var(--accent)}
  .fx-knobs{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:10px}
  .fx-knob{display:grid;justify-items:center;gap:4px;touch-action:none;cursor:ns-resize;user-select:none}
  .fx-dial{width:56px;height:56px;border-radius:50%;position:relative;background:conic-gradient(from -135deg,var(--accent) calc(var(--n,0)*270deg),#ffffff14 0 270deg,transparent 0);padding:4px}
@@ -144,14 +146,17 @@
   <canvas width="720" height="92"></canvas><div class="fx-pads" role="group" aria-label="Presets">${Object.keys(PRESETS).map(p => `<button type="button" class="fx-pad" data-p="${p}">${p}</button>`).join('')}</div>
   <div class="fx-knobs">${KNOBS.map(knob).join('')}</div>
   <div class="fx-row"><label><input type="checkbox" id="fxKeep"> Keep pitch when changing speed</label>${saved && saved.preset && saved.preset !== 'Off' && preset === 'Off' ? `<button type="button" data-resume>Resume ${saved.preset}</button>` : ''}<span style="color:#9999a7">Drag knobs up/down · double-click resets</span></div>
-  <div class="fx-warn" hidden>Effects other than speed need live audio routing through Web Audio.${isIOS ? ' On iPhone this can stop playback when the screen locks.' : ''}<br><button type="button" data-live>Enable live audio</button></div>`;
+  ${isIOS ? '<div class="fx-status" style="margin-top:12px">Speed only on iPhone</div>' : '<div class="fx-warn" hidden>Effects other than speed need live audio routing through Web Audio.<br><button type="button" data-live>Enable live audio</button></div>'}`;
   document.body.appendChild(root);
   root.querySelector('.fx-close').onclick = close;
   root.querySelectorAll('.fx-pad').forEach(b => b.onclick = () => apply(b.dataset.p));
-  root.querySelectorAll('.fx-knob').forEach(bindKnob);
+  root.querySelectorAll('.fx-knob').forEach(el => {
+   if (isIOS && el.dataset.k !== 'speed') { el.setAttribute('aria-disabled', 'true'); el.tabIndex = -1; } else bindKnob(el);
+  });
+  if (isIOS) root.querySelectorAll('.fx-pad').forEach(b => b.disabled = !speedPreset(b.dataset.p));
   root.querySelector('#fxKeep').onchange = e => { st.keepPitch = e.target.checked; applyState(); persist(); };
   root.querySelector('[data-resume]')?.addEventListener('click', e => { st = { ...BASE, ...saved.st }; preset = saved.preset; applyState(); persist(); e.target.remove(); });
-  root.querySelector('[data-live]').onclick = () => { try { S()?.setLive?.(true); } catch {} root.querySelector('.fx-warn').hidden = !!S()?.graph?.(); applyState(); };
+  root.querySelector('[data-live]')?.addEventListener('click', () => { try { S()?.setLive?.(true); } catch {} root.querySelector('.fx-warn').hidden = !!S()?.graph?.(); applyState(); });
   onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
   addEventListener('keydown', onKey, true);
   W.AfterhoursHub?.pushOverlay(root, () => {});

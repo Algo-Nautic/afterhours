@@ -108,7 +108,8 @@
  }
  bump('open');
  // Edits are measured by comparing state, so every surface (sheet, picker, drag, other modules) is counted.
- const snap = () => { try { return { fav: favorites.size, pl: playlists.length, ids: playlists.reduce((n, p) => n + p.ids.length, 0), q: queue.length, rm: (lsj('afterhours:removed-songs', []) || []).filter(r => r && r.r !== 0).length } } catch { return null } };
+ const mine = () => { const auto = typeof autoPicks === 'function' ? autoPicks() : new Set(); return queue.filter(id => !auto.has(id)).length };
+ const snap = () => { try { return { fav: favorites.size, pl: playlists.length, ids: playlists.reduce((n, p) => n + p.ids.length, 0), q: mine(), rm: (lsj('afterhours:removed-songs', []) || []).filter(r => r && r.r !== 0).length } } catch { return null } };
  let prev = null;
  setInterval(() => {
   const s = snap(); if (!s) return; if (!prev) { prev = s; return }

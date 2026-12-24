@@ -9,7 +9,7 @@
  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
  const STYLES = ['Fly', 'Typewriter', 'Gravity'];
  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
- let root, raf = 0, style = 0, shownIdx = -2, shownTrack = null, shownSig = '', onKey;
+ let root, raf = 0, style = 0, shownIdx = -2, shownTrack = null, shownSig = '', shownDur = 0, onKey;
  try { style = +localStorage.getItem('afterhours:lens-style') || 0; } catch {}
 
  const css = `
@@ -60,7 +60,7 @@
   const bar = root.querySelector('.lens-bar'), ls = lines(), d = aud()?.duration || (ls.length ? ls[ls.length - 1].time + 5 : 0);
   bar.querySelectorAll('i').forEach(n => n.remove());
   if (!d || !ls.length) return;
-  for (const l of ls) { const m = document.createElement('i'); m.style.left = (l.time / d * 100) + '%'; bar.appendChild(m); }
+  ls.forEach((l, k) => { const m = document.createElement('i'); m.style.left = (l.time / d * 100) + '%'; m.classList.toggle('on', k === shownIdx); bar.appendChild(m); });
  }
  function frame() {
   raf = requestAnimationFrame(frame);
@@ -69,7 +69,9 @@
   let h = 140; try { if (t) h = W.AfterhoursSonic?.hue?.(t) ?? 140; } catch {}
   root.style.setProperty('--h', Math.round(h));
   const sig = (t?.id || '') + ':' + ls.length;
-  if (sig !== shownSig) { shownSig = sig; shownIdx = -2; paintBar(); }
+  const dur = Math.round(a?.duration || 0);
+  if (sig !== shownSig) { shownSig = sig; shownIdx = -2; shownDur = dur; paintBar(); }
+  else if (dur !== shownDur) { shownDur = dur; paintBar(); } // duration arrived: move the ticks without replaying the line
   let i = -1; for (let k = 0; k < ls.length; k++) { if (ls[k].time <= time + .05) i = k; else break; }
   if (!ls.length) { if (shownIdx !== -3 || shownTrack !== t) { shownIdx = -3; shownTrack = t; renderEmpty(); } }
   else if (i !== shownIdx) { shownIdx = i; shownTrack = t; renderLine(i >= 0 ? ls[i] : { text: '' }, i); }

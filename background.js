@@ -26,7 +26,7 @@
     if (holdFor === t.id && !document.hidden) return; // already scheduled for this song: a seek (new 'playing') must not push it back
     clearTimeout(holdTimer); holdFor = t.id;
     // Let the stream use the network first, then decrypt the whole track (mostly from the encrypted on-device cache).
-    holdTimer = setTimeout(() => { if (cur()?.id === t.id) V().holdBlob(t.vault).then(() => holdAhead(t), () => {}); }, document.hidden ? 0 : 4000);
+    holdTimer = setTimeout(() => { if (cur()?.id === t.id) V().holdBlob(t.vault).then(() => holdAhead(t), () => { if (holdFor === t.id) holdFor = null; }); }, document.hidden ? 0 : 4000);
   }
   // Once the current song is whole in memory, hold the next one too, so a lock-screen skip switches at once
   // instead of waiting for the next song to download and decrypt (vault.js keeps exactly current + next).
@@ -37,37 +37,48 @@
   }
 
   // Switch the player from the service-worker stream to the in-memory copy of the same song, at `at` (or where it is).
+  // A seek made while the in-memory copy is loading (a second lyric tap, scrubbing on) would be dropped by the
+  // browser, or overwritten by the swap's own seek. Remember the latest one and apply it when the copy is ready.
+  let swapSeek = null;
+  try {
+    const d = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime');
+    if (d?.set && d.get) Object.defineProperty(a, 'currentTime', {
+      configurable: true, get() { return swapSeek && Number.isFinite(swapSeek.at) ? swapSeek.at : d.get.call(a); },
+      set(v) { if (swapSeek && Number.isFinite(+v)) swapSeek.at = +v; try { d.set.call(a, v); } catch {} }
+    });
+  } catch {}
   function swap(blob, at) {
     const wasPlaying = !a.paused && !a.ended, rate = a.playbackRate, url = URL.createObjectURL(blob);
     if (!Number.isFinite(at)) at = a.currentTime;
-    const id = cur()?.id, r = req();
+    const id = cur()?.id, r = req(), sk = (swapSeek = { at });
     const onMeta = () => {
       if ((a.currentSrc || a.src) !== url) return;
       a.removeEventListener('loadedmetadata', onMeta);
-      try { a.currentTime = at; } catch {}
+      if (swapSeek === sk) swapSeek = null;
+      try { a.currentTime = sk.at; } catch {}
       a.playbackRate = rate;
       if (wasPlaying) a.play().catch(() => {});
       if (r === req() && cur()?.id === id) V().closeStream?.();
     };
     a.addEventListener('loadedmetadata', onMeta);
-    setTimeout(() => a.removeEventListener('loadedmetadata', onMeta), 30000);
+    setTimeout(() => { a.removeEventListener('loadedmetadata', onMeta); if (swapSeek === sk) swapSeek = null; }, 30000);
     if (myURL) URL.revokeObjectURL(myURL);
     myURL = url; a.src = url; a.load();
   }
   async function toBlob() {
-    if (swapping || !document.hidden || !streamed()) return;
     const t = cur(), r = req(); if (!t?.vault || !V()?.holdBlob) return;
-    swapping = true;
+    if (swapping === t.id || !document.hidden || !streamed()) return;
+    swapping = t.id;
     try {
       const blob = await V().holdBlob(t.vault);
       if (!blob || r !== req() || cur()?.id !== t.id || !streamed()) return;
       swap(blob);
-    } catch {} finally { swapping = false; }
+    } catch {} finally { if (swapping === t.id) swapping = null; }
   }
   // A seek on a streamed song (tapping a lyric line, the scrubber, the lock screen) asks the stream for bytes that may
   // not have downloaded yet, so playback stopped to load. Once the whole song is in memory, seek there instead.
   function seekFromMemory() {
-    if (swapping || !streamed()) return;
+    if ((swapping && swapping === cur()?.id) || !streamed()) return;
     const t = cur(), b = t?.vault && V()?.heldNow?.(t.vault); if (!b) return;
     swap(b, a.currentTime);
   }
@@ -182,10 +193,12 @@
   }
   function commit(p) {
     pending = null;
+    const pausedNow = hushed && a.paused;
     const { t, q } = p.list[p.at];
     try { if (q && Array.isArray(queue)) { queue.splice(0, q); if (typeof persist === 'function') persist(); } } catch {}
     try { if (p.action === 'nexttrack') shuffleNext = null; } catch {}
-    if (typeof navigate === 'function') navigate(t, p.action === 'nexttrack' ? 'next' : 'prev'); else playTrack(t); // the silent clip stops looping once the new song is in the player (loadstart)
+    if (typeof navigate === 'function') navigate(t, p.action === 'nexttrack' ? 'next' : 'prev'); else playTrack(t);
+    if (pausedNow) { try { loadPaused = true; } catch {} a.pause(); } // the silent clip stops looping once the new song is in the player (loadstart)
   }
   function gapless(action, handler) {
     return async details => {
@@ -226,6 +239,7 @@
     }
   }
   function holdNext() {
+    if (pending || onSilence()) return;
     if (!document.hidden || a.paused || !cur()?.vault || !V()?.holdBlob) return;
     const d = a.duration; if (!Number.isFinite(d) || d - a.currentTime > 90) return;
     const n = nextGuess(); if (!n || nextHeld === n.id) return;
@@ -234,6 +248,7 @@
 
   a.addEventListener('playing', () => { if (streamed()) holdCurrent(); else { const t = cur(); if (t?.vault) setTimeout(() => holdAhead(t), 3000); } if (document.hidden) toBlob(); });
   a.addEventListener('loadstart', () => {
+    if (swapSeek && (a.currentSrc || a.src) !== myURL) swapSeek = null;
     if (pending && cur() && pending.req !== req()) pending = null; // the song changed some other way (it ended, or a tap in the app)
     if (!pending && cur() && !onSilence()) hush(false);
     nextHeld = null;

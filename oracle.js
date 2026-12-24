@@ -44,7 +44,9 @@
  const SEEN_KEY = 'oracle-seen-v1';
  function scanSeen() {
   const seen = get(SEEN_KEY, null), first = !seen, map = seen || {}, now = Date.now(); let dirty = first;
-  const all = [...(typeof requestedRows !== 'undefined' ? requestedRows : []), ...tracksNow()].filter(playable);
+  const rows = typeof requestedRows !== 'undefined' ? requestedRows : [];
+  if (first && !rows.length) return {}; // vault not loaded yet: an empty baseline would mark everything new
+  const all = [...rows, ...tracksNow()].filter(playable);
   for (const t of all) { const k = sonicKey(t); if (k && !(k in map)) { map[k] = first ? 0 : now; dirty = true; } }
   if (dirty) try { save(SEEN_KEY, map); } catch {}
   return map;
@@ -259,7 +261,7 @@
   // length target
   const avg = mean(pool.map(t => t.duration || 210)) || 210;
   let n = p.count || (p.minutes ? Math.max(1, Math.round(p.minutes * 60 / avg)) : 20);
-  n = Math.min(n, scored.length);
+  n = Math.min(n, scored.length, MAX_FLOW);
   // greedy diversity-aware pick
   const picked = [], artistN = new Map(), left = scored.slice();
   while (picked.length < n && left.length) {
@@ -273,6 +275,7 @@
  }
 
  /* ---------------- flow engine ---------------- */
+ const MAX_FLOW = 200, MAX_POOL = 250; // beam search runs on the main thread
  function arcCurve(arc, i, n, base) {
   const t = n > 1 ? i / (n - 1) : 0;
   if (arc === 'rise') return .25 + .7 * t;
@@ -289,7 +292,7 @@
   let pool = (opts.pool || library()); if (!keepAll) pool = pool.filter(t => playable(t));
   const seedKey = seed ? sonicKey(seed) : null;
   if (!keepAll) pool = pool.filter(t => sonicKey(t) !== seedKey);
-  const n = Math.max(1, Math.min(opts.length || 20, pool.length + (seed ? 1 : 0)));
+  const n = Math.max(1, Math.min(opts.length || 20, pool.length + (seed ? 1 : 0), keepAll ? Infinity : MAX_FLOW));
   const base = opts.base ?? (seed ? F(seed).energy : undefined);
   const cache = new Map(), feat = new Map(), wr = new Map();
   const ft = t => { const k = sonicKey(t); let f = feat.get(k); if (!f) feat.set(k, f = F(t)); return f; };
@@ -298,6 +301,14 @@
   const cp = (a, b) => { const k = sonicKey(a) + '>' + sonicKey(b); let v = cache.get(k); if (v == null) { v = compat(a, b); if (learned) { try { const l = learned(a, b); if (l && l.confidence > 0) v += .35 * l.value * l.confidence; } catch {} } cache.set(k, v); } return v; };
   const fit = (t, i) => 1 - Math.min(1, Math.abs(ft(t).energy - arcCurve(arc, i, n, base)) * 1.5);
   const spc = window.AfterhoursSoundprint?.context?.(), spv = new Map(), spt = t => { let v = spv.get(t); if (v == null) { const r = SP(t, spc); spv.set(t, v = r.value * r.confidence); } return v; };
+  if (!keepAll && pool.length > MAX_POOL) {
+   // Keep pinned tracks, then take the best energy fits in turn from 12 points along the arc.
+   const keep = new Set(Object.values(opts.pins || {}).filter(t => pool.includes(t)));
+   const ranked = Array.from({ length: 12 }, (_, q) => { const i = Math.round(q * (n - 1) / 11); return pool.map(t => ({ t, v: fit(t, i) + Math.random() * .01 })).sort((a, b) => b.v - a.v); });
+   const at = new Array(12).fill(0);
+   for (let q = 0; keep.size < MAX_POOL; q = (q + 1) % 12) { const r = ranked[q]; while (at[q] < r.length && keep.has(r[at[q]].t)) at[q]++; if (at[q] < r.length) keep.add(r[at[q]].t); }
+   pool = pool.filter(t => keep.has(t));
+  }
   // hist = recent tracks, newest last. Artist spacing >= 3, no same-writer clumps.
   const step = (a, b, i, hist) => {
    let v = cp(a, b) * .6 + fit(b, i) * .4 + .06 * spt(b);
@@ -550,7 +561,9 @@
  .or-empty{color:var(--muted);padding:18px 12px;text-align:center}
  .or-foot{display:flex;gap:14px;flex-wrap:wrap;padding:9px 18px;border-top:1px solid #ffffff10;color:var(--muted);font-size:11.5px}
  .or-foot kbd{font:600 10.5px 'Space Grotesk',sans-serif;border:1px solid #ffffff22;border-radius:5px;padding:1px 5px;margin-right:3px}
+ .or-x{display:none;flex:none;width:44px;height:44px;border-radius:50%;border:1px solid #ffffff22;background:#ffffff10;color:inherit;cursor:pointer;font-size:16px}
  @media (max-width:820px){
+  .or-x{display:grid;place-items:center}
   .or-root{padding:0;align-items:flex-start}
   .or-panel{width:100%;border-radius:0 0 22px 22px;padding:0 1.5px 1.5px}
   .or-in{border-radius:0 0 21px 21px;max-height:78vh;padding-top:env(safe-area-inset-top)}
@@ -567,13 +580,14 @@
   root = el('div', 'or-root');
   root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', 'Oracle command palette');
   root.innerHTML = `<div class="or-back"></div><div class="or-panel"><div class="or-in">
-   <div class="or-top"><b>⌘</b><input class="or-input" type="text" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Say a vibe, search, or type > for commands" aria-label="Ask Oracle"><span class="or-kbd">esc</span></div>
+   <div class="or-top"><b>⌘</b><input class="or-input" type="text" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Say a vibe, search, or type > for commands" aria-label="Ask Oracle"><span class="or-kbd">esc</span><button type="button" class="or-x" aria-label="Close">✕</button></div>
    <div class="or-chips" aria-live="polite"></div><div class="or-list" role="listbox"></div>
    <div class="or-foot"><span><kbd>↑↓</kbd>navigate</span><span><kbd>↵</kbd>play / run</span><span><kbd>⇧↵</kbd>queue next</span><span><kbd>tab</kbd>next group</span><span><kbd>&gt;</kbd>commands</span></div>
   </div></div>`;
   document.body.appendChild(root);
   panel = root.querySelector('.or-panel'); input = root.querySelector('.or-input'); chipsEl = root.querySelector('.or-chips'); listEl = root.querySelector('.or-list');
   root.querySelector('.or-back').onclick = close;
+  root.querySelector('.or-x').onclick = close;
   input.addEventListener('input', refresh);
   input.addEventListener('keydown', onKey);
   listEl.addEventListener('click', e => { const r = e.target.closest('[data-i]'); if (!r) return; sel = Number(r.dataset.i); const act = e.target.closest('[data-act]')?.dataset.act; activate({ shift: act === 'queue' }); });

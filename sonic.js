@@ -402,9 +402,15 @@
   let liveWanted = lsGet(LIVE_KEY, null);
   if (liveWanted === null) liveWanted = !isIOS;
   let ctx = null, analyser = null, srcNode = null, tapped = false;
+  // <audio> has no crossorigin, so a tapped element plays silence for other-origin media (server libraries).
+  function foreignMedia() {
+    try {
+      return tracks.some(t => { try { const u = new URL(t.src, location.href); return /^https?:$/.test(u.protocol) && u.origin !== location.origin; } catch { return false; } });
+    } catch { return false; }
+  }
   function ensureTap() {
     if (tapped || !liveWanted || isIOS) return; // on iPhone, Web Audio routing silences music when the phone locks
-    const a = audioEl(); if (!a) return;
+    const a = audioEl(); if (!a || foreignMedia()) return;
     try {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
       ctx = new AC();
@@ -422,7 +428,7 @@
     v = !!v; const was = liveWanted; liveWanted = v; lsSet(LIVE_KEY, v);
     if (v) ensureTap();
     else if (was && tapped) toastMsg('Live analysis off. Fully takes effect after reload.');
-    const cb = $id('sonicLive'); if (cb) cb.checked = v;
+    const cb = $id('sonicLive'); if (cb) cb.checked = v && !isIOS;
     return v;
   }
 
@@ -613,9 +619,9 @@
   function injectSettings() {
     const anchor = $id('autoNext')?.closest('label'); if (!anchor || $id('sonicLiveRow')) return;
     const row = document.createElement('div'); row.id = 'sonicLiveRow'; row.style.cssText = 'margin:10px 0';
-    row.innerHTML = '<label><input type="checkbox" id="sonicLive"> Live audio analysis</label><div class="sub" style="font-size:12px;opacity:.7;margin-top:3px;line-height:1.35">Powers beat-reactive visuals and learns key and tempo for streamed tracks. On iPhone it can stop playback when the app is backgrounded or locked, so it starts off there.</div>';
+    row.innerHTML = '<label><input type="checkbox" id="sonicLive"> Live audio analysis</label><div class="sub" style="font-size:12px;opacity:.7;margin-top:3px;line-height:1.35">Powers beat-reactive visuals and learns key and tempo for streamed tracks.' + (isIOS ? ' Not available on iPhone, where it would stop playback when the screen locks.' : '') + '</div>';
     anchor.insertAdjacentElement('afterend', row);
-    const cb = row.querySelector('input'); cb.checked = liveWanted;
+    const cb = row.querySelector('input'); cb.checked = liveWanted && !isIOS; cb.disabled = isIOS;
     cb.onchange = () => { setLive(cb.checked); if (cb.checked && tapped) toastMsg('Live audio analysis on'); };
     const lrow = document.createElement('div'); lrow.id = 'sonicLibRow'; lrow.style.cssText = 'margin:10px 0';
     lrow.innerHTML = '<label><input type="checkbox" id="sonicLib"> Analyse whole library in background</label><div class="sub" id="sonicLibNote" style="font-size:12px;opacity:.7;margin-top:3px;line-height:1.35"></div>';

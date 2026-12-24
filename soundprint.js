@@ -271,7 +271,12 @@
   host.appendChild(g);
  }
  let pend = false, tip = null, tipFor = null, lpT = 0;
- function fit() { if (innerWidth >= 420) return; document.querySelectorAll('#rows .sp-glyph').forEach(g => { const h = g.parentElement; g.classList.remove('sp-off'); if (h.clientWidth && h.scrollWidth > h.clientWidth + 1) g.classList.add('sp-off'); }); }
+ function fit() {
+  if (innerWidth >= 420) return; const all = [...document.querySelectorAll('#rows .sp-glyph')];
+  all.forEach(g => g.classList.remove('sp-off')); // write, then read, then write: one layout instead of one per row
+  const over = all.filter(g => { const h = g.parentElement; return h.clientWidth && h.scrollWidth > h.clientWidth + 1; });
+  over.forEach(g => g.classList.add('sp-off'));
+ }
  function sweep() { pend = false; document.querySelectorAll('#rows tr.row[data-id]:not([data-sp])').forEach(enhance); fit(); }
  function schedule() { if (!pend) { pend = true; (window.requestAnimationFrame || setTimeout)(sweep); } }
  function tipHtml(t) {

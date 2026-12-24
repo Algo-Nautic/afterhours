@@ -205,22 +205,22 @@ Format: put everything the listener should read inside <reply>…</reply> (no ca
  // comes back empty or cut off.
  async function once(messages, { onDelta, signal, maxTokens, temperature }) {
   const body = { messages, stream: true, max_tokens: maxTokens, temperature, reasoning_effort: 'low' }; if (model()) body.model = model();
-  // Watchdog: a model that streams only empty "thinking" chunks for 30 s is abandoned (then retried once).
+  // Watchdog: 30 s without new text (before or mid-answer) abandons the stream; text so far is kept, an empty one is retried once.
   const ac = new AbortController(); let stalled = false; const relay = () => ac.abort(); signal?.addEventListener('abort', relay);
-  let dog = setTimeout(() => { stalled = true; ac.abort(); }, 30000);
+  let dog = 0, text = '', meta = {}; const arm = () => { clearTimeout(dog); dog = setTimeout(() => { stalled = true; ac.abort(); }, 30000); }; arm();
   try {
   const res = await fetch(GATEWAY + '/chat/completions', { method: 'POST', signal: ac.signal, headers: { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   if (!res.ok || !res.body) {
    let msg = 'Gateway error ' + res.status; try { const j = await res.json(); msg = j?.error?.message || msg; } catch {}
    throw Object.assign(new Error(msg), { code: res.status === 401 ? 'auth' : 'http', status: res.status });
   }
-  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader(); let buf = '', text = '', meta = {}, finish = null;
-  const eat = events => { for (const ev of events) { if (ev.x_gateway || ev.model) meta = { model: ev.model || meta.model, key: ev.x_gateway?.key || meta.key }; const c = ev.choices?.[0]; if (c?.finish_reason) finish = c.finish_reason; const d = c?.delta?.content ?? c?.message?.content; if (d) { if (dog) { clearTimeout(dog); dog = 0; } text += d; onDelta?.(text); } } };
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader(); let buf = '', finish = null;
+  const eat = events => { for (const ev of events) { if (ev.x_gateway || ev.model) meta = { model: ev.model || meta.model, key: ev.x_gateway?.key || meta.key }; const c = ev.choices?.[0]; if (c?.finish_reason) finish = c.finish_reason; const d = c?.delta?.content ?? c?.message?.content; if (d) { arm(); text += d; onDelta?.(text); } } };
   for (;;) { const { done, value } = await reader.read(); if (done) break; const r = sse(buf + value); buf = r.rest; eat(r.events); }
   if (buf.trim()) eat(sse(buf + '\n').events);
   return { text, meta, finish };
   } catch (e) {
-   if (stalled && !signal?.aborted) return { text: '', meta: {}, finish: 'stalled' };
+   if (stalled && !signal?.aborted) return { text, meta, finish: 'stalled' };
    throw e;
   } finally { clearTimeout(dog); signal?.removeEventListener('abort', relay); }
  }

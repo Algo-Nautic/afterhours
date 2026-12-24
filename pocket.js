@@ -174,9 +174,9 @@
     player.addEventListener('pointerup', end); player.addEventListener('pointercancel', end);
 
     // Hold ▶ for half a second → voice command.
-    const play = $('play'); let holdT = null;
-    play?.addEventListener('pointerdown', () => { clearTimeout(holdT); holdT = setTimeout(() => { holdT = null; suppress(700); haptic(25); voice(); }, 550); });
-    ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => play?.addEventListener(t, () => { clearTimeout(holdT); holdT = null; }));
+    const play = $('play'); let holdT = null, held = false;
+    play?.addEventListener('pointerdown', () => { held = false; clearTimeout(holdT); holdT = setTimeout(() => { holdT = null; held = true; suppress(700); haptic(25); voice(); }, 550); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => play?.addEventListener(t, () => { clearTimeout(holdT); holdT = null; if (held && t === 'pointerup') suppress(); })); // released after a long hold: no play/pause
   }
 
   /* ---------- 3. Now Playing cover: double-tap love, hold-and-spin scratch ---------- */
@@ -270,7 +270,7 @@
     if (/(shuffle|surprise me|random|anything)/.test(t) && !/up next|queue/.test(t)) { shuffleJump(); return '🎲 Surprise'; }
     if (/^(i )?(like|love|favou?rite|heart) (this|it|that)|^(like|love)$/.test(t)) { const on = doFav(); return on ? '♥ Loved' : '♡ Unloved'; }
     if (/(what('s| is) (this|playing)|who (sings|is this)|what song)/.test(t)) { whatsPlaying(); const c = cur(); return c ? `${c.title} · ${c.artist || ''}` : 'Nothing playing'; }
-    if (/(restart|from the (top|start)|again)$/.test(t)) { const a = aud(); if (a) a.currentTime = 0; return '↺ From the top'; }
+    if (/^(restart|start over|play (it |this )?again|again|(play )?from the (top|start))$/.test(t)) { const a = aud(); if (a) a.currentTime = 0; return '↺ From the top'; }
     let m = t.match(/(?:skip|forward|ahead) (\d+) ?(seconds?|secs?|minutes?|mins?)/) || t.match(/(?:back|rewind) (\d+) ?(seconds?|secs?|minutes?|mins?)/);
     if (m) { const a = aud(); const s = (+m[1]) * (/min/.test(m[2]) ? 60 : 1) * (/back|rewind/.test(t) ? -1 : 1); if (a && Number.isFinite(a.duration)) a.currentTime = Math.max(0, Math.min(a.duration - 1, a.currentTime + s)); return (s > 0 ? '⏩ ' : '⏪ ') + Math.abs(s) + ' s'; }
     if (/(gesture deck|deck mode|driving mode|eyes free)/.test(t)) { deck(); return '✋ Gesture Deck'; }

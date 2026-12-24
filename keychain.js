@@ -35,7 +35,7 @@
  const sha = s => crypto.subtle.digest('SHA-256', enc.encode(s)), hex = b => Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join('');
  const b64 = a => { let s = ''; for (let i = 0; i < a.length; i += 0x6000) s += String.fromCharCode(...a.subarray(i, i + 0x6000)); return btoa(s); }, unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
  let meta = (() => { try { return JSON.parse(raw(META_LS) || '{}') || {}; } catch { return {}; } })();
- let cfgId = null, key = null, bearer = null, base = null, rowId = null, busy = false, lastPull = 0, lastPush = 0, remoteAt = 0, status = 'locked', dirty = false;
+ let cfgId = null, key = null, bearer = null, base = null, rowId = null, busy = false, lastPull = 0, lastPush = 0, remoteAt = 0, status = 'locked', dirty = false, fails = 0, retryAt = 0;
  const saveMeta = () => put(META_LS, JSON.stringify(meta));
 
  // Notice keys changed on this device (any module may write them) and stamp them with the time.
@@ -73,26 +73,28 @@
   if (!r.ok) throw Error('keychain ' + r.status); lastPush = Date.now();
  }
  async function sync(force) {
-  if (busy) return; busy = true;
+  if (busy || (!force && Date.now() < retryAt)) return; busy = true;
   try {
    if (!await ensureConfig()) { status = 'locked'; return; }
-   scan(); if (!force && !dirty && Date.now() - lastPull < 60000) return;
+   scan(); if (G.navigator?.onLine === false) return;
+   if (!force && !dirty && Date.now() - lastPull < 60000) return;
    const remote = await pull(); lastPull = Date.now(); remoteAt = remote.at;
    const { out, apply, push: mine } = reconcile(localView(), remote.fields);
    for (const f of apply) { put(FIELDS[f], out[f].v); meta[f] = { h: fp(out[f].v), at: out[f].at }; }
    saveMeta();
    // Re-store weekly so the row stays among the newest rows the Worker lists.
    if (mine.length || (remote.fields && Date.now() - remote.at > 7 * 864e5) || (!remote.fields && Object.values(out).some(x => x.at > 0))) await push(out);
-   dirty = false; status = 'synced';
+   dirty = false; status = 'synced'; fails = 0; retryAt = 0;
    const restored = apply.filter(f => out[f].v);
    if (restored.length) { W.dispatchEvent(new CustomEvent('afterhours:keychain', { detail: { restored } })); try { typeof toast === 'function' && toast('☁ Restored ' + restored.map(f => LABELS[f]).join(' & ') + ' from your encrypted keychain'); } catch {} }
-  } catch { status = 'error'; } finally { busy = false; }
+  } catch { status = 'error'; retryAt = Date.now() + Math.min(300000, 4000 * 2 ** fails++); } finally { busy = false; }
  }
  // Drop a key on this device only (e.g. the server rejected it) without clearing it elsewhere.
  function reject(f) { if (!FIELDS[f]) return; put(FIELDS[f], ''); meta[f] = { h: fp(''), at: meta[f]?.at || 0 }; saveMeta(); }
 
  setInterval(() => { if (!document.hidden) sync(); }, 4000);
  document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(true); });
+ W.addEventListener('online', () => sync(true));
  W.addEventListener('storage', e => { if (Object.values(FIELDS).includes(e.key)) sync(); });
  W.AfterhoursKeychain = { sync: () => sync(true), reject, status: () => ({ status, lastPull, lastPush, remoteAt }), fields: Object.keys(FIELDS) };
  setTimeout(() => sync(true), 1500);

@@ -56,10 +56,10 @@
   return out;
  }
  function applyProposal() {
-  if (!proposal?.length) return; try { undoQ = queue.slice(); for (const p of proposal) if (queue[p.i] === p.from.id) queue[p.i] = p.to.t.id; renderQueue(); toast(`Foresight swapped ${proposal.length} track${proposal.length > 1 ? 's' : ''}`); } catch (e) { console.warn(e); }
+  if (!proposal?.length) return; try { undoQ = queue.slice(); for (const p of proposal) if (queue[p.i] === p.from.id) queue[p.i] = p.to.t.id; persist(); renderQueue(); toast(`Foresight swapped ${proposal.length} track${proposal.length > 1 ? 's' : ''}`); } catch (e) { console.warn(e); }
   proposal = null; paint();
  }
- function undo() { if (!undoQ) return; try { queue.splice(0, queue.length, ...undoQ); renderQueue(); toast('Up Next restored'); } catch {} undoQ = null; paint(); }
+ function undo() { if (!undoQ) return; try { queue.splice(0, queue.length, ...undoQ); persist(); renderQueue(); toast('Up Next restored'); } catch {} undoQ = null; paint(); }
 
  /* ---------- Auto-Level ---------- */
  // Measured energy is a calibrated loudness proxy: energy = (dBFS_rms + 38) / 30 (sonic.js buildFeatures).
@@ -81,9 +81,9 @@
 
  /* ---------- inline queue dots ---------- */
  function dots() {
-  const panel = $('queuePanel'); if (!panel) return; const rs = rows(); mo?.disconnect();
-  panel.querySelectorAll('.queue-row').forEach((row, k) => { row.querySelector('.fs-dot')?.remove(); const r = rs[k]?.r; if (!r || r.level === 'low') return;
-   const d = document.createElement('i'); d.className = 'fs-dot'; d.style.background = color(r.p); d.title = `Foresight: ${Math.round(r.p * 100)}% likely to finish · ${r.reason}`; row.querySelector('span')?.after(d); });
+  const panel = $('queuePanel'); if (!panel) return; const rs = new Map(rows().map(r => [r.i, r.r])); mo?.disconnect();
+  panel.querySelectorAll('.cx-qrow[data-qi]').forEach(row => { row.querySelector('.fs-dot')?.remove(); const r = rs.get(+row.dataset.qi); if (!r || r.level === 'low') return;
+   const d = document.createElement('i'); d.className = 'fs-dot'; d.style.background = color(r.p); d.title = `Foresight: ${Math.round(r.p * 100)}% likely to finish · ${r.reason}`; row.querySelector('.cx-qtext')?.after(d); });
   mo?.observe(panel, { childList: true });
  }
  function watch() { const panel = $('queuePanel'); if (!panel || mo) return; mo = new MutationObserver(() => requestAnimationFrame(dots)); mo.observe(panel, { childList: true }); dots(); }

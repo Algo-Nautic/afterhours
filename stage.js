@@ -155,8 +155,9 @@ void main(){
  function aud() { try { return document.querySelector('audio') || null; } catch { return null; } }
  function isPlaying() { const a = aud(); return !!a && !a.paused && !a.ended; }
 
+ const covered = () => !!document.querySelector('.vd,.lucid,.lens,.warp,.vpad,.gx-root.on'); // a fullscreen visual hides the stage
  function shouldRun() {
-  if (!vivid() || ctxLost || !gl || document.hidden) return false;
+  if (!vivid() || ctxLost || !gl || document.hidden || covered()) return false;
   if (!right.offsetWidth || !right.offsetHeight) return false;
   if (small.matches && !right.classList.contains('mobile-open')) return false;
   if (!isPlaying() && pausedAt && performance.now() - pausedAt > 8000) return false;
@@ -200,7 +201,7 @@ void main(){
  function kick() {
   if (!isPlaying()) { if (!pausedAt) pausedAt = performance.now(); } else pausedAt = 0;
   if (shouldRun()) start();
-  else if (gl && vivid() && !ctxLost && right.offsetWidth && (!small.matches || right.classList.contains('mobile-open'))) {
+  else if (gl && vivid() && !ctxLost && !covered() && right.offsetWidth && (!small.matches || right.classList.contains('mobile-open'))) {
    // draw one still frame so a paused / freshly opened panel is never blank
    if (!document.hidden) { stop(); updateTarget(); resize(); draw(.016, false); }
   }
@@ -285,13 +286,18 @@ void main(){
   small.addEventListener?.('change', () => { lastBox = ''; layout(); kick(); });
   rmQ.addEventListener?.('change', applyMode);
   try { navigator.connection?.addEventListener?.('change', applyMode); } catch {}
+  let wasCovered = covered();
+  const coverCheck = () => { const c = covered(); if (c === wasCovered) return; wasCovered = c; if (c) stop(); else kick(); };
+  const coverObs = new MutationObserver(coverCheck);
+  coverObs.observe(document.body, { childList: true });
+  coverObs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
   new MutationObserver(() => { kick(); layout(); }).observe(right, { attributes: true, attributeFilter: ['class'] });
   new MutationObserver(() => { if (right.firstChild !== bg || (!lyBox.isConnected)) mount(); }).observe(right, { childList: true });
   const title = $id('nowTitle'); if (title) new MutationObserver(trackCheck).observe(title, { childList: true, characterData: true, subtree: true });
   if (window.ResizeObserver) new ResizeObserver(() => { layout(); kick(); }).observe(right);
   addEventListener('resize', () => { layout(); kick(); });
   const dlg = $id('settings'); if (dlg) new MutationObserver(mountRow).observe(dlg, { childList: true, subtree: true });
-  setInterval(() => { if (vivid() && !document.hidden) { trackCheck(); updateLyrics(false); mount(); } }, 700);
+  setInterval(() => { if (vivid() && !document.hidden) { trackCheck(); updateLyrics(false); mount(); coverCheck(); start(); } }, 700);
   window.AfterhoursSonic?.on?.('features', () => { updateTarget(); });
  }
 

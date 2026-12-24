@@ -37,6 +37,8 @@
   if (top.length < 16) for (const t of L) { if (top.length >= Math.min(40, Math.max(16, top.length))) break; if (!have.has(t.id)) top.push({ t, n: 0, c: 0 }); }
   rungs = top.map((x, i) => { const f = feat(x.t); let h = 140; try { h = S().hue(x.t); } catch {} return { ...x, f, h, i, comp: x.n ? x.c / x.n : .5 }; });
   st = computeStats(j.events, e => { const t = byTA.get((e.title || '') + '\u0001' + (e.artist || '')); return t ? feat(t) : null; });
+  // events is capped; the journal's running totals are not. Ratios stay based on the events themselves.
+  st.plays = Math.max(st.plays, j.starts || 0); st.hours = Math.max(st.hours, Math.round((j.minutesSeconds || 0) / 360) / 10);
  }
  function size() { if (!cv) return; dpr = Math.min(2, devicePixelRatio || 1); const r = cv.getBoundingClientRect(); cv.width = r.width * dpr; cv.height = r.height * dpr; }
  function drawHelix(c, w, h, t, energy, scale = 1, pickMode = false) {

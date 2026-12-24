@@ -611,7 +611,10 @@ function applyDim() {
 
  document.addEventListener('keydown', e => {
   const tg = e.target, typing = tg && (/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName) || tg.isContentEditable);
-  if (e.key === 'Escape' && isOpen) { if (selected) deselect(); else close(); e.stopPropagation(); return; }
+  if (e.key === 'Escape' && isOpen) {
+    if (tg?.classList?.contains('gx-search')) return; // the search box clears itself
+    if (selected) deselect(); else close(); e.stopPropagation(); return;
+  }
   if ((e.key === 'g' || e.key === 'G') && !e.metaKey && !e.ctrlKey && !e.altKey && !typing) {
     if (document.querySelector('dialog[open]')) return;
     // Don't open underneath another fullscreen overlay (e.g. The Void).

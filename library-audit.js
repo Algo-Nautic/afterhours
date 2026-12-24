@@ -152,8 +152,10 @@
       if (!st || !st.playlistId) continue;
       const pl = pls.find(p => p.id === st.playlistId), rule = rules[rid];
       if (!pl || pl.autoSync !== rid) { if (!stub) delete enabled[rid]; res.released.push(rid); changed = true; continue; } // never touch playlists we do not own
-      if (!rule || rule.deleted) { delete pl.autoSync; if (!stub) delete enabled[rid]; res.released.push(rid); changed = true; continue; } // rule gone: leave static
+      if (!rule) { res.skipped.push(rid); continue; } // not synced to this device yet: keep the opt-in
+      if (rule.deleted) { delete pl.autoSync; if (!stub) delete enabled[rid]; res.released.push(rid); changed = true; continue; } // rule gone: leave static
       const ids = M(library, journal, key, rule, fav).map(t => t.id), name = syncName(rule);
+      if (!ids.length && (pl.ids || []).length) { res.skipped.push(rid); continue; } // library not unlocked yet: don't empty it
       if (ids.join('\u001f') !== (pl.ids || []).join('\u001f') || pl.name !== name) { pl.ids = ids; pl.name = name; res.updated.push(pl.id); changed = true; }
     }
     if (changed && !stub) { saveStore(enabled); try { root.persist?.(); root.render?.(); } catch (e) {} }

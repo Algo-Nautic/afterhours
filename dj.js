@@ -60,10 +60,10 @@
  /* ---------- planning ---------- */
  function plan(n, opts = {}) {
   const j = journal(), all = lib(), cov = coverage(), p = S.parsed, tg = targetOf(S), tgt = tg.t, sk = recentSkips(j);
-  const inQ = new Set(queue), cur = typeof current !== 'undefined' ? current : null, recentIds = new Set((recent || []).slice(0, 12));
+  const inQ = new Set(queue), cid = anchor(), recentIds = new Set((recent || []).slice(0, 12));
   const exclArt = new Set(p.exclude || []), incArt = new Set(p.include || []), avoid = new Set(S.steer.avoid);
   const fb = j.tasteFeedback || {};
-  let pool = all.filter(t => !inQ.has(t.id) && t.id !== cur?.id && !exclArt.has(t.artist) && !avoid.has(t.artist) && fb[keyOf(t)]?.value !== 'hide' && !sk.tracks.has(keyOf(t)));
+  let pool = all.filter(t => !inQ.has(t.id) && t.id !== cid && !S.rejected.has(t.id) && !exclArt.has(t.artist) && !avoid.has(t.artist) && fb[keyOf(t)]?.value !== 'hide' && !sk.tracks.has(keyOf(t)));
   const fresh = pool.filter(t => !recentIds.has(t.id)); if (fresh.length >= n) pool = fresh;
   if (incArt.size) { const r = pool.filter(t => incArt.has(t.artist)); if (r.length) pool = r; }
   if (p.brainTracks?.length) { const bt = new Map(p.brainTracks.map((id, i) => [id, i])), r = pool.filter(t => bt.has(t.id)).sort((a, b) => bt.get(a.id) - bt.get(b.id)); if (r.length) pool = r; }
@@ -71,7 +71,7 @@
   if (p.neverPlayed) { const r = pool.filter(t => !history(t, j).n); if (r.length) pool = r; }
   if (p.forgotten) { const cut = Date.now() - 14 * 864e5, r = pool.filter(t => { const h = history(t, j); return !h.last || h.last < cut; }); if (r.length) pool = r; }
   const out = [], artists = new Map(), spc = (() => { try { return sp()?.context?.(); } catch { return null; } })();
-  let prev = opts.prev || cur, prevF = prev && real(prev) ? feat(prev) : null;
+  let prev = opts.prev || (typeof current !== 'undefined' ? current : null), prevF = prev && real(prev) ? feat(prev) : null;
   const startE = prevF ? prevF.energy : null;
   for (let i = 0; i < n && pool.length; i++) {
    const glide = { ...tgt }; if (startE != null && tgt.energy != null && !S.steer.stay) glide.energy = startE + (tgt.energy - startE) * Math.min(1, (out.length + 1) / 3);
@@ -122,10 +122,14 @@
  const sync = () => { try { persist(); } catch {} try { renderQueue(); } catch {} snap = new Set(queue); };
  function removeOwned() { const own = new Set(S.owned); for (let i = queue.length - 1; i >= 0; i--) if (own.has(queue[i])) queue.splice(i, 1); S.owned = []; }
  function secondsPlanned() { let s = 0; const cur = typeof current !== 'undefined' ? current : null; if (cur) s += Math.max(0, (cur.duration || audio.duration || 210) - (audio.currentTime || 0)); for (const id of queue) s += trackBy(id)?.duration || 210; return s; }
+ // The playing or still-loading song (current is null while it loads).
+ const anchor = () => typeof anchorId === 'function' ? anchorId() : typeof current !== 'undefined' ? current?.id : undefined;
+ // A pick of ours that left the queue without playing was removed by you: don't bring it back this session.
+ function reject() { const cid = anchor(); S.owned = S.owned.filter(id => { if (queue.includes(id) || id === cid) return true; S.rejected.add(id); return false; }); }
  function topUp() {
   if (!S) return;
   if (S.endsAt && Date.now() >= S.endsAt) return end('Timer finished. The DJ stopped queuing; what is already playing will finish.');
-  const have = owned().length; let need = AHEAD - have;
+  reject(); const have = owned().length; let need = AHEAD - have;
   if (S.endsAt) { const left = (S.endsAt - Date.now()) / 1000 - secondsPlanned(); if (left <= 0) need = 0; }
   if (need > 0) {
    const r = plan(need); if (r.picks.length) { for (const p of r.picks) { S.picks.set(p.id, p); S.owned.push(p.id); queue.push(p.id); } sync(); S.lastPlan = r; }
@@ -140,7 +144,7 @@
   return head + gap + (r.picks.length ? ' Planned ' + r.picks.length + ': ' + bits.join(', ') + '.' : ' Nothing playable matched.');
  }
  function replan(head) {
-  if (!S) return; removeOwned();
+  if (!S) return; reject(); removeOwned();
   const r = plan(AHEAD); for (const p of r.picks) { S.picks.set(p.id, p); S.owned.push(p.id); queue.push(p.id); }
   sync(); S.lastPlan = r; S.note = describe(r, head); writeSettings(); paint(); return r;
  }
@@ -154,7 +158,7 @@
   const parsed = O.parse(request || timeContext().name.toLowerCase());
   const cur = typeof current !== 'undefined' ? current : null, cf = cur && real(cur) ? feat(cur) : null;
   S = { request: request || timeContext().name.toLowerCase() + ' (from time of day)', parsed, startedAt: Date.now(), minutes: parsed.minutes || null, endsAt: parsed.minutes ? Date.now() + parsed.minutes * 6e4 : null,
-   steer: { energy: 0, stay: false, surprise: 0, avoid: [] }, picks: new Map(), owned: [], anchor: cf ? { energy: cf.energy, bpm: cf.bpm } : null, note: '', lastPlan: null };
+   steer: { energy: 0, stay: false, surprise: 0, avoid: [] }, picks: new Map(), owned: [], rejected: new Set(), anchor: cf ? { energy: cf.energy, bpm: cf.bpm } : null, note: '', lastPlan: null };
   snap = new Set(queue); S.userQueue = queue.length;
   const r = plan(AHEAD); for (const p of r.picks) { S.picks.set(p.id, p); S.owned.push(p.id); queue.push(p.id); }
   sync(); S.lastPlan = r;
@@ -278,7 +282,7 @@
  .dj-pop button.go{background:#c3ef87;color:#192719;border-color:#c3ef87}
  .dj-tell{display:flex;gap:6px;margin-top:8px}.dj-tell input{flex:1;min-width:0;padding:8px 11px;border-radius:999px;border:1px solid #3b4a3b;background:#141c16;color:#e6f0df;font-size:12.5px}.dj-tell button{font-size:11px;border-radius:999px;padding:6px 12px;background:linear-gradient(90deg,#7af0ff,#d68cff);color:#151519;font-weight:800;border:0}
  .dj-tag{display:block;font-size:10px;color:#98a898;margin-top:2px}
- .queue-row.dj-row{flex-wrap:wrap}
+ .cx-qrow.dj-row{flex-wrap:wrap}
  @media(max-width:720px){.dj-chip{min-height:43px;padding:0 10px}.dj-chip .dj-txt{display:none}}
  @media(prefers-reduced-motion:reduce){.dj-bar,.dj-pop{transition:none}}`;
  const pillCls = l => l === 'Measured match' ? 'm' : l === 'Learned from your plays' ? 'l' : 'g';
@@ -327,8 +331,9 @@
  }
  function decorateQueue() {
   const panel = $$('queuePanel'); if (!panel) return;
-  const rows = panel.querySelectorAll('.queue-row');
-  rows.forEach((row, i) => {
+  const rows = panel.querySelectorAll('.cx-qrow[data-qi]');
+  rows.forEach(row => {
+   const i = +row.dataset.qi;
    row.querySelector('.dj-tag')?.remove(); row.classList.remove('dj-row');
    const p = S && queue[i] && S.owned.includes(queue[i]) && S.picks.get(queue[i]);
    if (p) { row.classList.add('dj-row'); const s = txt('small', 'DJ · ' + p.label + ': ' + p.reason, 'dj-tag'); s.style.flexBasis = '100%'; row.append(s); }

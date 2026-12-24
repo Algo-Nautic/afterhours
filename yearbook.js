@@ -256,8 +256,8 @@
 .yb-bar2{display:flex;align-items:center;gap:8px;margin-top:10px}.yb-years{display:flex;gap:6px;overflow-x:auto;flex:1;scrollbar-width:none}.yb-years::-webkit-scrollbar{display:none}
 .yb button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .yb-years button,.yb-x{border:1px solid rgba(255,255,255,.28);background:rgba(0,0,0,.28);border-radius:999px;padding:7px 14px;min-height:36px;font-weight:600;backdrop-filter:blur(8px)}
-.yb-years button[aria-pressed=true]{background:#fff;color:#111}.yb-x{width:40px;height:40px;padding:0;flex:none;font-size:16px}
-.yb-stage{position:absolute;z-index:2;inset:0;display:flex;flex-direction:column;justify-content:center;padding:96px 24px max(92px,env(safe-area-inset-bottom));max-width:760px;margin:0 auto}
+.yb-years button[aria-pressed=true]{background:#fff;color:#111}.yb-x{width:44px;height:44px;padding:0;flex:none;font-size:16px}
+.yb-stage{position:absolute;z-index:2;inset:0;display:flex;flex-direction:column;justify-content:center;padding:96px 24px max(92px,env(safe-area-inset-bottom));max-width:760px;margin:0 auto;pointer-events:none}.yb-stage button,.yb-stage a{pointer-events:auto}
 .yb-zones{position:absolute;inset:0;z-index:1;display:flex}.yb-zones button{border:0;background:none;height:100%}.yb-zones button:first-child{flex:1}.yb-zones button:last-child{flex:2}
 .yb-card{animation:ybIn .55s cubic-bezier(.2,.8,.2,1) both}@keyframes ybIn{from{opacity:0;transform:translateY(22px) scale(.98)}to{opacity:1;transform:none}}
 .yb-kick{font-size:13px;letter-spacing:.16em;text-transform:uppercase;opacity:.8;font-weight:700}
@@ -299,8 +299,9 @@
     let cursor = null;
     for (let i = 0; i < 400; i++) { const p = await S.readArchivePage(cursor); got = got.concat(p.events); unreadable += p.unreadable || 0; cursor = p.next; if (p.complete || !cursor) break; }
     if (unreadable) note = unreadable + ' archive records could not be decrypted.';
+    archiveGen = gen;
    } catch (e) { note = 'Encrypted history not read (' + (e?.message || 'unavailable') + '). Showing this device only.'; }
-   archive = M ? M.dedup(got) : got; archiveGen = gen; archiveNote = note;
+   archive = M ? M.dedup(got) : got; archiveNote = note;
   })().finally(() => { loadingArchive = null; });
   return loadingArchive;
  }
@@ -408,6 +409,12 @@
 
  /* ---- data dialog ---- */
  let ddlg;
+ // Stored data was just changed underneath the running app: block further writes (so in-memory state can't overwrite it), stop audio and reload.
+ function reloadFresh() {
+  try { root.Storage.prototype.setItem = () => { }; } catch { }
+  try { document.getElementById('audio')?.pause(); } catch { }
+  setTimeout(() => root.location.reload(), 300);
+ }
  const say = (box, text, cls) => { box.className = 'yb-out' + (cls ? ' ' + cls : ''); box.textContent = text; box.hidden = false; };
  const pickFile = () => new Promise(res => { const i = document.createElement('input'); i.type = 'file'; i.accept = 'application/json,.json'; i.onchange = () => res(i.files[0] || null); i.click(); });
  async function backup() {
@@ -422,7 +429,7 @@
    { title: 'Last check', lines: ['Local data cannot be recovered unless you saved a backup file. Delete it now?'], confirm: 'Yes, delete local data' }]);
   if (!ok) return say(box, 'Cancelled. Nothing was deleted.');
   const r = await deleteLocal({ forgetDevice: forget });
-  say(box, 'Deleted ' + r.removed.length + ' local keys' + (r.forgotDevice ? ' and forgot the remembered device' : '') + '. Kept: ' + (r.kept.join(', ') || 'nothing') + ' (a non-secret sync id, so you can still delete the cloud copy). Reload the page to clear what is held in memory.', 'good');
+  say(box, 'Deleted ' + r.removed.length + ' local keys' + (r.forgotDevice ? ' and forgot the remembered device' : '') + '. Kept: ' + (r.kept.join(', ') || 'nothing') + ' (a non-secret sync id, so you can still delete the cloud copy). Reloading…', 'good'); reloadFresh();
  }
  async function deleteCloudUI(box) {
   const ok = await ask([
@@ -452,7 +459,7 @@
    const f = await pickFile(); if (!f) return; const box = q('ybRestoreOut'), go = q('ybRestoreGo'); go.hidden = true; pending = null;
    try { const obj = await toObject(f), v = await verifyBackup(obj); if (!v.ok) return report(box, v); const plan = planRestore(obj, root.localStorage); pending = obj; say(box, 'Preview (nothing changed yet):\n' + plan.items.map(i => '- ' + i.key.replace(PREFIX, '') + ': ' + i.action + ', ' + i.detail).join('\n') + '\n\nNot touched: credentials, sync identity, caches, other devices.'); go.hidden = !plan.items.some(i => i.action !== 'keep'); if (go.hidden) box.textContent += '\nNothing would change.'; } catch (e) { say(box, 'Cannot read backup: ' + (e?.message || e), 'bad'); }
   };
-  q('ybRestoreGo').onclick = async () => { if (!pending) return; const box = q('ybRestoreOut'); if (!(await ask([{ title: 'Restore this backup?', lines: ['Favourites and playlists are merged; settings and preferences are replaced by the backup\'s. Reload afterwards to apply.'], confirm: 'Restore' }]))) return; try { const r = await restore(pending, { confirmed: true }); pending = null; q('ybRestoreGo').hidden = true; say(box, 'Restored ' + r.written.length + ' keys. Reload Afterhours to apply.', 'good'); } catch (e) { say(box, 'Restore failed: ' + (e?.message || e), 'bad'); } };
+  q('ybRestoreGo').onclick = async () => { if (!pending) return; const box = q('ybRestoreOut'); if (!(await ask([{ title: 'Restore this backup?', lines: ['Favourites and playlists are merged; settings and preferences are replaced by the backup\'s. Afterhours reloads to apply.'], confirm: 'Restore' }]))) return; try { const r = await restore(pending, { confirmed: true }); pending = null; q('ybRestoreGo').hidden = true; say(box, 'Restored ' + r.written.length + ' keys. Reloading…', 'good'); reloadFresh(); } catch (e) { say(box, 'Restore failed: ' + (e?.message || e), 'bad'); } };
   q('ybDelLocal').onclick = () => deleteLocalUI(q('ybLocalOut'));
   q('ybDelCloud').onclick = () => deleteCloudUI(q('ybCloudOut'));
  }

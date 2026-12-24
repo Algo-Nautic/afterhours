@@ -104,6 +104,11 @@
   <button class="lucid-close" type="button" aria-label="Close Lucid">✕</button>
   <div class="lucid-meta"><div class="lucid-title"><b></b><span></span></div><div class="lucid-tx"><button type="button" aria-label="Previous" data-a="prev">⏮</button><button type="button" class="pp" aria-label="Play or pause" data-a="pp">▶</button><button type="button" aria-label="Next" data-a="next">⏭</button></div></div></div>`;
   document.body.appendChild(root); cv = root.querySelector('canvas');
+  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); if (e.target === cv) { cancelAnimationFrame(raf); raf = 0; } });
+  cv.addEventListener('webglcontextrestored', e => {
+   if (!root || e.target !== cv) return;
+   cancelAnimationFrame(raf); try { if (initGL()) { size(); raf = requestAnimationFrame(loop); } } catch (err) { console.warn('lucid', err); }
+  });
   try { if (!initGL()) throw Error('WebGL unavailable'); } catch (e) {
    console.warn('lucid', e); const m = document.createElement('div'); m.className = 'lucid-msg'; m.textContent = 'Lucid needs WebGL, which this browser has disabled.'; root.appendChild(m);
   }

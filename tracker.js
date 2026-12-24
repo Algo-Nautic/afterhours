@@ -210,7 +210,7 @@
   async function refresh(force) {
     if (W.AfterhoursVault?.refresh && (force || Date.now() - lastVault > 60000) && reqs().some(x => !inLibrary(x))) {
       lastVault = Date.now();
-      try { await AfterhoursVault.refresh(); try { render(); } catch {} } catch {}
+      try { if (W.AfterhoursRefreshLibrary) await W.AfterhoursRefreshLibrary(); else { await AfterhoursVault.refresh(); try { render(); } catch {} } } catch {}
     }
     if (force || Date.now() - pipeAt > 30000) {
       pipeAt = Date.now();
@@ -249,6 +249,8 @@
   }
 
   function paintTracker(wrap) {
+    const typing = [...wrap.querySelectorAll('input,textarea')].some(i => i === doc.activeElement || i.value);
+    if (typing) return;
     const items = reqs().slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
     const pending = items.filter(x => !inLibrary(x)), arrived = items.filter(x => inLibrary(x));
     const arrivals = lsGet(ARR_KEY, {});
@@ -281,7 +283,7 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
 
   function openTracker(id) {
     highlight = id || null;
-    overlay(wrap => {
+    const el = overlay(wrap => {
       const paint = () => { if (openEl) paintTracker(wrap); };
       paint();
       wrap.addEventListener('click', async e => {
@@ -298,7 +300,7 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
         const y = e.target.closest('[data-trk-yt]'); if (y) { e.preventDefault(); const v = y.querySelector('input').value.trim(); closeOverlay(); W.AfterhoursInhale?.open?.(v); return; }
         const f = e.target.closest('[data-trk-key]'); if (!f) return;
         e.preventDefault(); const v = f.querySelector('input').value.trim(); if (!v) return;
-        lsSet(KEY_LS, v); cloudErr = ''; paint(); sendPending().then(() => pollCloud(true)).then(paint);
+        lsSet(KEY_LS, v); cloudErr = ''; f.querySelector('input').value = ''; f.querySelector('input').blur(); paint(); sendPending().then(() => pollCloud(true)).then(paint);
       });
       repaintFn = paint;
       refresh(true).then(paint); pollCloud(true);
@@ -309,6 +311,7 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
         if (++n % 15 === 0 && !doc.hidden) refresh(false).then(paint);
       }, 1000);
     });
+    if (el) el.dataset.kind = 'tracker';
   }
 
   // ---------- notifications ----------
@@ -339,7 +342,7 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
     if (!map[k]) { map[k] = Date.now(); lsSet(ARR_KEY, map); }
     banner(t, lib);
     if (doc.hidden || !doc.hasFocus?.()) systemNotify('🎶 ' + t.title + ' is ready', (t.artist || '') + ' · now in your Afterhours library. Tap to play.', () => { try { playTrack(lib); } catch {} });
-    if (openEl) paintTracker(openEl.firstChild);
+    if (openEl && openEl.dataset.kind === 'tracker') paintTracker(openEl.firstChild);
   }
 
   // After a request is saved: ask for notification permission (user gesture) and open the tracker.
@@ -539,5 +542,5 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
   }
   if (!mountFeatChip() || !q('#lyricsChip')) { const mo = new MutationObserver(() => { if (q('#lyricsChip') && q('#featuresChip') && q('#lyricsChip').nextElementSibling !== q('#featuresChip')) q('#lyricsChip').after(q('#featuresChip')); if (mountFeatChip() && q('#lyricsChip')) mo.disconnect(); }); mo.observe(doc.body, { childList: true, subtree: true }); setTimeout(() => mo.disconnect(), 15000); }
 
-  W.AfterhoursTracker = { open: openTracker, features: openFeatures, close: closeOverlay, arrived, notify: askNotify, loadHistory: () => loadHist.slice(), kick, warm, cloudState, refreshLibrary: () => refresh(true) };
+  W.AfterhoursTracker = { open: openTracker, features: openFeatures, close: closeOverlay, arrived, notify: askNotify, loadHistory: () => loadHist.slice(), kick, warm, retry, cloudState, refreshLibrary: () => refresh(true) };
 })();

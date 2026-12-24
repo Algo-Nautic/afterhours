@@ -299,7 +299,7 @@
 
   /* ---------- beat-reactive hero ---------- */
   let raf = 0, smooth = 0;
-  function target() { let best = null, area = 0; for (const e of bigEls) { if (!e.isConnected || !e._slVis) continue; const w = e.offsetWidth; if (w * e.offsetHeight > area) { area = w * e.offsetHeight; best = e; } } return best; }
+  function target() { let best = null, area = 0; for (const e of bigEls) { if (!e.isConnected) { bigEls.delete(e); io.unobserve(e); ro?.unobserve(e); e._slAdopted = false; continue; } if (!e._slVis) continue; const w = e.offsetWidth; if (w * e.offsetHeight > area) { area = w * e.offsetHeight; best = e; } } return best; }
   function setBeat(el, pulse) {
     const img = el.querySelectorAll('img.sl'), tr = pulse > 0.004 ? 'scale(' + (1 + 0.028 * pulse).toFixed(4) + ')' : '', fl = pulse > 0.004 ? 'brightness(' + (1 + 0.14 * pulse).toFixed(3) + ')' : '';
     el.dataset.beat = tr; img.forEach(i => { if (!i.classList.contains('bleed')) { i.style.transform = tr; i.style.filter = fl; } });

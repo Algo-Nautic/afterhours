@@ -153,8 +153,8 @@
  .jr-shape button[aria-pressed=true]{border-color:var(--accent,#c3ef87);color:var(--accent,#c3ef87);background:#c3ef8714}
  .jr-shape button:disabled{opacity:.4;cursor:default}
  .jr-note{color:var(--muted,#9999a7);font-size:11.5px}
- .queue-row .jr-pin{background:transparent;border:0;cursor:pointer;opacity:.38;filter:grayscale(1);font-size:15px;padding:0;min-width:34px}
- .queue-row .jr-pin[aria-pressed=true]{opacity:1;filter:none}.queue-row.jr-pinned{background:#c3ef870d;box-shadow:inset 2px 0 0 var(--accent,#c3ef87)}
+ .cx-qrow .jr-pin{background:transparent;border:0;cursor:pointer;opacity:.38;filter:grayscale(1);font-size:15px;padding:0;min-width:34px}
+ .cx-qrow .jr-pin[aria-pressed=true]{opacity:1;filter:none}.cx-qrow.jr-pinned{background:#c3ef870d;box-shadow:inset 2px 0 0 var(--accent,#c3ef87)}
  .jr-trans{display:flex;align-items:center;gap:6px;margin:0;padding:1px 0 1px 53px;font-size:10.5px;line-height:1.1;color:var(--muted,#9999a7);cursor:help;min-height:16px}
  .jr-trans::before{content:"";width:10px;border-top:1px dashed #3a3b45}
  .jr-trans.jr-bad{color:#e8b86a}
@@ -196,13 +196,13 @@
   const panel = document.getElementById('queuePanel'); if (!panel || painting) return; painting = true; mo?.disconnect();
   try {
    panel.querySelector('.jr-bar')?.remove(); panel.querySelectorAll('.jr-trans,.jr-pin').forEach(e => e.remove());
-   const env = G(), q = env.queue || [], rows = [...panel.querySelectorAll('.queue-row')];
+   const env = G(), q = env.queue || [], rows = [...panel.querySelectorAll('.cx-qrow[data-qi]')];
    if (!q.length || !rows.length) return;
    const trs = q.map(asTrack), pinned = new Set(pins());
-   rows.forEach(r => { const rm = r.querySelector('[data-remove]'); if (!rm) return; const i = +rm.dataset.remove, id = String(q[i]), on = pinned.has(id); r.classList.toggle('jr-pinned', on);
+   rows.forEach(r => { r.classList.remove('jr-pinned'); const rm = r.querySelector('.cx-qx'); if (!rm) return; const i = +r.dataset.qi, id = String(q[i]), on = pinned.has(id); r.classList.toggle('jr-pinned', on);
     const b = el('button', 'jr-pin', '📌'); b.type = 'button'; b.dataset.jpin = id; b.setAttribute('aria-pressed', String(on)); b.title = on ? 'Pinned: keeps its place when re-planning' : 'Pin: keep this track in place'; b.setAttribute('aria-label', b.title); rm.before(b); });
    for (let i = 0; i < rows.length - 1; i++) {
-    const ri = +rows[i].querySelector('[data-remove]')?.dataset.remove, d = describe(trs[ri], trs[ri + 1]); if (!d) continue;
+    const d = describe(trs[+rows[i].dataset.qi], trs[+rows[i + 1].dataset.qi]); if (!d) continue;
     const e = el('div', 'jr-trans' + (d.bad ? ' jr-bad' : ''), d.label); e.title = d.tip; e.tabIndex = 0; e.setAttribute('aria-label', d.label + '. ' + d.tip.replace(/\n/g, '. ')); rows[i].after(e);
    }
    const bar = el('div', 'jr-bar'), top = el('div', 'jr-top'); top.append(el('small', '', 'Journey'));
@@ -210,10 +210,10 @@
    if (meas >= 2) { bar.append(top, svg); } else bar.append(top);
    if (meas < 2) bar.append(el('div', 'jr-note', 'The energy curve and transitions appear once two or more queued tracks are analysed.'));
    const sh = el('div', 'jr-shape'); sh.setAttribute('role', 'group'); sh.setAttribute('aria-label', 'Shape of the queue');
-   const can = plan(undefined, { arc: shape }); top.append(el('small', '', (meas + ' of ' + trs.length + ' measured') + (pinned.size ? ' · ' + q.filter(id => pinned.has(String(id))).length + ' pinned' : '')));
-   for (const s of SHAPES) { const b = el('button', '', s); b.type = 'button'; b.dataset.jshape = s; b.setAttribute('aria-pressed', String(s === shape)); b.disabled = can.free < 2; if (b.disabled) b.title = 'Needs two or more measured, unpinned tracks'; sh.append(b); }
+   const free = q.filter((id, i) => realF(trs[i]) && !pinned.has(String(id))).length; top.append(el('small', '', (meas + ' of ' + trs.length + ' measured') + (pinned.size ? ' · ' + q.filter(id => pinned.has(String(id))).length + ' pinned' : '')));
+   for (const s of SHAPES) { const b = el('button', '', s); b.type = 'button'; b.dataset.jshape = s; b.setAttribute('aria-pressed', String(s === shape)); b.disabled = free < 2; if (b.disabled) b.title = 'Needs two or more measured, unpinned tracks'; sh.append(b); }
    bar.append(sh);
-   const tools = panel.querySelector('.experience-queue-tools'); if (tools) tools.after(bar); else panel.prepend(bar);
+   const tools = panel.querySelector('.experience-queue-tools'); const list = panel.querySelector('.cx-q'); if (tools) tools.after(bar); else if (list) list.before(bar); else panel.prepend(bar);
   } finally { painting = false; observe(); }
  }
  let raf = 0; const repaintSoon = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(paint); };
@@ -225,7 +225,7 @@
   panel.addEventListener('click', e => {
    const p = e.target.closest('[data-jpin]'); if (p) { e.stopPropagation(); p.getAttribute('aria-pressed') === 'true' ? unpin(p.dataset.jpin) : pin(p.dataset.jpin); return; }
    const s = e.target.closest('[data-jshape]'); if (s && !s.disabled) { e.stopPropagation(); replan(s.dataset.jshape); }
-  });
+  }, true); // capture: stops the row's play-on-click from also firing
   observe(); paint();
   try { sonic()?.on?.('features', () => { sig = ''; lastCheck = 0; repaintSoon(); }); } catch {}
  }

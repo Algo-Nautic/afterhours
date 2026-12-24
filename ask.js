@@ -40,7 +40,7 @@
  const GL = {
   current: () => typeof current !== 'undefined' ? current : undefined, queue: () => typeof queue !== 'undefined' ? queue : undefined,
   tracks: () => typeof tracks !== 'undefined' ? tracks : undefined, playable: () => typeof playable !== 'undefined' ? playable : undefined,
-  toast: () => typeof toast !== 'undefined' ? toast : undefined, renderQueue: () => typeof renderQueue !== 'undefined' ? renderQueue : undefined,
+  toast: () => typeof toast !== 'undefined' ? toast : undefined, renderQueue: () => typeof renderQueue !== 'undefined' ? renderQueue : undefined, persist: () => typeof persist !== 'undefined' ? persist : undefined,
   playTrack: () => typeof playTrack !== 'undefined' ? playTrack : undefined, next: () => typeof next !== 'undefined' ? next : undefined,
   previous: () => typeof previous !== 'undefined' ? previous : undefined, toggle: () => typeof toggle !== 'undefined' ? toggle : undefined,
   fav: () => typeof fav !== 'undefined' ? fav : undefined
@@ -53,7 +53,8 @@
  const remember = s => { try { localStorage.setItem(RKEY, JSON.stringify([s, ...recent().filter(x => x !== s)].slice(0, 8))); } catch {} };
  const say = m => { try { g('toast')(m); } catch {} };
  function best(qs) { return all().map(t => ({ t, s: Math.max(score(qs, t.title), score(qs, t.artist) - 5, score(qs, `${t.title} ${t.artist}`), score(qs, t.album) - 10) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s); }
- function setQueue(ids) { const q = Q(); q.splice(0, q.length, ...ids); g('renderQueue')?.(); }
+ const commit = () => { g('persist')?.(); g('renderQueue')?.(); };
+ function setQueue(ids) { const q = Q(); q.splice(0, q.length, ...ids); commit(); }
  function similar(n = 12) {
   const c = cur(), fc = c && feat(c); if (!fc) return null; const inQ = new Set(Q());
   return all().filter(t => t.id !== c.id && !inQ.has(t.id)).map(t => { const f = feat(t); if (!f) return null; let k = 0; try { const r = W.AfterhoursSonic.compat(c, t); k = typeof r === 'number' ? r : r?.score || 0; } catch {}
@@ -99,7 +100,7 @@
    case 'topArtists': { const t = topArtists(p.arg); answer = { title: `Top artists · last ${t.days} days`, list: t.rows.map(([a, s], i) => `${i + 1}. ${a} — ${Math.round(s / 60)} min`), body: t.rows.length ? '' : 'No recorded plays in that window.' }; return paint(); }
    case 'dj': if (W.AfterhoursDJ?.start) { try { W.AfterhoursDJ.start(p.arg); } catch { W.AfterhoursOracle?.open?.(p.arg); } } else W.AfterhoursOracle?.open?.(p.arg); return close();
    case 'playQ': case 'queueQ': { const b = best(p.arg)[0]; if (!b) { answer = { title: `No match for “${p.arg}”`, body: 'Try an artist or title, or ask Oracle for a vibe.' }; return paint(); }
-    if (p.type === 'playQ') g('playTrack')?.(b.t); else { Q().push(b.t.id); g('renderQueue')?.(); say(`Queued · ${b.t.title}`); } return close(); }
+    if (p.type === 'playQ') g('playTrack')?.(b.t); else { Q().push(b.t.id); commit(); say(`Queued · ${b.t.title}`); } return close(); }
    default: { const b = best(p.arg)[0]; if (b) { g('playTrack')?.(b.t); return close(); } if (W.AfterhoursBrain?.connected()) { close(); return W.AfterhoursBrain.open(p.arg); } W.AfterhoursOracle?.open?.(p.arg); return close(); }
   }
  }
@@ -115,9 +116,9 @@
  function build(text) {
   const s = text.trim(), p = parse(s), out = [];
   const d = describe(p); if (d && s) out.push({ icon: d[0], label: d[1], sub: 'Command', go: () => run(s) });
-  if (p.type === 'playQ' || p.type === 'queueQ') for (const b of best(p.arg).slice(0, 5)) out.push({ icon: p.type === 'playQ' ? '▶' : '+', label: b.t.title, sub: `${p.type === 'playQ' ? 'Play' : 'Queue'} · ${b.t.artist || ''}`, go: () => { remember(s); if (p.type === 'playQ') g('playTrack')?.(b.t); else { Q().push(b.t.id); g('renderQueue')?.(); say(`Queued · ${b.t.title}`); } close(); } });
+  if (p.type === 'playQ' || p.type === 'queueQ') for (const b of best(p.arg).slice(0, 5)) out.push({ icon: p.type === 'playQ' ? '▶' : '+', label: b.t.title, sub: `${p.type === 'playQ' ? 'Play' : 'Queue'} · ${b.t.artist || ''}`, go: () => { remember(s); if (p.type === 'playQ') g('playTrack')?.(b.t); else { Q().push(b.t.id); commit(); say(`Queued · ${b.t.title}`); } close(); } });
   if (p.type === 'search' && s) {
-   for (const b of best(s).slice(0, 7)) out.push({ icon: '♪', label: b.t.title, sub: `${b.t.artist || ''}${b.t.album ? ' · ' + b.t.album : ''}`, go: () => { remember(s); g('playTrack')?.(b.t); close(); }, alt: () => { Q().push(b.t.id); g('renderQueue')?.(); say(`Queued · ${b.t.title}`); } });
+   for (const b of best(s).slice(0, 7)) out.push({ icon: '♪', label: b.t.title, sub: `${b.t.artist || ''}${b.t.album ? ' · ' + b.t.album : ''}`, go: () => { remember(s); g('playTrack')?.(b.t); close(); }, alt: () => { Q().push(b.t.id); commit(); say(`Queued · ${b.t.title}`); } });
    const arts = [...new Set(all().map(t => t.artist).filter(Boolean))].map(a => ({ a, s: score(s, a) })).filter(x => x.s >= 45).sort((a, b) => b.s - a.s).slice(0, 3);
    for (const { a } of arts) out.push({ icon: '☊', label: a, sub: 'Artist · play all', go: () => { const ts = all().filter(t => t.artist === a); if (ts.length) { g('playTrack')?.(ts[0]); setQueue([...ts.slice(1).map(t => t.id), ...Q()]); } remember(s); close(); } });
   }

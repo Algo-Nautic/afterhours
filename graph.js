@@ -244,14 +244,30 @@
   ids.forEach((id, i) => { const u = hash(id + 'u') * 2 - 1, p = hash(id + 'p') * 6.2832, r = Math.sqrt(1 - u * u), rad = R * (.3 + .7 * hash(id + 'r')); X[i * 3] = r * Math.cos(p) * rad; X[i * 3 + 1] = u * rad; X[i * 3 + 2] = r * Math.sin(p) * rad; });
   const LEN = { 'performed-by': 11, 'written-by': 20, 'composed-by': 20, 'member-of': 34, 'collaboration': 40, 'listened-together': 26, 'similar-sound': 32 }, K = { 'performed-by': .09, 'written-by': .05, 'composed-by': .05, 'member-of': .03, 'collaboration': .025, 'listened-together': .03, 'similar-sound': .012 };
   const iters = opts.iterations || 130, rep = 90;
+  const repel = (i, j) => {
+   let dx = X[i * 3] - X[j * 3], dy = X[i * 3 + 1] - X[j * 3 + 1], dz = X[i * 3 + 2] - X[j * 3 + 2];
+   const d2 = dx * dx + dy * dy + dz * dz + .5; if (d2 > 3600) return;
+   const f = rep / d2 / Math.sqrt(d2); dx *= f; dy *= f; dz *= f;
+   V[i * 3] += dx; V[i * 3 + 1] += dy; V[i * 3 + 2] += dz; V[j * 3] -= dx; V[j * 3 + 1] -= dy; V[j * 3 + 2] -= dz;
+  };
+  // Big libraries: repulsion stops at distance 60, so bucket into 60-unit cells and only compare neighbouring cells.
+  const HALF = [];
+  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) if (a * 1048576 + b * 1024 + c > 0) HALF.push(a * 1048576 + b * 1024 + c);
+  const repelGrid = () => {
+   const grid = new Map();
+   for (let i = 0; i < n; i++) {
+    const k = Math.floor(X[i * 3] / 60) * 1048576 + Math.floor(X[i * 3 + 1] / 60) * 1024 + Math.floor(X[i * 3 + 2] / 60);
+    const c = grid.get(k); if (c) c.push(i); else grid.set(k, [i]);
+   }
+   for (const [k, c] of grid) {
+    for (let p = 0; p < c.length; p++) for (let q = p + 1; q < c.length; q++) repel(c[p], c[q]);
+    for (const o of HALF) { const d = grid.get(k + o); if (d) for (const i of c) for (const j of d) repel(i, j); }
+   }
+  };
   for (let it = 0; it < iters; it++) {
    const cool = 1 - it / iters, step = .55 * (.25 + .75 * cool);
-   for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-    let dx = X[i * 3] - X[j * 3], dy = X[i * 3 + 1] - X[j * 3 + 1], dz = X[i * 3 + 2] - X[j * 3 + 2];
-    const d2 = dx * dx + dy * dy + dz * dz + .5; if (d2 > 3600) continue;
-    const f = rep / d2 / Math.sqrt(d2); dx *= f; dy *= f; dz *= f;
-    V[i * 3] += dx; V[i * 3 + 1] += dy; V[i * 3 + 2] += dz; V[j * 3] -= dx; V[j * 3 + 1] -= dy; V[j * 3 + 2] -= dz;
-   }
+   if (n > 800) repelGrid();
+   else for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) repel(i, j);
    for (const e of Ls) {
     const a = idx.get(e.a) * 3, b = idx.get(e.b) * 3, dx = X[b] - X[a], dy = X[b + 1] - X[a + 1], dz = X[b + 2] - X[a + 2], d = Math.sqrt(dx * dx + dy * dy + dz * dz) + .01;
     const f = K[e.type] * (d - LEN[e.type]) / d * (e.type === 'listened-together' ? Math.min(2.5, 1 + (e.count || 1) * .3) : 1);

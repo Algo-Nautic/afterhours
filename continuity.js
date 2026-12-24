@@ -106,10 +106,12 @@
  const esc = s => CSS.escape(s);
  async function playAt(trackId, pos) {
   const a = audio(); if (!a) return false;
+  try { if (typeof trackBy === 'function' && !trackBy(trackId)) { toast('That song isn’t in this device’s library yet'); return false; } } catch {}
   const div = document.createElement('div'); div.setAttribute('data-id', trackId); div.style.display = 'none';
   const host = $('cards'); if (!host) return false;
   host.appendChild(div); div.click(); div.remove();
-  const mine = () => curId() === trackId; // while it loads (or the iPhone silent clip plays) the song isn't current yet
+  const silent = () => { try { return !!window.AfterhoursBackground?.state?.().silent || (typeof loadingTrack !== 'undefined' && !!loadingTrack); } catch { return false; } };
+  const mine = () => !silent() && curId() === trackId && (typeof current === 'undefined' || current?.id === trackId); // not while the iPhone silent clip plays or the song is still loading
   const seek = () => { if (!mine()) return false; if (pos > 0 && Number.isFinite(a.duration) && a.duration > 0) { try { a.currentTime = Math.min(pos, Math.max(0, a.duration - 1)); } catch {} return true; } return false; };
   await new Promise(res => {
    let done = false; const fin = () => { if (done) return; done = true; a.removeEventListener('loadedmetadata', onMeta); a.removeEventListener('playing', onPlaying); res(); };

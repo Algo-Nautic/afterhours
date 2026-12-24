@@ -232,12 +232,14 @@
       const t = byKey.get(e.trackKey), item = { title: clean(e.title) || 'Untitled', artist: clean(e.artist) };
       if (t && isPlayable(t)) { queued.push(item); ids.push(t.id); } else unavailable.push(item);
     }
+    let add = [];
     if (ids.length) {
-      try { for (const id of ids) queue.push(id); persist(); renderQueue(); } catch (e) { return { ok: false, queued: [], unavailable, message: 'Could not add to the queue.' }; }
-      try { toast?.('Queued ' + ids.length + ' song' + (ids.length === 1 ? '' : 's') + ' from this session'); } catch {}
+      add = ids.filter(id => !queue.includes(id));
+      try { queue.push(...add); persist(); renderQueue(); } catch (e) { return { ok: false, queued: [], unavailable, message: 'Could not add to the queue.' }; }
+      try { toast?.(add.length ? 'Queued ' + add.length + ' song' + (add.length === 1 ? '' : 's') + ' from this session' : 'These songs are already in Up Next'); } catch {}
     }
     const message = ids.length
-      ? 'Queued ' + ids.length + ' in original order. Nothing is playing until you press play.' + (unavailable.length ? ' ' + unavailable.length + ' no longer available.' : '')
+      ? (add.length ? 'Queued ' + add.length + ' in original order.' : 'Already in Up Next.') + ' Nothing is playing until you press play.' + (unavailable.length ? ' ' + unavailable.length + ' no longer available.' : '')
       : 'None of this session\'s songs are available to play.';
     return { ok: ids.length > 0, queued, unavailable, message };
   }

@@ -28,7 +28,7 @@
  function viewList(v) {
   if (v.startsWith('artist:')) { const k = norm(v.slice(7)); return pool().filter(t => artistsOf(t.artist).some(a => norm(a) === k)).sort((a, b) => byPlayable(a, b) || String(a.album).localeCompare(String(b.album))) }
   if (v.startsWith('album:')) { const k = norm(v.slice(6)); return pool().filter(t => norm(t.album) === k).sort(byPlayable) }
-  if (v === 'playlists') return [];
+  if (v === 'playlists') return query() ? pool() : []; // [] is truthy, so list() never falls back
   return null;
  }
  function title(v) { return v === 'playlists' ? 'Playlists' : v.startsWith('artist:') ? v.slice(7) : v.startsWith('album:') ? v.slice(6) : null }
@@ -45,13 +45,20 @@
   view = v; $c('search').value = ''; if ($c('right')?.classList.contains('mobile-open')) { $c('closeRight')?.click(); $c('right')?.classList.remove('mobile-open') } if (document.body.classList.contains('drawer-screen-open')) $c('closeLibraryDrawer')?.click();
   render(); const m = document.querySelector('.main'); m?.scrollTo?.({ top: 0, behavior: 'smooth' }); window.scrollTo({ top: 0, behavior: 'smooth' });
  }
- function setContext(v, ids, q = '') { if (v?.startsWith('pl:')) { plUsed[v.slice(3)] = Date.now(); save('cx-pl-used', plUsed) } ctx = { v, ids: ids.slice(), q, label: q ? 'Search “' + q + '”' : label(v) }; save('cx-context', ctx); paintFrom() }
+ let anchorAt = null; // where the playing song last sat in this context
+ function setContext(v, ids, q = '') { anchorAt = null; if (v?.startsWith('pl:')) { plUsed[v.slice(3)] = Date.now(); save('cx-pl-used', plUsed) } ctx = { v, ids: ids.slice(), q, label: q ? 'Search “' + q + '”' : label(v) }; save('cx-context', ctx); paintFrom() }
  function source() {
   if (!ctx) return null;
   const pl = !ctx.q && playlistOf(ctx.v);
   const a = (pl ? pl.ids : ctx.ids).map(trackBy).filter(Boolean);
   const id = typeof anchorId === 'function' ? anchorId() : current?.id; // the loading song counts too
-  return id && a.some(t => t.id === id) ? a : null;
+  if (!id) return null;
+  const i = a.findIndex(t => t.id === id);
+  if (i >= 0) { anchorAt = { id, i }; return a }
+  // The playing song left the list: hold its old place so the song that followed plays next.
+  const gone = anchorAt?.id === id && [current, typeof loadingTrack === 'undefined' ? null : loadingTrack, trackBy(id)].find(t => t?.id === id);
+  if (!gone) return null;
+  a.splice(anchorAt.i, 0, gone); return a;
  }
  function playList(list, v, { shuffle = false, startAt = null } = {}) {
   const ok = list.filter(playable); if (!ok.length) return notify('Nothing playable here yet');
@@ -89,6 +96,7 @@
  function artistLinks(name) { return artistsOf(name).map(a => '<button type="button" class="cx-link" data-go="artist:' + esc(a) + '">' + esc(a) + '</button>').join('<span class="cx-sep">, </span>') || esc(name) }
  const albumLink = a => a ? '<button type="button" class="cx-link" data-go="album:' + esc(a) + '">' + esc(a) + '</button>' : '';
  document.addEventListener('click', e => {
+  if (selecting && e.target.closest('#rows')) return; // a tap in Select mode only selects
   const g = e.target.closest('[data-go]'); if (!g) return; const inner = e.target.closest('[data-cx]'); if (inner && g.contains(inner) && inner !== g) return;
   e.preventDefault(); e.stopPropagation(); g.closest('dialog')?.close(); go(g.dataset.go);
  }, true);
@@ -188,7 +196,7 @@
   else if (a === 'play-pl') { e.stopPropagation(); const p = playlists.find(p => p.id === c.dataset.pl); if (p) playList(p.ids.map(trackBy).filter(Boolean), 'pl:' + p.id, { shuffle: null }) }
   else if (a === 'ask') { const q = query(); $c('experienceAsk')?.click(); setTimeout(() => { const i = document.querySelector('dialog[open] input, .oracle input, [class*=oracle] input'); if (i && !i.value) { i.value = q; i.dispatchEvent(new Event('input', { bubbles: true })) } }, 60) }
  });
- document.addEventListener('keydown', e => { const t = e.target.closest?.('.cx-tile[data-go]'); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); go(t.dataset.go) } });
+ document.addEventListener('keydown', e => { const t = e.target.closest?.('.cx-tile[data-go]'); if (t && e.target === t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); go(t.dataset.go) } });
  function rename(p) {
   const h = $c('cxHeader')?.querySelector('.cx-title'); if (!h) return;
   const i = el('input', 'cx-title-input'); i.value = p.name; i.maxLength = 60; i.setAttribute('aria-label', 'Playlist name'); h.replaceWith(i); i.focus(); i.select();
@@ -201,7 +209,7 @@
  function wireRows() {
   const rows = $c('rows');
   let pressT = 0, pressed = false;
-  rows.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' || selecting) return; const row = e.target.closest('tr[data-id]'); if (!row) return; pressed = false; clearTimeout(pressT); pressT = setTimeout(() => { pressed = true; navigator.vibrate?.(12); startSelect(row.dataset.id) }, 480) });
+  rows.addEventListener('pointerdown', e => { pressed = false; if (e.pointerType === 'mouse' || selecting) return; const row = e.target.closest('tr[data-id]'); if (!row) return; clearTimeout(pressT); pressT = setTimeout(() => { pressed = true; navigator.vibrate?.(12); startSelect(row.dataset.id) }, 480) });
   for (const ev of ['pointerup', 'pointercancel', 'pointermove', 'scroll']) rows.addEventListener(ev, e => { if (ev === 'pointermove' && Math.abs(e.movementX) + Math.abs(e.movementY) < 4) return; clearTimeout(pressT) }, { passive: true });
   rows.addEventListener('contextmenu', e => { if (e.target.closest('tr[data-id]') && matchMedia('(hover:none)').matches) e.preventDefault() });
   rows.addEventListener('click', e => {
@@ -384,26 +392,29 @@
  function startSelect(id) { selecting = true; selView = view; sel.clear(); if (id) sel.add(id); document.body.classList.add('cx-selecting'); render() }
  function stopSelect(silent) { if (!selecting) return; selecting = false; sel.clear(); document.body.classList.remove('cx-selecting'); if (!silent) render(); else selBar() }
  function toggleSel(id) { sel.has(id) ? sel.delete(id) : sel.add(id); $c('rows').querySelector('tr[data-id="' + CSS.escape(id) + '"]')?.classList.toggle('cx-sel', sel.has(id)); selBar() }
+ // Rows on screen: Home with no search shows only the first 12.
+ const shown = () => { const l = window.list(); return view === 'home' && !query() ? l.slice(0, 12) : l };
  function selBar() {
   let b = $c('cxSelBar'); if (!selecting) { if (b) b.hidden = true; return }
   if (!b) { b = el('div', 'cx-selbar'); b.id = 'cxSelBar'; b.setAttribute('role', 'toolbar'); b.setAttribute('aria-label', 'Selected songs'); document.body.append(b) }
-  const n = sel.size, pl = playlistOf(view), all = window.list();
+  const n = sel.size, pl = playlistOf(view), all = shown();
   b.hidden = false;
-  b.innerHTML = '<div class="cx-selbar-top"><button type="button" data-sel="done" aria-label="Done selecting">✕</button><b>' + (n ? n + ' selected' : 'Select songs') + '</b><button type="button" data-sel="all">' + (n === all.length && n ? 'None' : 'All') + '</button></div><div class="cx-selbar-acts">'
+  b.innerHTML = '<div class="cx-selbar-top"><button type="button" data-sel="done" aria-label="Done selecting">✕</button><b>' + (n ? n + ' selected' : 'Select songs') + '</b><button type="button" data-sel="all">' + (all.length && all.every(t => sel.has(t.id)) ? 'None' : 'All') + '</button></div><div class="cx-selbar-acts">'
    + '<button type="button" data-sel="pl"' + (n ? '' : ' disabled') + '><i>＋</i>Playlist</button><button type="button" data-sel="queue"' + (n ? '' : ' disabled') + '><i>≡</i>Queue</button>'
    + (pl ? '<button type="button" data-sel="up"' + (n ? '' : ' disabled') + '><i>↑</i>Up</button><button type="button" data-sel="down"' + (n ? '' : ' disabled') + '><i>↓</i>Down</button><button type="button" data-sel="unlist"' + (n ? '' : ' disabled') + '><i>−</i>Remove</button>' : '')
    + '<button type="button" data-sel="delete" class="cx-danger"' + (n ? '' : ' disabled') + '><i>⌫</i>From app</button></div>';
  }
  document.addEventListener('click', e => {
   const b = e.target.closest('[data-sel]'); if (!b) return; e.stopPropagation(); const a = b.dataset.sel, pl = playlistOf(view);
-  const ids = window.list().map(t => t.id).filter(id => sel.has(id));
+  const seen = window.list().map(t => t.id).filter(id => sel.has(id)), ids = [...seen, ...[...sel].filter(id => !seen.includes(id))]; // hidden picks count too
   if (a === 'done') stopSelect();
-  else if (a === 'all') { const all = window.list(); if (sel.size === all.length) sel.clear(); else all.forEach(t => sel.add(t.id)); render() }
+  else if (a === 'all') { const all = shown(); if (all.length && all.every(t => sel.has(t.id))) sel.clear(); else all.forEach(t => sel.add(t.id)); render() }
   else if (a === 'pl') choosePlaylist(ids);
   else if (a === 'queue') { addQueue(ids, songs(ids.length)); stopSelect() }
-  else if (a === 'unlist' && pl) { const old = pl.ids.slice(); pl.ids = pl.ids.filter(id => !sel.has(id)); persist(); stopSelect(); notify(songs(old.length - pl.ids.length) + ' removed from ' + pl.name, 'Undo', () => { pl.ids = old; persist(); render() }) }
-  else if ((a === 'up' || a === 'down') && pl) { const L = pl.ids; if (a === 'up') { for (let i = 1; i < L.length; i++) if (sel.has(L[i]) && !sel.has(L[i - 1])) [L[i - 1], L[i]] = [L[i], L[i - 1]] } else { for (let i = L.length - 2; i >= 0; i--) if (sel.has(L[i]) && !sel.has(L[i + 1])) [L[i + 1], L[i]] = [L[i], L[i + 1]] } persist(); render() }
-  else if (a === 'delete') removeSongs(ids);
+  else if (a === 'unlist' && pl) { const old = pl.ids.slice(); pl.ids = pl.ids.filter(id => !ids.includes(id)); persist(); stopSelect(); notify(songs(old.length - pl.ids.length) + ' removed from ' + pl.name, 'Undo', () => { pl.ids = old; persist(); render() }) }
+  else if ((a === 'up' || a === 'down') && pl) { // Move among the songs that exist here; unknown ids keep their slots.
+   const slots = pl.ids.map((id, i) => trackBy(id) ? i : -1).filter(i => i >= 0), L = slots.map(i => pl.ids[i]), on = id => ids.includes(id); if (a === 'up') { for (let i = 1; i < L.length; i++) if (on(L[i]) && !on(L[i - 1])) [L[i - 1], L[i]] = [L[i], L[i - 1]] } else { for (let i = L.length - 2; i >= 0; i--) if (on(L[i]) && !on(L[i + 1])) [L[i + 1], L[i]] = [L[i], L[i + 1]] } slots.forEach((s, i) => { pl.ids[s] = L[i] }); persist(); render() }
+  else if (a === 'delete') { if (ids.length <= 5 || confirm('Remove ' + songs(ids.length) + ' from Afterhours?')) removeSongs(ids) }
  });
 
  // ---------- choose a playlist for several songs ----------

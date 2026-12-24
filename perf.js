@@ -64,7 +64,7 @@ function nextTrack(){
     const id=Array.isArray(queue)&&queue.length?queue[0]:null;
     if(id!=null){const t=trackBy(id);return t&&t.vault?t:null}
     if(typeof settings!=='undefined'&&settings.shuffle){const t=typeof shufflePeek==='function'?shufflePeek():null;return t&&t.vault&&t.id!==current.id?t:null}
-    const l=(typeof list==='function'?list():tracks).filter(playable),i=l.findIndex(t=>t.id===current.id);
+    const l=(typeof playSource==='function'?playSource():typeof list==='function'?list():tracks).filter(playable),i=l.findIndex(t=>t.id===current.id);
     const t=i>=0?l[(i+1)%l.length]:null;return t&&t.vault&&t.id!==current.id?t:null;
   }catch{return null}
 }
@@ -113,7 +113,7 @@ function body(){
   if(!a.overall.n)return'<p class="perf-sub">No measured starts yet. Play a track and its real startup time will appear here.</p>';
   let h='';
   const cur=typeof current!=='undefined'&&current?recs.find(r=>r.key===(window.AfterhoursSonic?.key?.(current)||current.id))||null:null;
-  const latest=typeof current!=='undefined'&&current?journalEvents().find(e=>e&&e.trackKey===(typeof tokenOf==='function'?tokenOf(current):current.id)&&Number.isFinite(e.loadMs)):null;
+  const latest=typeof current!=='undefined'&&current?journalEvents().find(e=>e&&e.trackKey===(window.AfterhoursTasteAdapter?.key?.(current)??(typeof tokenOf==='function'?tokenOf(current):current.id))&&Number.isFinite(e.loadMs)):null;
   const m=latest?store.plays[latest.id]:null;
   if(latest){h+='<div class="perf-sub">This track, last start</div><div class="perf-big">'+fmtMs(latest.loadMs)+'</div><div class="perf-sub">'+esc(String(latest.quality||'').toUpperCase()||'quality unknown')+(m?.src?' · '+(m.src==='stream'?'streamed':'compatibility fallback'):'')+(m?.net?' · '+esc(m.net):'')+(m?'':' · path not recorded')+'</div>'
     +'<div class="perf-sub">Prefetch: '+(m?(m.hit?'hit, the next track was already fetched':'miss, fetched on demand'):'not recorded for this play')+'</div>'}

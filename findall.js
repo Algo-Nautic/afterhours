@@ -188,6 +188,7 @@
   // ---------- wanted songs: live state per row ----------
   let wanted = lsGet(WANT, {});   // key -> { s, phase, id, title, artist, at, autoplay, error }
   const saveWanted = () => { const now = Date.now(); for (const k in wanted) if (now - wanted[k].at > 6 * 3600000) delete wanted[k]; lsSet(WANT, wanted); };
+  for (const k in wanted) if (!wanted[k].id && wanted[k].phase === 'matching') delete wanted[k];
   const sKey = s => N(strip(s.title)) + '|' + N(s.artist) + '|' + (s.duration || '');
   // A requested song only auto-plays if nothing else was started since you asked (kept across reloads)
   // and it arrives within 20 minutes; otherwise it waits in your library with a toast.
@@ -221,6 +222,9 @@
       }
       Object.assign(wanted[k], { id, title: r.title, artist: r.artist, phase: 'sending', at: Date.now() }); saveWanted(); paintRows();
       if (!W.AfterhoursTracker?.cloudState?.().connected) { Object.assign(wanted[k], { phase: 'nokey' }); saveWanted(); paintRows(); return; }
+      const cs = W.AfterhoursTracker.cloudState(), prev = cs.sent?.[id], c = cs.cloud;
+      const live = prev?.number && (c?.queue || []).includes(prev.number) || (c?.busy && c?.job?.requestNumber === prev?.number);
+      if (prev && !live && W.AfterhoursTracker.retry) await W.AfterhoursTracker.retry(id); // an earlier try failed or was lost: send it again
       await W.AfterhoursTracker.kick();
     } catch (e) {
       Object.assign(wanted[k], { phase: 'fail', error: /unlock/i.test(e?.message) ? 'Unlock your library first' : /busy|429/i.test(e?.message) ? 'Music directory busy, tap to retry' : 'Couldn’t reach the music directory, tap to retry' });
@@ -233,7 +237,7 @@
     if (!w.id) return w;
     const st = W.AfterhoursTracker?.cloudState?.() || {}, sent = st.sent?.[w.id], c = st.cloud;
     if (sent?.error) return { phase: 'fail', error: sent.error };
-    if (!sent?.number) return { phase: st.connected ? (st.error ? 'waking' : 'sending') : 'nokey' };
+    if (!sent?.number) return { phase: !st.connected || /rejected/i.test(st.error || '') ? 'nokey' : st.error ? 'waking' : 'sending' };
     const n = sent.number;
     if (c?.job?.requestNumber === n && c.busy) {
       const p = String(c.job.phase || '');
@@ -369,11 +373,15 @@ ${!view && g.albums.length ? `<div class="fa-h"><h3>Albums</h3></div><div class=
   });
   doc.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.fa-song')) { e.preventDefault(); e.target.click(); } });
   // Resolve the MusicBrainz match while the finger is still down: the tap then has nothing left to wait for.
-  doc.addEventListener('pointerdown', e => {
+  let pre = null;
+  doc.addEventListener('pointercancel', () => { clearTimeout(pre); });
+  doc.addEventListener('scroll', () => clearTimeout(pre), true);
+  doc.addEventListener('pointerdown', e => { clearTimeout(pre); pre = setTimeout(() => prefetch(e), 150); }, { passive: true });
+  function prefetch(e) {
     const row = panel?.contains(e.target) && e.target.closest('[data-fa-row]');
     const s = row && list[+row.dataset.faRow];
     if (s && !libraryTrack(s) && !wanted[sKey(s)] && lsGet(CONSENT, false)) resolve(s).catch(() => {});
-  }, { passive: true });
+  }
 
   let timer = null;
   const input = q('#search');
