@@ -216,6 +216,7 @@
       } else if (pending.at + 1 < pending.list.length) pending.at++;
       const p = pending, at = p.at, t = p.list[at].t;
       showLoading(t);
+      V()?.focus?.(t.vault, cur()?.vault); // songs skipped past stop downloading
       if (t.vault && V()?.heldNow?.(t.vault)) { commit(p); return; } // already in memory: switch inside this press
       try {
         if (t.vault && V()?.holdBlob) {
