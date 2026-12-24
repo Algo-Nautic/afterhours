@@ -87,3 +87,22 @@ html #expandedShuffle[aria-pressed="true"]::after,html #expandedRepeat[aria-pres
 @media (max-width:720px){
  #right.mobile-open #nowArtist{white-space:normal!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 }
+@media (max-width:720px){
+ /* library rows: title gets the room; quality badge lives in Now Playing; 44 px targets for ♡ and ··· */
+ .table .row{grid-template-columns:minmax(0,1fr) 44px 40px!important}
+ .table .row>td:has(>.tag){display:none!important}
+ .table .row td button[data-action="fav"],.table .row td button[data-action="more"]{width:44px!important;height:44px;display:grid;place-items:center;font-size:19px}
+ .table .row td button[data-action="more"]{width:40px!important;color:#a8a5bd}
+ .table .row.ah-held{transform:scale(.98);background:rgba(255,255,255,.06);transition:transform .2s var(--ah-spring),background-color .2s}
+
+ /* For you: one segment at a time instead of 24 stacked sections */
+ .ah-seg{position:sticky;top:calc(env(safe-area-inset-top,0px) + 64px);z-index:6;display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:2px;margin:6px 0 16px;border-radius:11px;background:rgba(118,118,128,.24);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+ .ah-seg button{height:32px;border:0;border-radius:9px;background:transparent;color:#e9e6f5;font-size:13px;font-weight:600;transition:background-color .2s,color .2s}
+ .ah-seg button:hover{background:transparent;color:#e9e6f5}
+ .ah-seg button[aria-selected="true"]{background:rgba(255,255,255,.16);color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+ #studio[data-ah-seg="mixes"] > [data-ah-s]:not([data-ah-s="mixes"]),#studio[data-ah-seg="stats"] > [data-ah-s]:not([data-ah-s="stats"]),#studio[data-ah-seg="discover"] > [data-ah-s]:not([data-ah-s="discover"]){display:none!important}
+ #studio .studio-hero{min-height:0!important;padding-top:8px!important;padding-bottom:4px!important}
+ #studio .studio-hero h1{font-size:30px!important;line-height:1.05!important;margin:4px 0 6px!important}
+ #studio .studio-hero p{font-size:14px!important;margin:0!important}
+ #studio .studio-orb{display:none!important}
+}

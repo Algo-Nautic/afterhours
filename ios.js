@@ -104,6 +104,54 @@
   /* ---------- haptics on the controls you press most ---------- */
   D.addEventListener('click', e => { if (small.matches && e.target.closest?.('#play,#prev,#next,#expandedPlay,#expandedPrev,#expandedNext,#expandedShuffle,#expandedRepeat,#expandedFavorite,#miniFav,[data-action="fav"]')) tick(); }, true);
 
-  small.addEventListener('change', () => { gatherChips(); sync(); });
+
+  /* ---------- library rows: long-press opens the song's options (like a context menu) ---------- */
+  let holdT = 0, heldRow = null, swallow = false, hx = 0, hy = 0;
+  const unhold = () => { clearTimeout(holdT); heldRow?.classList.remove('ah-held'); heldRow = null; };
+  D.addEventListener('touchstart', e => {
+    if (!small.matches || e.touches.length !== 1) return;
+    const row = e.target.closest?.('#rows tr.row'); if (!row || e.target.closest('button[data-action="fav"],button[data-action="more"],input')) return;
+    unhold(); heldRow = row; hx = e.touches[0].clientX; hy = e.touches[0].clientY;
+    holdT = setTimeout(() => { if (heldRow !== row) return; row.classList.add('ah-held'); tick(); swallow = true; setTimeout(() => { row.classList.remove('ah-held'); row.querySelector('button[data-action="more"]')?.click(); }, 120); }, 450);
+  }, { passive: true });
+  D.addEventListener('touchmove', e => { if (heldRow && Math.hypot(e.touches[0].clientX - hx, e.touches[0].clientY - hy) > 10) unhold(); }, { passive: true });
+  D.addEventListener('touchend', () => { clearTimeout(holdT); heldRow = null; }, { passive: true });
+  D.addEventListener('touchcancel', unhold, { passive: true });
+  // the tap that ends a long-press must not also play the song
+  D.addEventListener('click', e => { if (swallow && e.isTrusted) { swallow = false; if (e.target.closest?.('#rows tr.row')) { e.preventDefault(); e.stopPropagation(); } } }, true);
+  // iOS would lift a draggable row on long-press; on the phone, reordering uses Select → Up/Down instead
+  D.addEventListener('dragstart', e => { if (small.matches && e.target.closest?.('#rows tr')) e.preventDefault(); }, true);
+
+  /* ---------- For you: Mixes · Stats · Discover ---------- */
+  const studio = $('studio'), SEG_KEY = 'afterhours:ios-seg';
+  const segOf = el => {
+    if (el.matches('.station-grid,.mix-builder,#intelligenceCard,#recommendations,.experience-you-tools') || el.querySelector?.('#intelligenceCard,#recommendations')) return 'mixes';
+    if (el.matches('.journal,.journal-track,#rhythmChart,#artistGraph,#recentTimeline,#statsPrivacy')) return 'stats';
+    if (el.matches('.discovery-card') || el.querySelector?.('#discoverQuery')) return 'discover';
+    return null;
+  };
+  let seg = null;
+  function segment() {
+    if (!studio) return;
+    if (!small.matches) { studio.removeAttribute('data-ah-seg'); return; }
+    const kids = [...studio.children];
+    // headings and notes belong to the section that follows them
+    for (let i = kids.length - 1, after = null; i >= 0; i--) { const el = kids[i]; if (el === seg || el.matches('.studio-hero')) continue; if (el.matches('#insights,.in-wrap')) { el.dataset.ahS = 'stats'; continue; } /* injected mid-page by insight.js: it must not take the heading above it */ const s = segOf(el) || (el.matches('.studio-title,.studio-privacy,p') ? after : null); if (s) { el.dataset.ahS = s; after = s; } }
+    if (!seg) {
+      seg = D.createElement('div'); seg.className = 'ah-seg'; seg.setAttribute('role', 'tablist'); seg.setAttribute('aria-label', 'For you sections');
+      seg.innerHTML = [['mixes', 'Mixes'], ['stats', 'Stats'], ['discover', 'Discover']].map(([k, t]) => `<button type="button" role="tab" data-seg="${k}">${t}</button>`).join('');
+      seg.addEventListener('click', e => { const b = e.target.closest('[data-seg]'); if (!b) return; tick(); pick(b.dataset.seg, true); });
+    }
+    const hero = studio.querySelector(':scope > .studio-hero'); if (seg.parentNode !== studio) hero ? hero.after(seg) : studio.prepend(seg);
+    if (!studio.dataset.ahSeg) pick(localStorage.getItem(SEG_KEY) || 'mixes');
+  }
+  function pick(k, user) {
+    studio.dataset.ahSeg = k; try { localStorage.setItem(SEG_KEY, k); } catch {}
+    seg.querySelectorAll('[data-seg]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.seg === k)));
+    if (user) { const top = studio.getBoundingClientRect().top + scrollY - 70; if (scrollY > top) scrollTo({ top, behavior: 'instant' }); }
+  }
+  if (studio) { segment(); new MutationObserver(ms => { if (ms.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && n !== seg && !n.dataset.ahS))) segment(); }).observe(studio, { childList: true }); }
+
+  small.addEventListener('change', () => { gatherChips(); sync(); segment(); });
   W.AfterhoursIOS = Object.freeze({ close: () => close(0), haptic: tick });
 })();
