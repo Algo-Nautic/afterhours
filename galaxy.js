@@ -357,7 +357,7 @@
   const t = n.t, f = n.f, q = 'Queue next', real = isReal(n);
   const hue = n.hue;
   card.innerHTML = `<button class="x" aria-label="Close card">✕</button>
-   <div class="hd">${typeof art === 'function' ? art(t) : '<div class="art">✳</div>'}<div style="min-width:0"><h3>${escH(t.title)}</h3><p>${escH(t.artist || 'Unknown artist')}</p></div></div>
+   <div class="hd">${typeof art === 'function' ? art(t) : '<div class="art">✳︎</div>'}<div style="min-width:0"><h3>${escH(t.title)}</h3><p>${escH(t.artist || 'Unknown artist')}</p></div></div>
    ${n.dust ? '<div class="gx-note">Requested · not in library yet</div>' : `${real ? `<div class="gx-chips"><span>${Math.round(f.bpm)} BPM</span><span>${f.keyConfident === false ? 'Key uncertain' : `${escH(f.key || '?')}${f.mode === 'minor' ? ' minor' : f.mode === 'major' ? ' major' : ''}${f.camelot ? ' · ' + escH(f.camelot) : ''}`}</span><span>Energy ${Math.round((f.energy ?? 0) * 100)}%</span>${n.count ? `<span>${n.count} plays</span>` : ''}${n.fresh ? '<span>new arrival</span>' : ''}</div>
    <div class="gx-bar"><i style="width:${Math.round((f.energy ?? 0) * 100)}%;background:hsl(${hue},90%,62%)"></i></div>` : `<div class="gx-note">Not analysed yet \u2014 play it once</div>${n.count || n.fresh ? `<div class="gx-chips">${n.count ? `<span>${n.count} plays</span>` : ''}${n.fresh ? '<span>new arrival</span>' : ''}</div>` : ''}`}
    <div class="gx-acts"><button class="gx-btn pri" data-a="play">▶ Play</button><button class="gx-btn" data-a="queue">${q}</button><button class="gx-btn" data-a="flow">Flow from here</button>${window.AfterhoursGraph ? '<button class="gx-btn" data-a="conn">Connections</button>' : ''}</div>`}`;

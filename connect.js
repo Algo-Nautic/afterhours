@@ -102,15 +102,17 @@
  }, true);
 
  // ---------- render hook (library, header, sidebar, home) ----------
+ addEventListener('afterhours:rows', () => { try { decorateRows(); } catch {} }); // later chunks of a long list
  function decorateRows() {
   const pl = playlistOf(view);
   for (const tr of $c('rows').querySelectorAll('tr[data-id]')) {
    const t = trackBy(tr.dataset.id); if (!t) continue;
-   tr.draggable = !selecting;
-   tr.classList.toggle('cx-sel', selecting && sel.has(t.id));
+   if (tr.draggable === selecting) tr.draggable = !selecting;
+   if (tr.classList.contains('cx-sel') !== (selecting && sel.has(t.id))) tr.classList.toggle('cx-sel');
    const tk = tr.querySelector('.track'); if (selecting && tk && !tk.querySelector('.cx-tick')) tk.insertAdjacentHTML('afterbegin', '<span class="cx-tick" aria-hidden="true"></span>');
-   const sub = tr.querySelector('.track .sub'); if (sub && !view.startsWith('artist:')) sub.innerHTML = artistLinks(t.artist);
-   const al = tr.querySelector('.album-col'); if (al && t.album && !view.startsWith('album:')) al.innerHTML = albumLink(t.album);
+   if (tr.dataset.cxd !== view) { tr.dataset.cxd = view; // links once per row: rewriting 500 rows on every song change cost a full relayout
+    const sub = tr.querySelector('.track .sub'); if (sub && !view.startsWith('artist:')) sub.innerHTML = artistLinks(t.artist);
+    const al = tr.querySelector('.album-col'); if (al && t.album && !view.startsWith('album:')) al.innerHTML = albumLink(t.album); }
    if (pl) { const last = tr.lastElementChild; if (last && !last.querySelector('.cx-remove')) last.insertAdjacentHTML('afterbegin', '<button type="button" class="cx-remove" data-cx="remove" title="Remove from playlist" aria-label="Remove ' + esc(t.title) + ' from playlist">−</button>') }
   }
  }
@@ -281,7 +283,7 @@
   $c('trackDialog').querySelector('.cx-sheet-art').innerHTML = art(t);
   $c('cxSheetHead').innerHTML = '<span>' + artistLinks(t.artist) + '</span>' + (t.album ? '<span class="cx-sep"> · </span>' + albumLink(t.album) : '');
   const isFav = favorites.has(t.id);
-  $c('cxSheetActions').innerHTML = '<button type="button" class="green" data-s="play"' + (ok ? '' : ' disabled') + '>▶ Play</button><button type="button" data-s="next"' + (ok ? '' : ' disabled') + '>⤒ Play next</button><button type="button" data-s="queue"' + (ok ? '' : ' disabled') + '>＋ Add to queue</button><button type="button" data-s="fav" aria-pressed="' + isFav + '">' + (isFav ? '♥ Favorited' : '♡ Favorite') + '</button>' + (pl && pl.ids.includes(t.id) ? '<button type="button" data-s="remove" class="cx-danger">− Remove from ' + esc(pl.name) + '</button>' : '');
+  $c('cxSheetActions').innerHTML = '<button type="button" class="green" data-s="play"' + (ok ? '' : ' disabled') + '>▶ Play</button><button type="button" data-s="next"' + (ok ? '' : ' disabled') + '>⤒ Play next</button><button type="button" data-s="queue"' + (ok ? '' : ' disabled') + '>＋ Add to queue</button><button type="button" data-s="fav" aria-pressed="' + isFav + '">' + (isFav ? '♥︎ Favorited' : '♡ Favorite') + '</button>' + (pl && pl.ids.includes(t.id) ? '<button type="button" data-s="remove" class="cx-danger">− Remove from ' + esc(pl.name) + '</button>' : '');
   $c('trackActions').innerHTML = '<div class="cx-sheet-label">Add to playlist</div><div class="cx-pl-list">' + playlists.map(p => { const has = p.ids.includes(t.id); return '<button type="button" class="cx-pl' + (has ? ' on' : '') + '" data-pl="' + esc(p.id) + '" aria-pressed="' + has + '"><span class="cx-check">' + (has ? '✓' : '＋') + '</span><span>' + esc(p.name) + '</span><small>' + songs(p.ids.length) + '</small></button>' }).join('') + '</div><div class="cx-new"><input id="cxNewName" maxlength="60" placeholder="' + (playlists.length ? 'New playlist name' : 'Name your first playlist') + '" aria-label="New playlist name"><button type="button" data-s="create">Create &amp; add</button></div>';
   let rm = $c('cxSheetRemove'); if (!rm) { rm = el('div', 'cx-sheet-remove'); rm.id = 'cxSheetRemove'; $c('trackDialog').append(rm) }
   rm.innerHTML = '<button type="button" data-s="remove-app">Remove from Afterhours</button><small>Hides it on all your devices. Your private vault copy is kept and you can restore it in Settings.</small>';
@@ -301,7 +303,7 @@
    if (ti) { ti.classList.toggle('cx-clickable', !!t?.album); ti.title = t?.album ? 'Open album' : '' }
    paintFrom(); buildNowHead();
    const hf = $c('cxHeadFrom'); if (hf) { const live = ctx && current && source(); hf.innerHTML = live ? '<small>Playing from</small><b>' + esc(ctx.label) + '</b>' : '<small>Now playing</small><b>' + esc(current ? label(view) : 'Afterhours') + '</b>'; hf.dataset.go = live ? (ctx.q ? (ctx.v || 'all') : ctx.v) : ''; if (!hf.dataset.go) delete hf.dataset.go }
-   const nf = $c('cxNowFav'); if (nf) { const on = !!(t && favorites.has(t.id)); nf.textContent = on ? '♥' : '♡'; nf.classList.toggle('on', on); nf.setAttribute('aria-pressed', String(on)); nf.disabled = !t }
+   const nf = $c('cxNowFav'); if (nf) { const on = !!(t && favorites.has(t.id)); nf.textContent = on ? '♥︎' : '♡'; nf.classList.toggle('on', on); nf.setAttribute('aria-pressed', String(on)); nf.disabled = !t }
    const fav = $c('miniFav'); if (fav && !$c('cxMiniAdd')) { const b = el('button', 'cx-mini-add', '＋'); b.id = 'cxMiniAdd'; b.type = 'button'; b.title = 'Add to playlist or queue'; b.setAttribute('aria-label', 'Add current song to a playlist or the queue'); b.dataset.cx = 'sheet-now'; fav.after(b) }
    sidebar();
   } catch (e) { console.warn('connect now', e) }
@@ -471,7 +473,7 @@
   const favN = tracks.filter(t => favorites.has(t.id)).length, recN = recent.filter(id => trackBy(id)).length;
   const tile = p => { const l = p.ids.map(trackBy).filter(Boolean); return '<div class="cx-tile" role="button" tabindex="0" data-go="pl:' + esc(p.id) + '">' + mosaic(l) + '<strong>' + esc(p.name) + '</strong><small>' + songs(l.length) + (minutes(l) ? ' · ' + minutes(l) : '') + '</small><button type="button" class="cx-tile-play" data-cx="play-pl" data-pl="' + esc(p.id) + '" aria-label="Play ' + esc(p.name) + '"' + (l.some(playable) ? '' : ' hidden') + '>▶</button></div>' };
   return '<div class="cx-plpage"><div class="cx-plpage-head"><h1>Playlists</h1><div class="cx-actions"><button type="button" class="green" data-cx="new-pl">＋ New</button><button type="button" data-cx="proxy" data-target="import">⇧ Import</button></div></div>'
-   + '<div class="cx-pinned"><button type="button" data-go="favorites"><i>♥</i><span><b>Favorites</b><small>' + songs(favN) + '</small></span></button><button type="button" data-go="recent"><i>◷</i><span><b>Recently played</b><small>' + songs(recN) + '</small></span></button></div>'
+   + '<div class="cx-pinned"><button type="button" data-go="favorites"><i>♥︎</i><span><b>Favorites</b><small>' + songs(favN) + '</small></span></button><button type="button" data-go="recent"><i>◷</i><span><b>Recently played</b><small>' + songs(recN) + '</small></span></button></div>'
    + (playlists.length ? '<div class="cx-sort" role="group" aria-label="Sort playlists">' + [['recent', 'Recent'], ['az', 'A–Z'], ['size', 'Most songs']].map(([k, l]) => '<button type="button" data-cx="pl-sort" data-sort="' + k + '" aria-pressed="' + (sort === k) + '">' + l + '</button>').join('') + '</div>' : '')
    + '<div class="cx-shelf-row">' + list.map(tile).join('') + '<button type="button" class="cx-tile cx-tile-new" data-cx="new-pl"><div class="cx-mosaic cx-mosaic-empty">＋</div><strong>New playlist</strong><small>Name it, then add songs</small></button></div>'
    + '<div class="cx-morelinks"><button type="button" data-cx="proxy" data-target="requests">↓ Requests</button><button type="button" data-cx="proxy" data-target="add">＋ Add music</button><button type="button" data-cx="proxy" data-target="settings">⚙ Settings' + (removedCount() ? ' · ' + removedCount() + ' removed' : '') + '</button></div></div>';

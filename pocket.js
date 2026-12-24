@@ -181,7 +181,7 @@
 
   /* ---------- 3. Now Playing cover: double-tap love, hold-and-spin scratch ---------- */
   function burst(host) {
-    const h = D.createElement('div'); h.className = 'pk-heart'; h.textContent = '♥'; h.style.color = '#ff2d6f'; host.append(h);
+    const h = D.createElement('div'); h.className = 'pk-heart'; h.textContent = '♥︎'; h.style.color = '#ff2d6f'; host.append(h);
     for (let i = 0; i < 12; i++) { const s = D.createElement('i'); s.className = 'pk-spark'; const a = i / 12 * Math.PI * 2, r = 80 + Math.random() * 50; s.style.setProperty('--dx', Math.cos(a) * r + 'px'); s.style.setProperty('--dy', Math.sin(a) * r + 'px'); s.style.background = i % 2 ? '#ff4f8b' : 'var(--accent,#f4d68a)'; host.append(s); setTimeout(() => s.remove(), 850); }
     setTimeout(() => h.remove(), 950);
   }
@@ -268,7 +268,7 @@
     if (/^(pause|stop|shh+|quiet)( (it|music|the music))?$/.test(t)) { const a = aud(); if (a && !a.paused) doToggle(); return '⏸ Paused'; }
     if (/^(play|resume|continue|go)$/.test(t)) { const a = aud(); if (!a || a.paused) doToggle(); return '▶ Playing'; }
     if (/(shuffle|surprise me|random|anything)/.test(t) && !/up next|queue/.test(t)) { shuffleJump(); return '🎲 Surprise'; }
-    if (/^(i )?(like|love|favou?rite|heart) (this|it|that)|^(like|love)$/.test(t)) { const on = doFav(); return on ? '♥ Loved' : '♡ Unloved'; }
+    if (/^(i )?(like|love|favou?rite|heart) (this|it|that)|^(like|love)$/.test(t)) { const on = doFav(); return on ? '♥︎ Loved' : '♡ Unloved'; }
     if (/(what('s| is) (this|playing)|who (sings|is this)|what song)/.test(t)) { whatsPlaying(); const c = cur(); return c ? `${c.title} · ${c.artist || ''}` : 'Nothing playing'; }
     if (/^(restart|start over|play (it |this )?again|again|(play )?from the (top|start))$/.test(t)) { const a = aud(); if (a) a.currentTime = 0; return '↺ From the top'; }
     let m = t.match(/(?:skip|forward|ahead) (\d+) ?(seconds?|secs?|minutes?|mins?)/) || t.match(/(?:back|rewind) (\d+) ?(seconds?|secs?|minutes?|mins?)/);
@@ -317,7 +317,7 @@
         const dx = e.clientX - sx, dy = e.clientY - sy, ad = Math.abs(dx), ay = Math.abs(dy);
         if (Math.max(ad, ay) < 25 && Date.now() - t0 < 500) { doToggle(); flash(aud()?.paused ? '⏸' : '▶'); }
         else if (ad > ay && ad > 50) { dx < 0 ? (doNext(), flash('⏭')) : (doPrev(), flash('⏮')); }
-        else if (ay > 50 && dy < 0) { flash(doFav() ? '♥' : '♡'); }
+        else if (ay > 50 && dy < 0) { flash(doFav() ? '♥︎' : '♡'); }
         else if (ay > 70 && dy > 0) closeDeck();
       };
       deckEl.addEventListener('pointerup', up); deckEl.addEventListener('pointercancel', up);
@@ -439,7 +439,7 @@
   /* ---------- settings sheet ---------- */
   const OPTS = [
     ['swipe', '⇆', 'Swipe the mini player', '← next · → previous · ↑ opens Now Playing. Hold ▶ to talk.'],
-    ['dbl', '♥', 'Double-tap the cover to love', 'With a heart burst. Double-tap again to unlove.'],
+    ['dbl', '♥︎', 'Double-tap the cover to love', 'With a heart burst. Double-tap again to unlove.'],
     ['scratch', '◎', 'Hold & spin to scratch', 'Hold the Now Playing cover, then spin it like a record. One turn = 12 s.'],
     ['flip', '⤓', 'Flip to pause', 'Put the phone face down to pause; pick it up to carry on.', 1],
     ['shake', '🎲', 'Shake to shuffle', 'Three sharp shakes jump to a random song. Off while Tempo Sync runs.', 1],
@@ -475,7 +475,7 @@ ${OPTS.map(([k, i, b, s, m]) => `<label class="pk-opt"><i>${i}</i><div><b>${b}</
   function addRow() {
     const host = D.querySelector('.expanded-actions'); if (!host || D.querySelector('.pk-row')) return;
     const row = D.createElement('div'); row.className = 'pk-row';
-    row.innerHTML = `<button type="button" data-q="voice" aria-label="Voice command">🎙 Voice</button><button type="button" data-q="deck" aria-label="Open Gesture Deck">✋ Deck</button><button type="button" data-q="tempo" aria-label="Toggle Tempo Sync">👟 Tempo</button><button type="button" data-q="more" aria-label="More pocket controls">⋯ Pocket</button>`;
+    row.innerHTML = `<button type="button" data-q="voice" aria-label="Voice command">◎ Voice</button><button type="button" data-q="deck" aria-label="Open Gesture Deck">▢ Deck</button><button type="button" data-q="tempo" aria-label="Toggle Tempo Sync">♩︎ Tempo</button><button type="button" data-q="more" aria-label="More pocket controls">⋯ Pocket</button>`;
     host.after(row);
     const sync = () => row.querySelector('[data-q="tempo"]').classList.toggle('on', !!cfg.tempo);
     row.addEventListener('click', e => { const q = e.target.closest('[data-q]')?.dataset.q; if (!q) return; haptic(); if (q === 'voice') voice(); else if (q === 'deck') deck(); else if (q === 'tempo') { setOpt('tempo', !cfg.tempo); say(cfg.tempo ? '👟 Tempo Sync on — start walking or running' : 'Tempo Sync off'); sync(); } else open(); });
