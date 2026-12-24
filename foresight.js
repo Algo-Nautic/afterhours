@@ -67,13 +67,15 @@
   if (!t || !S()?.isReal?.(t)) return null; const f = feat(t); if (!f || !Number.isFinite(f.energy)) return null;
   const db = f.energy * 30 - 38, target = -16; return Math.max(.5, Math.min(1, Math.pow(10, (target - db) / 20)));
  }
+ // Your volume slider is the base: Auto-Level scales it per track and follows it when you move it.
+ const userVol = () => { try { const v = +settings.volume; if (Number.isFinite(v)) return v; } catch {} return level.base; };
  function applyLevel() {
   const a = $('audio'); if (!a) return; let t = null; try { t = current; } catch {}
-  if (!level.on) return; const g = levelFor(t); a.volume = Math.max(0, Math.min(1, level.base * (g ?? .85)));
+  if (!level.on) return; const g = levelFor(t); a.volume = Math.max(0, Math.min(1, userVol() * (g ?? .85)));
  }
  function setLevel(on) {
-  const a = $('audio'); if (on && !level.on && a) level.base = a.volume || 1;
-  if (!on && level.on && a) a.volume = level.base;
+  const a = $('audio');
+  if (!on && level.on && a) a.volume = userVol();
   level.on = on; try { localStorage.setItem(LVL, JSON.stringify(level)); } catch {} applyLevel(); paint();
  }
 
@@ -139,7 +141,7 @@
  function close() { if (!root) return; removeEventListener('keydown', onKey, true); const n = root; root = null; n.remove(); W.AfterhoursHub?.popOverlay(n); }
  function init() {
   if (!$('fs-css')) { const s = document.createElement('style'); s.id = 'fs-css'; s.textContent = css; document.head.appendChild(s); }
-  watch(); const a = $('audio'); a?.addEventListener('loadedmetadata', applyLevel); a?.addEventListener('play', applyLevel);
+  watch(); const a = $('audio'); a?.addEventListener('loadedmetadata', applyLevel); a?.addEventListener('play', applyLevel); $('volume')?.addEventListener('input', () => setTimeout(applyLevel, 0));
  }
  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true }); else init();
  W.AfterhoursForesight = { open, close, risk, estimate, propose };

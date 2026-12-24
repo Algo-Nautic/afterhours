@@ -165,7 +165,16 @@
     const g = gap; hush(false); gap = null;
     const c = cur(), ms = navigator.mediaSession;
     if (g && c && c.id === g.id && onSilence()) { // the old song was replaced by silence: bring it back where it was
-      a.addEventListener('loadedmetadata', function seek() { a.removeEventListener('loadedmetadata', seek); try { a.currentTime = g.at; } catch {} });
+      // If the song is no longer in memory, playTrack() bridges with the silent clip again: wait for the song's own
+      // metadata, not the clip's, or the position is lost and it restarts at 0:00.
+      const r0 = req();
+      const seek = () => {
+        if (onSilence()) return;
+        a.removeEventListener('loadedmetadata', seek);
+        if (cur()?.id === g.id && req() > r0) try { a.currentTime = g.at; } catch {}
+      };
+      a.addEventListener('loadedmetadata', seek);
+      setTimeout(() => a.removeEventListener('loadedmetadata', seek), 30000);
       playTrack(c); return;
     }
     if (!c || !ms || typeof MediaMetadata === 'undefined') return;

@@ -71,8 +71,11 @@
  function pulseQueue() { const q = $c('queueTab'); if (!q) return; q.classList.remove('cx-pulse'); void q.offsetWidth; q.classList.add('cx-pulse') }
 
  // ---------- shared actions ----------
- function playNext(t) { queue.unshift(t.id); persist(); renderQueue(); pulseQueue(); notify('“' + t.title + '” plays next', 'Undo', () => { const i = queue.indexOf(t.id); if (i >= 0) queue.splice(i, 1); persist(); renderQueue() }) }
- function addQueue(ids, what) { const add = ids.filter(id => playable(trackBy(id))); if (!add.length) return notify('Nothing playable to queue'); const before = queue.length; queue.push(...add); persist(); renderQueue(); pulseQueue(); notify(what + ' added to queue', 'Undo', () => { queue.splice(before, add.length); persist(); renderQueue() }) }
+ function playNext(t) { try { queueAtPrev.delete(t.id) } catch {} queue.unshift(t.id); persist(); renderQueue(); pulseQueue(); notify('“' + t.title + '” plays next', 'Undo', () => { const i = queue.indexOf(t.id); if (i >= 0) queue.splice(i, 1); persist(); renderQueue() }) }
+ const playingId = () => (typeof current !== 'undefined' && current) ? current.id : null;
+ function unqueue(ids) { for (const id of ids) { const i = queue.lastIndexOf(id); if (i >= 0) queue.splice(i, 1) } }
+ function requeue(pairs) { for (const [i, id] of pairs.slice().sort((a, b) => a[0] - b[0])) { if (id === playingId() || queue.includes(id)) continue; queue.splice(Math.min(i, queue.length), 0, id) } }
+ function addQueue(ids, what) { const add = ids.filter(id => playable(trackBy(id))); if (!add.length) return notify('Nothing playable to queue'); try { add.forEach(id => queueAtPrev.delete(id)) } catch {} queue.push(...add); persist(); renderQueue(); pulseQueue(); notify(what + ' added to queue', 'Undo', () => { unqueue(add); persist(); renderQueue() }) }
  function addToPlaylist(p, ids) { const fresh = ids.filter(id => !p.ids.includes(id)); if (!fresh.length) return notify('Already in ' + p.name, 'Open', () => go('pl:' + p.id)); p.ids.push(...fresh); persist(); render(); notify((fresh.length === 1 ? 'Added to ' : songs(fresh.length) + ' added to ') + p.name, 'Open', () => go('pl:' + p.id)) }
  function removeFromPlaylist(p, id) { const i = p.ids.indexOf(id); if (i < 0) return; p.ids.splice(i, 1); persist(); render(); notify('Removed from ' + p.name, 'Undo', () => { p.ids.splice(i, 0, id); persist(); render() }) }
  function newPlaylist(name, ids = []) { name = String(name || '').trim().slice(0, 60); if (!name) return null; const p = { id: crypto.randomUUID(), name, ids: [...new Set(ids)] }; playlists.push(p); persist(); render(); return p }
@@ -342,8 +345,8 @@
    const b = e.target.closest('[data-q]'), row = e.target.closest('.cx-qrow');
    if (b) {
     e.stopPropagation(); const a = b.dataset.q;
-    if (a === 'rm') { const i = +row.dataset.qi, id = queue[i]; queue.splice(i, 1); persist(); renderQueue(); notify('Removed from queue', 'Undo', () => { queue.splice(i, 0, id); persist(); renderQueue() }) }
-    else if (a === 'clear') { const old = queue.slice(); queue.length = 0; persist(); renderQueue(); notify('Queue cleared', 'Undo', () => { queue.push(...old); persist(); renderQueue() }) }
+    if (a === 'rm') { const i = +row.dataset.qi, id = queue[i]; queue.splice(i, 1); persist(); renderQueue(); notify('Removed from queue', 'Undo', () => { requeue([[i, id]]); persist(); renderQueue() }) }
+    else if (a === 'clear') { const old = queue.slice(); queue.length = 0; persist(); renderQueue(); notify('Queue cleared', 'Undo', () => { const back = old.filter(id => id !== playingId() && !queue.includes(id)); queue.unshift(...back); persist(); renderQueue() }) }
     else if (a === 'save') { const ids = queue.slice(); askNewPlaylist(ids) }
     return;
    }
@@ -364,11 +367,11 @@
  function removeSongs(ids) {
   const list = ids.map(trackBy).filter(t => t && !isRemoved(t.id)); if (!list.length) return;
   for (const t of list) removed.set(t.id, { id: t.id, title: t.title, artist: t.artist, at: Date.now(), r: 1 }); saveRemoved();
-  const gone = new Set(list.map(t => t.id)), oldQueue = queue.slice(); queue.splice(0, queue.length, ...queue.filter(id => !gone.has(id)));
+  const gone = new Set(list.map(t => t.id)), oldQueue = queue.map((id, i) => [i, id]).filter(([, id]) => gone.has(id)); queue.splice(0, queue.length, ...queue.filter(id => !gone.has(id)));
   const wasPlaying = current && gone.has(current.id) && !audio.paused; persist(); prune(); stopSelect(true); render(); if (wasPlaying) next();
   notify(list.length === 1 ? 'Removed “' + list[0].title + '” from Afterhours' : songs(list.length) + ' removed from Afterhours', 'Undo', () => restoreSongs(list.map(t => t.id), oldQueue));
  }
- function restoreSongs(ids, oldQueue) { for (const id of ids) { const r = removed.get(id); if (r) removed.set(id, { ...r, r: 0, at: Date.now() }) } saveRemoved(); if (oldQueue) { queue.splice(0, queue.length, ...oldQueue); persist() } rebuild(); paintRemoved(); }
+ function restoreSongs(ids, oldQueue) { for (const id of ids) { const r = removed.get(id); if (r) removed.set(id, { ...r, r: 0, at: Date.now() }) } saveRemoved(); if (oldQueue) { requeue(oldQueue); persist() } rebuild(); paintRemoved(); }
  function paintRemoved() {
   const st = $c('settings'); if (!st) return; let row = $c('cxRemovedRow');
   if (!row) { row = el('div', 'cx-removed'); row.id = 'cxRemovedRow'; st.append(row) }

@@ -351,7 +351,7 @@
     return motionOK;
   }
   const needMotion = () => cfg.flip || cfg.shake || cfg.tempo;
-  let attached = false, faceDownSince = 0, faceUpSince = 0, flipPaused = false, shakes = [], lastShake = 0;
+  let attached = false, faceDownSince = 0, faceUpSince = 0, flipPaused = false, downDone = false, shakes = [], lastShake = 0;
   let steps = [], cadence = 0, lp = 9.81, lastPeak = 0, above = false;
   function onMotion(e) {
     const g = e.accelerationIncludingGravity; if (!g || g.z == null) return;
@@ -362,8 +362,8 @@
       const z = g.z, flat = Math.abs(z) > 8.8 && Math.hypot(g.x || 0, g.y || 0) < 3;
       const down = flat && (orientBeta != null ? Math.abs(orientBeta) > 150 : z < -8.8);
       const upright = !down;
-      if (down) { faceUpSince = 0; if (!faceDownSince) faceDownSince = now; const a = aud(); if (now - faceDownSince > 700 && a && !a.paused) { flipPaused = true; a.pause(); haptic(30); say('⤓ Face down — paused'); } }
-      else if (upright) { faceDownSince = 0; if (flipPaused) { if (!faceUpSince) faceUpSince = now; if (now - faceUpSince > 400) { flipPaused = false; const a = aud(); if (a?.paused) { a.play().catch(() => {}); say('⤒ Face up — playing'); } } } }
+      if (down) { faceUpSince = 0; if (!faceDownSince) faceDownSince = now; const a = aud(); if (flipPaused && a && !a.paused) flipPaused = false; /* you pressed Play while it's face down: leave it */ if (!downDone && now - faceDownSince > 700) { downDone = true; /* once per face-down */ if (a && !a.paused) { flipPaused = true; a.pause(); haptic(30); say('⤓ Face down — paused'); } } }
+      else if (upright) { faceDownSince = 0; downDone = false; if (flipPaused) { if (!faceUpSince) faceUpSince = now; if (now - faceUpSince > 400) { flipPaused = false; const a = aud(); if (a?.paused) { a.play().catch(() => {}); say('⤒ Face up — playing'); } } } }
     }
     const acc = e.acceleration;
     if (cfg.shake && !cfg.tempo && acc && acc.x != null) {

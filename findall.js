@@ -189,8 +189,11 @@
   let wanted = lsGet(WANT, {});   // key -> { s, phase, id, title, artist, at, autoplay, error }
   const saveWanted = () => { const now = Date.now(); for (const k in wanted) if (now - wanted[k].at > 6 * 3600000) delete wanted[k]; lsSet(WANT, wanted); };
   const sKey = s => N(strip(s.title)) + '|' + N(s.artist) + '|' + (s.duration || '');
-  let lastLoadStart = 0;
-  W.addEventListener('afterhours:loadstart', () => { lastLoadStart = Date.now(); });
+  // A requested song only auto-plays if nothing else was started since you asked (kept across reloads)
+  // and it arrives within 20 minutes; otherwise it waits in your library with a toast.
+  const LLS = 'afterhours.findall.lastLoad';
+  let lastLoadStart = +lsGet(LLS, 0) || 0;
+  W.addEventListener('afterhours:loadstart', () => { lastLoadStart = Date.now(); lsSet(LLS, lastLoadStart); });
 
   async function get(s) {
     const k = sKey(s), lib = libraryTrack(s);
@@ -198,7 +201,7 @@
     if (wanted[k] && !/fail|nomatch/.test(wanted[k].phase)) { if (W.AfterhoursTracker?.open && !wanted[k].id) return; return; }
     W.AfterhoursTracker?.warm?.();
     if (!(await consent())) return;
-    wanted[k] = { s, phase: 'matching', at: Date.now(), autoplay: true }; saveWanted(); paintRows();
+    wanted[k] = { s, phase: 'matching', at: Date.now(), asked: Date.now(), autoplay: true }; saveWanted(); paintRows();
     try {
       const m = await resolve(s);
       if (!m) { Object.assign(wanted[k], { phase: 'nomatch' }); saveWanted(); paintRows(); return; }
@@ -254,7 +257,7 @@
       const lib = w.id ? libraryTrack({ title: w.title, artist: w.artist }) || libraryTrack(w.s) : null;
       if (lib) {
         delete wanted[k]; saveWanted(); changed = true;
-        const mine = w.autoplay && lastLoadStart <= w.at;
+        const asked = w.asked || w.at, mine = w.autoplay && lastLoadStart <= asked && Date.now() - asked < 20 * 60000;
         if (mine) { try { playTrack(lib); } catch {} } else toastMsg('Ready: ' + lib.title + ' · tap it to play');
         continue;
       }

@@ -5,7 +5,8 @@ const demo=demoTitles.map((title,i)=>({id:'demo-'+i,title,artist:'Afterhours Ori
 let imported=get('imported-metadata',[]);
 let tracks=[], favorites=new Set(get('favorites',[])), playlists=get('playlists',[]), recent=get('recent',[]), queue=get('queue',[]), settings=get('settings',{volume:.8,autoNext:true,shuffle:false,repeat:false,hideDemo:false}), current=null, view='home', tab='lyrics', chosen=null, lyricLines=[], activeLine=-1, remote=get('remote',[]), local=[], db, toastTimer;
 function toast(s){$('toast').textContent=s;$('toast').style.display='block';clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').style.display='none',3500)}
-function persist(){save('favorites',[...favorites]);save('playlists',playlists);save('recent',recent);save('queue',queue);save('settings',settings)}
+function autoPicks(){const a=new Set();try{const f=window.AfterhoursFlow?.state?.().flowPick;if(f)a.add(f)}catch{}try{for(const p of window.AfterhoursDJ?.state?.().plan||[])a.add(p.id)}catch{}return a}
+function persist(){const auto=autoPicks();save('favorites',[...favorites]);save('playlists',playlists);save('recent',recent);save('queue',queue.filter(id=>!auto.has(id)));save('settings',settings)}
 function openDB(){return new Promise((res,rej)=>{const req=indexedDB.open('afterhours-library',1);req.onupgradeneeded=()=>req.result.createObjectStore('tracks',{keyPath:'id'});req.onsuccess=()=>res(req.result);req.onerror=()=>rej(req.error)})}
 function dbGet(){return new Promise((res,rej)=>{let r=db.transaction('tracks').objectStore('tracks').getAll();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
 function dbPut(items){return new Promise((res,rej)=>{let tx=db.transaction('tracks','readwrite'),s=tx.objectStore('tracks');for(let item of items)s.put(item);tx.oncomplete=res;tx.onerror=()=>rej(tx.error);tx.onabort=()=>rej(tx.error)})}
@@ -48,7 +49,7 @@ function toggle(){if(!current){if(loadingTrack){loadPaused=!loadPaused;if(loadPa
 // Play history: Previous goes back to the song you actually heard (also in shuffle) and Next after Previous goes
 // forward to the same songs again, like Spotify. navigate() keeps both stacks in step; any other playTrack starts a new branch.
 let histBack=[],histFwd=[],navigating=0
-function navigate(t,dir){const from=anchorId(),st=dir==='prev'?histBack:histFwd;if(dir==='prev')queueAtPrev=new Set(queue);const k=st.lastIndexOf(t.id);if(k>=0)st.splice(k);else if(dir!=='prev')histFwd=[];if(from&&from!==t.id){(dir==='prev'?histFwd:histBack).push(from);histBack.splice(0,histBack.length-200)}navigating++;try{return playTrack(t)}finally{navigating--}}
+function navigate(t,dir){const from=anchorId(),st=dir==='prev'?histBack:histFwd;if(dir==='prev'){const auto=autoPicks();queueAtPrev=new Set(queue.filter(id=>!auto.has(id)))}const k=st.lastIndexOf(t.id);if(k>=0)st.splice(k);else if(dir!=='prev')histFwd=[];if(from&&from!==t.id){(dir==='prev'?histFwd:histBack).push(from);histBack.splice(0,histBack.length-200)}navigating++;try{return playTrack(t)}finally{navigating--}}
 function histTrack(st){for(let k=st.length-1;k>=0;k--){const t=trackBy(st[k]);if(playable(t)&&t.id!==anchorId())return t}return null}
 let queueAtPrev=new Set()
 function userQueued(){let fp=null;try{fp=window.AfterhoursFlow?.state?.().flowPick}catch{}return queue.some(id=>id!==fp&&!queueAtPrev.has(id))}
