@@ -106,3 +106,15 @@ html #expandedShuffle[aria-pressed="true"]::after,html #expandedRepeat[aria-pres
  #studio .studio-hero p{font-size:14px!important;margin:0!important}
  #studio .studio-orb{display:none!important}
 }
+@media (max-width:720px){
+ /* Now Playing shortcuts: iOS control tiles, icon over label - five fit in a row, so Visualize sits up top */
+ #right .expanded-actions,#right .pk-row{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:8px!important}
+ #right .pk-row{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+ #right .expanded-actions>button,#right .pk-row>button{display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:4px;height:60px!important;min-height:60px!important;padding:6px 2px!important;border-radius:16px!important;font-size:11px!important;font-weight:600;line-height:1.1;white-space:nowrap;min-width:0;background:rgba(255,255,255,.07)!important;border:.5px solid rgba(255,255,255,.1)!important}
+ #right .expanded-actions>button .ah-ic,#right .pk-row>button .ah-ic{font-size:19px;line-height:1}
+ #right .expanded-actions>button .ah-lb,#right .pk-row>button .ah-lb{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+ #right .expanded-actions>#experienceNowVisual{color:var(--accent)}
+ #right .expanded-actions>button:disabled{opacity:.4}
+}
+@media (max-width:720px){#right .expanded-actions>#expandedFavorite,#right .expanded-actions>#expandedSource{display:none!important}
+ #right .expanded-actions>button .ah-lb{color:#e9e6f5}}
