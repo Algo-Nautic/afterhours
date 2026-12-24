@@ -332,8 +332,8 @@
       try {
         if (!('mediaSession' in navigator) || typeof current === 'undefined' || !current) return;
         const t = current, k = skey(t) + '|' + version(t);
-        if (k === msKey) return;
         const md = navigator.mediaSession.metadata;
+        if (k === msKey && /^data:/.test(md?.artwork?.[0]?.src || '')) return; // another module reset it to the app icon: paint again
         if (!md || md.title !== (t.title || 'Afterhours')) { if (!retry) syncMS(true); return; }
         const src = await pngDataUrl(t, 512);
         if (typeof current === 'undefined' || current !== t) return;

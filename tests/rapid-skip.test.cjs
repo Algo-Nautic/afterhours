@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const app = read('app.js').split('\n'), line = p => { const l = app.find(x => x.startsWith(p)); assert(l, p); return l; };
-const appSrc = ['let loadingTrack=', 'function stopAudio', 'async function playTrack', 'function toggle', 'let histBack', 'function navigate', 'function histTrack', 'function next', 'let shuffleNext', 'function previous'].map(line).join('\n');
+const appSrc = ['let loadingTrack=', 'function stopAudio', 'async function playTrack', 'function toggle', 'let histBack', 'function navigate', 'function histTrack', 'let queueAtPrev', 'function userQueued', 'function next', 'let shuffleNext', 'function previous'].map(line).join('\n');
 const syncSrc = read('mobile.js').split('\n').find(l => l.includes('function syncMediaSession'));
 const tick = async () => { for (let i = 0; i < 30; i++) await null; };
 
@@ -92,6 +92,15 @@ const alive = (s, m) => {
     // tapping another song starts a new branch: Next is fresh, Previous returns to where you were
     vm.runInContext(`playTrack(all.find(t=>t.id!=='${seq[5]}'))`, s.ctx); await tick(); s.audio.currentTime = 1; s.press('previoustrack'); for (let i = 0; i < 400 && s.loading(); i++) await null; await tick();
     assert.strictEqual(s.cur(), seq[5], m + ': prev after a tap goes back to the song before the tap');
+  }
+  for (const hidden of [false, true]) { // songs already queued wait while you step back; a song queued after Previous goes first
+    const s = make(hidden, ['t1', 't2', 't3', 't4', 't5', 't6']); vm.runInContext("queue.push('t4','t5')", s.ctx);
+    const go = async a => { s.audio.currentTime = 1; s.press(a); for (let i = 0; i < 400 && s.loading(); i++) await null; await tick(); return s.cur(); };
+    const m = hidden ? 'locked' : 'open';
+    assert.strictEqual(await go('nexttrack'), 't4', m); assert.strictEqual(await go('previoustrack'), 't1', m);
+    assert.strictEqual(await go('nexttrack'), 't4', m + ': next returns to the song you stepped back from'); assert.strictEqual(await go('nexttrack'), 't5', m + ': then the queue continues');
+    assert.strictEqual(await go('previoustrack'), 't4', m); vm.runInContext("queue.unshift('t6')", s.ctx);
+    assert.strictEqual(await go('nexttrack'), 't6', m + ': a song queued after Previous plays first');
   }
   console.log('rapid-skip.test ok');
 })().catch(e => { console.error(e); process.exit(1); });

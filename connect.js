@@ -50,7 +50,8 @@
   if (!ctx) return null;
   const pl = !ctx.q && playlistOf(ctx.v);
   const a = (pl ? pl.ids : ctx.ids).map(trackBy).filter(Boolean);
-  return current && a.some(t => t.id === current.id) ? a : null;
+  const id = typeof anchorId === 'function' ? anchorId() : current?.id; // the loading song counts too
+  return id && a.some(t => t.id === id) ? a : null;
  }
  function playList(list, v, { shuffle = false, startAt = null } = {}) {
   const ok = list.filter(playable); if (!ok.length) return notify('Nothing playable here yet');

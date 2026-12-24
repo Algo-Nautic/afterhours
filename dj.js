@@ -236,7 +236,8 @@
   const orig = W.playTrack; if (typeof orig !== 'function' || orig.__dj) return;
   const wrapped = function (t) {
    try {
-    if (S && t && t.id !== (typeof current !== 'undefined' ? current?.id : null) && !snap.has(t.id) && !S.owned.includes(t.id)) end('You picked something yourself, so the DJ stepped back.');
+    const moving = (typeof navigating !== 'undefined' && navigating) || arguments[2] === true;
+    if (S && t && !moving && t.id !== (typeof current !== 'undefined' ? current?.id : null) && !snap.has(t.id) && !S.owned.includes(t.id)) end('You picked something yourself, so the DJ stepped back.');
     else if (S && t) { S.owned = S.owned.filter(id => id !== t.id); }
    } catch {}
    const r = orig.apply(this, arguments);

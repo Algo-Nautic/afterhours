@@ -46,12 +46,15 @@ function startJob(p,url){
   let st=jobs.get(p.file);if(st)return st;
   st={buf:new Uint8Array(p.bytes+16),got:0,finished:false,error:null,ping:new Set()};
   const notify=()=>{for(const f of [...st.ping])f()};
-  st.done=(async()=>{const res=privateToken?await privateFetch(p.file,privateToken,undefined,p.repo||'afterhours-media'):await fetch(url,{cache:'no-store'});if(!res.ok){await res.body?.cancel();throw Error('Encrypted track unavailable.')}
-    if(res.body?.getReader){const rd=res.body.getReader();for(;;){const {done,value}=await rd.read();if(done)break;
+  // A download that stops moving for 25 s fails (and is dropped from jobs) instead of leaving "loading…" forever.
+  const ac=new AbortController();let stall=0;const bump=()=>{clearTimeout(stall);stall=setTimeout(()=>ac.abort(),25000)};bump();
+  st.done=(async()=>{try{const res=privateToken?await privateFetch(p.file,privateToken,ac.signal,p.repo||'afterhours-media'):await fetch(url,{cache:'no-store',signal:ac.signal});if(!res.ok){await res.body?.cancel();throw Error('Encrypted track unavailable.')}
+    if(res.body?.getReader){const rd=res.body.getReader();for(;;){const {done,value}=await rd.read();if(done)break;bump();
       if(st.got+value.length>st.buf.length){const b=new Uint8Array(Math.max(st.buf.length*2,st.got+value.length));b.set(st.buf.subarray(0,st.got));st.buf=b}
       st.buf.set(value,st.got);st.got+=value.length;notify()}}
     else{const d=new Uint8Array(await res.arrayBuffer());st.buf=d;st.got=d.length}
-    const d=st.got===st.buf.length?st.buf.buffer:st.buf.slice(0,st.got).buffer;ccPut(p.file,d);ccDrop(p.file+'.h');return d})();
+    const d=st.got===st.buf.length?st.buf.buffer:st.buf.slice(0,st.got).buffer;ccPut(p.file,d);ccDrop(p.file+'.h');return d}
+    catch(e){if(ac.signal.aborted)throw Error('Download stalled. Check your connection.');throw e}finally{clearTimeout(stall)}})();
   st.done.then(()=>{st.finished=true},e=>{st.finished=true;st.error=e}).finally(()=>{jobs.delete(p.file);inflight.delete(p.file);notify()});
   jobs.set(p.file,st);inflight.set(p.file,st.done);return st;
 }

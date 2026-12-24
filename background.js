@@ -20,9 +20,11 @@
   const streamed = () => /__vault_audio__\//.test(a.currentSrc || a.src || '');
   let myURL = null, holdTimer = 0, swapping = false, nextHeld = null;
 
+  let holdFor = null;
   function holdCurrent() {
-    clearTimeout(holdTimer);
     const t = cur(); if (!t?.vault || !V()?.holdBlob) return;
+    if (holdFor === t.id && !document.hidden) return; // already scheduled for this song: a seek (new 'playing') must not push it back
+    clearTimeout(holdTimer); holdFor = t.id;
     // Let the stream use the network first, then decrypt the whole track (mostly from the encrypted on-device cache).
     holdTimer = setTimeout(() => { if (cur()?.id === t.id) V().holdBlob(t.vault).then(() => holdAhead(t), () => {}); }, document.hidden ? 0 : 4000);
   }
@@ -38,14 +40,17 @@
   function swap(blob, at) {
     const wasPlaying = !a.paused && !a.ended, rate = a.playbackRate, url = URL.createObjectURL(blob);
     if (!Number.isFinite(at)) at = a.currentTime;
+    const id = cur()?.id, r = req();
     const onMeta = () => {
+      if ((a.currentSrc || a.src) !== url) return;
       a.removeEventListener('loadedmetadata', onMeta);
       try { a.currentTime = at; } catch {}
       a.playbackRate = rate;
       if (wasPlaying) a.play().catch(() => {});
-      V().closeStream?.();
+      if (r === req() && cur()?.id === id) V().closeStream?.();
     };
     a.addEventListener('loadedmetadata', onMeta);
+    setTimeout(() => a.removeEventListener('loadedmetadata', onMeta), 30000);
     if (myURL) URL.revokeObjectURL(myURL);
     myURL = url; a.src = url; a.load();
   }
@@ -71,7 +76,7 @@
     try {
       const c = cur(); if (!c) return null;
       const ok = t => (t && t.vault && t.id !== c.id ? t : null);
-      const f = hist('histFwd'); if (f.length) return ok(f[0]);
+      const f = userQ() ? [] : hist('histFwd'); if (f.length) return ok(f[0]);
       if (Array.isArray(queue) && queue.length) return ok(trackBy(queue[0]));
       if (settings?.shuffle) return ok(typeof shufflePeek === 'function' ? shufflePeek() : null);
       const l = source(), i = l.findIndex(t => t.id === c.id);
@@ -83,6 +88,7 @@
     return l.length ? l : tracks.filter(playable);
   }
   // app.js play history (nearest first): Next after Previous returns to the same songs, Previous goes back to what played.
+  const userQ = () => { try { return typeof userQueued === 'function' ? userQueued() : false; } catch { return false; } };
   function hist(name) {
     try { const st = name === 'histFwd' ? histFwd : histBack; return st.slice().reverse().map(trackBy).filter(t => t && playable(t)); } catch { return []; }
   }
@@ -106,7 +112,7 @@
     const c = cur() || loadingNow(); if (!c) return [];
     const out = [], seen = new Set([c.id]); let add = (t, q = 0) => { if (t && !seen.has(t.id) && playable(t)) { seen.add(t.id); out.push({ t, q }); } };
     const l = source(), i = l.findIndex(t => t.id === c.id), n = l.length;
-    hist(action === 'nexttrack' ? 'histFwd' : 'histBack').forEach(t => add(t));
+    if (action === 'previoustrack' || !userQ()) hist(action === 'nexttrack' ? 'histFwd' : 'histBack').forEach(t => add(t)); // your queue beats forward history, like app.js next()
     if (action === 'nexttrack') {
       const Q = Array.isArray(queue) ? queue.length : 0; // past the queue, every queued song was skipped too
       if (Q) queue.forEach((id, k) => add(trackBy(id), k + 1));
@@ -192,9 +198,11 @@
       try {
         if (t.vault && V()?.holdBlob) {
           const hp = V().holdBlob(t.vault).then(() => 1, () => 1), wait = ms => new Promise(r => setTimeout(() => r(0), ms));
-          if (!(await Promise.race([hp, wait(150)]))) { if (pending === p) hush(true); await Promise.race([hp, wait(25000)]); }
+          if (pending === p) hush(true); // synchronously, still inside the remote command
+          await Promise.race([hp, wait(25000)]);
         }
       } catch {}
+      if (pending === p && req() !== p.req) { pending = null; return; }
       if (pending === p && p.at === at) commit(p);
     };
   }

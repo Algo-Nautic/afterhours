@@ -246,10 +246,20 @@
  function syncPick() {
   const Q = g('queue'); if (!Q) return;
   if (flowPick && Q.includes(flowPick) && Q.length > 1) { Q.splice(Q.indexOf(flowPick), 1); flowPick = null; commit(false); return; } // you're steering
+  // A playlist, album or artist you started plays through first; Flow takes over when it runs out (like autoplay).
+  if (inContext()) { if (flowPick && Q.length === 1 && Q[0] === flowPick) { Q.splice(0, 1); flowPick = null; commit(); } return; }
   if (!st.on || !lastDoors.length) return;
   const want = lastDoors[0].x.t.id;
   if (!Q.length) { Q.push(want); flowPick = want; commit(); }
   else if (Q.length === 1 && Q[0] === flowPick && flowPick !== want && !chosenFor) { Q[0] = want; flowPick = want; commit(); }
+ }
+ function inContext() {
+  try {
+   const C = W.AfterhoursConnect, cx = C?.context?.(), src = C?.source?.(), cur = g('current');
+   if (!cx || !/^(pl:|album:|artist:)/.test(cx.v || '') || cx.q || !src || !cur) return false;
+   const i = src.findIndex(t => t.id === cur.id), sh = typeof settings !== 'undefined' && settings.shuffle, rep = typeof settings !== 'undefined' && settings.repeat;
+   return i >= 0 && (sh || rep ? src.length > 1 : i < src.length - 1);
+  } catch { return false; }
  }
  let chosenFor = null, painting = false;
  function commit(paint = true) { try { g('persist')(); } catch {} if (paint) { try { painting = true; g('renderQueue')(); } catch {} finally { painting = false; } } }

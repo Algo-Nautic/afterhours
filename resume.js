@@ -81,6 +81,7 @@
  // Record a play on this device (only real playback, never a cue or a demo).
  function stamp(force) {
   const t = cur(), a = audio(); if (!t || t.demo || !a) return;
+  try { if (window.AfterhoursBackground?.state?.().silent) return; } catch {} // the iPhone silent clip between songs
   const s = { id: String(t.id).slice(0, 200), title: String(t.title || '').slice(0, 200), artist: String(t.artist || '').slice(0, 200), pos: Number.isFinite(a.currentTime) ? Math.round(a.currentTime) : 0, dur: Number.isFinite(a.duration) ? Math.round(a.duration) : 0, at: Date.now() };
   writeLocal(s);
   if (force || s.id !== pushedId || Date.now() - pushedAt > 30000) schedulePush(force || s.id !== pushedId);
@@ -89,6 +90,7 @@
  // Cue the newest last-played song, paused, if nothing was started in this session.
  async function restore(fromRemoteCheck) {
   const a = audio(); if (!a || restoring || touched || !a.paused) return false;
+  try { if (typeof loadingTrack !== 'undefined' && loadingTrack) return false; } catch {} // you just tapped a song: leave it
   const want = newest(readLocal(), remote); if (!want) return false;
   const c = cur();
   if (c && !c.demo && c.id === want.id) return true;                      // already on it

@@ -10,7 +10,7 @@ function env() {
   const held = [];
   const t = { id: 't1', vault: { id: 't1', parts: [] } };
   const ctx = { document: doc, navigator: { userAgent: 'iPhone', platform: 'iPhone', maxTouchPoints: 5, audioSession: { type: 'auto' } },
-    URL: { createObjectURL: () => 'blob:1', revokeObjectURL() {} }, setTimeout: (f) => f(), clearTimeout() {}, addEventListener() {},
+    URL: { createObjectURL: () => 'blob:1', revokeObjectURL() {} }, setTimeout: (f, n) => { if (n !== 30000) f(); }, clearTimeout() {}, addEventListener() {},
     current: t, playRequest: 1, queue: [], settings: {}, tracks: [], list: () => [], playable: () => true, trackBy: () => null,
     AfterhoursVault: { holdBlob: v => { held.push(v.id); return Promise.resolve({ size: 1 }); }, closeStream() { ctx.closed = true; } } };
   ctx.window = ctx; vm.createContext(ctx); vm.runInContext(src, ctx);

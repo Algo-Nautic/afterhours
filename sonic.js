@@ -403,7 +403,7 @@
   if (liveWanted === null) liveWanted = !isIOS;
   let ctx = null, analyser = null, srcNode = null, tapped = false;
   function ensureTap() {
-    if (tapped || !liveWanted) return;
+    if (tapped || !liveWanted || isIOS) return; // on iPhone, Web Audio routing silences music when the phone locks
     const a = audioEl(); if (!a) return;
     try {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
