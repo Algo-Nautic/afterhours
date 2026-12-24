@@ -90,7 +90,7 @@ const alive = (s, m) => {
     assert.strictEqual(seq[2], seq[0], m + ': prev returns to the song before'); assert.strictEqual(seq[3], 't1', m + ': prev again returns to the first song');
     assert.strictEqual(seq[4], seq[0], m + ': next replays the same forward song'); assert.strictEqual(seq[5], seq[1], m);
     // tapping another song starts a new branch: Next is fresh, Previous returns to where you were
-    vm.runInContext('playTrack(all[5])', s.ctx); await tick(); s.audio.currentTime = 1; s.press('previoustrack'); for (let i = 0; i < 400 && s.loading(); i++) await null; await tick();
+    vm.runInContext(`playTrack(all.find(t=>t.id!=='${seq[5]}'))`, s.ctx); await tick(); s.audio.currentTime = 1; s.press('previoustrack'); for (let i = 0; i < 400 && s.loading(); i++) await null; await tick();
     assert.strictEqual(s.cur(), seq[5], m + ': prev after a tap goes back to the song before the tap');
   }
   console.log('rapid-skip.test ok');
