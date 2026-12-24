@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 const app = read('app.js').split('\n'), line = p => { const l = app.find(x => x.startsWith(p)); assert(l, p); return l; };
-const appSrc = ['let loadingTrack=', 'function stopAudio', 'async function playTrack', 'function toggle', 'function next', 'let shuffleNext', 'function previous'].map(line).join('\n');
+const appSrc = ['let loadingTrack=', 'function stopAudio', 'async function playTrack', 'function toggle', 'let histBack', 'function navigate', 'function histTrack', 'function next', 'let shuffleNext', 'function previous'].map(line).join('\n');
 const syncSrc = read('mobile.js').split('\n').find(l => l.includes('function syncMediaSession'));
 const tick = async () => { for (let i = 0; i < 30; i++) await null; };
 
@@ -79,6 +79,19 @@ const alive = (s, m) => {
     assert.strictEqual(s.audio.src, 'blob:silence');
     s.press('previoustrack'); await tick(); await s.open('t1');
     assert.strictEqual(s.cur(), 't1'); assert.strictEqual(s.audio.src, 'blob:t1'); assert(!s.audio.loop);
+  }
+  for (const hidden of [false, true]) { // Next, Previous, Next lands on the same song again (shuffle too), app open and locked
+    const s = make(hidden, ['t1', 't2', 't3', 't4', 't5', 't6']); vm.runInContext('settings.shuffle=true', s.ctx);
+    const seq = [];
+    for (const a of ['nexttrack', 'nexttrack', 'previoustrack', 'previoustrack', 'nexttrack', 'nexttrack']) {
+      s.audio.currentTime = 1; s.press(a); for (let i = 0; i < 400 && s.loading(); i++) await null; await tick(); seq.push(s.cur());
+    }
+    const m = (hidden ? 'locked' : 'open') + ' ' + seq;
+    assert.strictEqual(seq[2], seq[0], m + ': prev returns to the song before'); assert.strictEqual(seq[3], 't1', m + ': prev again returns to the first song');
+    assert.strictEqual(seq[4], seq[0], m + ': next replays the same forward song'); assert.strictEqual(seq[5], seq[1], m);
+    // tapping another song starts a new branch: Next is fresh, Previous returns to where you were
+    vm.runInContext('playTrack(all[5])', s.ctx); await tick(); s.audio.currentTime = 1; s.press('previoustrack'); for (let i = 0; i < 400 && s.loading(); i++) await null; await tick();
+    assert.strictEqual(s.cur(), seq[5], m + ': prev after a tap goes back to the song before the tap');
   }
   console.log('rapid-skip.test ok');
 })().catch(e => { console.error(e); process.exit(1); });
