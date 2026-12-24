@@ -68,14 +68,40 @@
   }
 
   // ---------- catalogue search (one request per query: artists and albums are derived from songs) ----------
-  const cache = new Map();
-  let ctrl = null;
-  async function itunes(params) {
+  // Answers are kept for 3 days on the device, so repeating a search needs no network. Text searches ask for
+  // 25 songs first (about a third quicker than 50); "Show more" fetches the rest.
+  const CACHE = 'afterhours:find-cache-v1', CACHE_MS = 3 * 86400000, FIRST = 25, FULL = 50;
+  const cache = new Map(lsGet(CACHE, []).filter(x => Array.isArray(x) && Array.isArray(x[1]?.songs) && Date.now() - x[1].at < CACHE_MS));
+  let saveTimer = 0;
+  const saveCache = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => lsSet(CACHE, [...cache].filter(([, v]) => v.songs.length <= FULL).slice(-40)), 800); };
+  const words = s => String(s ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^\p{L}\p{N}\p{M}]+/u).filter(Boolean);
+  // Songs already seen in earlier answers that contain every typed word: shown while the real answer loads.
+  function preview(query) {
+    const ws = words(query), seen = new Set(), out = [];
+    if (!ws.length) return out;
+    for (const { songs } of [...cache.values()].reverse()) for (const s of songs) {
+      const hay = words(s.title + ' ' + s.artist), k = sKey(s);
+      if (!seen.has(k) && ws.every(w => hay.some(h => h.startsWith(w)))) { seen.add(k); out.push(s); }
+    }
+    return tidy(out, query).slice(0, 12);
+  }
+  const calls = [];   // times of recent catalogue requests: Apple allows about 20 a minute
+  const pause = () => { const now = Date.now(); while (calls.length && now - calls[0] > 60000) calls.shift(); return calls.length < 10 ? 160 : calls.length < 15 ? 300 : 600; };
+  let ctrl = null, flying = null;
+  function itunes(params) {
+    const key = JSON.stringify(params);
+    if (flying?.key === key) return flying.p;   // Enter pressed while the same search is already on its way
+    const mine = { key }; mine.p = load(params).finally(() => { if (flying === mine) flying = null; });
+    flying = mine; return mine.p;
+  }
+  async function load(params) {
     const u = new URL('https://itunes.apple.com/' + (params.id ? 'lookup' : 'search'));
     Object.entries({ media: 'music', country: COUNTRY, ...params }).forEach(([k, v]) => u.searchParams.set(k, v));
     const key = u.search;
-    if (cache.has(key)) return cache.get(key);
-    ctrl?.abort(); ctrl = new AbortController();
+    ctrl?.abort(); ctrl = null;
+    const hit = cache.get(key);
+    if (hit && Date.now() - hit.at < CACHE_MS) { cache.delete(key); cache.set(key, hit); return hit.songs.slice(); }
+    ctrl = new AbortController(); calls.push(Date.now());
     const r = await fetch(u, { signal: ctrl.signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
     if (!r.ok) throw Object.assign(Error('catalogue ' + r.status), { status: r.status });
     const d = await r.json();
@@ -84,9 +110,10 @@
       duration: x.trackTimeMillis ? Math.round(x.trackTimeMillis / 1000) : null, art: (x.artworkUrl100 || '').replace('100x100bb', '200x200bb'),
       year: parseInt(String(x.releaseDate || '').slice(0, 4), 10) || null, explicit: x.trackExplicitness === 'explicit', disc: x.discNumber, no: x.trackNumber,
     }));
-    cache.set(key, songs);
+    cache.set(key, { at: Date.now(), songs });
     if (cache.size > 80) cache.delete(cache.keys().next().value);
-    return songs;
+    saveCache();
+    return songs.slice();
   }
   // Originals before remixes, live cuts, covers and session versions, unless the query asks for one.
   const VARIANT = /\b(remix|mix|edit|version|live|acoustic|unplugged|sessions?|cover|reprise|lofi|lo-fi|instrumental|feat\.?|ft\.?|with)\b/i;
@@ -276,7 +303,7 @@
   if (Object.values(wanted).some(w => w.id && !/fail|nomatch/.test(w.phase))) setTimeout(() => W.AfterhoursTracker?.kick?.(), 3000);
 
   // ---------- rendering ----------
-  let panel = null, list = [], view = null, token = 0, shown = 20;
+  let panel = null, list = [], view = null, token = 0, shown = 20, more = false;
   function host() { return q('#libraryListing'); }
   function mount() {
     if (panel?.isConnected) return panel;
@@ -315,7 +342,7 @@
     const head = view ? `<div class="fa-h"><button class="fa-back" data-fa-back>‹ Back</button><h3>${E(title)}</h3></div>` : '';
     el.innerHTML = head + (songs.length ? `
 <div class="fa-h"><h3>${view ? 'Songs' : 'Songs everywhere'}</h3><span class="fa-hint">${view ? '' : 'tap any song: it plays now if you have it, otherwise it’s fetched and plays when it lands'}</span></div>
-<div class="fa-songs">${vis.map(songHTML).join('')}</div>${songs.length > shown ? '<button class="fa-more" data-fa-more>Show more</button>' : ''}
+<div class="fa-songs">${vis.map(songHTML).join('')}</div>${songs.length > shown || (more && !view) ? '<button class="fa-more" data-fa-more>Show more</button>' : ''}
 ${!view && g.artists.length ? `<div class="fa-h"><h3>Artists</h3></div><div class="fa-artists">${g.artists.map((a, i) => `<button class="fa-chip" data-fa-artist="${i}">${a.art ? `<img alt="" src="${E(a.art)}" loading="lazy">` : `<i>${E(a.name[0] || '?')}</i>`}${E(a.name)}</button>`).join('')}</div>` : ''}
 ${!view && g.albums.length ? `<div class="fa-h"><h3>Albums</h3></div><div class="fa-albums">${g.albums.map((b, i) => `<button class="fa-album" data-fa-album="${i}">${b.art ? `<img alt="" loading="lazy" src="${E(b.art.replace('200x200bb', '300x300bb'))}">` : '<i class="fa-art0" style="width:128px;height:128px;display:block"></i>'}<strong>${E(b.title)}</strong><small>${E(b.artist)}${b.year ? ' · ' + b.year : ''}</small></button>`).join('')}</div>` : ''}
 <div class="fa-note">Catalogue from Apple Music search; downloads are matched to the exact MusicBrainz recording. Not seeing it? <button data-fa-mb>Search MusicBrainz</button></div>`
@@ -325,15 +352,31 @@ ${!view && g.albums.length ? `<div class="fa-h"><h3>Albums</h3></div><div class=
   function skeleton() { const el = mount(); if (el && !el.querySelector('.fa-song')) el.innerHTML = '<div class="fa-h"><h3>Songs everywhere</h3><span>searching…</span></div>' + '<div class="fa-skel"></div>'.repeat(4); }
   function fallback(query) { unmount(); try { W.AfterhoursAcquire?.search?.(query); } catch {} }
 
-  async function run(query) {
-    const my = ++token; view = null; shown = 20;
-    skeleton();
+  // Never swap rows under a finger: the tap would land on a different song.
+  let held = false;
+  doc.addEventListener('pointerdown', e => { held = !!panel?.contains(e.target); }, true);
+  for (const ev of ['pointerup', 'pointercancel']) doc.addEventListener(ev, () => setTimeout(() => { held = false; }, 60), true);
+  const settled = async () => { const t = Date.now(); while (held && Date.now() - t < 3000) await new Promise(r => setTimeout(r, 30)); };
+
+  async function run(query, limit = FIRST) {
+    const my = ++token; view = null;
+    if (limit === FIRST) {
+      shown = 20; more = false;
+      if (panel?.__q !== query) {   // typing has usually drawn the preview already
+        const early = preview(query);
+        if (early.length) draw(query, early, groups(early, query)); else skeleton();
+      }
+    }
     try {
-      const songs = tidy(await itunes({ term: query, entity: 'song', limit: 50 }), query);
+      const raw = await itunes({ term: query, entity: 'song', limit });
+      await settled();
       if (my !== token) return;
+      more = limit === FIRST && raw.length >= FIRST;
+      const songs = tidy(raw, query);
       draw(query, songs, groups(songs, query));
     } catch (e) {
       if (e?.name === 'AbortError' || my !== token) return;
+      if (limit !== FIRST) { toastMsg('Couldn’t load more songs.'); return; }
       fallback(query);   // offline, blocked or rate-limited (Apple allows ~20 searches/min per IP)
     }
   }
@@ -367,7 +410,7 @@ ${!view && g.albums.length ? `<div class="fa-h"><h3>Albums</h3></div><div class=
     }
     if (d.faArtist !== undefined) return openView('artist', panel.__g.artists[+d.faArtist]);
     if (d.faAlbum !== undefined) return openView('album', panel.__g.albums[+d.faAlbum]);
-    if (d.faMore !== undefined) { shown += 30; const g = panel.__g; draw(panel.__q, list, g, view ? (view.kind === 'album' ? view.item.title + ' · ' + view.item.artist : view.item.name) : ''); return; }
+    if (d.faMore !== undefined) { shown += 30; if (more && !view) return run(panel.__q, FULL); const g = panel.__g; draw(panel.__q, list, g, view ? (view.kind === 'album' ? view.item.title + ' · ' + view.item.artist : view.item.name) : ''); return; }
     if (d.faBack !== undefined) { const v = view; view = null; shown = 20; return v ? run(v.query) : null; }
     if (d.faMb !== undefined) return fallback(panel.__q);
   });
@@ -390,7 +433,9 @@ ${!view && g.albums.length ? `<div class="fa-h"><h3>Albums</h3></div><div class=
     const v = input.value.trim();
     if (v.length < 2) return unmount();
     W.AfterhoursTracker?.warm?.();
-    timer = setTimeout(() => run(v), 280);
+    const early = preview(v);
+    if (early.length) { token++; view = null; shown = 20; more = false; draw(v, early, groups(early, v)); }
+    timer = setTimeout(() => run(v), pause());
   }
   input?.addEventListener('input', onInput);
   input?.addEventListener('focus', () => W.AfterhoursTracker?.warm?.());
@@ -398,5 +443,5 @@ ${!view && g.albums.length ? `<div class="fa-h"><h3>Albums</h3></div><div class=
   // app.js clears #search programmatically when switching views; drop the panel with it.
   setInterval(() => { if (panel && (!input || input.value.trim().length < 2)) unmount(); }, 1500);
 
-  W.AfterhoursFind = { search: v => { if (input) input.value = v; return run(String(v).trim()); }, get, resolve, wanted: () => ({ ...wanted }), _pick: pick, _strip: strip };
+  W.AfterhoursFind = { search: v => { if (input) input.value = v; return run(String(v).trim()); }, get, resolve, wanted: () => ({ ...wanted }), _pick: pick, _strip: strip, _preview: preview };
 })();
