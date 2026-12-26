@@ -51,7 +51,7 @@
     at ? s.insertBefore(w, at) : s.append(w);
     const r = $d('dgFade'); if (r) { const show = () => { $d('dgFadeV').textContent = +r.value ? r.value + ' s' : 'Off'; }; r.value = P().crossfade(); show(); r.oninput = show; r.onchange = () => { P().setCrossfade(r.value); show(); }; }
     $d('dgMode').value = F().mode(); $d('dgMode').onchange = e => F().setMode(e.target.value); $d('dgOpen').onclick = () => { s.close(); open(); };
-    $d('dgClear').onclick = async () => { await V().clearCache(true); F().replan(); store(); say('Cache cleared. Offline songs were kept.'); }; $d('dgUnpin').onclick = () => { F().clearOffline(); store(); say('Offline songs removed'); };
+    $d('dgClear').onclick = async () => { await V().clearCache(true); F().replan(); store(); say('Cache cleared. Offline songs were kept.'); }; $d('dgUnpin').onclick = () => { W.AfterhoursOfflineLists?.clear(); F().clearOffline(); store(); say('Offline songs removed'); };
     new MutationObserver(() => { if (s.open) store(); }).observe(s, { attributes: true, attributeFilter: ['open'] }); store();
   }
   function store() { const e = $d('dgStore'); if (!e || !V()?.stats) return; const c = V().stats(), n = F().offline().length; e.textContent = mb(c.bytes - c.pinned) + ' of ' + mb(c.max) + ' cache used' + (n ? ' · ' + n + (n === 1 ? ' song' : ' songs') + ' kept offline (' + mb(c.pinned) + ')' : '') + '. Everything is stored encrypted.'; $d('dgUnpin').hidden = !n; keep(); }

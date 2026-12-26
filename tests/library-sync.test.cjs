@@ -30,6 +30,7 @@ assert.strictEqual(refOf('vault-ab'), 'vault-ab'); assert.strictEqual(refOf('met
 { const e = Object.fromEntries(Array.from({ length: 400 }, (_, i) => ['f:vault-' + i, { on: 1, at: 1 }])), n = Array.from({ length: SHARDS }, (_, i) => Object.keys(part(e, i)).length); assert.strictEqual(n.reduce((a, b) => a + b), 400); assert.ok(Math.min(...n) > 50, 'evenly split'); }
 { // 2,000 favourites and 40 playlists of 100 songs fit the Worker's 60,000 characters per document
   const c = require('crypto'), lib = Array.from({ length: 5000 }, () => 'vault-' + c.randomUUID()), e = {}; for (let i = 0; i < 2000; i++) e['f:' + lib[i]] = { on: 1, at: Date.now() }; for (let i = 0; i < 40; i++) e['p:' + c.randomUUID()] = { n: 'List ' + i, at: Date.now(), r: lib.slice(i * 100, i * 100 + 100) };
+  // Keys are spread by chance: with four documents one in several libraries went over. Six leave room.
   for (let i = 0; i < SHARDS; i++) { const size = require('zlib').deflateRawSync(JSON.stringify({ v: 1, data: part(e, i) })).length * 4 / 3; assert.ok(size < 60000, 'document ' + i + ' is ' + size); } }
 // 300 random histories on three devices always end in agreement, with every addition that nobody removed
 let seed = 7; const rnd = n => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n;

@@ -1,7 +1,7 @@
 <!-- Generated from backlog.json by scripts/docs.mjs. Do not edit here. -->
 # Bug tracker
 
-Updated 2026-12-26. 16 fixed, 1 open. “Fixed” means fixed on this branch; nothing is deployed until it is pushed.
+Updated 2026-12-26. 17 fixed, 1 open. “Fixed” means fixed on this branch; nothing is deployed until it is pushed.
 
 | ID | Priority | Status | Problem | Commit |
 |---|---|---|---|---|
@@ -22,6 +22,7 @@ Updated 2026-12-26. 16 fixed, 1 open. “Fixed” means fixed on this branch; no
 | AH-B15 | P0 | done | A broken stream left the song waiting for ever | – |
 | AH-B16 | P0 | done | Seeking in a streaming song left the phone working for ever | – |
 | AH-B17 | P3 | done | Now Playing slider and buttons sat inside the title’s edges | – |
+| AH-B18 | P1 | done | Sync of a very large library could exceed the server limit | – |
 
 ## AH-B01 Songs jump back or forward and repeat
 
@@ -226,3 +227,15 @@ Updated 2026-12-26. 16 fixed, 1 open. “Fixed” means fixed on this branch; no
 - **Fix:** Full width for these blocks in portrait
 - **Regression test:** playback.e2e.mjs (line up)
 - **Verified:** simulator-tested and automated-tested
+
+## AH-B18 Sync of a very large library could exceed the server limit
+
+- **Severity:** P1 · **Component:** library-sync.js · **Status:** done
+- **Reproduce:** 2,000 favourites, 40 playlists of 100 songs
+- **Expected:** Every document fits
+- **Actual:** One document is refused and stops syncing
+- **Root cause:** Entries are spread by chance over too few documents
+- **Evidence:** A unit test that failed now and then
+- **Fix:** Six documents: worst of 60 was 52,325
+- **Regression test:** library-sync.test.cjs
+- **Verified:** automated-tested; never deployed with the fault

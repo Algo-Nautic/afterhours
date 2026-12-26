@@ -4,7 +4,6 @@
    Frontend analysis only. It never edits the catalogue, vault or pipeline, never triggers
    acquisition, and only modifies playlists that this module created after explicit opt-in. */
 (function (root) {
-  const SYNC_KEY = 'afterhours:library-audit-sync';
   const VERSION_WORDS = [
     ['karaoke', /\bkaraoke\b/i], ['made popular by', /\b(made popular|popularized|popularised) by\b/i],
     ['originally performed by', /\boriginally (performed|recorded|by)\b/i], ['in the style of', /\bin the style of\b/i],
@@ -133,59 +132,39 @@
   }
 
   /* ---------- playlist maintenance (opt-in) ---------- */
-  const store = () => { try { return JSON.parse(localStorage.getItem(SYNC_KEY) || '{}') || {}; } catch (e) { return {}; } };
-  const saveStore = s => { try { localStorage.setItem(SYNC_KEY, JSON.stringify(s)); } catch (e) {} };
   const syncName = r => '⟳ ' + (r.name || 'Untitled rule');
   const liveRules = j => Object.entries(j?.smartRules || {}).filter(([, r]) => r && !r.deleted).sort((a, b) => (b[1].updatedAt || 0) - (a[1].updatedAt || 0));
 
-  // ctx (tests): {playlists, rules, enabled, library, journal, key, favorite, matchRules}; a supplied ctx is never persisted.
+  /* The switch is on the rule itself (rule.live), and rules travel with your statistics, so every device builds the same
+     playlist and library-sync.js leaves it alone. true: kept up to date; 'kept': now an ordinary playlist; 0: removed.
+     ctx (tests): {playlists, rules, library, journal, key, favorite, matchRules, setRule}; a supplied ctx is never saved. */
   function syncRules(ctx) {
-    const stub = !!ctx, a = adapter(), M = ctx?.matchRules || root.AfterhoursTasteRules?.matchRules;
-    const res = { updated: [], created: [], released: [], skipped: [] };
-    if (!M) { res.skipped.push('smart rules unavailable'); return res; }
-    const pls = ctx?.playlists || (typeof playlists !== 'undefined' ? playlists : null), enabled = ctx?.enabled || store();
-    const journal = ctx?.journal || a?.journal?.(), library = ctx?.library || a?.library?.();
-    if (!pls || !journal || !library) { res.skipped.push('library not ready'); return res; }
-    const rules = ctx?.rules || journal.smartRules || {}, key = ctx?.key || a.key, fav = ctx?.favorite || a.favorite;
+    const stub = !!ctx, a = adapter(), M = ctx?.matchRules || root.AfterhoursTasteRules?.matchRules, res = { updated: [], created: [], released: [], removed: [], skipped: [] };
+    const pls = ctx?.playlists || (typeof playlists !== 'undefined' ? playlists : null), journal = ctx?.journal || a?.journal?.(), library = ctx?.library || a?.library?.();
+    if (!M || !pls || !journal || !library) { res.skipped.push('not ready'); return res; }
+    const rules = ctx?.rules || journal.smartRules || {}, key = ctx?.key || a.key, fav = ctx?.favorite || a.favorite, unlocked = library.some(t => t.vault);
     let changed = false;
-    for (const [rid, st] of Object.entries(enabled)) {
-      if (!st || !st.playlistId) continue;
-      const pl = pls.find(p => p.id === st.playlistId), rule = rules[rid];
-      if (!pl || pl.autoSync !== rid) { if (!stub) delete enabled[rid]; res.released.push(rid); changed = true; continue; } // never touch playlists we do not own
-      if (!rule) { res.skipped.push(rid); continue; } // not synced to this device yet: keep the opt-in
-      if (rule.deleted) { delete pl.autoSync; if (!stub) delete enabled[rid]; res.released.push(rid); changed = true; continue; } // rule gone: leave static
+    for (const [rid, rule] of Object.entries(rules)) {
+      if (!rule) continue; const id = 'sync-' + rid; let pl = pls.find(p => p.id === id), live = rule.live; const ours = pl?.autoSync === rid;
+      if (rule.deleted || live === 'kept') { if (ours) { delete pl.autoSync; res.released.push(rid); changed = true; } continue; } // stays as an ordinary playlist
+      if (live === 0) { if (ours) { pls.splice(pls.indexOf(pl), 1); res.removed.push(rid); changed = true; } continue; }
+      if (live === undefined && ours) { live = true; (ctx?.setRule || a.rule)(rid, { ...rule, live }); } // switched on before the switch was on the rule
+      if (live !== true) continue;
       const ids = M(library, journal, key, rule, fav).map(t => t.id), name = syncName(rule);
-      if (!ids.length && (pl.ids || []).length) { res.skipped.push(rid); continue; } // library not unlocked yet: don't empty it
-      if (ids.join('\u001f') !== (pl.ids || []).join('\u001f') || pl.name !== name) { pl.ids = ids; pl.name = name; res.updated.push(pl.id); changed = true; }
+      if (pl && (pl.ids || []).some(x => /^vault-/.test(x)) && !unlocked || pl?.ids?.length && !ids.length && !library.length) { res.skipped.push(rid); continue; } // locked: keep what was there
+      if (!pl) { pl = { id, name, ids: [] }; pls.push(pl); res.created.push(id); changed = true; }
+      if (!ours || pl.name !== name || ids.join('\u001f') !== (pl.ids || []).join('\u001f')) { Object.assign(pl, { autoSync: rid, name, ids }); res.updated.push(id); changed = true; }
     }
-    if (changed && !stub) { saveStore(enabled); try { root.persist?.(); root.render?.(); } catch (e) {} }
+    if (changed && !stub) { try { root.persist?.(); root.render?.(); } catch (e) {} }
     return res;
   }
-  function setSync(rid, on, ctx) {
-    const stub = !!ctx, a = adapter(), journal = ctx?.journal || a?.journal?.(), rule = (ctx?.rules || journal?.smartRules || {})[rid];
-    const pls = ctx?.playlists || (typeof playlists !== 'undefined' ? playlists : null), enabled = ctx?.enabled || store();
-    if (!pls || !rule) return null;
-    const id = 'sync-' + rid;
-    let pl = pls.find(p => p.id === id);
-    if (on) {
-      if (!pl) { pl = { id, name: syncName(rule), ids: [], autoSync: rid }; pls.push(pl); } else pl.autoSync = rid;
-      enabled[rid] = { playlistId: id, since: Date.now() };
-      if (!stub) saveStore(enabled);
-      syncRules(ctx ? { ...ctx, enabled } : undefined);
-      if (!stub) { try { root.persist?.(); root.render?.(); } catch (e) {} }
-    } else {
-      if (pl && pl.autoSync === rid) delete pl.autoSync;
-      delete enabled[rid];
-      if (!stub) { saveStore(enabled); try { root.persist?.(); root.render?.(); } catch (e) {} }
-    }
-    return pl || null;
-  }
+  function setLive(rid, live) { const a = adapter(), rule = a?.journal?.()?.smartRules?.[rid]; if (!rule || rule.deleted) return; a.rule(rid, { ...rule, live }); syncRules(); }
 
   /* ---------- UI ---------- */
-  if (typeof document === 'undefined') { root.AfterhoursLibraryAudit = { audit, syncRules, setSync, reportText, exportPayload }; return; }
+  if (typeof document === 'undefined') { root.AfterhoursLibraryAudit = { audit, syncRules, reportText, exportPayload }; return; }
   const E = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
   let dialog, cache = null, cacheSig = '', chips = [];
-  const sigNow = () => (typeof requestedRows !== 'undefined' ? requestedRows.length : 0) + ':' + (typeof tracks !== 'undefined' ? tracks.length : 0) + ':' + (() => { try { const j = adapter()?.journal?.(); let n = 0; for (const r of Object.values(j?.tracks || {})) n += (r.count || 0) + Math.round((r.listenedSeconds || 0) / 60); return n + ':' + Object.keys(j?.smartRules || {}).length + ':' + (typeof favorites !== 'undefined' ? favorites.size : 0); } catch (e) { return ''; } })();
+  const sigNow = () => (typeof requestedRows !== 'undefined' ? requestedRows.length : 0) + ':' + (typeof tracks !== 'undefined' ? tracks.length : 0) + ':' + (() => { try { const j = adapter()?.journal?.(); let n = 0; for (const r of Object.values(j?.tracks || {})) n += (r.count || 0) + Math.round((r.listenedSeconds || 0) / 60); return n + ':' + Object.values(j?.smartRules || {}).reduce((m, r) => Math.max(m, r?.updatedAt || 0), 0) + ':' + (typeof favorites !== 'undefined' ? favorites.size : 0); } catch (e) { return ''; } })();
   function current() { const s = sigNow(); if (!cache || s !== cacheSig) { cache = audit(); cacheSig = s; } return cache; }
   const chipText = a => { const c = a.counts, n = (x, one, many) => x ? [x + ' ' + (x === 1 ? one : many)] : []; // only what needs attention; nothing to fix is just "Library health"
   return [...n(c.duplicates, 'duplicate', 'duplicates'), ...n(c.versionIssues, 'version issue', 'version issues'), ...n(c.upgradeSuggestions, 'upgrade suggestion', 'upgrade suggestions')].join(' · ') || 'Library health'; };
@@ -236,13 +215,13 @@
     list(sec('Same song as MP3 and FLAC (' + a.formatPairs.length + ')', 'You already hold both formats, so the MP3 is redundant.'), a.formatPairs, p => item(p.title + ' · ' + p.artist, null, p.evidence, 'MP3+FLAC'), 5, 'No songs are held in both formats.');
     const up = sec('Upgrade suggestions (' + a.upgrades.length + ')', 'MP3s you play or favourite most, ranked. ' + a.unplayedMp3 + ' other MP3s have no listening evidence yet. Suggestions only, no acquisition is triggered here.');
     list(up, a.upgrades, u => { const d = item(u.title + ' · ' + u.artist, u.plays + ' plays · ' + u.minutes + ' min listened' + (u.favorite ? ' · favourite' : '') + ' · ' + u.quality); const s = E('small', u.label, 'audit-sug'); d.append(s); return d; }, 8, 'No MP3s with listening evidence yet.');
-    const sy = sec('Keep a playlist in sync', 'Opt in per smart rule. Afterhours then maintains a playlist named "⟳ rule name". Only playlists created here are ever changed; turning it off leaves a normal static playlist.');
-    const j = adapter()?.journal?.(), rules = liveRules(j), en = store();
+    const sy = sec('Keep a playlist in sync', 'One switch per smart rule. The playlist "⟳ rule name" then updates itself on all your devices. Turning it off leaves an ordinary playlist.');
+    const j = adapter()?.journal?.(), rules = liveRules(j);
     if (!rules.length) sy.append(E('p', 'No saved smart rules yet. Create one in Smart rules.', 'audit-empty'));
     for (const [rid, r] of rules) {
-      const row = E('label', '', 'audit-sync'), cb = E('input'); cb.type = 'checkbox'; cb.checked = !!en[rid];
+      const row = E('label', '', 'audit-sync'), cb = E('input'); cb.type = 'checkbox'; cb.checked = r.live === true;
       const d = E('div'); d.append(E('span', r.name || 'Untitled rule'), E('small', cb.checked ? 'Playlist "' + syncName(r) + '" is kept up to date.' : 'Off. Enabling creates the playlist "' + syncName(r) + '".'));
-      cb.onchange = () => { setSync(rid, cb.checked); paint(); refreshChips(); };
+      cb.onchange = () => { setLive(rid, cb.checked || 'kept'); paint(); refreshChips(); };
       row.append(cb, d); sy.append(row);
     }
   }
@@ -267,7 +246,7 @@
 
   // debounced membership maintenance: runs when library or listening signature changes
   let lastSyncSig = '', syncT = 0;
-  const maybeSync = () => { if (document.hidden) return; const s = sigNow(); if (s === lastSyncSig) return; lastSyncSig = s; if (Object.keys(store()).length) syncRules(); refreshChips(); };
+  const maybeSync = () => { if (document.hidden) return; const s = sigNow(); if (s === lastSyncSig) return; lastSyncSig = s; syncRules(); refreshChips(); };
   const schedule = () => { clearTimeout(syncT); syncT = setTimeout(maybeSync, 2500); };
   document.addEventListener('visibilitychange', schedule);
   document.addEventListener('DOMContentLoaded', () => { inject(); schedule(); });
@@ -275,5 +254,5 @@
   setInterval(() => { if (!document.hidden) schedule(); }, 30000);
   if (document.readyState !== 'loading') { inject(); schedule(); }
 
-  root.AfterhoursLibraryAudit = { audit: () => current(), open, syncRules, setSync, reportText, exportPayload, _audit: audit };
+  root.AfterhoursLibraryAudit = { audit: () => current(), open, syncRules, setLive, reportText, exportPayload, _audit: audit };
 })(typeof window === 'undefined' ? globalThis : window);

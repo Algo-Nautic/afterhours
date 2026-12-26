@@ -429,6 +429,31 @@
    "blockers": []
   },
   {
+   "id": "AH-B18",
+   "type": "bug",
+   "title": "Sync of a very large library could exceed the server limit",
+   "description": "With 4 documents, 10 of 60 random libraries of 2,000 favourites and 40 playlists had one above 60,000 characters",
+   "priority": "P1",
+   "component": "library-sync.js",
+   "status": "done",
+   "dependencies": [],
+   "reproduction": "2,000 favourites, 40 playlists of 100 songs",
+   "expected": "Every document fits",
+   "actual": "One document is refused and stops syncing",
+   "rootCause": "Entries are spread by chance over too few documents",
+   "implementation": "Six documents: worst of 60 was 52,325",
+   "acceptanceCriteria": [
+    "Every document fits"
+   ],
+   "testingRequirements": [
+    "library-sync.test.cjs"
+   ],
+   "evidence": "A unit test that failed now and then",
+   "verification": "automated-tested; never deployed with the fault",
+   "commitReference": "",
+   "blockers": []
+  },
+  {
    "id": "AH-R01",
    "type": "enhancement",
    "title": "One command for every check, and CI",
@@ -628,7 +653,7 @@
    "risk": 2,
    "complexity": "medium",
    "dependencies": [],
-   "risks": "Each of four documents may hold 60,000 characters; a test covers 2,000 favourites and 40 playlists of 100 songs. If two devices save within the same second, one side's edit to the same playlist can lose; a fix needs a compare-and-set in the Worker",
+   "risks": "Each of six documents may hold 60,000 characters; a test covers 2,000 favourites and 40 playlists of 100 songs. If two devices save within the same second, one side's edit to the same playlist can lose; a fix needs a compare-and-set in the Worker",
    "acceptanceCriteria": [
     "A wiped browser gets favourites and playlists back",
     "Two devices editing one playlist apart keep both edits",
@@ -909,16 +934,16 @@
    "milestone": "M3 Personalization (7–9)",
    "epic": "Personalization",
    "priority": "P2",
-   "status": "todo",
+   "status": "done",
    "userProblem": "Rules exist but the result is not a normal playlist",
-   "solution": "A saved rule appears in Playlists, updates itself and can be kept offline",
+   "solution": "The switch is on the rule and travels with it, so each device builds the same playlist. Smart playlists cannot be edited by hand; any playlist can be kept offline and follows its changes",
    "impact": 3,
    "confidence": 0.7,
    "effortDays": 4,
    "risk": 2,
    "complexity": "medium",
    "dependencies": [],
-   "risks": "Large offline downloads",
+   "risks": "Large offline downloads: asks first above 500 MB",
    "acceptanceCriteria": [
     "Rule list behaves like a playlist everywhere"
    ],
@@ -932,7 +957,7 @@
     "Playlist page",
     "Offline"
    ],
-   "evidence": "",
+   "evidence": "tests/smart-playlists.test.cjs; playback.e2e.mjs (a smart rule)",
    "commitReference": "",
    "blockers": []
   },

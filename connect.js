@@ -35,6 +35,7 @@
  function label(v) { if (!v) return 'Your library'; if (v.startsWith('pl:')) return playlists.find(p => p.id === v.slice(3))?.name || 'Playlist'; return title(v) || LABELS[v] || 'Your library' }
  const kind = v => v.startsWith('pl:') ? 'pl' : v.startsWith('artist:') ? 'artist' : v.startsWith('album:') ? 'album' : v;
  const playlistOf = v => v?.startsWith('pl:') ? playlists.find(p => p.id === v.slice(3)) : null;
+ const editable = v => { const p = playlistOf(v); return p && !p.autoSync ? p : null }; // a smart playlist follows its rule: hand edits would vanish
  const query = () => $c('search').value.trim();
  function minutes(list) { const s = list.reduce((n, t) => n + (Number.isFinite(+t.duration) ? +t.duration : 0), 0); if (!s) return ''; const m = Math.round(s / 60); return m >= 60 ? Math.floor(m / 60) + ' hr ' + (m % 60) + ' min' : Math.max(1, m) + ' min' }
  const songs = n => n + (n === 1 ? ' song' : ' songs');
@@ -87,6 +88,7 @@
  function removeFromPlaylist(p, id) { const i = p.ids.indexOf(id); if (i < 0) return; p.ids.splice(i, 1); persist(); render(); notify('Removed from ' + p.name, 'Undo', () => { p.ids.splice(i, 0, id); persist(); render() }) }
  function newPlaylist(name, ids = []) { name = String(name || '').trim().slice(0, 60); if (!name) return null; const p = { id: crypto.randomUUID(), name, ids: [...new Set(ids)] }; playlists.push(p); persist(); render(); return p }
  function deletePlaylist(p) {
+  if (p.autoSync) { const rid = p.autoSync, A = window.AfterhoursLibraryAudit; A?.setLive(rid, 0); if (!playlists.includes(p)) { if (view === 'pl:' + p.id) go('home'); return notify('Deleted “' + p.name + '”. The rule is still in Smart rules.', 'Undo', () => { A.setLive(rid, true); go('pl:' + p.id) }) } }
   const i = playlists.indexOf(p); if (i < 0) return; playlists.splice(i, 1); persist(); if (view === 'pl:' + p.id) go('home'); else render();
   notify('Deleted “' + p.name + '”', 'Undo', () => { playlists.splice(i, 0, p); persist(); go('pl:' + p.id) });
  }
@@ -104,7 +106,7 @@
  // ---------- render hook (library, header, sidebar, home) ----------
  addEventListener('afterhours:rows', () => { try { decorateRows(); } catch {} }); // later chunks of a long list
  function decorateRows() {
-  const pl = playlistOf(view);
+  const pl = editable(view);
   for (const tr of $c('rows').querySelectorAll('tr[data-id]')) {
    const t = trackBy(tr.dataset.id); if (!t) continue;
    if (tr.draggable === selecting) tr.draggable = !selecting;
@@ -125,16 +127,17 @@
   box.classList.toggle('cx-header-page', k === 'playlists');
   if (k === 'playlists') { box.innerHTML = playlistsPage(); return }
   const list = window.list(), ok = list.filter(playable), pl = playlistOf(view);
-  const kicker = { pl: 'Playlist', artist: 'Artist', album: 'Album', favorites: 'Collection', recent: 'History' }[k];
+  const smart = pl?.autoSync, kept = pl && window.AfterhoursOfflineLists?.on(pl.id), kicker = { pl: smart ? 'Smart playlist · updates itself' : 'Playlist', artist: 'Artist', album: 'Album', favorites: 'Collection', recent: 'History' }[k];
   const by = k === 'album' && list[0] ? '<span>' + artistLinks(list[0].artist) + '</span>' : '';
   const meta = [songs(list.length), minutes(list), ok.length < list.length ? ok.length + ' playable' : ''].filter(Boolean).join(' · ');
   const backBtn = back.length ? '<button type="button" class="cx-back" data-cx="back" aria-label="Back">‹</button>' : '';
   box.innerHTML = backBtn + mosaic(list) + '<div class="cx-head-copy"><span class="cx-kicker">' + kicker + '</span><h1 class="cx-title">' + esc(label(view)) + '</h1><div class="cx-meta">' + by + '<span>' + esc(meta) + '</span></div><div class="cx-actions">'
    + '<button type="button" class="green" data-h="play"' + (ok.length ? '' : ' disabled') + '>▶ Play</button><button type="button" data-h="shuffle"' + (ok.length > 1 ? '' : ' disabled') + '>⤨ Shuffle</button><button type="button" data-h="queue"' + (ok.length ? '' : ' disabled') + '>＋ Queue</button>'
    + '</div><div class="cx-actions cx-actions-2">'
-   + (pl ? '<button type="button" data-h="add">＋ Add songs</button>' : '')
+   + (smart ? '<button type="button" data-h="rule">✎ Edit rule</button>' : pl ? '<button type="button" data-h="add">＋ Add songs</button>' : '')
+   + (pl && window.AfterhoursOfflineLists && list.some(t => t.vault) ? '<button type="button" data-h="offline" aria-pressed="' + !!kept + '">' + (kept ? '✓ Kept offline' : '⤓ Keep offline') + '</button>' : '')
    + (list.length ? '<button type="button" data-h="select">☑ Select</button>' : '')
-   + (pl ? '<button type="button" data-h="rename">✎ Rename</button><button type="button" data-h="dup">⧉ Duplicate</button><button type="button" data-h="delete" class="cx-danger">Delete</button>' : '')
+   + (pl ? (smart ? '' : '<button type="button" data-h="rename">✎ Rename</button>') + '<button type="button" data-h="dup">⧉ Duplicate</button><button type="button" data-h="delete" class="cx-danger">Delete</button>' : '')
    + (k !== 'pl' && ok.length ? '<button type="button" data-h="save">♡ Save as playlist</button>' : '') + '</div></div>';
  }
  function pivots() {
@@ -149,7 +152,8 @@
  }
  function emptyState() {
   const e = $c('empty'); if (!e) return; const q = query(), pl = playlistOf(view);
-  if (pl && !q) e.innerHTML = '<strong>This playlist is empty.</strong><span>Add songs here, or use ··· → Add to playlist on any song.</span><button type="button" class="green" data-h2="add">＋ Add songs</button>';
+  if (pl?.autoSync && !q) e.innerHTML = '<strong>Nothing fits this rule yet.</strong><span>Songs appear here by themselves when they do.</span><button type="button" data-h2="rule">✎ Edit rule</button>';
+  else if (pl && !q) e.innerHTML = '<strong>This playlist is empty.</strong><span>Add songs here, or use ··· → Add to playlist on any song.</span><button type="button" class="green" data-h2="add">＋ Add songs</button>';
   else if (view === 'favorites' && !q) e.innerHTML = '<strong>No favorites yet.</strong><span>Tap ♡ on any song and it lands here.</span><button type="button" data-go="' + (requestedRows.length ? 'requestAll' : 'all') + '">Browse your library</button>';
   else if (q) e.innerHTML = '<strong>No songs match “' + esc(q) + '”.</strong><span>Try an artist or album name, or ask in your own words.</span><button type="button" data-cx="ask">✦ Ask about “' + esc(q) + '”</button>';
   else e.textContent = 'Nothing here yet. Add your music or try a different search.';
@@ -185,6 +189,8 @@
    else if (a === 'delete' && pl) deletePlaylist(pl);
    else if (a === 'save') { const p = newPlaylist(label(view), list.filter(playable).map(t => t.id)); if (p) notify('Saved as “' + p.name + '”', 'Open', () => go('pl:' + p.id)) }
    else if (a === 'rename' && pl) rename(pl);
+   else if (a === 'rule' && pl) window.AfterhoursTasteRules?.open(pl.autoSync);
+   else if (a === 'offline' && pl) window.AfterhoursOfflineLists.toggle(pl).then(render, render);
    else if (a === 'add' && pl) openPicker(pl);
    else if (a === 'select') startSelect();
    else if (a === 'dup' && pl) { const p = newPlaylist(pl.name + ' copy', pl.ids); if (p) { go('pl:' + p.id); notify('Duplicated as “' + p.name + '”') } }
@@ -218,22 +224,22 @@
    const row = e.target.closest('[data-id]'); if (!row) return;
    if (pressed) { pressed = false; e.stopPropagation(); e.preventDefault(); return }
    if (selecting) { e.stopPropagation(); e.preventDefault(); toggleSel(row.dataset.id); return }
-   const cx = e.target.closest('[data-cx="remove"]'); if (cx) { e.stopPropagation(); const p = playlistOf(view); if (p) removeFromPlaylist(p, row.dataset.id); return }
+   const cx = e.target.closest('[data-cx="remove"]'); if (cx) { e.stopPropagation(); const p = editable(view); if (p) removeFromPlaylist(p, row.dataset.id); return }
    const action = e.target.closest('button')?.dataset.action; if (['fav', 'more', 'cloud-import'].includes(action)) return;
    const t = trackBy(row.dataset.id); if (playable(t)) { const q = query(); setContext(view, window.list().map(t => t.id), q) }
   }, true);
   rows.addEventListener('dragstart', e => { const tr = e.target.closest?.('tr[data-id]'); if (!tr) return; dragId = tr.dataset.id; e.dataTransfer.effectAllowed = 'copyMove'; e.dataTransfer.setData('text/plain', trackBy(dragId)?.title || dragId); document.body.classList.add('cx-dragging') });
   rows.addEventListener('dragend', () => { dragId = null; document.body.classList.remove('cx-dragging'); document.querySelectorAll('.cx-drop').forEach(n => n.classList.remove('cx-drop')) });
-  rows.addEventListener('dragover', e => { if (!dragId || !playlistOf(view)) return; const tr = e.target.closest('tr[data-id]'); if (!tr) return; e.preventDefault(); document.querySelectorAll('#rows .cx-drop').forEach(n => n.classList.remove('cx-drop')); tr.classList.add('cx-drop') });
+  rows.addEventListener('dragover', e => { if (!dragId || !editable(view)) return; const tr = e.target.closest('tr[data-id]'); if (!tr) return; e.preventDefault(); document.querySelectorAll('#rows .cx-drop').forEach(n => n.classList.remove('cx-drop')); tr.classList.add('cx-drop') });
   rows.addEventListener('drop', e => {
-   const p = playlistOf(view), tr = e.target.closest('tr[data-id]'); if (!dragId || !p || !tr) return; e.preventDefault();
+   const p = editable(view), tr = e.target.closest('tr[data-id]'); if (!dragId || !p || !tr) return; e.preventDefault();
    const from = p.ids.indexOf(dragId), to = p.ids.indexOf(tr.dataset.id); if (from < 0 || to < 0 || from === to) return;
    p.ids.splice(to, 0, ...p.ids.splice(from, 1)); persist(); render();
   });
   const nav = $c('playlistNav');
   nav.addEventListener('dragover', e => { const b = e.target.closest('[data-view^="pl:"]'); if (!dragId || !b) return; e.preventDefault(); b.classList.add('cx-drop') });
   nav.addEventListener('dragleave', e => e.target.closest?.('[data-view^="pl:"]')?.classList.remove('cx-drop'));
-  nav.addEventListener('drop', e => { const b = e.target.closest('[data-view^="pl:"]'), p = b && playlistOf(b.dataset.view); if (!dragId || !p) return; e.preventDefault(); b.classList.remove('cx-drop'); addToPlaylist(p, [dragId]) });
+  nav.addEventListener('drop', e => { const b = e.target.closest('[data-view^="pl:"]'), p = b && editable(b.dataset.view); if (!dragId || !p) return; e.preventDefault(); b.classList.remove('cx-drop'); addToPlaylist(p, [dragId]) });
   $c('cards')?.addEventListener('click', e => { if (e.target.closest('[data-id]')) { const list = (requestedRows.length ? requestedRows : tracks).filter(playable); setContext('home', list.map(t => t.id)) } }, true);
   $c('playAll')?.addEventListener('click', () => { const v = requestedRows.length ? 'requestAll' : 'all'; setContext(v, (requestedRows.length ? requestedRows : tracks).map(t => t.id)) }, true);
   // New-playlist dialog: optional starting songs, Enter to create.
@@ -266,7 +272,7 @@
    else if (a === 'next') { d.close(); playNext(t) }
    else if (a === 'queue') { d.close(); addQueue([t.id], '“' + t.title + '”') }
    else if (a === 'fav') { fav(t); paintSheet() }
-   else if (a === 'remove') { const p = playlistOf(view); d.close(); if (p) removeFromPlaylist(p, t.id) }
+   else if (a === 'remove') { const p = editable(view); d.close(); if (p) removeFromPlaylist(p, t.id) }
    else if (a === 'remove-app') { d.close(); removeSongs([t.id]) }
   });
   $c('trackActions').addEventListener('click', e => {
@@ -279,12 +285,12 @@
   new MutationObserver(() => { if (d.open) paintSheet() }).observe(d, { attributes: true, attributeFilter: ['open'] });
  }
  function paintSheet() {
-  const t = chosen; if (!t || !$c('cxSheetHead')) return; const ok = playable(t), pl = playlistOf(view);
+  const t = chosen; if (!t || !$c('cxSheetHead')) return; const ok = playable(t), pl = editable(view);
   $c('trackDialog').querySelector('.cx-sheet-art').innerHTML = art(t);
   $c('cxSheetHead').innerHTML = '<span>' + artistLinks(t.artist) + '</span>' + (t.album ? '<span class="cx-sep"> · </span>' + albumLink(t.album) : '');
   const isFav = favorites.has(t.id);
   $c('cxSheetActions').innerHTML = '<button type="button" class="green" data-s="play"' + (ok ? '' : ' disabled') + '>▶ Play</button><button type="button" data-s="next"' + (ok ? '' : ' disabled') + '>⤒ Play next</button><button type="button" data-s="queue"' + (ok ? '' : ' disabled') + '>＋ Add to queue</button><button type="button" data-s="fav" aria-pressed="' + isFav + '">' + (isFav ? '♥︎ Favorited' : '♡ Favorite') + '</button>' + (pl && pl.ids.includes(t.id) ? '<button type="button" data-s="remove" class="cx-danger">− Remove from ' + esc(pl.name) + '</button>' : '');
-  $c('trackActions').innerHTML = '<div class="cx-sheet-label">Add to playlist</div><div class="cx-pl-list">' + playlists.map(p => { const has = p.ids.includes(t.id); return '<button type="button" class="cx-pl' + (has ? ' on' : '') + '" data-pl="' + esc(p.id) + '" aria-pressed="' + has + '"><span class="cx-check">' + (has ? '✓' : '＋') + '</span><span>' + esc(p.name) + '</span><small>' + songs(p.ids.length) + '</small></button>' }).join('') + '</div><div class="cx-new"><input id="cxNewName" maxlength="60" placeholder="' + (playlists.length ? 'New playlist name' : 'Name your first playlist') + '" aria-label="New playlist name"><button type="button" data-s="create">Create &amp; add</button></div>';
+  $c('trackActions').innerHTML = '<div class="cx-sheet-label">Add to playlist</div><div class="cx-pl-list">' + playlists.filter(p => !p.autoSync).map(p => { const has = p.ids.includes(t.id); return '<button type="button" class="cx-pl' + (has ? ' on' : '') + '" data-pl="' + esc(p.id) + '" aria-pressed="' + has + '"><span class="cx-check">' + (has ? '✓' : '＋') + '</span><span>' + esc(p.name) + '</span><small>' + songs(p.ids.length) + '</small></button>' }).join('') + '</div><div class="cx-new"><input id="cxNewName" maxlength="60" placeholder="' + (playlists.length ? 'New playlist name' : 'Name your first playlist') + '" aria-label="New playlist name"><button type="button" data-s="create">Create &amp; add</button></div>';
   let rm = $c('cxSheetRemove'); if (!rm) { rm = el('div', 'cx-sheet-remove'); rm.id = 'cxSheetRemove'; $c('trackDialog').append(rm) }
   rm.innerHTML = '<button type="button" data-s="remove-app">Remove from Afterhours</button><small>Hides it on all your devices. Your private vault copy is kept and you can restore it in Settings.</small>';
  }
@@ -399,7 +405,7 @@
  function selBar() {
   let b = $c('cxSelBar'); if (!selecting) { if (b) b.hidden = true; return }
   if (!b) { b = el('div', 'cx-selbar'); b.id = 'cxSelBar'; b.setAttribute('role', 'toolbar'); b.setAttribute('aria-label', 'Selected songs'); document.body.append(b) }
-  const n = sel.size, pl = playlistOf(view), all = shown();
+  const n = sel.size, pl = editable(view), all = shown();
   b.hidden = false;
   b.innerHTML = '<div class="cx-selbar-top"><button type="button" data-sel="done" aria-label="Done selecting">✕</button><b>' + (n ? n + ' selected' : 'Select songs') + '</b><button type="button" data-sel="all">' + (all.length && all.every(t => sel.has(t.id)) ? 'None' : 'All') + '</button></div><div class="cx-selbar-acts">'
    + '<button type="button" data-sel="pl"' + (n ? '' : ' disabled') + '><i>＋</i>Playlist</button><button type="button" data-sel="queue"' + (n ? '' : ' disabled') + '><i>≡</i>Queue</button>'
@@ -407,7 +413,7 @@
    + '<button type="button" data-sel="delete" class="cx-danger"' + (n ? '' : ' disabled') + '><i>⌫</i>From app</button></div>';
  }
  document.addEventListener('click', e => {
-  const b = e.target.closest('[data-sel]'); if (!b) return; e.stopPropagation(); const a = b.dataset.sel, pl = playlistOf(view);
+  const b = e.target.closest('[data-sel]'); if (!b) return; e.stopPropagation(); const a = b.dataset.sel, pl = editable(view);
   const seen = window.list().map(t => t.id).filter(id => sel.has(id)), ids = [...seen, ...[...sel].filter(id => !seen.includes(id))]; // hidden picks count too
   if (a === 'done') stopSelect();
   else if (a === 'all') { const all = shown(); if (all.length && all.every(t => sel.has(t.id))) sel.clear(); else all.forEach(t => sel.add(t.id)); render() }
@@ -423,7 +429,7 @@
  function dialog(id, cls) { let d = $c(id); if (!d) { d = el('dialog', 'modal cx-sheet ' + cls); d.id = id; document.body.append(d); d.addEventListener('click', e => { if (e.target === d) d.close() }) } return d }
  function choosePlaylist(ids) {
   const d = dialog('cxChooser', 'cx-chooser');
-  const paint = () => { d.innerHTML = '<button class="close" type="button" data-ch="close" aria-label="Close">✕</button><h2>Add ' + songs(ids.length) + ' to…</h2><div class="cx-pl-list">' + playlists.map(p => { const have = ids.filter(id => p.ids.includes(id)).length; return '<button type="button" class="cx-pl' + (have === ids.length ? ' on' : '') + '" data-ch="' + esc(p.id) + '"><span class="cx-check">' + (have === ids.length ? '✓' : '＋') + '</span><span>' + esc(p.name) + '</span><small>' + (have ? have + ' already in' : songs(p.ids.length)) + '</small></button>' }).join('') + '</div><div class="cx-new"><input id="cxChooserName" maxlength="60" placeholder="New playlist name" aria-label="New playlist name"><button type="button" data-ch="create">Create</button></div>' };
+  const paint = () => { d.innerHTML = '<button class="close" type="button" data-ch="close" aria-label="Close">✕</button><h2>Add ' + songs(ids.length) + ' to…</h2><div class="cx-pl-list">' + playlists.filter(p => !p.autoSync).map(p => { const have = ids.filter(id => p.ids.includes(id)).length; return '<button type="button" class="cx-pl' + (have === ids.length ? ' on' : '') + '" data-ch="' + esc(p.id) + '"><span class="cx-check">' + (have === ids.length ? '✓' : '＋') + '</span><span>' + esc(p.name) + '</span><small>' + (have ? have + ' already in' : songs(p.ids.length)) + '</small></button>' }).join('') + '</div><div class="cx-new"><input id="cxChooserName" maxlength="60" placeholder="New playlist name" aria-label="New playlist name"><button type="button" data-ch="create">Create</button></div>' };
   paint();
   d.onclick = e => {
    if (e.target === d) return d.close(); const b = e.target.closest('[data-ch]'); if (!b) return; const a = b.dataset.ch;
@@ -464,7 +470,7 @@
   $c('cxPickQ').oninput = e => { q = e.target.value.trim(); paint() };
   paint(); d.showModal(); if (matchMedia('(hover:hover)').matches) $c('cxPickQ').focus();
  }
- document.addEventListener('click', e => { if (e.target.closest('[data-h2="add"]')) { e.stopPropagation(); openPicker(playlistOf(view)) } });
+ document.addEventListener('click', e => { if (e.target.closest('[data-h2="rule"]')) { e.stopPropagation(); window.AfterhoursTasteRules?.open(playlistOf(view)?.autoSync) } else if (e.target.closest('[data-h2="add"]')) { e.stopPropagation(); openPicker(playlistOf(view)) } });
 
  // ---------- playlists page ----------
  function playlistsPage() {

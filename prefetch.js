@@ -94,9 +94,9 @@
   }
   const offlineState = t => { if (!t?.vault) return 'none'; const on = offline.includes(t.id), full = V().cached(t.vault).full; return on ? (full ? 'saved' : 'saving') : 'none'; };
   async function room(ids) { const need = ids.map(by).filter(t => t?.vault).reduce((n, t) => n + Math.max(0, t.vault.bytes - V().cached(t.vault).bytes), 0); try { const e = await navigator.storage.estimate(); return { need, free: e.quota - e.usage, ok: need < (e.quota - e.usage) * .9 }; } catch { return { need, free: null, ok: true }; } }
-  async function saveOffline(ids) {
+  async function saveOffline(ids, quiet) {
     const say = m => { try { toast(m); } catch {} }, r = await room(ids); if (!r.ok) { say('Not enough space on this device: ' + Math.ceil(r.need / 1048576) + ' MB needed.'); return false; }
-    const n = setOffline(ids, true); if (n) say(n === 1 ? 'Saving for offline…' : 'Saving ' + n + ' songs for offline…'); return true;
+    const n = setOffline(ids, true); if (n && !quiet) say(n === 1 ? 'Saving for offline…' : 'Saving ' + n + ' songs for offline…'); return true;
   }
   function setMode(v) { if (MODES[v] === undefined) return mode; mode = v; write(MK, v); replan(0); return mode; }
   W.AfterhoursPrefetch = Object.freeze({

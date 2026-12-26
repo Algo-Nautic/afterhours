@@ -33,7 +33,7 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 | 18 | AH-R22 | Ask in words, answered from your library | P3 | 2 | 0.6 | 4 | 1 | 6 | todo |
 | 19 | AH-R30 | Large text and VoiceOver | P1 | 3 | 0.8 | 4 | 2 | 6 | in progress |
 | 20 | AH-R24 | Equalizer: computers only | P4 | 1 | 0.8 | 2 | 1 | 5.7 | todo |
-| 21 | AH-R14 | Smart playlists that keep themselves | P2 | 3 | 0.7 | 4 | 2 | 5.2 | todo |
+| 21 | AH-R14 | Smart playlists that keep themselves | P2 | 3 | 0.7 | 4 | 2 | 5.2 | done |
 | 22 | AH-R23 | Fix wrong titles and duplicates in place | P2 | 3 | 0.7 | 5 | 2 | 4.7 | todo |
 | 23 | AH-R04 | Exact seeking for variable-rate MP3 | P2 | 2 | 0.8 | 3 | 2 | 4.6 | todo |
 | 24 | AH-R29 | Remove what nobody uses | P2 | 3 | 0.6 | 6 | 2 | 3.7 | todo |
@@ -131,7 +131,7 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 - **Solution:** They travel through the existing end-to-end encrypted sync, with a three-way merge, deletions that travel, and protection against a wiped device deleting everything. File backup and restore already existed
 - **Impact:** 5/5 · **Complexity:** medium · **Effort:** 4 days · **Risk:** 2/3
 - **Depends on:** none
-- **Risks:** Each of four documents may hold 60,000 characters; a test covers 2,000 favourites and 40 playlists of 100 songs. If two devices save within the same second, one side's edit to the same playlist can lose; a fix needs a compare-and-set in the Worker
+- **Risks:** Each of six documents may hold 60,000 characters; a test covers 2,000 favourites and 40 playlists of 100 songs. If two devices save within the same second, one side's edit to the same playlist can lose; a fix needs a compare-and-set in the Worker
 - **Accepted when:** A wiped browser gets favourites and playlists back; Two devices editing one playlist apart keep both edits; The server sees only ciphertext
 - **Tested by:** tests/library-sync.test.cjs; playback.e2e.mjs (synced)
 - **Platform limits:** Uses existing Worker storage; no new cost
@@ -268,18 +268,19 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 
 ## AH-R14 Smart playlists that keep themselves
 
-*Epic: Personalization · P2 · todo*
+*Epic: Personalization · P2 · done*
 
 - **Problem:** Rules exist but the result is not a normal playlist
-- **Solution:** A saved rule appears in Playlists, updates itself and can be kept offline
+- **Solution:** The switch is on the rule and travels with it, so each device builds the same playlist. Smart playlists cannot be edited by hand; any playlist can be kept offline and follows its changes
 - **Impact:** 3/5 · **Complexity:** medium · **Effort:** 4 days · **Risk:** 2/3
 - **Depends on:** none
-- **Risks:** Large offline downloads
+- **Risks:** Large offline downloads: asks first above 500 MB
 - **Accepted when:** Rule list behaves like a playlist everywhere
 - **Tested by:** Unit on rule results; e2e play and offline
 - **Platform limits:** none
 - **Success:** At least two used weekly
 - **Tasks:** 1. Model 2. Playlist page 3. Offline
+- **Evidence:** tests/smart-playlists.test.cjs; playback.e2e.mjs (a smart rule)
 
 ## AH-R15 Honest measure of recommendations
 

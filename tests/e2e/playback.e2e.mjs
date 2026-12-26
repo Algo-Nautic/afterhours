@@ -114,6 +114,23 @@ const tests={
   assert.equal(await p.evaluate(()=>AfterhoursWeek.words()),'');
   const r=await p.evaluate(()=>{dispatchEvent(new CustomEvent('afterhours:rewind',{detail:{}}));AfterhoursWeek.tell();const said=document.getElementById('toast').textContent;document.getElementById('toast').textContent='';AfterhoursWeek.tell();return {said,again:document.getElementById('toast').textContent,line:document.getElementById('dgWeek').textContent,kept:localStorage.getItem('afterhours:week-health-v1')}});
   assert.match(r.said,/trouble this week/);assert.equal(r.again,'');assert.match(r.line,/jumped back by itself once/);assert(!r.kept.includes(id),'no song ids');await p.evaluate(()=>{AfterhoursDiag.open();document.querySelector('[data-dg=reset]').click()});assert.equal(await p.evaluate(()=>AfterhoursWeek.words()),'')},
+ async 'a smart rule is a playlist: updates itself, plays, stays offline, cannot be edited by hand'(p){
+  await p.setViewportSize({width:390,height:780});
+  await p.evaluate(()=>AfterhoursTasteRules.open());await p.fill('#ruleName','Unheard');await p.selectOption('#ruleQuality','all');await p.click('#ruleSave');await p.click('#tasteClose');
+  const made=await p.evaluate(()=>{const x=playlists.find(p=>p.autoSync);return x&&{id:x.id,name:x.name,n:x.ids.length}});assert(made?.n>1,JSON.stringify(made));assert.equal(made.name,'⟳ Unheard');
+  const go=()=>p.evaluate(id=>{AfterhoursConnect.go('pl:'+id)},made.id),has=q=>p.locator('#cxHeader [data-h='+q+']').count();await go();await sleep(200);
+  assert.deepEqual([await has('rule'),await has('offline'),await has('add'),await has('rename')],[1,1,0,0]);assert.equal(await p.locator('#rows .cx-remove').count(),0);
+  assert(!(await p.evaluate(()=>{chosen=tracks.find(t=>t.vault);document.getElementById('trackDialog').showModal();dispatchEvent(new Event('afterhours:state'));const t=document.getElementById('trackActions').textContent;document.getElementById('trackDialog').close();return t})).includes('Unheard'),'offered as a place to add songs');
+  await p.evaluate(()=>{audio.muted=true});await p.click('#cxHeader [data-h=play]');await p.waitForFunction(()=>!audio.paused&&audio.currentTime>.2&&playlists.find(p=>p.autoSync).ids.includes(current?.id),null,{timeout:10000});await p.evaluate(()=>audio.pause());
+  // a favourite-only rule follows the heart button
+  await p.evaluate(()=>{const [id,r]=Object.entries(AfterhoursTasteAdapter.journal().smartRules)[0];AfterhoursTasteAdapter.rule(id,{...r,favorite:true});AfterhoursLibraryAudit.syncRules()});assert.equal(await p.evaluate(()=>playlists.find(p=>p.autoSync).ids.length),0);
+  const one=await p.evaluate(()=>{const t=tracks.filter(t=>t.vault&&t.id!==current?.id).pop(); // not the one just heard
+   if(!favorites.has(t.id))fav(t);AfterhoursLibraryAudit.syncRules();return t.id});assert.deepEqual(await p.evaluate(()=>playlists.find(p=>p.autoSync).ids),[one]);
+  // offline: kept, and let go when the song leaves the list
+  await go();await sleep(200);await p.click('#cxHeader [data-h=offline]');await p.waitForFunction(i=>AfterhoursPrefetch.offline().includes(i),one,{timeout:5000});assert.equal(await p.evaluate(async()=>{const x={id:'second',name:'Second',ids:[tracks.find(t=>t.vault).id]};playlists.push(x);const a=AfterhoursOfflineLists.sync();await AfterhoursOfflineLists.toggle(x);await a;const kept=AfterhoursOfflineLists.on('second')&&AfterhoursPrefetch.offline().includes(x.ids[0]);playlists.pop();await AfterhoursOfflineLists.sync();return kept}),true,'a choice during an update was lost');await sleep(100);assert.match(await p.textContent('#cxHeader [data-h=offline]'),/Kept/);
+  await p.evaluate(async i=>{fav(trackBy(i));AfterhoursLibraryAudit.syncRules();await AfterhoursOfflineLists.sync()},one);assert.deepEqual(await p.evaluate(()=>AfterhoursPrefetch.offline()),[]);
+  // deleting removes it, undo brings it back, and neither touches the rule
+  await go();await sleep(200);await p.click('#cxHeader [data-h=delete]');assert.equal(await p.evaluate(()=>playlists.some(p=>p.autoSync)),false);await p.click('#cxToast button');assert.equal(await p.evaluate(()=>playlists.some(p=>p.autoSync)),true)},
  async 'settings say whether the browser protects stored data'(p){
   const show=safe=>p.evaluate(async safe=>{navigator.storage.persisted=async()=>safe;const s=document.getElementById('settings');if(s.open)s.close();await new Promise(r=>setTimeout(r,50));s.showModal();await new Promise(r=>setTimeout(r,250));return document.getElementById('dgKeep').textContent},safe);
   assert.match(await show(true),/^Protected: .* In use altogether: [\d.]+ [MG]B\.$/);assert.match(await show(false),/^Not protected: .*Home Screen/)},

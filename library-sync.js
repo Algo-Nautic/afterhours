@@ -2,13 +2,13 @@
 // library-sync.js — favourites and playlists, safe on every device (Claude-owned).
 // They used to live only in this browser: clearing website data or losing the phone lost them. They now travel through the
 // same end-to-end encrypted documents as removed songs (syncdoc.js); the server only ever stores ciphertext.
-// One flat map of stamped entries, split over four documents (the Worker accepts 60,000 characters each):
+// One flat map of stamped entries, split over six documents (the Worker accepts 60,000 characters each):
 //   'f:<song>'  {at, on: 1|0}             a favourite, or one that was taken back
 //   'p:<id>'    {at, n: name, r: [songs]} a playlist; x: 1 when deleted (its songs are kept for 30 days)
 // A song is written as its library id when every device knows that id, otherwise as its title, artist and album.
 // Two devices that edit the same playlist while apart both keep their additions and removals (three-way merge).
 (function (G) {
- const DAY = 864e5, SHARDS = 4, AUTO = 1; // AUTO: made by the app or already here on the first run, so anything stamped by a person wins
+ const DAY = 864e5, SHARDS = 6, AUTO = 1; // AUTO: made by the app or already here on the first run, so anything stamped by a person wins
  const same = (a, b) => !!a && !!b && !!a.x === !!b.x && (a.on || 0) === (b.on || 0) && a.n === b.n && JSON.stringify(a.r || []) === JSON.stringify(b.r || []);
  const live = e => !!e && !e.x && (e.r !== undefined || e.on === 1);
  function refOf(id, track) {
@@ -65,7 +65,7 @@
  // Local state → stamped entries. Called before every merge, so an edit made a moment ago is never missed.
  function collect() {
   const by = new Map(imported.map(t => [t.id, t])), ref = id => refOf(id, by.get(id));
-  const favs = [...new Set([...favorites].map(ref).filter(Boolean))], pls = playlists.map(p => {
+  const favs = [...new Set([...favorites].map(ref).filter(Boolean))], pls = playlists.filter(p => !p.autoSync).map(p => { // smart playlists are built from their rule on each device
     const old = known?.e['p:' + p.id], unknown = (p.ids || []).some(id => /^metadata-/.test(id) && !by.has(id)); // song details lost here: not an edit
     return unknown && live(old) ? { id: String(p.id), name: old.n, refs: old.r } : { id: String(p.id), name: String(p.name || 'Playlist'), refs: [...new Set((p.ids || []).map(ref).filter(Boolean))] };
    });
@@ -86,6 +86,7 @@
    for (const [k, e] of Object.entries(entries)) try {
     if (k[0] === 'f') { const id = R.id(k.slice(2)); if (live(e) !== favorites.has(id)) { live(e) ? favorites.add(id) : favorites.delete(id); n++; } continue; }
     const pid = k.slice(2), i = playlists.findIndex(p => String(p.id) === pid), p = playlists[i];
+    if (p?.autoSync) continue;
     if (!live(e)) { if (p && !p.ids.some(elsewhere)) { playlists.splice(i, 1); n++; } continue; }
     const ids = e.r.map(R.id); if (p) ids.push(...p.ids.filter(elsewhere));
     if (!p) { playlists.push({ id: pid, name: e.n, ids }); n++; } else if (p.name !== e.n || p.ids.join() !== ids.join()) { p.name = e.n; p.ids = ids; n++; }
