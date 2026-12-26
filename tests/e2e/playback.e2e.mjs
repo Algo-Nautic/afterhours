@@ -287,6 +287,12 @@ const tests={
   await play(p,'Long 02');await p.evaluate(()=>{view='home';render();scrollTo(0,0)});assert.match(await p.textContent('.rest-link'),/Resting · 1 song/);await p.click('.rest-link');assert.match(await p.textContent('#restDialog'),/Long 02.*back/s);
   if(process.env.SHOTS){await sleep(300);await p.screenshot({path:process.env.SHOTS+'/resting.png'})}
   await p.click('#restDialog [data-rest]');assert.match(await p.textContent('#restDialog'),/Nothing is resting/);assert.equal(await p.evaluate(()=>AfterhoursRest.resting(T.byTitle('Long 02').id)),false)},
+ async 'artist page: your top songs, only once you have played some'(p){
+  await p.setViewportSize({width:390,height:780});await p.evaluate(()=>{settings.shuffle=false;settings.autoNext=true;view='artist:Artist 1';render()});assert(!await p.isVisible('.top-songs'),'hidden with no history');
+  for(const n of ['Long 11','Long 06','Long 11'])await play(p,n);await p.evaluate(()=>{audio.pause();view='artist:Artist 1';render();scrollTo(0,0)});
+  const rows=await p.evaluate(()=>[...document.querySelectorAll('.top-songs button')].map(b=>[b.querySelector('b').textContent,b.querySelector('small').textContent]));assert.deepEqual(rows,[['Long 11','2 plays'],['Long 06','1 play']]);
+  await p.click('.top-songs button:nth-of-type(2)');await p.waitForFunction(()=>current?.title==='Long 06'&&audio.currentTime>.3,null,{timeout:9000});assert.equal(await p.evaluate(()=>AfterhoursConnect.context().v),'artist:Artist 1');
+  if(process.env.SHOTS){await sleep(3500);await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:process.env.SHOTS+'/top-songs.png'});await p.locator('.top-songs').scrollIntoViewIfNeeded();await p.screenshot({path:process.env.SHOTS+'/top-songs-list.png'})}},
 };
 const todo=Object.entries(tests).filter(([n])=>!process.argv[2]||n.includes(process.argv[2]));let bad=0;const total=todo.length;
 const lane=async()=>{while(todo.length){const [name,fn]=todo.shift(),rig=await startRig({root:process.env.APP||undefined,vault:name.startsWith('large')?big:name.startsWith('synced')?linked:vault,net:{ttfb:250,mbps:80}}),b=await launch(rig);
