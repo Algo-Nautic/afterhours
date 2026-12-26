@@ -506,6 +506,31 @@
    "blockers": []
   },
   {
+   "id": "AH-B21",
+   "type": "bug",
+   "title": "Very long lists took more than half a minute to draw",
+   "description": "Each new part of a list made the app go through every row drawn so far",
+   "priority": "P2",
+   "component": "app.js, connect.js, sleeves.js",
+   "status": "done",
+   "dependencies": [],
+   "reproduction": "Open All tracks with 12,000 songs",
+   "expected": "The first screen at once, the rest within seconds",
+   "actual": "7,760 rows after 15.6 s, all of them after more than 30 s",
+   "rootCause": "Row links, cover pictures and song lookups each scanned the whole list for every part",
+   "implementation": "Each row is handled once; song lookups remember the position; parts grow with the list",
+   "acceptanceCriteria": [
+    "12,000 rows in under 5 s on a phone-sized screen"
+   ],
+   "testingRequirements": [
+    "playback.e2e.mjs, Back in a list of 12,000"
+   ],
+   "evidence": "Phone size 1.8 s, longest pause 140 ms. Desktop size 7 s with one pause of 1.3 s, which remains; drawing only the visible rows would remove it",
+   "verification": "automated-tested",
+   "commitReference": "this commit",
+   "blockers": []
+  },
+  {
    "id": "AH-R01",
    "type": "enhancement",
    "title": "One command for every check, and CI",

@@ -281,6 +281,7 @@
   const bigEls = new Set();
   function adopt(el) {
     if (el._slAdopted) return; el._slAdopted = true; el._slVis = false; io.observe(el);
+    if (el.parentElement?.parentElement?.parentElement?.parentElement?.id === 'rows') return; // small, and measuring each new row lays out the whole list again
     if (ro && /^(nowArt|orbitArt)$/.test(el.parentElement?.id || '') || ro && el.offsetWidth >= 120) ro.observe(el);
   }
   function scan(root) {

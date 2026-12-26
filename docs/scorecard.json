@@ -56,7 +56,7 @@
 ["Code readable without reformatting",false,false,"app.js has very long lines"]],
 "Test coverage":[
 ["Pure logic covered by unit suites",true,true,"44 suites"],
-["Real browser playback covered",true,true,"47 checks"],
+["Real browser playback covered",true,true,"48 checks"],
 ["What is heard is measured on iPhone",false,true,"continuity.ios"],
 ["Random and failure testing",false,true,"chaos.e2e"],
 ["Checks run on GitHub for each change",false,false,"written, never run"]],

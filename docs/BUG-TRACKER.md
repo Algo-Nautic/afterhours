@@ -1,7 +1,7 @@
 <!-- Generated from backlog.json by scripts/docs.mjs. Do not edit here. -->
 # Bug tracker
 
-Updated 2026-12-26. 19 fixed, 1 open. “Fixed” means fixed on this branch; nothing is deployed until it is pushed.
+Updated 2026-12-26. 20 fixed, 1 open. “Fixed” means fixed on this branch; nothing is deployed until it is pushed.
 
 | ID | Priority | Status | Problem | Commit |
 |---|---|---|---|---|
@@ -25,6 +25,7 @@ Updated 2026-12-26. 19 fixed, 1 open. “Fixed” means fixed on this branch; no
 | AH-B18 | P1 | done | Sync of a very large library could exceed the server limit | – |
 | AH-B19 | P1 | done | A broken stream came back silent | this commit |
 | AH-B20 | P1 | done | Next did nothing when browser storage was full | this commit |
+| AH-B21 | P2 | done | Very long lists took more than half a minute to draw | this commit |
 
 ## AH-B01 Songs jump back or forward and repeat
 
@@ -264,4 +265,16 @@ Updated 2026-12-26. 19 fixed, 1 open. “Fixed” means fixed on this branch; no
 - **Evidence:** The version before fails the new check
 - **Fix:** save() reports failure once instead of throwing
 - **Regression test:** playback.e2e.mjs
+- **Verified:** automated-tested
+
+## AH-B21 Very long lists took more than half a minute to draw
+
+- **Severity:** P2 · **Component:** app.js, connect.js, sleeves.js · **Status:** done
+- **Reproduce:** Open All tracks with 12,000 songs
+- **Expected:** The first screen at once, the rest within seconds
+- **Actual:** 7,760 rows after 15.6 s, all of them after more than 30 s
+- **Root cause:** Row links, cover pictures and song lookups each scanned the whole list for every part
+- **Evidence:** Phone size 1.8 s, longest pause 140 ms. Desktop size 7 s with one pause of 1.3 s, which remains; drawing only the visible rows would remove it
+- **Fix:** Each row is handled once; song lookups remember the position; parts grow with the list
+- **Regression test:** playback.e2e.mjs, Back in a list of 12,000
 - **Verified:** automated-tested

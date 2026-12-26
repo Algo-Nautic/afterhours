@@ -10,7 +10,7 @@
 | 24 | Resume card on Home: the album or playlist you left | 4 | 5 | 2 | 0 | 1 | done |
 | 22 | Weekly note about playback health | 3 | 2 | 4 | 2 | 1 | done |
 | 22 | Offline songs marked in every list | 4 | 4 | 1 | 1 | 1 | done |
-| 22 | Go back to where you were in a long list after opening a song | 4 | 5 | 1 | 0 | 1 |  |
+| 22 | Go back to where you were in a long list after opening a song | 4 | 5 | 1 | 0 | 1 | done |
 | 21 | Media keys and headset buttons tested per browser | 4 | 5 | 1 | 2 | 2 |  |
 | 21 | Limit connections to known addresses | 3 | 5 | 1 | 1 | 1 |  |
 | 20 | Clear message when a song needs a connection | 4 | 2 | 1 | 1 | 0.5 |  |

@@ -41,10 +41,30 @@
  const songs = n => n + (n === 1 ? ' song' : ' songs');
 
  // ---------- navigation & playback context ----------
- function go(v) {
+ function go(v, keep) {
   if (v.startsWith('pl:') && !playlistOf(v)) v = 'home';
   view = v; $c('search').value = ''; if ($c('right')?.classList.contains('mobile-open')) { $c('closeRight')?.click(); $c('right')?.classList.remove('mobile-open') } if (document.body.classList.contains('drawer-screen-open')) $c('closeLibraryDrawer')?.click();
-  render(); const m = document.querySelector('.main'); m?.scrollTo?.({ top: 0, behavior: 'smooth' }); window.scrollTo({ top: 0, behavior: 'smooth' });
+  render(); if (keep) return; const m = document.querySelector('.main'); m?.scrollTo?.({ top: 0, behavior: 'smooth' }); window.scrollTo({ top: 0, behavior: 'smooth' });
+ }
+ // Where you were, noted at each tap because a tap is what leaves a page: the row under your finger and how far down the screen it sat.
+ let here = null;
+ function note(e) {
+  if (!ready) return; const q = query(), row = e.target.closest?.('#rows tr[data-id]');
+  if (!row && here && here.v === view && here.q === q && e.target.closest?.('dialog,.cx-sheet')) return; // a menu opened from that row
+  here = { v: view, q, y: scrollY, id: row?.dataset.id, off: row?.getBoundingClientRect().top };
+ }
+ function putBack(p) {
+  const at = () => {
+   const r = p.id && document.querySelector('#rows tr[data-id="' + CSS.escape(p.id) + '"]'), m = document.querySelector('.main');
+   if (!r) return window.scrollTo({ top: p.y || 0, behavior: 'instant' });
+   const d = r.getBoundingClientRect().top - p.off, inner = m && m.scrollHeight > m.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(m).overflowY); (inner ? m : window).scrollBy({ top: d, behavior: 'instant' });
+  };
+  // Rows off screen are only guessed at until they are drawn, so hold the row in place until it stays put. Your own scrolling wins.
+  const v = view, hands = ['touchstart', 'wheel', 'keydown'], there = () => !p.id || !!document.querySelector('#rows tr[data-id="' + CSS.escape(p.id) + '"]');
+  let left = 20, over = false; const stop = () => { over = true; removeEventListener('afterhours:rows', more); for (const n of hands) removeEventListener(n, stop) };
+  const hold = () => { if (over) return; if (view !== v || !left--) return stop(); at(); requestAnimationFrame(hold) };
+  const more = () => { if (over || view !== v) return stop(); if (there()) { removeEventListener('afterhours:rows', more); hold() } }; // very far down: when that part is drawn
+  for (const n of hands) addEventListener(n, stop, { passive: true }); if (there()) hold(); else { addEventListener('afterhours:rows', more); setTimeout(stop, 6000) }
  }
  let anchorAt = null; // where the playing song last sat in this context
  function setContext(v, ids, q = '') { anchorAt = null; if (v?.startsWith('pl:')) { plUsed[v.slice(3)] = Date.now(); save('cx-pl-used', plUsed) } const f = !q && v === view && !!window.AfterhoursFilters?.active().length; ctx = { v, ids: ids.slice(), q, f, label: q ? 'Search “' + q + '”' : label(v) }; save('cx-context', ctx); paintFrom() }
@@ -104,10 +124,11 @@
  }, true);
 
  // ---------- render hook (library, header, sidebar, home) ----------
- addEventListener('afterhours:rows', () => { try { decorateRows(); } catch {} }); // later chunks of a long list
- function decorateRows() {
+ addEventListener('afterhours:rows', e => { try { decorateRows(e.detail?.from || 0); } catch {} }); // later chunks of a long list
+ function decorateRows(from = 0) {
   const pl = editable(view);
-  for (const tr of $c('rows').querySelectorAll('tr[data-id]')) {
+  const all = $c('rows').children;
+  for (let i = from; i < all.length; i++) { const tr = all[i]; if (!tr.dataset.id) continue;
    const t = trackBy(tr.dataset.id); if (!t) continue;
    if (tr.draggable === selecting) tr.draggable = !selecting;
    if (tr.classList.contains('cx-sel') !== (selecting && sel.has(t.id))) tr.classList.toggle('cx-sel');
@@ -172,7 +193,7 @@
  function onRender() {
   if (!ready) return;
   try {
-   if (view !== lastView) { if (lastView && !goingBack) { back.push(lastView); if (back.length > 20) back.shift() } goingBack = false; lastView = view; if (selecting && selView !== view) stopSelect(true) }
+   if (view !== lastView) { if (lastView && !goingBack) { back.push(here?.v === lastView ? here : { v: lastView, q: '' }); if (back.length > 20) back.shift() } goingBack = false; lastView = view; here = null; if (selecting && selView !== view) stopSelect(true) }
    if (['home', 'studio'].includes(view)) back.length = 0;
    document.body.dataset.cxView = query() ? 'search' : kind(view);
    decorateRows(); header(); pivots(); emptyState(); sidebar(); shelf(); mobileNav(); selBar();
@@ -357,6 +378,7 @@
   } catch (e) { console.warn('connect queue', e) }
  }
  function wireQueue() {
+  document.addEventListener('click', note, true);
   const panel = $c('queuePanel');
   panel.addEventListener('click', e => {
    const b = e.target.closest('[data-q]'), row = e.target.closest('.cx-qrow');
@@ -490,7 +512,10 @@
   const target = what === 'import' ? sb?.querySelector('[title="Import playlist"]') : what === 'add' ? $c('importBtn') : what === 'settings' ? $c('settingsBtn') : [...(sb?.querySelectorAll('button') || [])].find(b => /requests/i.test(b.textContent));
   target?.click();
  }
- function goBack() { let v = back.pop(); while (v && (v === view || (v.startsWith('pl:') && !playlistOf(v)))) v = back.pop(); goingBack = true; go(v || 'home') }
+ function goBack() {
+  let p = back.pop(); while (p && (p.v === view || (p.v.startsWith('pl:') && !playlistOf(p.v)))) p = back.pop();
+  goingBack = true; try { rowsReach = p?.id || null; go(p?.v || 'home', !!p); if (p?.q) { $c('search').value = p.q; render() } } finally { rowsReach = null } if (p) putBack(p);
+ }
  function mobileNav() {
   const nav = $c('mobileNav'); if (!nav) return; const k = kind(view);
   if (k === 'playlists' || k === 'pl' || k === 'favorites' || k === 'recent') nav.querySelectorAll('[data-mobile-nav]').forEach(b => { const on = b.dataset.mobileNav === 'playlists'; b.classList.toggle('active', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current') });
