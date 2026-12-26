@@ -41,5 +41,5 @@ Scripts are ordinary globals loaded in the order of `index.html`. `app.js` owns 
 | Wrap FLAC in MP4 instead of converting it | Exact seeks, no quality loss, no extra files |
 | Seeks go only to memory on iPhone | Streamed FLAC was up to 46 s away from the clock |
 | Merge playlists from both devices | “Newest wins” would drop one side's edits |
-| No framework or build step | A rewrite would add risk and no listening benefit |
+| No framework or build step; one owner for the player | Compared and measured in [DECISIONS.md](DECISIONS.md) |
 | No CarPlay or Watch app | Not possible for web apps (AH-R19) |
