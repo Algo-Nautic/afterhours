@@ -95,6 +95,9 @@ const tests={
   await p.click('#rows [data-id]');assert.equal(await last(),'you');
   await go(()=>{queue.splice(0,queue.length,T.byTitle('Long 07').id);AfterhoursInsight.picked(queue,'mix');document.getElementById('next').click()});assert.equal(await last(),'mix');
   await go(()=>{const t=T.byTitle('Long 08');AfterhoursInsight.picked(t.id,'mix');AfterhoursConnect.playNext(t);document.getElementById('next').click()});assert.equal(await last(),'list','queued by hand is not the engine’s pick')},
+ async 'Now Playing on a phone: slider and buttons line up with the title'(p){
+  await p.setViewportSize({width:390,height:780});await p.evaluate(()=>mobileNow.click());await sleep(600);
+  const [title,slider]=await p.evaluate(()=>['nowTitle','expandedSeek'].map(i=>{const r=document.getElementById(i).closest('#right>*').getBoundingClientRect();return [r.left,r.width]}));assert(Math.abs(title[0]-slider[0])<2&&slider[1]>330,JSON.stringify({title,slider}))},
  async 'settings say whether the browser protects stored data'(p){
   const show=safe=>p.evaluate(async safe=>{navigator.storage.persisted=async()=>safe;const s=document.getElementById('settings');if(s.open)s.close();await new Promise(r=>setTimeout(r,50));s.showModal();await new Promise(r=>setTimeout(r,250));return document.getElementById('dgKeep').textContent},safe);
   assert.match(await show(true),/^Protected: .* In use altogether: [\d.]+ [MG]B\.$/);assert.match(await show(false),/^Not protected: .*Home Screen/)},

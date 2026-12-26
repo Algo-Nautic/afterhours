@@ -15,6 +15,19 @@ async function derive(password, salt) {
 const seal$ = fetch(FILE, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(v =>
   v && v.version === 1 && v.iterations === ITER && v.salt && v.iv && v.ciphertext ? v : null).catch(() => null);
 
+// The sealed token is public, so anyone can try passphrases against it on their own computer. 600,000 rounds make each try
+// slow, but only a long passphrase makes it hopeless: five random words, or sixteen mixed characters.
+function strong(p) {
+  const s = String(p || ''), words = new Set(s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 3));
+  return words.size >= 5 || (s.length >= 16 && new Set(s).size >= 10 && [/\p{Ll}/u, /\p{Lu}/u, /\p{N}/u, /[^\p{L}\p{N}]/u].filter(r => r.test(s)).length >= 3);
+}
+let weak = false; // about the passphrase used in this visit; kept in memory only
+function advise() {
+  const s = document.getElementById('settings'); if (!s || !weak || document.getElementById('passAdvice')) return;
+  const p = document.createElement('p'); p.id = 'passAdvice'; p.className = 'sub';
+  p.textContent = 'Your passphrase is short for something that protects your whole library. Five random words are much safer. Changing it means sealing the library again on your computer.'; s.querySelector('h2')?.after(p);
+}
+
 async function open(password) {
   const v = await seal$;
   if (!v) throw Error('No sealed access in this app.');
@@ -24,11 +37,13 @@ async function open(password) {
   catch { throw Error('Wrong passphrase.'); }
   const { token } = JSON.parse(dec.decode(plain));
   if (typeof token !== 'string' || !token) throw Error('Invalid sealed access.');
+  weak = !strong(password); advise();
   return token;
 }
 // Produces the JSON for access-seal.json. Used once, on a device that already holds the token.
 async function seal(password, token) {
   if (!password || !token) throw Error('Passphrase and token required.');
+  if (!strong(password)) throw Error('Use at least five random words: the sealed token is public.');
   const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(AAD) }, await derive(password, salt), enc.encode(JSON.stringify({ token })));
   return { version: 1, kdf: 'PBKDF2-SHA256', iterations: ITER, salt: to64(salt), iv: to64(iv), ciphertext: to64(ct) };
@@ -58,5 +73,5 @@ function setupDialog() {
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setupDialog); else setupDialog();
 
-window.AfterhoursSealed = Object.freeze({ available: () => seal$.then(Boolean), open, seal });
+window.AfterhoursSealed = Object.freeze({ available: () => seal$.then(Boolean), open, seal, strong });
 })();

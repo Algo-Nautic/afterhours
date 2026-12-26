@@ -1,7 +1,7 @@
 <!-- Generated from backlog.json by scripts/docs.mjs. Do not edit here. -->
 # Bug tracker
 
-Updated 2026-12-26. 15 fixed, 1 open. “Fixed” means fixed on this branch; nothing is deployed until it is pushed.
+Updated 2026-12-26. 16 fixed, 1 open. “Fixed” means fixed on this branch; nothing is deployed until it is pushed.
 
 | ID | Priority | Status | Problem | Commit |
 |---|---|---|---|---|
@@ -21,6 +21,7 @@ Updated 2026-12-26. 15 fixed, 1 open. “Fixed” means fixed on this branch; no
 | AH-B14 | P2 | open | Clock can run ahead when the sound stalls | – |
 | AH-B15 | P0 | done | A broken stream left the song waiting for ever | – |
 | AH-B16 | P0 | done | Seeking in a streaming song left the phone working for ever | – |
+| AH-B17 | P3 | done | Now Playing slider and buttons sat inside the title’s edges | – |
 
 ## AH-B01 Songs jump back or forward and repeat
 
@@ -213,3 +214,15 @@ Updated 2026-12-26. 15 fixed, 1 open. “Fixed” means fixed on this branch; no
 - **Fix:** Seeks no longer reach the stream. The clock shows the requested place and the copy in memory answers. If the song cannot be downloaded, it plays on where it was and says so
 - **Regression test:** tests/background.test.cjs (the stream is not asked to seek)
 - **Verified:** simulator-tested; battery effect on a physical iPhone not measured
+
+## AH-B17 Now Playing slider and buttons sat inside the title’s edges
+
+- **Severity:** P3 · **Component:** ios.css · **Status:** done
+- **Reproduce:** Phone, open Now Playing
+- **Expected:** One left and right edge
+- **Actual:** Slider, buttons and header were about 20 pt narrower on each side than the title
+- **Root cause:** Centred margins shrink a block to its contents in a flex column
+- **Evidence:** Simulator screenshots before and after
+- **Fix:** Full width for these blocks in portrait
+- **Regression test:** playback.e2e.mjs (line up)
+- **Verified:** simulator-tested and automated-tested

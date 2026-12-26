@@ -3,7 +3,7 @@
    Goals: native feel (glass bars, sheets, press feedback, real icons), 60 fps lists, nothing under the notch or home bar. */
 
 /* Emoji presentation off: ⏮ ⏭ ✳ ♥ ☾ rendered as colour emoji tiles on iPhone. Text glyphs follow the theme colour. */
-html{font-variant-emoji:text;-webkit-text-size-adjust:100%;-webkit-font-smoothing:antialiased}
+html{font-variant-emoji:text;-webkit-text-size-adjust:var(--ah-text,100%);-webkit-font-smoothing:antialiased}
 
 /* icon buttons: the glyph text stays for screen readers (aria-label) but the picture is an SVG mask in currentColor */
 html :is(#prev,#next,#play,#expandedPrev,#expandedNext,#expandedPlay,#expandedShuffle,#expandedRepeat,#closeRight){font-size:0!important;line-height:0;color:inherit}
@@ -167,3 +167,5 @@ dialog.modal label>input[type=checkbox]:focus-visible{outline:2px solid var(--ac
  #right.mobile-open .cx-headfrom small{white-space:nowrap;letter-spacing:.08em}
 }
 @media (max-width:720px){.experience-home-signals>:last-child:nth-child(odd){grid-column:1/-1}} /* no lone half-width card */
+/* Now Playing is a flex column: there, centred margins shrink a block to its contents, so the slider sat inside the title's edges. */
+@media (max-width:720px) and (orientation:portrait){#right.mobile-open>:is(.right-title,.mobile-expanded-controls,.tabs,.lyrics,#queuePanel){width:100%;box-sizing:border-box}}

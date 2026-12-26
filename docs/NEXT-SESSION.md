@@ -11,13 +11,14 @@ Updated 26 December 2026. Branch `agent/claude/reliability`. **Nothing is pushed
 ## Next
 
 1. Read the two-hour soak result.
-2. AH-R03 exact seeking in Safari on Mac.
-3. AH-R20 passphrase check, AH-R30 large text, AH-R12 one search box.
+2. AH-R12 one search box; the rest of AH-R30 (VoiceOver) and AH-R20 (rotation).
+3. AH-R09 smaller, faster start.
 
 ## Waiting for the owner
 
 - Approval to push, which deploys the site.
 - Ten minutes with a real iPhone: the checklist in [TEST-RESULTS.md](TEST-RESULTS.md).
+- Safari on the Mac for a few minutes, for AH-R03.
 - Deploying the importer (AH-B13). The sync Worker needs no change.
 
 ## Resume

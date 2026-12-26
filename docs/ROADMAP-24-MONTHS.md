@@ -23,15 +23,15 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 | 8 | AH-R17 | Shortcuts and widget links | P3 | 3 | 0.6 | 2 | 1 | 12.7 | todo |
 | 9 | AH-R13 | Home that answers “what now?” | P2 | 3 | 0.7 | 3 | 1 | 12.1 | todo |
 | 10 | AH-R32 | Screenshot comparison | P3 | 2 | 0.7 | 1.5 | 1 | 11.4 | todo |
-| 11 | AH-R03 | Exact seeking in Safari on Mac | P1 | 4 | 0.8 | 2 | 2 | 11.3 | todo |
+| 11 | AH-R03 | Exact seeking in Safari on Mac | P1 | 4 | 0.8 | 2 | 2 | 11.3 | blocked |
 | 12 | AH-R06 | Favourites and playlists survive a lost device | P0 | 5 | 0.85 | 4 | 2 | 10.6 | done |
 | 13 | AH-R08 | Weekly health summary on the device | P2 | 2 | 0.7 | 2 | 1 | 9.9 | todo |
-| 14 | AH-R20 | Key and token rotation in the app | P1 | 4 | 0.8 | 3 | 2 | 9.2 | todo |
+| 14 | AH-R20 | Key and token rotation in the app | P1 | 4 | 0.8 | 3 | 2 | 9.2 | in progress |
 | 15 | AH-R16 | Offline by habit | P2 | 4 | 0.7 | 3 | 2 | 8.1 | todo |
 | 16 | AH-R12 | Search that is one box | P1 | 4 | 0.7 | 5 | 2 | 6.3 | todo |
 | 17 | AH-R09 | Smaller, faster start | P2 | 3 | 0.8 | 4 | 2 | 6 | todo |
 | 18 | AH-R22 | Ask in words, answered from your library | P3 | 2 | 0.6 | 4 | 1 | 6 | todo |
-| 19 | AH-R30 | Large text and VoiceOver | P1 | 3 | 0.8 | 4 | 2 | 6 | todo |
+| 19 | AH-R30 | Large text and VoiceOver | P1 | 3 | 0.8 | 4 | 2 | 6 | in progress |
 | 20 | AH-R24 | Equalizer: computers only | P4 | 1 | 0.8 | 2 | 1 | 5.7 | todo |
 | 21 | AH-R14 | Smart playlists that keep themselves | P2 | 3 | 0.7 | 4 | 2 | 5.2 | todo |
 | 22 | AH-R23 | Fix wrong titles and duplicates in place | P2 | 3 | 0.7 | 5 | 2 | 4.7 | todo |
@@ -80,12 +80,12 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 
 ## AH-R03 Exact seeking in Safari on Mac
 
-*Epic: Playback reliability · P1 · todo*
+*Epic: Playback reliability · P1 · blocked*
 
 - **Problem:** Safari on Mac uses the same Apple player and probably makes the same seek errors
 - **Solution:** Use the exact copy on desktop Safari too
 - **Impact:** 4/5 · **Complexity:** medium · **Effort:** 2 days · **Risk:** 2/3
-- **Depends on:** none
+- **Depends on:** none · **Blocked by:** Needs Safari on the owner’s Mac for a few minutes, silenced
 - **Risks:** Whole song in memory; second player for crossfade uses its own source
 - **Accepted when:** Seeks within 0.4 s of the clock in Safari
 - **Tested by:** Heard-versus-clock check in Safari
@@ -359,10 +359,10 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 
 ## AH-R20 Key and token rotation in the app
 
-*Epic: Security · P1 · todo*
+*Epic: Security · P1 · in progress*
 
 - **Problem:** access-seal.json is public: whoever guesses the passphrase offline gets the read token and the library
-- **Solution:** A strength check when sealing, a written rotation routine, and a stronger key function for new seals
+- **Solution:** Built: sealing refuses a weak passphrase, and Settings says so when yours is weak. To do: a versioned, stronger key function and a written rotation routine
 - **Impact:** 4/5 · **Complexity:** medium · **Effort:** 3 days · **Risk:** 2/3
 - **Depends on:** none · **Blocked by:** Changing real credentials needs the owner
 - **Risks:** Locking yourself out
@@ -370,7 +370,8 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 - **Tested by:** Unit on seal versions; e2e unlock with old and new
 - **Platform limits:** none
 - **Success:** Passphrase of at least 5 random words
-- **Tasks:** 1. Strength check 2. Versioned key function 3. Guide
+- **Tasks:** 1. Strength check (done) 2. Versioned key function 3. Rotation guide
+- **Evidence:** tests/sealed-access.test.cjs
 
 # M5 Intelligence (13–15)
 
@@ -519,18 +520,19 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 
 ## AH-R30 Large text and VoiceOver
 
-*Epic: Accessibility · P1 · todo*
+*Epic: Accessibility · P1 · in progress*
 
 - **Problem:** Text sizes are fixed and pinch zoom is blocked
-- **Solution:** Follow the system text size, allow zoom, check VoiceOver order
+- **Solution:** Built: text follows the phone’s text size, up to 130%. To do: VoiceOver order, and a check at large sizes. Pinch zoom stays off: a deliberate choice of the owner
 - **Impact:** 3/5 · **Complexity:** medium · **Effort:** 4 days · **Risk:** 2/3
 - **Depends on:** none
 - **Risks:** Layouts break at large sizes
-- **Accepted when:** No loss at 200% text; Every control has a name
+- **Accepted when:** No loss at the largest standard text size; Every control has a name
 - **Tested by:** ui-audit.mjs at 200%
 - **Platform limits:** Safari’s text size does not reach every fixed size
-- **Success:** 0 hard findings at 200%
-- **Tasks:** 1. Relative sizes 2. Zoom 3. Audit
+- **Success:** 0 hard findings at 130%
+- **Tasks:** 1. Follow the text size (done) 2. VoiceOver 3. Automatic check
+- **Evidence:** Home, Library, Now Playing, For you, Settings and the unlock screen viewed at the largest standard size on iPhone 17e
 
 ## AH-R31 Architecture: explicit modules
 

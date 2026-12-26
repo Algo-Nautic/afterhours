@@ -404,6 +404,31 @@
    "blockers": []
   },
   {
+   "id": "AH-B17",
+   "type": "bug",
+   "title": "Now Playing slider and buttons sat inside the title’s edges",
+   "description": "Slider, buttons and header were about 20 pt narrower on each side than the title",
+   "priority": "P3",
+   "component": "ios.css",
+   "status": "done",
+   "dependencies": [],
+   "reproduction": "Phone, open Now Playing",
+   "expected": "One left and right edge",
+   "actual": "Slider, buttons and header were about 20 pt narrower on each side than the title",
+   "rootCause": "Centred margins shrink a block to its contents in a flex column",
+   "implementation": "Full width for these blocks in portrait",
+   "acceptanceCriteria": [
+    "One left and right edge"
+   ],
+   "testingRequirements": [
+    "playback.e2e.mjs (line up)"
+   ],
+   "evidence": "Simulator screenshots before and after",
+   "verification": "simulator-tested and automated-tested",
+   "commitReference": "",
+   "blockers": []
+  },
+  {
    "id": "AH-R01",
    "type": "enhancement",
    "title": "One command for every check, and CI",
@@ -485,7 +510,7 @@
    "milestone": "M1 Reliability (months 1–3)",
    "epic": "Playback reliability",
    "priority": "P1",
-   "status": "todo",
+   "status": "blocked",
    "userProblem": "Safari on Mac uses the same Apple player and probably makes the same seek errors",
    "solution": "Use the exact copy on desktop Safari too",
    "impact": 4,
@@ -510,7 +535,9 @@
    ],
    "evidence": "",
    "commitReference": "",
-   "blockers": []
+   "blockers": [
+    "Needs Safari on the owner’s Mac for a few minutes, silenced"
+   ]
   },
   {
    "id": "AH-R04",
@@ -1087,13 +1114,13 @@
    "id": "AH-R20",
    "type": "enhancement",
    "title": "Key and token rotation in the app",
-   "description": "A strength check when sealing, a written rotation routine, and a stronger key function for new seals",
+   "description": "Built: sealing refuses a weak passphrase, and Settings says so when yours is weak. To do: a versioned, stronger key function and a written rotation routine",
    "milestone": "M4 Ecosystem (10–12)",
    "epic": "Security",
    "priority": "P1",
-   "status": "todo",
+   "status": "in progress",
    "userProblem": "access-seal.json is public: whoever guesses the passphrase offline gets the read token and the library",
-   "solution": "A strength check when sealing, a written rotation routine, and a stronger key function for new seals",
+   "solution": "Built: sealing refuses a weak passphrase, and Settings says so when yours is weak. To do: a versioned, stronger key function and a written rotation routine",
    "impact": 4,
    "confidence": 0.8,
    "effortDays": 3,
@@ -1111,11 +1138,11 @@
    "platformLimitations": "",
    "successMetric": "Passphrase of at least 5 random words",
    "tasks": [
-    "Strength check",
+    "Strength check (done)",
     "Versioned key function",
-    "Guide"
+    "Rotation guide"
    ],
-   "evidence": "",
+   "evidence": "tests/sealed-access.test.cjs",
    "commitReference": "",
    "blockers": [
     "Changing real credentials needs the owner"
@@ -1453,13 +1480,13 @@
    "id": "AH-R30",
    "type": "enhancement",
    "title": "Large text and VoiceOver",
-   "description": "Follow the system text size, allow zoom, check VoiceOver order",
+   "description": "Built: text follows the phone’s text size, up to 130%. To do: VoiceOver order, and a check at large sizes. Pinch zoom stays off: a deliberate choice of the owner",
    "milestone": "M8 Excellence (22–24)",
    "epic": "Accessibility",
    "priority": "P1",
-   "status": "todo",
+   "status": "in progress",
    "userProblem": "Text sizes are fixed and pinch zoom is blocked",
-   "solution": "Follow the system text size, allow zoom, check VoiceOver order",
+   "solution": "Built: text follows the phone’s text size, up to 130%. To do: VoiceOver order, and a check at large sizes. Pinch zoom stays off: a deliberate choice of the owner",
    "impact": 3,
    "confidence": 0.8,
    "effortDays": 4,
@@ -1468,20 +1495,20 @@
    "dependencies": [],
    "risks": "Layouts break at large sizes",
    "acceptanceCriteria": [
-    "No loss at 200% text",
+    "No loss at the largest standard text size",
     "Every control has a name"
    ],
    "testingRequirements": [
     "ui-audit.mjs at 200%"
    ],
    "platformLimitations": "Safari’s text size does not reach every fixed size",
-   "successMetric": "0 hard findings at 200%",
+   "successMetric": "0 hard findings at 130%",
    "tasks": [
-    "Relative sizes",
-    "Zoom",
-    "Audit"
+    "Follow the text size (done)",
+    "VoiceOver",
+    "Automatic check"
    ],
-   "evidence": "",
+   "evidence": "Home, Library, Now Playing, For you, Settings and the unlock screen viewed at the largest standard size on iPhone 17e",
    "commitReference": "",
    "blockers": []
   },

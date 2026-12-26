@@ -8,7 +8,7 @@
   const css = `
   /* touch-action: manipulation removes double-tap-to-zoom on iOS Safari while keeping taps fast
      and leaving scrolling and in-app gestures (swipes, drags, our own double-tap actions) intact. */
-  html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  html, body { touch-action: manipulation; -webkit-text-size-adjust: var(--ah-text, 100%); text-size-adjust: var(--ah-text, 100%); }
   *, *::before, *::after { -webkit-tap-highlight-color: transparent; }
   button, a, [role="button"], .experience-pick, .art, nav, .mobile-bottom-nav, .mini, #mobileMiniOpen,
   .hub-orb, .row, [data-view], [data-mobile-nav], label {
@@ -36,5 +36,17 @@
   // "fast second tap" fallback can mistake two quick scroll flicks for a tap and start a song.
   // touch-action: manipulation (above) is what reliably stops double-tap zoom on iOS 13+.
 
-  window.AfterhoursNative = { version: 1 };
+  // Follow the phone's text size (Settings → Display → Text Size). Every size in the app is a fixed number of pixels, which iOS
+  // leaves alone; a page may ask it to enlarge them all. The system's body font tells the chosen size: 17 px is standard.
+  // Between 100% and 130%: beyond that, rows and the player no longer fit a phone.
+  let textScale = 1;
+  function followTextSize() {
+    if (!window.CSS?.supports?.('font', '-apple-system-body') || !matchMedia('(hover:none) and (pointer:coarse)').matches) return;
+    const p = document.createElement('span'); p.style.cssText = 'font:-apple-system-body;position:absolute;visibility:hidden'; document.documentElement.append(p);
+    const px = parseFloat(getComputedStyle(p).fontSize); p.remove(); const s = Math.min(1.3, Math.max(1, px / 17)) || 1;
+    if (Math.abs(s - textScale) < .01) return; textScale = s; document.documentElement.style.setProperty('--ah-text', Math.round(s * 100) + '%');
+  }
+  followTextSize(); document.addEventListener('visibilitychange', () => { if (!document.hidden) followTextSize(); });
+
+  window.AfterhoursNative = { version: 1, textScale: () => textScale };
 })();
