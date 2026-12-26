@@ -2,6 +2,7 @@
 // prefetch.js — one engine decides what to fetch ahead, in priority order (Claude-owned). Everything stays encrypted.
 //   P0 rest of the song that is playing · P1 next song · P2 the two after it · offline downloads you asked for
 //   P3 likely next from your listening history · P4 songs you play often (openings only, while idle)
+//   P5 whole songs you play most, only if you turned that on (habit.js chooses them)
 // One download at a time, paused while a song is starting or short of data; the plan is redone when the queue changes
 // and downloads that are no longer wanted are cancelled. vault.js shares one download between everything that asks.
 (() => {
@@ -46,7 +47,11 @@
       const rows = [...D.querySelectorAll('#rows [data-id]')].slice(0, d.heads).map(e => by(e.dataset.id)), rec = (() => { try { return recent.slice(0, 4).map(by); } catch { return []; } })();
       [...rec, ...rows, ...often.slice(0, d.heads)].forEach(t => t?.vault && push(4, t, 0, true));
     }
-    return { steps: out, keep: [c, ...next, ...offline.map(by)].filter(t => t?.vault).map(t => t.vault), next: next[0] };
+    // Last: songs kept by habit. A part whose opening is already here still counts as missing.
+    let habit = []; try { habit = W.AfterhoursHabit?.want() || []; } catch {}
+    for (const { t, i } of habit) { const f = t.vault.parts[i].file, x = failed.get(f); if (!out.some(s => !s.head && s.t.vault.parts[s.i].file === f) && !(x && x.until > Date.now())) out.push({ p: 5, t, i }); }
+    const urgent = out.some(s => s.p <= 2.5); // a habit download is called off when playback needs the line
+    return { steps: out, keep: [c, ...next, ...offline.map(by), ...(urgent ? [] : habit.map(h => h.t))].filter(t => t?.vault).map(t => t.vault), next: next[0] };
   }
   const busy = () => starting || (!a.paused && a.readyState < 3) || Date.now() - startedAt < 700;
   async function pump() {
@@ -59,10 +64,10 @@
         if (s.p >= 3 && !D.hidden && 'requestIdleCallback' in W) await new Promise(r => requestIdleCallback(r, { timeout: 2000 }));
         if (s.p > 1) hold(b.next);
         active = s; const f = s.t.vault.parts[s.i].file, done = s.head ? await V().warmHead(s.t.vault, s.i) : await V().prefetch(s.t.vault, s.i, { background: s.p > 0 });
-        active = null; if (s.p >= 3) headsUsed++;
+        active = null; if (s.head) headsUsed++;
         if (done === null) continue; // called off because you skipped: nothing is wrong with it, and it may be the very next song
         if (!done && !again) { const x = failed.get(f) || { n: 0 }; failed.set(f, { n: x.n + 1, until: Date.now() + Math.min(300, 5 * 2 ** x.n) * sec }); clearTimeout(retryT); retryT = setTimeout(pump, 6000); }
-        else if (done) { failed.delete(f); if (offline.includes(s.t.id)) changed(); }
+        else if (done) { failed.delete(f); if (offline.includes(s.t.id)) changed(); if (s.p === 5) W.AfterhoursHabit?.got(s.t, s.i); }
         await wait(s.p >= 3 ? 150 : 0);
       }
     } finally { running = false; active = null; if (again) setTimeout(pump, 0); }
@@ -77,6 +82,7 @@
     (async () => { try { if (c.vault && V().cached(c.vault).full) await V().holdBlob(c.vault); if (cur()?.id !== c.id) return; await V().holdBlob(n.vault); P()?.note('next-ready', { id: n.id }); } catch { if (heldFor === n.id) heldFor = null; } })();
   }
 
+  a.addEventListener('waiting', () => { if (active?.p === 5) V().cancelPrefetch([cur()?.vault].filter(Boolean)); });
   addEventListener('afterhours:loadstart', () => { starting = true; startedAt = Date.now(); heldFor = null; setTimeout(() => { if (Date.now() - startedAt >= 19000) starting = false; }, 20000); });
   addEventListener('afterhours:loadfail', () => { starting = false; replan(500); });
   addEventListener('afterhours:loaded', () => { starting = false; startedAt = Date.now(); replan(750); });
@@ -104,5 +110,5 @@
     mode: () => mode, setMode, replan, metered, saveOffline, removeOffline: ids => setOffline(ids, false), offlineState, offline: () => offline.slice(),
     clearOffline() { setOffline(offline.slice(), false); }, state: () => ({ mode, metered: metered(), active: active && step(active), waiting: plan.filter(s => s !== active).map(step), nextReady: heldFor }),
   });
-  const step = s => ({ priority: s.p === 2.5 ? 'Offline' : 'P' + s.p, title: s.t.title, part: s.i + 1, of: parts(s.t), opening: !!s.head });
+  const step = s => ({ priority: s.p === 2.5 ? 'Offline' : s.p === 5 ? 'Habit' : 'P' + s.p, title: s.t.title, part: s.i + 1, of: parts(s.t), opening: !!s.head });
 })();
