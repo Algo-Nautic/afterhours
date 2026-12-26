@@ -30,7 +30,7 @@
 .acq-skel{height:58px;border-radius:14px;background:linear-gradient(90deg,#ffffff08,#ffffff18,#ffffff08);background-size:200% 100%;animation:acqsh 1.4s linear infinite}
 @keyframes acqsh{to{background-position:-200% 0}}
 .acq-note{color:var(--muted,#9999a7);font-size:11px;margin-top:2px}
-body:has(#right.mobile-open) .acq-tray,body:has(dialog[open]) .acq-tray,html.hub-overlay-open .acq-tray{display:none!important}.acq-tray{position:fixed;z-index:58;right:16px;bottom:96px;max-width:min(360px,calc(100vw - 32px));font-family:'DM Sans',system-ui,sans-serif}
+html.acq-covered .acq-tray,html.hub-overlay-open .acq-tray{display:none!important}.acq-tray{position:fixed;z-index:58;right:16px;bottom:96px;max-width:min(360px,calc(100vw - 32px));font-family:'DM Sans',system-ui,sans-serif}
 .acq-pill{display:flex;align-items:center;gap:8px;border:1px solid color-mix(in srgb,var(--accent,#c3ef87) 55%,transparent);background:#16161cdd;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color:var(--text,#f3f1f4);border-radius:999px;padding:8px 14px;font-size:13px;cursor:pointer;box-shadow:0 8px 24px #0006;margin-left:auto}
 .acq-dot{width:8px;height:8px;border-radius:50%;background:var(--accent,#c3ef87);animation:acqp 1.6s ease-in-out infinite}
 @keyframes acqp{50%{opacity:.3}}
@@ -327,6 +327,12 @@ body:has(#right.mobile-open) .acq-tray,body:has(dialog[open]) .acq-tray,html.hub
       if (panel?.__list) showResults(panel, panel.__list, panel.__q);
     } finally { busy = false; }
   }
+
+  // The tray steps aside for dialogs and Now Playing. A class, not body:has(...): that rule restyled the whole page on every small change.
+  const cover = () => { const on = !!doc.querySelector('dialog[open],#right.mobile-open'), c = doc.documentElement.classList; if (c.contains('acq-covered') !== on) c.toggle('acq-covered', on); };
+  new MutationObserver(cover).observe(doc.body, { subtree: true, attributes: true, attributeFilter: ['open'] });
+  if (q('#right')) new MutationObserver(cover).observe(q('#right'), { attributes: true, attributeFilter: ['class'] });
+  cover();
 
   // While hidden, keep checking (desktop browsers allow it) so arrival notifications can fire.
   const loop = setInterval(() => { if (!doc.hidden) { poll(false); const v = q('#search')?.value.trim() || ''; if (v.length < 3 && panel) removePanel(); } else if (authorised().some(x => !libraryTrack(x))) poll(false); }, 45000);

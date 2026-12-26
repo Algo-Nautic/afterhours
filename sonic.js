@@ -578,14 +578,16 @@
     if (!t) { dna.hidden = true; shownKey = null; return; }
     const f = features(t), k = sonicKey(t) + (f.estimated ? '~' : '=') + (f.analyzedAt || 0);
     dna.hidden = false;
-    if (k === shownKey) return; shownKey = k;
+    const busy = f.estimated && (inflight.has(sonicKey(t)) || (offlineEligible(t) && !failed.has(sonicKey(t))) || (live() && acc && acc.key === sonicKey(t)));
+    // Runs up to 30 times a second: write only what changed, because any write makes the browser restyle.
+    const want = f.estimated ? 'estimate ' + busy : k;
+    if (want === shownKey) return; shownKey = want;
     if (f.estimated) {
-      const busy = inflight.has(sonicKey(t)) || (offlineEligible(t) && !failed.has(sonicKey(t))) || (live() && acc && acc.key === sonicKey(t));
       const lbl = busy ? 'analysing…' : '—';
       dna.querySelector('#sdBpm').innerHTML = `<b>—</b> BPM`;
       dna.querySelector('#sdKey').innerHTML = `<b>—</b> Key`;
       dna.querySelector('#sdEnergy').innerHTML = `Energy <span class="sd-est">${lbl}</span>`;
-      shownKey = null; return;
+      return;
     }
     dna.querySelector('#sdBpm').innerHTML = `<b>${Math.round(f.bpm)}</b> BPM`;
     dna.querySelector('#sdKey').innerHTML = f.keyConfident === false ? `<b>—</b> Key <span class="sd-est" title="Key analysis was not confident enough to show">uncertain</span>` : `<b>${f.camelot}</b> ${f.key} ${f.mode === 'minor' ? 'min' : 'maj'}`;

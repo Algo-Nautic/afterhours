@@ -76,6 +76,10 @@ const tests={
  async 'Now Playing opens and closes with Reduce Motion on'(p){
   await p.setViewportSize({width:390,height:844});await p.emulateMedia({reducedMotion:'reduce'});await play(p,L(0));
   for(let k=0;k<2;k++){await p.click('#nowMini, .mini-open');await p.waitForFunction(()=>right.classList.contains('mobile-open'));await sleep(250);await p.click('#closeRight');await p.waitForFunction(()=>!right.classList.contains('mobile-open')&&!document.querySelector('.ah-closing'),null,{timeout:3000});}},
+ async 'a playing song does not make the page restyle itself all the time'(p){
+  await p.setViewportSize({width:390,height:844});await play(p,L(0));await p.evaluate(()=>{view='all';render()});await sleep(4000);
+  const r=await p.evaluate(()=>new Promise(done=>{let root=0,nodes=0;const by={},o=new MutationObserver(l=>l.forEach(e=>{if(e.target===document.documentElement||e.target===document.body)root++;if(e.type==='childList'){nodes++;const k=e.target.id||e.target.className||e.target.nodeName;by[k]=(by[k]||0)+1}}));o.observe(document,{subtree:true,childList:true,attributes:true});setTimeout(()=>{o.disconnect();done({root,nodes,by})},2000)}));
+  assert(r.root<=4,'page root changed '+r.root+' times in 2 s');assert(r.nodes<=80,'text rewritten '+r.nodes+' times in 2 s: '+JSON.stringify(r.by));},
  async 'large library of 12,000 songs opens and plays'(p){assert.equal(await p.evaluate(()=>tracks.filter(t=>t.vault).length),12003);const ms=await p.evaluate(()=>{const t=performance.now();for(let i=0;i<20;i++)upcoming(3);return (performance.now()-t)/20});assert(ms<50,'queue planning '+ms);await play(p,L(1));assert(await moving(p));},
  async 'diagnostics, crossfade setting and Keep offline are usable'(p){
   await play(p,L(0));await p.evaluate(()=>{const x=T.byTitle('Long 01');chosen=x;trackDialog.showModal()});await p.waitForSelector('[data-dg-off]');assert.match(await p.textContent('[data-dg-off]'),/Keep offline/);await p.click('[data-dg-off]');await p.evaluate(()=>T.until(()=>AfterhoursPrefetch.offlineState(T.byTitle('Long 01'))==='saved'));assert.match(await p.textContent('[data-dg-off]'),/Offline/);await p.evaluate(()=>trackDialog.close());

@@ -40,5 +40,11 @@ function env() {
   { const e = mk(); e.audio.currentTime = 80; e.fire('a:seeking'); let stopped = 0; e.audio.ended = e.audio.paused = true; const ev = { target: e.audio, stopImmediatePropagation() { stopped++; } }; e.fire('w:pause', ev); e.fire('w:ended', ev);
     assert.strictEqual(stopped, 2, 'a guessed position past the end does not end the song'); e.audio.ended = false; await e.ready(); e.fire('a:loadedmetadata'); assert.strictEqual(e.audio.played, 1, 'and it plays on'); assert.strictEqual(e.audio.currentTime, 80);
     e.audio.ended = true; e.fire('w:ended', ev); assert.strictEqual(stopped, 2, 'a real ending is left alone'); }
+  // iOS reports a normal ending when the rest of a streamed song cannot be downloaded.
+  const cut = at => { const e = mk(); e.ctx.current.duration = 200; e.audio.currentTime = at; e.audio.ended = e.audio.paused = true; e.stopped = 0; const ev = { target: e.audio, stopImmediatePropagation() { e.stopped++; } }; e.fire('w:pause', ev); e.fire('w:ended', ev); return e; };
+  { const e = cut(17); assert.strictEqual(e.stopped, 2, 'a cut song has not ended'); e.audio.ended = false; await e.ready(); e.fire('a:loadedmetadata'); assert.strictEqual(e.audio.currentTime, 17, 'goes on where it was cut'); assert.strictEqual(e.audio.played, 1); assert.strictEqual(e.audio.muted, false); }
+  { const e = cut(198.5); assert.strictEqual(e.stopped, 0, 'a real ending moves on'); assert.ok(!e.ctx.AfterhoursBackground.state().waiting); }
+  { const e = mk(), timers = []; e.ctx.setTimeout = f => timers.push(f); let skipped = 0; Object.assign(e.ctx, { next: () => skipped++, toast() {}, dispatchEvent() {}, Event: class {}, settings: { autoNext: true } }); e.ctx.current.duration = 200; e.audio.currentTime = 17; e.audio.ended = e.audio.paused = true; e.fire('w:ended', { target: e.audio, stopImmediatePropagation() {} });
+    e.fail(Error('502')); await new Promise(r => setImmediate(r)); assert.ok(e.ctx.AfterhoursBackground.state().waiting, 'one failure is not the end'); assert.strictEqual(skipped, 0); timers[1](); assert.strictEqual(skipped, 1, 'after a minute the music moves on'); assert.strictEqual(e.audio.muted, false); }
   console.log('background.test ok');
 })().catch(e => { console.error(e); process.exit(1); });

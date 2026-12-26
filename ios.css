@@ -130,7 +130,7 @@ html :is(#play,#expandedPlay){color:#17221a}
  .main>.top>#cxMenu.cx-menu:not(#profile):not(#mobileNow){order:-1;flex:0 0 44px;width:44px!important;min-width:44px!important;height:44px!important;padding:0!important;margin:0!important;align-items:center;justify-content:center;border-radius:14px;background:rgba(255,255,255,.06)}
  .main>.top>#cxMenu.cx-menu:not(#profile):not(#mobileNow) span{display:none}
  .main>.top>#cxMenu svg{width:20px;height:20px}
- .main>.top>.search,.main>.top>:has(>#search){flex:1 1 0!important;width:auto!important;min-width:0!important}
+ .main>.top>.search{flex:1 1 0!important;width:auto!important;min-width:0!important}
  /* bigger touch areas without moving anything */
  .player :is(#prev,#next,#cxMiniAdd),.right .vd-open,.right #nowQuality{position:relative}
  .player :is(#prev,#next)::after{content:'';position:absolute;inset:-2px -5px;width:44px;height:47px}

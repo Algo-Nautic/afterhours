@@ -4,7 +4,7 @@
  let mode='fresh',mixLength=16,mix=[],mixSig='',journal=get('listening-journal-v1',{minutesSeconds:0,starts:0,tracks:{}}),aggregate=null,lastJournalWrite=0,lastTime=null,lastStart=null,activeEvent=null,pendingStartup=null,sleep=get('sleep-v1',null),timer=null;
  if(!journal||typeof journal!=='object'||!journal.tracks)journal={minutesSeconds:0,starts:0,tracks:{}};
  const tokenOf=t=>t?.vault?.requestNumber?'req-'+t.vault.requestNumber:t?.requestedNumber?'req-'+t.requestedNumber:t?.id;
- const playableLibrary=()=>{const source=requestedRows.filter(playable);return (source.length?source:tracks.filter(playable)).filter((t,i,a)=>a.findIndex(x=>tokenOf(x)===tokenOf(t))===i)};
+ const playableLibrary=()=>{const source=requestedRows.filter(playable);const seen=new Set();return (source.length?source:tracks.filter(playable)).filter(t=>{const k=tokenOf(t);return !seen.has(k)&&!!seen.add(k)})};
  journal.days=journal.days||{};journal.tasteFeedback=journal.tasteFeedback||{};journal.smartRules=journal.smartRules||{};journal.events=Array.isArray(journal.events)?journal.events:[];journal.discoveryRequests=Array.isArray(journal.discoveryRequests)?journal.discoveryRequests:[];for(const e of journal.events)if(!e.endedAt)e.endedAt=e.updatedAt||e.startedAt;const stats=()=>aggregate||journal;const stat=t=>stats().tracks[tokenOf(t)]||{count:0,last:0};
  const dateKey=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
  function today(){const k=dateKey(new Date());return journal.days[k]||(journal.days[k]={seconds:0,starts:0});}

@@ -1,6 +1,8 @@
 'use strict';
 (() => {
-  // Afterhours Ambient: the whole UI breathes with the music via CSS variables on :root.
+  // Afterhours Ambient: the whole UI breathes with the music via CSS variables.
+  // The values that change on every frame go only to the few elements that use them, and are not inherited. On :root they
+  // made the browser restyle every element of the page (each song row) up to 30 times a second: most of a core.
   const KEY = 'afterhours:ambient';
   const root = document.documentElement;
   const reduce = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
@@ -11,7 +13,7 @@
 
   const style = document.createElement('style');
   style.textContent = `
-:root{--sonic-hue:90;--sonic-energy:0;--sonic-beat:0;--sonic-bass:0}
+:root{--sonic-hue:90}
 html.sonic-on #nowArt .art,html.sonic-on #miniArt .art{
   box-shadow:0 0 calc(14px + 44px*var(--sonic-beat)) calc(2px*var(--sonic-beat)) hsl(var(--sonic-hue) 80% 60% / calc(.10 + .38*var(--sonic-beat)*(.4 + .6*var(--sonic-energy))));
   transform:scale(calc(1 + .028*var(--sonic-beat)*var(--sonic-energy) + .01*var(--sonic-bass)))}
@@ -22,12 +24,29 @@ html.sonic-on.sonic-calm #play{box-shadow:none}`;
   document.head.appendChild(style);
 
   const set = (k, v) => root.style.setProperty(k, v);
-  let hueNow = null, lastSet = { e: -1, b: -1, s: -1 }, accentOn = false, running = false, lastTs = 0, lastHueKey = null, lastHueApplied = -1;
+  for (const name of ['--sonic-energy', '--sonic-beat', '--sonic-bass']) try { CSS.registerProperty({ name, syntax: '<number>', inherits: false, initialValue: '0' }); } catch {}
+  const main = document.querySelector('.main'), nowArt = document.getElementById('nowArt'), miniArt = document.getElementById('miniArt'), play = document.getElementById('play');
+  let touched = new Set();
+  // The page background moves by a fraction of a percent, so it takes coarse steps; the covers and Play get every step.
+  const step = v => Math.round(v * 12) / 12;
+  function paint(e, b, s) {
+    for (const el of [nowArt?.querySelector('.art'), miniArt?.querySelector('.art'), play]) if (el) put(el, e, b, s);
+    if (main) put(main, step(e), null, step(s));
+    for (const el of touched) if (!el.isConnected) touched.delete(el);
+  }
+  function put(el, e, b, s) {
+    const l = el._sonic ||= {}; touched.add(el);
+    if (l.e !== e) el.style.setProperty('--sonic-energy', l.e = e);
+    if (b !== null && l.b !== b) el.style.setProperty('--sonic-beat', l.b = b);
+    if (l.s !== s) el.style.setProperty('--sonic-bass', l.s = s);
+  }
+  let hueNow = null, accentOn = false, running = false, lastTs = 0, lastHueKey = null, lastHueApplied = -1;
 
   function applyOff() {
     root.classList.remove('sonic-on');
-    ['--sonic-energy', '--sonic-beat', '--sonic-bass', '--accent'].forEach(p => root.style.removeProperty(p));
-    accentOn = false; lastSet = { e: -1, b: -1, s: -1 }; lastHueApplied = -1;
+    root.style.removeProperty('--accent');
+    for (const el of touched) { delete el._sonic; ['--sonic-energy', '--sonic-beat', '--sonic-bass'].forEach(p => el.style.removeProperty(p)); }
+    touched.clear(); accentOn = false; lastHueApplied = -1;
   }
 
   function tick(ts) {
@@ -38,20 +57,19 @@ html.sonic-on.sonic-calm #play{box-shadow:none}`;
     if (ts - lastTs < 32) { running = true; requestAnimationFrame(tick); return; }
     const dt = Math.min(0.2, (ts - lastTs) / 1000 || 0.033); lastTs = ts;
     const f = S.frame(), calm = reduce.matches;
-    root.classList.add('sonic-on'); root.classList.toggle('sonic-calm', calm);
+    if (!root.classList.contains('sonic-on')) root.classList.add('sonic-on');
+    if (root.classList.contains('sonic-calm') !== calm) root.classList.toggle('sonic-calm', calm);
     // hue: eased along the shortest arc over ~1.5s
     const target = S.hue(t);
     if (hueNow == null) hueNow = target;
     let d = ((target - hueNow + 540) % 360) - 180;
     hueNow = (hueNow + d * (1 - Math.exp(-dt / 0.5)) + 360) % 360;
     if (Math.abs(d) < 0.3) hueNow = target;
-    const hr = Math.round(hueNow * 10) / 10;
+    const hr = Math.round(hueNow / 3) * 3; // the accent colour is used everywhere, so it changes in visible steps only
     if (hr !== lastHueApplied) { set('--sonic-hue', hr); set('--accent', `hsl(${hr} 78% 72%)`); lastHueApplied = hr; accentOn = true; }
     const q = v => Math.round(v * 100) / 100;
     const e = q(calm ? f.energy * 0.5 : f.energy), b = calm ? 0 : q(f.beatPulse), s = calm ? 0 : q(f.bass);
-    if (e !== lastSet.e) { set('--sonic-energy', e); lastSet.e = e; }
-    if (b !== lastSet.b) { set('--sonic-beat', b); lastSet.b = b; }
-    if (s !== lastSet.s) { set('--sonic-bass', s); lastSet.s = s; }
+    paint(e, b, s);
     const settled = a.paused && f.energy < 0.004 && f.beatPulse < 0.004 && hueNow === target;
     if (!settled) { running = true; requestAnimationFrame(tick); }
   }
