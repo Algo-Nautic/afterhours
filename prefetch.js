@@ -43,7 +43,7 @@
     for (const id of offline) { const t = by(id); if (t?.vault) whole(2.5, t, 999); }
     if (d?.heads && headsUsed < HEAD_BUDGET) {
       history(); likely.slice(0, d.heads).forEach(t => push(3, t, 0, true));
-      const rows = [...D.querySelectorAll('#rows [data-id]')].slice(0, d.heads).map(e => by(e.dataset.id)), rec = (() => { try { return recent.slice(0, 4).map(by); } catch { return []; } })();
+      const rows = (W.AfterhoursRows?.near() || [...D.querySelectorAll('#rows [data-id]')]).slice(0, d.heads).map(e => by(e.dataset.id)), rec = (() => { try { return recent.slice(0, 4).map(by); } catch { return []; } })();
       [...rec, ...rows, ...often.slice(0, d.heads)].forEach(t => t?.vault && push(4, t, 0, true));
     }
     return { steps: out, keep: [c, ...next, ...offline.map(by)].filter(t => t?.vault).map(t => t.vault), next: next[0] };
