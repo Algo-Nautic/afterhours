@@ -1,0 +1,50 @@
+/* look.css: the one place for the look of Afterhours. Loaded last. Colours, spacing, corners, type and motion are named here;
+   new screens use these names and nothing else. --tint-* come from the cover of the song that is on (look.js). */
+:root{
+ --ink:var(--text,#f3f5ec);--ink-2:#b3bdb2;--surface-1:#ffffff0a;--surface-2:#ffffff14;--edge:#ffffff17;--solid:#1b241d;
+ --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--r1:10px;--r2:14px;--r3:20px;
+ --t-s:12px;--t-m:14px;--t-l:17px;--t-xl:24px;--fast:.16s;--slow:.42s;--ease:cubic-bezier(.22,.9,.24,1);
+ --tint-h:128;--tint-s:14%}
+@property --tint-h{syntax:'<number>';inherits:true;initial-value:128}
+@property --tint-s{syntax:'<percentage>';inherits:true;initial-value:14%}
+
+@media (max-width:720px){
+ /* the player takes its colour from the cover; lightness is fixed, so text keeps its contrast on every cover */
+ #right,.player{transition:--tint-h var(--slow) var(--ease),--tint-s var(--slow) var(--ease)}
+ #right.mobile-open{background:radial-gradient(120% 70% at 50% 0,hsl(var(--tint-h) var(--tint-s) 20%) 0,hsl(var(--tint-h) var(--tint-s) 13%) 55%,hsl(var(--tint-h) calc(var(--tint-s)*.7) 8%) 100%)!important}
+ .experience-ready .player{background:hsl(var(--tint-h) calc(var(--tint-s)*.8) 14%/.94)!important;border-color:var(--edge)!important}
+ /* one row of tools; the rest opens under it */
+ #right .expanded-actions{margin-top:var(--s2)}
+ #right .expanded-actions>button,#right .pk-row>button{background:var(--surface-1)!important;border:1px solid transparent!important;border-radius:var(--r2)!important}
+ #right .expanded-actions>button:active,#right .pk-row>button:active{background:var(--surface-2)!important}
+ #right:not(.lk-more) :is(.pk-row,.expanded-actions>#experienceNowVisual){display:none!important}
+ #right.lk-more .expanded-actions>#experienceNowVisual{display:flex!important;color:inherit;grid-column:1/-1;order:9;flex-direction:row!important;height:44px!important;min-height:44px!important}
+ #right .expanded-actions>#lkMore[aria-expanded=true]{background:var(--surface-2)!important}
+ /* the load timer says its piece, then leaves */
+ :is(.player,#right) .ldt.done{animation:lk-leave .5s 2.4s forwards}
+ /* the purple of the first version, gone */
+ .experience-ready .tabs{background:var(--surface-1)!important;border-color:transparent!important;border-radius:var(--r2)}
+ .experience-ready .tabs button.active{background:var(--surface-2)!important;color:var(--ink)!important;border-radius:var(--r1)}
+ .experience-ready .table .row.playing,.experience-ready .table .row.active,.experience-ready .table .row.current{background:hsl(var(--tint-h) var(--tint-s) 40%/.2)!important}
+ .experience-ready .toast{background:var(--solid)!important;border-color:var(--edge)!important;color:var(--ink)!important}
+ /* pages start with your music, not with tools */
+ html.lk-inner .top .ah-chips{display:none}
+ .experience-ready #studio .studio-hero{min-height:0!important;padding:var(--s4)!important}
+ .experience-ready #studio .studio-hero p{display:none}
+ .experience-ready #studio .studio-hero h1{font-size:var(--t-xl)!important;letter-spacing:-.6px!important;margin:var(--s1) 0 0!important}
+ .experience-ready .mobile-bottom-nav{background:#111713e6!important}
+ #right.mobile-open>.ah-grabber{order:-1}
+ /* Home: what to play first, numbers after */
+ .experience-ready #experienceHome{display:flex;flex-direction:column}
+ .experience-ready #experienceHome>.experience-home-signals{order:9;margin-top:var(--s4)}
+ .experience-ready #home .hero{min-height:0!important;padding:var(--s4) var(--s4) var(--s4)!important}
+ .experience-ready #home .hero h1{font-size:28px!important;line-height:1.08!important;letter-spacing:-1px!important;max-width:62%;margin:var(--s2) 0!important}
+ .experience-ready #home .hero p{max-width:62%;font-size:var(--t-m)!important}
+ .experience-ready #home .hero-spectrum{display:none}
+ .hero-fan{position:absolute;right:var(--s5);top:52px;width:108px;height:108px;pointer-events:none}
+ .hero-fan>.art{position:absolute;inset:0;width:92px!important;height:92px!important;border-radius:var(--r2)!important;overflow:hidden;box-shadow:0 8px 22px #0008;font-size:28px}
+ .hero-fan>.art:nth-child(1){z-index:3;transform:translate(0,14px) rotate(-4deg)}.hero-fan>.art:nth-child(2){z-index:2;transform:translate(12px,4px) rotate(5deg) scale(.95)}.hero-fan>.art:nth-child(3){z-index:1;transform:translate(24px,-4px) rotate(13deg) scale(.9)}
+}
+@media (min-width:721px){.hero-fan{display:none}}
+@keyframes lk-leave{to{opacity:0;visibility:hidden}}
+@media (prefers-reduced-motion:reduce){#right,.player{transition:none}:is(.player,#right) .ldt.done{animation-duration:.01s}}

@@ -2,16 +2,16 @@
 
 # Scorecard
 
-Updated 26 December 2026. **19 before, 64 now, out of 100.** Each score is the share of its criteria that are shown to be true, so it can only rise when something is proven. Not proven counts as no. It measures this list, not taste. The target is 100 everywhere except where a browser cannot do it.
+Updated 26 December 2026. **19 before, 65 now, out of 100.** Each score is the share of its criteria that are shown to be true, so it can only rise when something is proven. Not proven counts as no. It measures this list, not taste. The target is 100 everywhere except where a browser cannot do it.
 
 | Area | Before | Now | Missing |
 |---|---|---|---|
-| Playback reliability | 0 | **67** | Two hours without a repeat, stall or stop (soak running, no result yet); Confirmed on a real iPhone (owner, AH-R02) |
+| Playback reliability | 0 | **67** | Two hours without a repeat, stall or stop (first hour clean, faults once interrupted, AH-B14); Confirmed on a real iPhone (owner, AH-R02) |
 | Startup | 25 | **50** | No start task over 200 ms on a slow processor (1014 to 393 ms); Under 40 scripts at start (about 70, AH-R09) |
 | Streaming | 75 | **75** | Seek at once in a song still downloading (AH-R05) |
 | Audio continuity | 50 | **50** | Gapless albums on iPhone (AH-R11); Even loudness on iPhone (AH-R10) |
 | Responsiveness | 0 | **60** | Search under 100 ms with 100,000 songs (109 ms); 60 frames per second measured on a phone (Chromium only) |
-| Visual quality | 0 | **25** | One set of colours, sizes and motion for all screens (redesign); Songs visible without two rows of tools above them (redesign); Screenshot comparison guards the look (AH-R32) |
+| Visual quality | 0 | **50** | One set of colours, sizes and motion for all screens (redesign); Screenshot comparison guards the look (AH-R32) |
 | Accessibility | 0 | **80** | VoiceOver run through (AH-R30) |
 | Offline | 25 | **75** | Checked as an installed app on an iPhone (not run) |
 | Architecture | 0 | **50** | Queue in one tested module (queue changed in several files); Explicit modules instead of globals (AH-R31) |
@@ -30,7 +30,7 @@ Updated 26 December 2026. **19 before, 64 now, out of 100.** Each score is the s
 - Yes: A lost connection waits instead of skipping the song. playback.e2e, iPhone suite
 - Yes: Random use with failures breaks no rule. chaos.e2e; it cannot run on the original
 - Yes: Only the engine touches the player. player.test
-- No: Two hours without a repeat, stall or stop. soak running, no result yet
+- No: Two hours without a repeat, stall or stop. first hour clean, faults once interrupted, AH-B14
 - No: Confirmed on a real iPhone. owner, AH-R02
 
 **Startup**
@@ -66,7 +66,7 @@ Updated 26 December 2026. **19 before, 64 now, out of 100.** Each score is the s
 
 - Yes: No overflow or clipping on 5 sizes. ui-audit
 - No: One set of colours, sizes and motion for all screens. redesign
-- No: Songs visible without two rows of tools above them. redesign
+- Yes: Songs visible without two rows of tools above them. playback.e2e, look.css
 - No: Screenshot comparison guards the look. AH-R32
 
 **Accessibility**
@@ -100,8 +100,8 @@ Updated 26 December 2026. **19 before, 64 now, out of 100.** Each score is the s
 
 **Test coverage**
 
-- Yes: Pure logic covered by unit suites. 39 suites
-- Yes: Real browser playback covered. 35 checks
+- Yes: Pure logic covered by unit suites. 40 suites
+- Yes: Real browser playback covered. 38 checks
 - Yes: What is heard is measured on iPhone. continuity.ios
 - Yes: Random and failure testing. chaos.e2e
 - No: Checks run on GitHub for each change. written, never run

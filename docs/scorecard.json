@@ -5,7 +5,7 @@
 ["A lost connection waits instead of skipping the song",false,true,"playback.e2e, iPhone suite"],
 ["Random use with failures breaks no rule",false,true,"chaos.e2e; it cannot run on the original"],
 ["Only the engine touches the player",false,true,"player.test"],
-["Two hours without a repeat, stall or stop",false,false,"soak running, no result yet"],
+["Two hours without a repeat, stall or stop",false,false,"first hour clean, faults once interrupted, AH-B14"],
 ["Confirmed on a real iPhone",false,false,"owner, AH-R02"]],
 "Startup":[
 ["First paint under 0.5 s",true,true,"368 to 272 ms"],
@@ -31,7 +31,7 @@
 "Visual quality":[
 ["No overflow or clipping on 5 sizes",false,true,"ui-audit"],
 ["One set of colours, sizes and motion for all screens",false,false,"redesign"],
-["Songs visible without two rows of tools above them",false,false,"redesign"],
+["Songs visible without two rows of tools above them",false,true,"playback.e2e, look.css"],
 ["Screenshot comparison guards the look",false,false,"AH-R32"]],
 "Accessibility":[
 ["Every control has a readable name",false,true,"ui-audit"],
@@ -55,8 +55,8 @@
 ["Types checked",false,false,"not started"],
 ["Code readable without reformatting",false,false,"app.js has very long lines"]],
 "Test coverage":[
-["Pure logic covered by unit suites",true,true,"39 suites"],
-["Real browser playback covered",true,true,"35 checks"],
+["Pure logic covered by unit suites",true,true,"40 suites"],
+["Real browser playback covered",true,true,"38 checks"],
 ["What is heard is measured on iPhone",false,true,"continuity.ios"],
 ["Random and failure testing",false,true,"chaos.e2e"],
 ["Checks run on GitHub for each change",false,false,"written, never run"]],

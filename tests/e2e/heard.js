@@ -21,5 +21,6 @@ window.Heard=(()=>{
   const v=r.filter((x,i)=>x[1]!==null&&[-2,-1,1,2].some(k=>agree(x,r[i+k]))),m=v.map((x,i)=>i&&i<v.length-1?med([v[i-1][1],x[1],v[i+1][1]]):null);let best=null,back=0,at=null,k=0,gap=0;
   v.forEach((x,i)=>{if(i)gap=Math.max(gap,x[0]-v[i-1][0]);if(m[i]===null)return;if(best!==null&&best-m[i]>back){back=best-m[i];at=m[i];k=r.indexOf(x)}if(best===null||m[i]>best)best=m[i]});
   const c={repeated:+back.toFixed(2),at:at&&+at.toFixed(1),gapMs:Math.round(gap)};Object.defineProperty(c,'raw',{value:r.slice(Math.max(0,k-12),k+12).map(x=>Math.round(x[0]-r[0][0])+':'+(x[1]===null?'-':x[1].toFixed(2))+'/'+x[2].toFixed(2)).join(' ')});return c}
- return {attach,read,start,stop,error,continuity,say,sleep,until};
+ const context=()=>({state:C.state,time:+C.currentTime.toFixed(2),rate:C.sampleRate,base:C.baseLatency,out:C.outputLatency});
+ return {context,attach,read,start,stop,error,continuity,say,sleep,until};
 })();

@@ -62,8 +62,20 @@ const tests={
  async 'the browser restarting the service worker mid-song is not noticed'(p,rig,b){
   await play(p,L(13));await sleep(300);const id=await p.evaluate(()=>audio.currentSrc),c=await b.ctx.newCDPSession(p);await c.send('ServiceWorker.enable');await c.send('ServiceWorker.stopAllWorkers');await sleep(300);
   // A new byte range from the restarted worker, as the player asks for when it needs more of the song.
-  const r=await p.evaluate(async u=>{const x=await fetch(u,{headers:{Range:'bytes=1000-1999'}});return [x.status,(await x.arrayBuffer()).byteLength]},id);assert.deepEqual(r,[206,1000]);
-  await p.evaluate(()=>{audio.currentTime=45});await sleep(1500);assert(await moving(p));assert.equal(await p.evaluate(()=>audio.currentSrc),id,'same player source, no reload');},
+  const r=await p.evaluate(async u=>{const x=await fetch(u,{headers:{Range:'bytes=1000-1999'}}),n=(await x.arrayBuffer()).byteLength;return audio.currentSrc===u&&!loadingTrack?[x.status,n]:'moved on'},id);if(r!=='moved on')assert.deepEqual(r,[206,1000]); // Chromium 1260 may already have broken the stream; then the player has replaced it
+  // Chromium 1248 keeps the player's connection when the worker stops, 1260 (installed 26 December 2026) breaks it. So this measures
+  // what the listener gets, in both: the place asked for, at once, and never an earlier one.
+  const g=await p.evaluate(async()=>{const t=performance.now();let low=99;audio.currentTime=45;await T.until(()=>{if(performance.now()-t>1&&!audio.paused&&audio.currentTime>1)low=Math.min(low,audio.currentTime);return !audio.paused&&audio.currentTime>45.1},5000);return {gap:performance.now()-t-100,low}});
+  assert(g.gap<600&&g.low>=44.9,JSON.stringify(g));await sleep(1200);assert(await moving(p));},
+ async 'a stream that breaks in the middle of a song comes back playing, or paused if you had paused'(p){
+  for(const paused of [false,true]){await play(p,L(paused?14:15));await sleep(300);
+   const r=await p.evaluate(async paused=>{if(paused){AfterhoursPlayer.pause();await new Promise(r=>setTimeout(r,100))}
+    // what Chromium does: paused is already true when the error is reported, and no pause event has been sent
+    const src=audio.currentSrc;let first=1;Object.defineProperty(audio,'paused',{configurable:true,get(){return true}});audio.onerror();delete audio.paused;
+    await T.until(()=>audio.currentSrc!==src&&!loadingTrack&&audio.readyState>=3);await new Promise(r=>setTimeout(r,900));return {paused:audio.paused,at:audio.currentTime}},paused);assert.equal(r.paused,paused,JSON.stringify(r));assert(paused||r.at>.8)}},
+ async 'the service worker stopped during a download: the music goes on'(p,rig,b){
+  await play(p,L(13));await sleep(300);const c=await b.ctx.newCDPSession(p);await c.send('ServiceWorker.enable');await c.send('ServiceWorker.stopAllWorkers');await sleep(300);
+  await p.evaluate(()=>{audio.currentTime=45});await p.waitForFunction(()=>current?.title==='Long 13'&&!audio.paused&&audio.currentTime>45.5,null,{timeout:9000});assert(await moving(p))},
  async 'a thumb resting on the cover does not replay the song'(p){
   await play(p,L(0));await p.evaluate(()=>{audio.currentTime=20});await sleep(400);
   const r=await p.evaluate(async()=>{const c=nowArt,q=c.getBoundingClientRect(),x=q.left+q.width*.8,y=q.top+q.height/2,ev=(t,dx,dy)=>c.dispatchEvent(new PointerEvent(t,{bubbles:true,pointerId:7,pointerType:'touch',clientX:x+dx,clientY:y+dy}));let last=audio.currentTime,back=0;const from=last,iv=setInterval(()=>{back=Math.max(back,last-audio.currentTime);last=audio.currentTime},10);
@@ -155,6 +167,14 @@ const tests={
   // holding opens the song's options once, and does not start selecting behind them
   await touch('touchStart',row.x,row.y);await sleep(900);await touch('touchEnd');await sleep(300);const h=await p.evaluate(()=>({sheet:document.getElementById('trackDialog').open,sel:document.body.classList.contains('cx-selecting')}));assert.deepEqual(h,{sheet:true,sel:false});
   await p.click('#cxSheetActions [data-s=select]');assert.equal(await p.textContent('#cxSelBar b'),'1 selected')},
+ async 'the player takes the colour of the cover, keeps one row of tools, and Home names what it will play'(p){
+  await p.setViewportSize({width:390,height:844});await play(p,L(0));await p.evaluate(()=>{view='home';render()});await sleep(400);
+  const h=await p.evaluate(()=>({text:document.getElementById('experienceDescription').textContent,covers:document.querySelectorAll('#heroFan .art').length,chips:document.querySelector('.ah-chips').offsetHeight>0}));assert(/^With .*Artist/.test(h.text),h.text);assert.equal(h.covers,3);assert(h.chips);
+  await p.evaluate(()=>{view='all';render()});assert.equal(await p.evaluate(()=>document.querySelector('.ah-chips').offsetHeight),0,'shortcuts are on Home only');
+  await p.click('#mobileMiniOpen');await sleep(600);
+  const hue=c=>p.evaluate(async c=>{const v=document.createElement('canvas');v.width=v.height=40;const x=v.getContext('2d');x.fillStyle=c;x.fillRect(0,0,40,40);const i=new Image();document.querySelector('#nowArt').append(i);i.src=v.toDataURL();await i.decode();await new Promise(r=>setTimeout(r,60));i.remove();return ((+document.documentElement.style.getPropertyValue('--tint-h'))%360+360)%360},c);
+  assert(Math.abs(await hue('#2040d0')-229)<6);assert(Math.abs(await hue('#20c040')-132)<6);
+  const seen=()=>p.evaluate(()=>[...document.querySelectorAll('#right .expanded-actions>button,#right .pk-row>button')].filter(b=>b.offsetHeight).length);assert.equal(await seen(),5);await p.click('#lkMore');assert.equal(await seen(),10);assert.equal(await p.getAttribute('#lkMore','aria-expanded'),'true');await p.click('#lkMore');assert.equal(await seen(),5)},
  async 'typing a search does no work for hidden pages, and For you is right when opened'(p){
   await play(p,L(0));const n=await p.evaluate(async()=>{let n=0;const I=AfterhoursIntelligence,o=I.recommend;const real=I.render;let k=0;window.AfterhoursIntelligence={...I,render(...a){k++;return real.apply(I,a)}};const s=document.getElementById('search');for(const v of ['L','Lo','Lon']){s.value=v;s.dispatchEvent(new Event('input',{bubbles:true}));await new Promise(r=>setTimeout(r,80))}const typed=k;s.value='';view='studio';render();await new Promise(r=>setTimeout(r,80));return {typed,opened:k-typed,plays:document.getElementById('journalStarts').textContent}});
   assert.equal(n.typed,0);assert(n.opened>0);assert(+n.plays>=1,JSON.stringify(n))},

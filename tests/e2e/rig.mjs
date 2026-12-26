@@ -65,6 +65,8 @@ export async function launch(rig,{profile}={}){
  const args=['--host-resolver-rules=MAP api.github.com 127.0.0.1:'+rig.apiPort+', MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1','--ignore-certificate-errors','--autoplay-policy=no-user-gesture-required','--mute-audio'];
  // Use Playwright's own Chromium, or the newest one already installed.
  let executablePath=chromium.executablePath();
+ // CHROMIUM=1248 picks an installed version: browsers change under us, and a fault can belong to one of them.
+ if(process.env.CHROMIUM)executablePath=executablePath.replace(/chromium-\d+/,'chromium-'+process.env.CHROMIUM);
  if(!fs.existsSync(executablePath)){const base=path.resolve(executablePath.split(/chromium-\d+/)[0]),tail=executablePath.split(/chromium-\d+\//)[1];executablePath=fs.readdirSync(base).filter(d=>/^chromium-\d+$/.test(d)).sort((a,b)=>b.slice(9)-a.slice(9)).map(d=>path.join(base,d,tail)).find(f=>fs.existsSync(f));if(!executablePath)throw Error('Run: npx playwright install chromium');}
  const dir=profile||fs.mkdtempSync(path.join(os.tmpdir(),'ah-prof-'));
  const ctx=await chromium.launchPersistentContext(dir,{headless:true,executablePath,args,ignoreHTTPSErrors:true,viewport:{width:1280,height:860}});

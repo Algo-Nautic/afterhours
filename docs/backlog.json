@@ -332,7 +332,7 @@
    "id": "AH-B14",
    "type": "bug",
    "title": "Clock can run ahead when the sound stalls",
-   "description": "Once in 22 min: sound stopped at 47.3 s, clock ran to 49.9 s, then returned. Heard as a gap, not a repeat",
+   "description": "Two sightings. In a 22 min run the clock ran 2.6 s ahead while the sound stood still. In the soak of 26 December the first hour was clean; once the script began to seek and pause, the measured sound was 1.07 s behind the clock four times",
    "priority": "P2",
    "component": "iOS media player",
    "status": "open",
@@ -340,15 +340,15 @@
    "reproduction": "Overload the Mac while the simulator plays",
    "expected": "Clock and sound stop together",
    "actual": "Once in 22 min: sound stopped at 47.3 s, clock ran to 49.9 s, then returned. Heard as a gap, not a repeat",
-   "rootCause": "Not established; it coincided with a full test run on the same Mac",
-   "implementation": "None yet: watch the quiet two-hour soak and real phones",
+   "rootCause": "Not established. The same tool on a page without Afterhours stayed exact through 78 seeks and pauses, so the tool is not cleared as the cause and neither is the app",
+   "implementation": "None yet. CALM=0 SOAK=14 repeats the interruptions with details",
    "acceptanceCriteria": [
     "Clock and sound stop together"
    ],
    "testingRequirements": [
     "continuity.ios.mjs (SOAK)"
    ],
-   "evidence": "soak run 1",
+   "evidence": "soak 26 December, tests/e2e/bare.ios.mjs",
    "verification": "open",
    "commitReference": "",
    "blockers": []
@@ -451,6 +451,32 @@
    "evidence": "A unit test that failed now and then",
    "verification": "automated-tested; never deployed with the fault",
    "commitReference": "",
+   "blockers": []
+  },
+  {
+   "id": "AH-B19",
+   "type": "bug",
+   "title": "A broken stream came back silent",
+   "description": "When the connection to a playing song broke, the song was loaded again at the right place but stayed paused",
+   "priority": "P1",
+   "component": "app.js",
+   "status": "done",
+   "dependencies": [],
+   "reproduction": "Chromium 1260 or later: stop the service worker during a song, or break the stream any other way",
+   "expected": "The song plays on, or stays paused if you had paused it",
+   "actual": "Silence until you press play",
+   "rootCause": "Chromium says “paused” before it reports the error, so the recovery took the fault for a pause by the listener",
+   "implementation": "The app remembers what the listener last asked for (wantsSound) instead of asking the broken player",
+   "acceptanceCriteria": [
+    "Plays on within 0.6 s",
+    "Stays paused after a real pause"
+   ],
+   "testingRequirements": [
+    "playback.e2e.mjs (3 checks)"
+   ],
+   "evidence": "Old version fails both new checks; gap under 30 ms after the fix",
+   "verification": "automated-tested in Chromium 1248 and 1260",
+   "commitReference": "this commit",
    "blockers": []
   },
   {

@@ -1,7 +1,7 @@
 <!-- Generated from backlog.json by scripts/docs.mjs. Do not edit here. -->
 # Bug tracker
 
-Updated 2026-12-26. 17 fixed, 1 open. “Fixed” means fixed on this branch; nothing is deployed until it is pushed.
+Updated 2026-12-26. 18 fixed, 1 open. “Fixed” means fixed on this branch; nothing is deployed until it is pushed.
 
 | ID | Priority | Status | Problem | Commit |
 |---|---|---|---|---|
@@ -23,6 +23,7 @@ Updated 2026-12-26. 17 fixed, 1 open. “Fixed” means fixed on this branch; no
 | AH-B16 | P0 | done | Seeking in a streaming song left the phone working for ever | – |
 | AH-B17 | P3 | done | Now Playing slider and buttons sat inside the title’s edges | – |
 | AH-B18 | P1 | done | Sync of a very large library could exceed the server limit | – |
+| AH-B19 | P1 | done | A broken stream came back silent | this commit |
 
 ## AH-B01 Songs jump back or forward and repeat
 
@@ -186,9 +187,9 @@ Updated 2026-12-26. 17 fixed, 1 open. “Fixed” means fixed on this branch; no
 - **Reproduce:** Overload the Mac while the simulator plays
 - **Expected:** Clock and sound stop together
 - **Actual:** Once in 22 min: sound stopped at 47.3 s, clock ran to 49.9 s, then returned. Heard as a gap, not a repeat
-- **Root cause:** Not established; it coincided with a full test run on the same Mac
-- **Evidence:** soak run 1
-- **Fix:** None yet: watch the quiet two-hour soak and real phones
+- **Root cause:** Not established. The same tool on a page without Afterhours stayed exact through 78 seeks and pauses, so the tool is not cleared as the cause and neither is the app
+- **Evidence:** soak 26 December, tests/e2e/bare.ios.mjs
+- **Fix:** None yet. CALM=0 SOAK=14 repeats the interruptions with details
 - **Regression test:** continuity.ios.mjs (SOAK)
 - **Verified:** open
 
@@ -239,3 +240,15 @@ Updated 2026-12-26. 17 fixed, 1 open. “Fixed” means fixed on this branch; no
 - **Fix:** Six documents: worst of 60 was 52,325
 - **Regression test:** library-sync.test.cjs
 - **Verified:** automated-tested; never deployed with the fault
+
+## AH-B19 A broken stream came back silent
+
+- **Severity:** P1 · **Component:** app.js · **Status:** done
+- **Reproduce:** Chromium 1260 or later: stop the service worker during a song, or break the stream any other way
+- **Expected:** The song plays on, or stays paused if you had paused it
+- **Actual:** Silence until you press play
+- **Root cause:** Chromium says “paused” before it reports the error, so the recovery took the fault for a pause by the listener
+- **Evidence:** Old version fails both new checks; gap under 30 ms after the fix
+- **Fix:** The app remembers what the listener last asked for (wantsSound) instead of asking the broken player
+- **Regression test:** playback.e2e.mjs (3 checks)
+- **Verified:** automated-tested in Chromium 1248 and 1260
