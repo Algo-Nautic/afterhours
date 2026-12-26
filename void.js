@@ -302,12 +302,12 @@ vec3 scene(vec2 fc){
   // Default layout is the current + next line; tap the lyrics (or ❝ / Y) to see them all.
   toggleLys(false);
   // seeking
-  const seekTo = e => { const r = el.seek.getBoundingClientRect(), a = aud(); const d = a.duration || cur()?.duration || 0; if (d) a.currentTime = clamp((e.clientX - r.left) / r.width) * d; };
+  const seekTo = e => { const r = el.seek.getBoundingClientRect(), a = aud(); const d = a.duration || cur()?.duration || 0; if (d) AfterhoursPlayer.seek(clamp((e.clientX - r.left) / r.width) * d); };
   el.seek.addEventListener('pointerdown', e => { e.stopPropagation(); el.seek.setPointerCapture(e.pointerId); el.seek._d = true; seekTo(e); });
   el.seek.addEventListener('pointermove', e => { if (el.seek._d) seekTo(e); });
   el.seek.addEventListener('pointerup', () => { el.seek._d = false; });
   el.seek.addEventListener('pointercancel', () => { el.seek._d = false; });
-  el.seek.addEventListener('keydown', e => { const a = aud(); if (e.key === 'ArrowRight') { a.currentTime += 5; e.preventDefault(); e.stopPropagation(); } if (e.key === 'ArrowLeft') { a.currentTime -= 5; e.preventDefault(); e.stopPropagation(); } });
+  el.seek.addEventListener('keydown', e => { const a = aud(); if (e.key === 'ArrowRight') { AfterhoursPlayer.by(5); e.preventDefault(); e.stopPropagation(); } if (e.key === 'ArrowLeft') { AfterhoursPlayer.by(-5); e.preventDefault(); e.stopPropagation(); } });
   // gestures
   root.addEventListener('pointerdown', onDown);
   root.addEventListener('pointerup', onUp);
@@ -341,7 +341,7 @@ vec3 scene(vec2 fc){
   }, 300);
  }
 
- function togglePlay() { const a = aud(); if (a.paused) a.play?.().catch?.(() => {}); else a.pause(); }
+ function togglePlay() { AfterhoursPlayer.toggle(); }
  function toggleFs() {
   try {
    if (document.fullscreenElement) document.exitFullscreen?.();
@@ -539,7 +539,7 @@ vec3 scene(vec2 fc){
  const JUNK = /^(no sung lyrics|import an lrc|sample synchronized|original instrumental)/i;
  let nxEl = null, lysFor = null, lysTouched = 0;
  function lysPref() { try { return localStorage.getItem('afterhours:void-lyrics') === '1'; } catch { return false; } }
- function seekLine(t) { const a = aud(); if (!Number.isFinite(t)) return; a.currentTime = t; lyricKey = ''; if (a.paused) a.play?.().catch?.(() => {}); showHud(); }
+ function seekLine(t) { if (!Number.isFinite(t)) return; AfterhoursPlayer.seek(t); lyricKey = ''; AfterhoursPlayer.resume(); showHud(); }
  function setNext(L, idx) {
   let n = null; for (let j = idx + 1; L && j < L.length && j <= idx + 3; j++) { const x = L[j].text?.trim(); if (x && x !== '♪') { n = L[j]; break; } }
   const ok = n && !JUNK.test(n.text.trim());

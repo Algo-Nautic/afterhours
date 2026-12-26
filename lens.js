@@ -89,7 +89,7 @@
   let t = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * d;
   const near = ls.reduce((b, l) => Math.abs(l.time - t) < Math.abs(b - t) ? l.time : b, Infinity);
   if (Math.abs(near - t) < d * .02) t = near;
-  a.currentTime = t; shownIdx = -2;
+  AfterhoursPlayer.seek(t); shownIdx = -2;
  }
  function setStyle(i) { style = i; try { localStorage.setItem('afterhours:lens-style', i); } catch {} root.querySelectorAll('[data-st]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.st === i))); shownIdx = -2; }
  function open() {
@@ -105,8 +105,8 @@
   bar.addEventListener('pointerdown', e => { drag = true; bar.setPointerCapture(e.pointerId); seekFrom(e); });
   bar.addEventListener('pointermove', e => drag && seekFrom(e)); bar.addEventListener('pointerup', () => drag = false);
   bar.addEventListener('keydown', e => { const a = aud(); if (!a) return; const ls = lines(), t = a.currentTime;
-   if (e.key === 'ArrowRight') { const n = ls.find(l => l.time > t + .2); if (n) a.currentTime = n.time; e.preventDefault(); e.stopPropagation(); }
-   if (e.key === 'ArrowLeft') { const p = ls.filter(l => l.time < t - 1).pop(); a.currentTime = p ? p.time : 0; e.preventDefault(); e.stopPropagation(); } });
+   if (e.key === 'ArrowRight') { const n = ls.find(l => l.time > t + .2); if (n) AfterhoursPlayer.seek(n.time); e.preventDefault(); e.stopPropagation(); }
+   if (e.key === 'ArrowLeft') { const p = ls.filter(l => l.time < t - 1).pop(); AfterhoursPlayer.seek(p ? p.time : 0); e.preventDefault(); e.stopPropagation(); } });
   onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
   addEventListener('keydown', onKey, true);
   W.AfterhoursHub?.pushOverlay(root, () => {});

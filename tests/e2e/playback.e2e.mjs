@@ -131,6 +131,30 @@ const tests={
   await p.evaluate(async i=>{fav(trackBy(i));AfterhoursLibraryAudit.syncRules();await AfterhoursOfflineLists.sync()},one);assert.deepEqual(await p.evaluate(()=>AfterhoursPrefetch.offline()),[]);
   // deleting removes it, undo brings it back, and neither touches the rule
   await go();await sleep(200);await p.click('#cxHeader [data-h=delete]');assert.equal(await p.evaluate(()=>playlists.some(p=>p.autoSync)),false);await p.click('#cxToast button');assert.equal(await p.evaluate(()=>playlists.some(p=>p.autoSync)),true)},
+ async 'one door to the player: a place saved for one song never lands in another'(p){
+  await play(p,L(0));const id=await p.evaluate(()=>current.id);
+  assert.equal(await p.evaluate(()=>AfterhoursPlayer.seek(30,{only:'another-song'})),false);assert((await p.evaluate(()=>audio.currentTime))<10);
+  // asked before the song can move, then another song is chosen: the wish must die with the first
+  const r=await p.evaluate(async()=>{const a=T.byTitle('Long 01'),b=T.byTitle('Long 02');playTrack(a);await T.until(()=>current?.id===a.id);const asked=AfterhoursPlayer.seek(25,{only:a.id});playTrack(b);await T.until(()=>current?.id===b.id&&!audio.paused&&audio.currentTime>.3);return {asked,at:audio.currentTime,phase:AfterhoursPlayer.state().phase}});
+  assert(r.asked&&r.at<10,JSON.stringify(r));assert.equal(r.phase,'playing');
+  // the stream fails before the song can move: the second attempt still goes to the place asked for
+  const kept=await p.evaluate(async()=>{const a=T.byTitle('Long 04');playTrack(a);await T.until(()=>current?.id===a.id&&audio.onerror);const early=audio.readyState<1;AfterhoursPlayer.seek(25,{only:a.id});audio.onerror();await T.until(()=>current?.id===a.id&&audio.readyState>=3&&!audio.seeking&&audio.currentTime>1);return {early,at:audio.currentTime}});assert(kept.early&&Math.abs(kept.at-25)<2,JSON.stringify(kept));
+  // and one that is not overtaken arrives
+  assert(Math.abs(await p.evaluate(async()=>{const a=T.byTitle('Long 03');playTrack(a);await T.until(()=>current?.id===a.id);AfterhoursPlayer.seek(25,{only:a.id});await T.until(()=>audio.readyState>=3&&!audio.seeking&&audio.currentTime>20);return audio.currentTime})-25)<2);
+  const seen=await p.evaluate(async()=>{const l=[];addEventListener('afterhours:player',e=>l.push(e.detail.phase));AfterhoursPlayer.pause();await new Promise(r=>setTimeout(r,150));AfterhoursPlayer.resume();await new Promise(r=>setTimeout(r,300));return l});assert.equal(seen[0],'paused');assert.equal(seen.at(-1),'playing');assert(id)},
+ async 'swiping a song: right plays it next, left likes it, scrolling and tapping stay as they were'(p){
+  await p.setViewportSize({width:390,height:780});const c=await p.context().newCDPSession(p);await c.send('Emulation.setTouchEmulationEnabled',{enabled:true});await c.send('Emulation.setEmitTouchEventsForMouse',{enabled:false});
+  await p.evaluate(()=>{view='all';render();scrollTo(0,0)});await sleep(700);
+  const touch=(type,x,y)=>c.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y}]}),drag=async(from,dx,dy,hold=0)=>{await touch('touchStart',from.x,from.y);if(hold)await sleep(hold);for(let i=1;i<=8;i++){await touch('touchMove',from.x+dx*i/8,from.y+dy*i/8);await sleep(16)}await touch('touchEnd');await sleep(450)};
+  const row=await p.evaluate(()=>{const r=[...document.querySelectorAll('#rows tr[data-id]')].find(r=>trackBy(r.dataset.id).vault&&r.getBoundingClientRect().top>150),q=r.getBoundingClientRect();return {id:r.dataset.id,x:q.left+q.width*.35,y:q.top+q.height/2}});
+  const now=()=>p.evaluate(id=>({q:queue.filter(x=>x===id).length,fav:favorites.has(id),cur:current?.id??null,load:loadingTrack?.id??null,left:document.querySelectorAll('#rows tr.sw').length,y:scrollY,sel:document.body.classList.contains('cx-selecting')}),row.id),was=await now();
+  await drag(row,150,4);let n=await now();assert.equal(n.q,was.q+1,'right queues: '+JSON.stringify(n));assert.equal(n.cur,was.cur,'a swipe is not a tap');assert.equal(n.load,null);assert.equal(n.left,0,'row is back');
+  await drag(row,-150,4);n=await now();assert.equal(n.fav,!was.fav);assert.equal(n.q,was.q+1);await drag(row,-150,4);assert.equal((await now()).fav,was.fav,'left again undoes it');
+  await drag(row,45,3);assert.equal((await now()).q,was.q+1,'letting go early does nothing');
+  await drag(row,20,-160);n=await now();assert.equal(n.q,was.q+1);assert.equal(n.left,0);await p.evaluate(()=>scrollTo(0,0));await sleep(100);
+  // holding opens the song's options once, and does not start selecting behind them
+  await touch('touchStart',row.x,row.y);await sleep(900);await touch('touchEnd');await sleep(300);const h=await p.evaluate(()=>({sheet:document.getElementById('trackDialog').open,sel:document.body.classList.contains('cx-selecting')}));assert.deepEqual(h,{sheet:true,sel:false});
+  await p.click('#cxSheetActions [data-s=select]');assert.equal(await p.textContent('#cxSelBar b'),'1 selected')},
  async 'settings say whether the browser protects stored data'(p){
   const show=safe=>p.evaluate(async safe=>{navigator.storage.persisted=async()=>safe;const s=document.getElementById('settings');if(s.open)s.close();await new Promise(r=>setTimeout(r,50));s.showModal();await new Promise(r=>setTimeout(r,250));return document.getElementById('dgKeep').textContent},safe);
   assert.match(await show(true),/^Protected: .* In use altogether: [\d.]+ [MG]B\.$/);assert.match(await show(false),/^Not protected: .*Home Screen/)},

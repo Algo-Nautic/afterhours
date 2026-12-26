@@ -42,7 +42,7 @@
   // Every write to audio.currentTime passes here first, with the file and line that made it.
   const native = Object.getOwnPropertyDescriptor(a, 'currentTime') || Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime');
   // background.js passes other modules' seeks on, so look past it for who really asked.
-  const caller = () => { const l = (Error().stack || '').split('\n').filter(x => /https?:/.test(x) && !/playlog\.js/.test(x)), x = l.find(y => !/background\.js/.test(y)) || l[0] || ''; return /([\w-]+\.js)[^:]*:(\d+)/.exec(x)?.slice(1, 3).join(':') || 'page'; };
+  const caller = () => { const l = (Error().stack || '').split('\n').filter(x => /https?:/.test(x) && !/playlog\.js/.test(x)), x = l.find(y => !/(background|player)\.js/.test(y)) || l[0] || ''; return /([\w-]+\.js)[^:]*:(\d+)/.exec(x)?.slice(1, 3).join(':') || 'page'; };
   let system = 0; // seeks from the lock screen or headphones count as yours
   // A wanted move of the clock. background.js also calls this for seeks that it answers without the player.
   function asked(v) { const by = caller(), mine = user() || performance.now() - system < 1500; det.seek({ to: +v, user: mine, by }); add('seek', { to: +(+v).toFixed(2), by, ...(mine ? { user: 1 } : {}) }); }

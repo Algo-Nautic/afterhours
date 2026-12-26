@@ -78,7 +78,7 @@
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || !['ArrowLeft', 'ArrowRight', 'm', 'M'].includes(e.key)) return;
       if (e.target.closest?.('input,textarea,select,button,a,[contenteditable="true"],[role="button"],[role="slider"],[role="tab"],dialog[open]') || D.querySelector('dialog[open]') || D.documentElement.classList.contains('hub-overlay-open')) return;
       const a = $d('audio'), k = e.key === 'ArrowRight' ? 1 : -1; if (!a.currentSrc) return; e.preventDefault();
-      if (/^m$/i.test(e.key)) { a.muted = !a.muted; say(a.muted ? 'Muted' : 'Sound on'); } else if (e.shiftKey) k > 0 ? next() : previous(); else a.currentTime = Math.max(0, Math.min((a.duration || 1e9) - .5, a.currentTime + 5 * k));
+      if (/^m$/i.test(e.key)) { a.muted = !a.muted; say(a.muted ? 'Muted' : 'Sound on'); } else if (e.shiftKey) k > 0 ? next() : previous(); else AfterhoursPlayer.seek(Math.min((a.duration || 1e9) - .5, a.currentTime + 5 * k));
     });
   }
   D.readyState === 'loading' ? D.addEventListener('DOMContentLoaded', start) : setTimeout(start, 0);

@@ -339,7 +339,7 @@
     page.querySelector('.lyr-hrom').onclick = toggleRoman;
     page.querySelector('.lyr-body').addEventListener('click', e => {
       const b = e.target.closest('[data-pl]'); const a = nowAudio(); const L = curLines();
-      if (b && a && L[+b.dataset.pl]) { a.currentTime = L[+b.dataset.pl].time; if (a.paused) a.play().catch(() => { }); return; }
+      if (b && a && L[+b.dataset.pl]) { AfterhoursPlayer.seek(L[+b.dataset.pl].time); AfterhoursPlayer.resume(); return; }
       const x = e.target.closest('[data-lyr]'); if (x) onPanelClick(e);
     });
     document.body.append(page);

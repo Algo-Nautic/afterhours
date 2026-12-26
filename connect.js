@@ -217,7 +217,7 @@
  function wireRows() {
   const rows = $c('rows');
   let pressT = 0, pressed = false;
-  rows.addEventListener('pointerdown', e => { pressed = false; if (e.pointerType === 'mouse' || selecting) return; const row = e.target.closest('tr[data-id]'); if (!row) return; clearTimeout(pressT); pressT = setTimeout(() => { pressed = true; navigator.vibrate?.(12); startSelect(row.dataset.id) }, 480) });
+  rows.addEventListener('pointerdown', e => { pressed = false; if (e.pointerType === 'mouse' || selecting || matchMedia('(max-width:720px)').matches) return; /* phones: holding opens the song's options (ios.js), which has Select */ const row = e.target.closest('tr[data-id]'); if (!row) return; clearTimeout(pressT); pressT = setTimeout(() => { pressed = true; navigator.vibrate?.(12); startSelect(row.dataset.id) }, 480) });
   for (const ev of ['pointerup', 'pointercancel', 'pointermove', 'scroll']) rows.addEventListener(ev, e => { if (ev === 'pointermove' && Math.abs(e.movementX) + Math.abs(e.movementY) < 4) return; clearTimeout(pressT) }, { passive: true });
   rows.addEventListener('contextmenu', e => { if (e.target.closest('tr[data-id]') && matchMedia('(hover:none)').matches) e.preventDefault() });
   rows.addEventListener('click', e => {
@@ -272,6 +272,7 @@
    else if (a === 'next') { d.close(); playNext(t) }
    else if (a === 'queue') { d.close(); addQueue([t.id], '“' + t.title + '”') }
    else if (a === 'fav') { fav(t); paintSheet() }
+   else if (a === 'select') { d.close(); startSelect(t.id) }
    else if (a === 'remove') { const p = editable(view); d.close(); if (p) removeFromPlaylist(p, t.id) }
    else if (a === 'remove-app') { d.close(); removeSongs([t.id]) }
   });
@@ -289,7 +290,7 @@
   $c('trackDialog').querySelector('.cx-sheet-art').innerHTML = art(t);
   $c('cxSheetHead').innerHTML = '<span>' + artistLinks(t.artist) + '</span>' + (t.album ? '<span class="cx-sep"> · </span>' + albumLink(t.album) : '');
   const isFav = favorites.has(t.id);
-  $c('cxSheetActions').innerHTML = '<button type="button" class="green" data-s="play"' + (ok ? '' : ' disabled') + '>▶ Play</button><button type="button" data-s="next"' + (ok ? '' : ' disabled') + '>⤒ Play next</button><button type="button" data-s="queue"' + (ok ? '' : ' disabled') + '>＋ Add to queue</button><button type="button" data-s="fav" aria-pressed="' + isFav + '">' + (isFav ? '♥︎ Favorited' : '♡ Favorite') + '</button>' + (pl && pl.ids.includes(t.id) ? '<button type="button" data-s="remove" class="cx-danger">− Remove from ' + esc(pl.name) + '</button>' : '');
+  $c('cxSheetActions').innerHTML = '<button type="button" class="green" data-s="play"' + (ok ? '' : ' disabled') + '>▶ Play</button><button type="button" data-s="next"' + (ok ? '' : ' disabled') + '>⤒ Play next</button><button type="button" data-s="queue"' + (ok ? '' : ' disabled') + '>＋ Add to queue</button><button type="button" data-s="fav" aria-pressed="' + isFav + '">' + (isFav ? '♥︎ Favorited' : '♡ Favorite') + '</button>' + ($c('rows').querySelector('tr[data-id="' + CSS.escape(t.id) + '"]') ? '<button type="button" data-s="select">☑ Select songs</button>' : '') + (pl && pl.ids.includes(t.id) ? '<button type="button" data-s="remove" class="cx-danger">− Remove from ' + esc(pl.name) + '</button>' : '');
   $c('trackActions').innerHTML = '<div class="cx-sheet-label">Add to playlist</div><div class="cx-pl-list">' + playlists.filter(p => !p.autoSync).map(p => { const has = p.ids.includes(t.id); return '<button type="button" class="cx-pl' + (has ? ' on' : '') + '" data-pl="' + esc(p.id) + '" aria-pressed="' + has + '"><span class="cx-check">' + (has ? '✓' : '＋') + '</span><span>' + esc(p.name) + '</span><small>' + songs(p.ids.length) + '</small></button>' }).join('') + '</div><div class="cx-new"><input id="cxNewName" maxlength="60" placeholder="' + (playlists.length ? 'New playlist name' : 'Name your first playlist') + '" aria-label="New playlist name"><button type="button" data-s="create">Create &amp; add</button></div>';
   let rm = $c('cxSheetRemove'); if (!rm) { rm = el('div', 'cx-sheet-remove'); rm.id = 'cxSheetRemove'; $c('trackDialog').append(rm) }
   rm.innerHTML = '<button type="button" data-s="remove-app">Remove from Afterhours</button><small>Hides it on all your devices. Your private vault copy is kept and you can restore it in Settings.</small>';

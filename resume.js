@@ -100,9 +100,9 @@
   restoring = true;
   try {
    const pos = seekTo(Number(want.pos) || 0, Number(want.dur) || t.duration || 0);
-   if (pos) a.addEventListener('loadedmetadata', function once() { a.removeEventListener('loadedmetadata', once); if (!touched || a.paused) { try { a.currentTime = seekTo(pos, a.duration); } catch {} } });
+   if (pos) a.addEventListener('loadedmetadata', function once() { a.removeEventListener('loadedmetadata', once); if (!touched || a.paused) AfterhoursPlayer.seek(seekTo(pos, a.duration), { only: t.id }); });
    await playTrack(t, false);
-   if (pos && a.readyState >= 1 && a.paused && a.currentTime < 1) { try { a.currentTime = seekTo(pos, a.duration); } catch {} }
+   if (pos && a.readyState >= 1 && a.paused && a.currentTime < 1) AfterhoursPlayer.seek(seekTo(pos, a.duration), { only: t.id });
    restoredId = t.id; restoredAt = Date.now();
    return true;
   } catch { return false; } finally { restoring = false; }

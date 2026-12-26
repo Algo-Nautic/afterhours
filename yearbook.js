@@ -416,7 +416,7 @@
  // Stored data was just changed underneath the running app: block further writes (so in-memory state can't overwrite it), stop audio and reload.
  function reloadFresh() {
   try { root.Storage.prototype.setItem = () => { }; } catch { }
-  try { document.getElementById('audio')?.pause(); } catch { }
+  try { AfterhoursPlayer.pause(); } catch { }
   setTimeout(() => root.location.reload(), 300);
  }
  const say = (box, text, cls) => { box.className = 'yb-out' + (cls ? ' ' + cls : ''); box.textContent = text; box.hidden = false; };

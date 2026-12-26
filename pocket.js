@@ -67,7 +67,7 @@
     set('seekbackward', null); set('seekforward', null);
     set('nexttrack', () => fn('next')?.());
     set('previoustrack', () => fn('previous')?.());
-    set('seekto', d => { const a = aud(); if (a && Number.isFinite(a.duration) && Number.isFinite(d.seekTime)) { if (d.fastSeek && a.fastSeek) a.fastSeek(d.seekTime); else a.currentTime = Math.max(0, Math.min(a.duration, d.seekTime)); position(true); } });
+    set('seekto', d => { const a = aud(); if (a && Number.isFinite(a.duration) && Number.isFinite(d.seekTime)) { AfterhoursPlayer.seek(d.seekTime); position(true); } });
   }
   let lastPos = 0;
   function position(force) {
@@ -214,7 +214,7 @@
       // is at that moment: counting from where the hold began made a resting thumb replay the last few seconds.
       if (startT === null) { if (Math.abs(spin) < .2) return; spin = 0; startT = a.currentTime; }
       const t = Math.max(0, Math.min(a.duration - 0.5, startT + spin / (2 * Math.PI) * 12)); // one turn = 12 s
-      a.currentTime = t;
+      AfterhoursPlayer.seek(t);
       const deg = spin * 180 / Math.PI; art.firstElementChild && (art.firstElementChild.style.transform = `rotate(${deg}deg)`); vinyl.style.transform = `rotate(${deg}deg)`;
       bubble.textContent = (spin >= 0 ? '⏩ ' : '⏪ ') + fmt(t) + ' / ' + fmt(a.duration);
       if (Math.abs(d) > .25) haptic(4);
@@ -224,7 +224,7 @@
       if (scratching) {
         scratching = false; art.classList.remove('pk-scratching'); suppress();
         if (art.firstElementChild) { art.firstElementChild.animate([{ transform: art.firstElementChild.style.transform }, { transform: 'rotate(0deg)' }], { duration: 400, easing: 'ease-out' }); art.firstElementChild.style.transform = ''; }
-        vinyl.style.transform = ''; position(true); const a = aud(); if (wasPlaying && a?.paused) a.play().catch(() => {});
+        vinyl.style.transform = ''; position(true); if (wasPlaying) AfterhoursPlayer.resume();
         return;
       }
       if (e.type === 'pointercancel' || moved || !cfg.dbl) return;
@@ -273,9 +273,9 @@
     if (/(shuffle|surprise me|random|anything)/.test(t) && !/up next|queue/.test(t)) { shuffleJump(); return '🎲 Surprise'; }
     if (/^(i )?(like|love|favou?rite|heart) (this|it|that)|^(like|love)$/.test(t)) { const on = doFav(); return on ? '♥︎ Loved' : '♡ Unloved'; }
     if (/(what('s| is) (this|playing)|who (sings|is this)|what song)/.test(t)) { whatsPlaying(); const c = cur(); return c ? `${c.title} · ${c.artist || ''}` : 'Nothing playing'; }
-    if (/^(restart|start over|play (it |this )?again|again|(play )?from the (top|start))$/.test(t)) { const a = aud(); if (a) a.currentTime = 0; return '↺ From the top'; }
+    if (/^(restart|start over|play (it |this )?again|again|(play )?from the (top|start))$/.test(t)) { AfterhoursPlayer.seek(0); return '↺ From the top'; }
     let m = t.match(/(?:skip|forward|ahead) (\d+) ?(seconds?|secs?|minutes?|mins?)/) || t.match(/(?:back|rewind) (\d+) ?(seconds?|secs?|minutes?|mins?)/);
-    if (m) { const a = aud(); const s = (+m[1]) * (/min/.test(m[2]) ? 60 : 1) * (/back|rewind/.test(t) ? -1 : 1); if (a && Number.isFinite(a.duration)) a.currentTime = Math.max(0, Math.min(a.duration - 1, a.currentTime + s)); return (s > 0 ? '⏩ ' : '⏪ ') + Math.abs(s) + ' s'; }
+    if (m) { const a = aud(); const s = (+m[1]) * (/min/.test(m[2]) ? 60 : 1) * (/back|rewind/.test(t) ? -1 : 1); if (a && Number.isFinite(a.duration)) AfterhoursPlayer.seek(Math.min(a.duration - 1, a.currentTime + s)); return (s > 0 ? '⏩ ' : '⏪ ') + Math.abs(s) + ' s'; }
     if (/(gesture deck|deck mode|driving mode|eyes free)/.test(t)) { deck(); return '✋ Gesture Deck'; }
     if (/(flip to pause)/.test(t)) { setOpt('flip', !cfg.flip); return 'Flip to pause ' + (cfg.flip ? 'on' : 'off'); }
     if (/(tempo sync|match my (pace|steps)|running mode|run mode)/.test(t)) { setOpt('tempo', !cfg.tempo); return 'Tempo Sync ' + (cfg.tempo ? 'on' : 'off'); }
@@ -365,8 +365,8 @@
       const z = g.z, flat = Math.abs(z) > 8.8 && Math.hypot(g.x || 0, g.y || 0) < 3;
       const down = flat && (orientBeta != null ? Math.abs(orientBeta) > 150 : z < -8.8);
       const upright = !down;
-      if (down) { faceUpSince = 0; if (!faceDownSince) faceDownSince = now; const a = aud(); if (flipPaused && a && !a.paused) flipPaused = false; /* you pressed Play while it's face down: leave it */ if (!downDone && now - faceDownSince > 700) { downDone = true; /* once per face-down */ if (a && !a.paused) { flipPaused = true; a.pause(); haptic(30); say('⤓ Face down — paused'); } } }
-      else if (upright) { faceDownSince = 0; downDone = false; if (flipPaused) { if (!faceUpSince) faceUpSince = now; if (now - faceUpSince > 400) { flipPaused = false; const a = aud(); if (a?.paused) { a.play().catch(() => {}); say('⤒ Face up — playing'); } } } }
+      if (down) { faceUpSince = 0; if (!faceDownSince) faceDownSince = now; const a = aud(); if (flipPaused && a && !a.paused) flipPaused = false; /* you pressed Play while it's face down: leave it */ if (!downDone && now - faceDownSince > 700) { downDone = true; /* once per face-down */ if (a && !a.paused) { flipPaused = true; AfterhoursPlayer.pause(); haptic(30); say('⤓ Face down — paused'); } } }
+      else if (upright) { faceDownSince = 0; downDone = false; if (flipPaused) { if (!faceUpSince) faceUpSince = now; if (now - faceUpSince > 400) { flipPaused = false; const a = aud(); if (a?.paused) { AfterhoursPlayer.resume(); say('⤒ Face up — playing'); } } } }
     }
     const acc = e.acceleration;
     if (cfg.shake && !cfg.tempo && acc && acc.x != null) {
@@ -436,7 +436,7 @@
   function resumeApply() {
     const c = cur(), a = aud(); if (!cfg.resume || !c || !a) return;
     const r = resumeMap[c.id]; if (!r || !(a.duration > 600) || a.currentTime > 2 || r.t > a.duration - 30) return;
-    a.currentTime = r.t; say(`⟲ Resumed at ${fmt(r.t)} — say “restart” or hold-spin the cover to move`);
+    AfterhoursPlayer.seek(r.t, { only: c.id }); say(`⟲ Resumed at ${fmt(r.t)} — say “restart” or hold-spin the cover to move`);
   }
 
   /* ---------- settings sheet ---------- */

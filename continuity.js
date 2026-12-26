@@ -112,7 +112,7 @@
   host.appendChild(div); div.click(); div.remove();
   const silent = () => { try { return !!window.AfterhoursBackground?.state?.().silent || (typeof loadingTrack !== 'undefined' && !!loadingTrack); } catch { return false; } };
   const mine = () => !silent() && curId() === trackId && (typeof current === 'undefined' || current?.id === trackId); // not while the iPhone silent clip plays or the song is still loading
-  const seek = () => { if (!mine()) return false; if (pos > 0 && Number.isFinite(a.duration) && a.duration > 0) { try { a.currentTime = Math.min(pos, Math.max(0, a.duration - 1)); } catch {} return true; } return false; };
+  const seek = () => { if (!mine()) return false; if (pos > 0 && Number.isFinite(a.duration) && a.duration > 0) { try { AfterhoursPlayer.seek(Math.min(pos, Math.max(0, a.duration - 1)), { only: trackId }); } catch {} return true; } return false; };
   await new Promise(res => {
    let done = false; const fin = () => { if (done) return; done = true; a.removeEventListener('loadedmetadata', onMeta); a.removeEventListener('playing', onPlaying); res(); };
    const onMeta = () => { seek(); };
