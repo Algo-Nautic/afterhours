@@ -1,13 +1,16 @@
 'use strict';
 (() => {
  const small=matchMedia('(max-width:720px)'), nav=$('mobileNav'), drawer=$('mobileLibraryDrawer'), scrim=$('drawerScrim'), right=$('right');
- let searchFocused=false, drawerOpen=false, mediaTrack=null;
+ // searchView: the list the search page was opened on. The page opens at the tap, not at the first letter, and stays until you go elsewhere:
+ // nothing may move under the keyboard or under the finger that leaves it.
+ let searchFocused=false, searchView=null, drawerOpen=false, mediaTrack=null;
  function focusView(){if(!small.matches)return;window.scrollTo({top:0,behavior:'instant'});}
  function closeDrawer(){drawerOpen=false;drawer.classList.remove('drawer-open');document.body.classList.remove('drawer-screen-open');scrim.classList.remove('visible');nav.querySelector('[data-mobile-nav="playlists"]').setAttribute('aria-expanded','false');render();}
  function openDrawer(){drawerOpen=true;drawer.classList.add('drawer-open');document.body.classList.add('drawer-screen-open');scrim.classList.add('visible');nav.querySelector('[data-mobile-nav="playlists"]').setAttribute('aria-expanded','true');render();$('closeLibraryDrawer').focus();}
  function openNow(){if(!small.matches){right.classList.add('mobile-open');return;}closeDrawer();right.classList.add('mobile-open');document.body.classList.add('now-screen-open');$('mobileNow').setAttribute('aria-expanded','true');}
  function closeNow(){right.classList.remove('mobile-open');document.body.classList.remove('now-screen-open');$('mobileNow').setAttribute('aria-expanded','false');}
  function render(){
+  const typed=!!$('search').value.trim();if(!typed&&searchView!==null&&view!==searchView)searchView=null;document.body.classList.toggle('searching',small.matches&&(typed||searchView!==null));
   const total=requestedRows.length, available=requestedRows.filter(playable).length, percent=total?Math.round(available/total*100):0;
   $('mobileLibraryProgress').classList.toggle('hide',!total);$('mobileAvailable').textContent=available;$('mobileTotal').textContent=total;$('mobilePercent').textContent=percent+'%';$('mobileProgressFill').style.width=percent+'%';
   const selected=drawerOpen?'playlists':searchFocused||$('search').value.trim()?'search':view.startsWith('pl:')?'playlists':view==='home'?'home':view==='studio'?'studio':view==='favorites'?'playlists':'requestAll';
@@ -18,8 +21,8 @@
  if('mediaSession' in navigator){const actions={play:()=>AfterhoursPlayer.resume(),pause:()=>AfterhoursPlayer.pause(),previoustrack:previous,nexttrack:next,seekbackward:d=>{if(Number.isFinite(audio.duration))AfterhoursPlayer.by(-(d.seekOffset||10))},seekforward:d=>{if(Number.isFinite(audio.duration))AfterhoursPlayer.by(d.seekOffset||10)},seekto:d=>{if(Number.isFinite(audio.duration)&&Number.isFinite(d.seekTime))AfterhoursPlayer.seek(d.seekTime)}};for(const [action,handler] of Object.entries(actions))try{navigator.mediaSession.setActionHandler(action,handler)}catch{}}
  function time(){$('expandedElapsed').textContent=fmt(audio.currentTime);$('expandedTotal').textContent=fmt(audio.duration);$('expandedSeek').value=Number.isFinite(audio.duration)&&audio.duration>0?audio.currentTime/audio.duration*1000:0;}
  window.AfterhoursMobile={render,now,time};
- nav.addEventListener('click',e=>{const b=e.target.closest('[data-mobile-nav]');if(!b)return;const selected=b.dataset.mobileNav;if(selected==='playlists'){drawerOpen?closeDrawer():openDrawer();return;}closeDrawer();closeNow();searchFocused=selected==='search';$('search').value='';if(selected==='search'){view=requestedRows.length?'requestAll':'all';}else view=selected==='requestAll'&&!requestedRows.length?'all':selected;window.render();focusView();if(selected==='search')$('search').focus();});
- $('search').addEventListener('focus',()=>{if(small.matches){searchFocused=true;render()}});$('search').addEventListener('blur',()=>{if(! $('search').value.trim()){searchFocused=false;render()}});
+ nav.addEventListener('click',e=>{const b=e.target.closest('[data-mobile-nav]');if(!b)return;const selected=b.dataset.mobileNav;if(selected==='playlists'){drawerOpen?closeDrawer():openDrawer();return;}closeDrawer();closeNow();searchFocused=selected==='search';$('search').value='';searchView=null;if(selected==='search'){view=searchView=requestedRows.length?'requestAll':'all';}else view=selected==='requestAll'&&!requestedRows.length?'all':selected;window.render();focusView();if(selected==='search')$('search').focus();});
+ $('search').addEventListener('focus',()=>{if(!small.matches)return;searchFocused=true;if(view==='home'||view==='studio'){view=searchView=requestedRows.length?'requestAll':'all';window.render();focusView()}else{searchView=view;render()}});$('search').addEventListener('blur',()=>{if(! $('search').value.trim()){searchFocused=false;render()}});
  $('availabilityTabs').addEventListener('click',()=>{searchFocused=false;render()});
  drawer.addEventListener('click',e=>{if(small.matches&&(e.target.closest('[data-view]')||e.target.closest('#newPlaylist,#settingsBtn,#importBtn'))) {searchFocused=false;closeDrawer();focusView();}});
  $('closeLibraryDrawer').onclick=closeDrawer;scrim.onclick=closeDrawer;

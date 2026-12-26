@@ -165,7 +165,7 @@
  function pivots() {
   const q = query(); let box = $c('cxPivots'); const lib = $c('libraryListing');
   if (!box) { box = el('div', 'cx-pivots'); box.id = 'cxPivots'; lib.querySelector('.section-head')?.before(box) }
-  if (!q) { box.hidden = true; return }
+  if (!q) { box.hidden = true; box.textContent = ''; return }
   const n = norm(q), arts = new Map(), albs = new Map();
   for (const t of pool()) { for (const a of artistsOf(t.artist)) if (norm(a).includes(n) && !arts.has(norm(a))) arts.set(norm(a), a); if (t.album && norm(t.album).includes(n) && !albs.has(norm(t.album))) albs.set(norm(t.album), t.album) }
   const pls = playlists.filter(p => norm(p.name).includes(n));

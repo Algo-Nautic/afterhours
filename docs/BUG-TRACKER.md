@@ -1,7 +1,7 @@
 <!-- Generated from backlog.json by scripts/docs.mjs. Do not edit here. -->
 # Bug tracker
 
-Updated 2026-12-26. 21 fixed, 1 open. “Fixed” means fixed on this branch; nothing is deployed until it is pushed.
+Updated 2026-12-26. 22 fixed, 1 open. “Fixed” means fixed on this branch; nothing is deployed until it is pushed.
 
 | ID | Priority | Status | Problem | Commit |
 |---|---|---|---|---|
@@ -27,6 +27,7 @@ Updated 2026-12-26. 21 fixed, 1 open. “Fixed” means fixed on this branch; no
 | AH-B20 | P1 | done | Next did nothing when browser storage was full | this commit |
 | AH-B21 | P2 | done | Very long lists took more than half a minute to draw | this commit |
 | AH-B22 | P2 | done | A second quick Next sometimes waited for the network | this commit |
+| AH-B23 | P1 | done | Search jumped while typing on a phone | this commit |
 
 ## AH-B01 Songs jump back or forward and repeat
 
@@ -289,5 +290,17 @@ Updated 2026-12-26. 21 fixed, 1 open. “Fixed” means fixed on this branch; no
 - **Root cause:** A download called off by Next was counted as a failed one
 - **Evidence:** The version before fails the new check; 30 presses with none over 150 ms, before 1 to 2 in 30
 - **Fix:** A called-off download is tried again at once
+- **Regression test:** playback.e2e.mjs
+- **Verified:** automated-tested
+
+## AH-B23 Search jumped while typing on a phone
+
+- **Severity:** P1 · **Component:** mobile.js, connect.js, look.css · **Status:** done
+- **Reproduce:** Phone width, Home, tap the search box, type a few letters
+- **Expected:** Nothing moves while you type
+- **Actual:** The box jumped 42 px, the page changed under the keyboard, rows above the list came and went
+- **Root cause:** The search page only opened once there was text, and the chips and filters above the list had no fixed place
+- **Evidence:** The live version fails the new check
+- **Fix:** The page opens at the tap; the space above the results keeps its height; closing the keyboard moves nothing
 - **Regression test:** playback.e2e.mjs
 - **Verified:** automated-tested

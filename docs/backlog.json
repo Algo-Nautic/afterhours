@@ -556,6 +556,31 @@
    "blockers": []
   },
   {
+   "id": "AH-B23",
+   "type": "bug",
+   "title": "Search jumped while typing on a phone",
+   "description": "The search box moved under the thumb at the first letter and the list jumped with later letters. Reported by the owner",
+   "priority": "P1",
+   "component": "mobile.js, connect.js, look.css",
+   "status": "done",
+   "dependencies": [],
+   "reproduction": "Phone width, Home, tap the search box, type a few letters",
+   "expected": "Nothing moves while you type",
+   "actual": "The box jumped 42 px, the page changed under the keyboard, rows above the list came and went",
+   "rootCause": "The search page only opened once there was text, and the chips and filters above the list had no fixed place",
+   "implementation": "The page opens at the tap; the space above the results keeps its height; closing the keyboard moves nothing",
+   "acceptanceCriteria": [
+    "Box and list keep their position after every letter typed or deleted"
+   ],
+   "testingRequirements": [
+    "playback.e2e.mjs"
+   ],
+   "evidence": "The live version fails the new check",
+   "verification": "automated-tested",
+   "commitReference": "this commit",
+   "blockers": []
+  },
+  {
    "id": "AH-R01",
    "type": "enhancement",
    "title": "One command for every check, and CI",
