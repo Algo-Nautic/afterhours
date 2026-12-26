@@ -42,6 +42,11 @@ const tests={
    for(let i=text.length;i;i--){await p.keyboard.press('Backspace');await sleep(40);assert.deepEqual(await at(),was,way+', after deleting to '+(i-1))}
    await p.evaluate(()=>document.getElementById('search').blur());await sleep(80);assert.deepEqual((await at()).slice(0,3),was.slice(0,3),'closing the keyboard moves nothing')}
   await p.click('[data-mobile-nav=home]');await sleep(150);assert(await p.evaluate(()=>view==='home'&&!document.body.classList.contains('searching')))},
+ async 'sleep at end of album stops when the list would start over'(p){
+  await p.evaluate(()=>{for(const n of ['Short 00','Short 01','Short 02'])T.byTitle(n).album='Night';AfterhoursFlow.state().on&&document.querySelector('[data-fl=toggle]')?.click();settings.shuffle=false;AfterhoursConnect.go('album:Night');AfterhoursQueue.set([]);document.querySelector('[data-sleep=album]').click()});
+  await p.click('#rows tr[data-id]:nth-child(2) .track');await p.waitForFunction(()=>current?.title==='Short 01'&&audio.currentTime>.3);assert.equal(await p.evaluate(()=>AfterhoursStudio.sleepsHere()),false,'one more song');
+  const r=await p.evaluate(()=>{const o=current,l=list();current=l[2];const last=AfterhoursStudio.sleepsHere();current=l[1];settings.shuffle=true;const sh=AfterhoursStudio.sleepsHere();settings.shuffle=false;current=o;return {last,sh,n:upcoming(1)[0].title}});assert.equal(r.last,true,'after the last song: '+JSON.stringify(r));
+  await p.evaluate(()=>playTrack(T.byTitle('Short 02')));await p.waitForFunction(()=>current?.title==='Short 02'&&audio.currentTime>.3);await p.evaluate(()=>{audio.currentTime=5.5});await sleep(3800);assert.deepEqual(await p.evaluate(()=>[current.title,audio.paused||audio.ended]),['Short 02',true])},
  async 'typing in a playlist narrows it, keeps its order, and that is what plays'(p){
   await p.evaluate(()=>{playlists.push({id:'ty1',name:'Typed',ids:['Long 07','Short 03','Long 01','Short 01'].map(n=>T.byTitle(n).id)});settings.shuffle=false;settings.autoNext=true;view='pl:ty1';render()});const titles=()=>p.evaluate(()=>[...document.querySelectorAll('#rows tr[data-id] b')].map(b=>b.textContent));
   await p.click('[data-fi-text]');await p.keyboard.type('long ',{delay:30});await sleep(100);assert.deepEqual(await titles(),['Long 07','Long 01']);assert.equal(await p.evaluate(()=>document.activeElement.matches('[data-fi-text]')),true,'typing goes on');assert.equal(await p.evaluate(()=>audio.paused),true,'the space bar is a space');
@@ -238,6 +243,9 @@ const tests={
   // the song you left from is no longer in the list
   await p.evaluate(()=>{document.getElementById('search').value='';for(const t of tracks.slice(100,400))favorites.add(t.id);view='favorites';render()});await sleep(600);const y=await p.evaluate(()=>{const r=document.querySelectorAll('#rows tr[data-id]')[150];r.scrollIntoView({block:'center'});window.__id=r.dataset.id;return scrollY});await p.evaluate(()=>{document.querySelector('#rows tr[data-id="'+CSS.escape(__id)+'"] .sub [data-go]').click();favorites.delete(__id)});await sleep(400);
   await p.click('.cx-back');await sleep(500);const y2=await p.evaluate(()=>scrollY);assert(y>500&&Math.abs(y2-y)<120,y+' then '+y2)},
+ async 'a list you queue keeps the song Flow had already lined up'(p){
+  await p.evaluate(()=>{view='all';render()});await play(p,L(0));const id=await p.evaluate(()=>T.until(()=>{const f=AfterhoursFlow.state().flowPick;return f&&queue.length===1&&queue[0]===f&&f},9000).then(()=>AfterhoursFlow.state().flowPick));
+  const want=await p.evaluate(id=>{const o=tracks.filter(t=>t.vault&&t.id!==id&&t.id!==current.id).slice(0,2).map(t=>t.id),l=[o[0],id,o[1]];AfterhoursQueue.set(l);return l},id);await sleep(900);assert.deepEqual(await p.evaluate(()=>queue.slice()),want)},
  async 'moving a song in Up next with a finger or the arrow keys'(p){
   await p.setViewportSize({width:390,height:780});const c=await p.context().newCDPSession(p);await c.send('Emulation.setTouchEmulationEnabled',{enabled:true});
   await play(p,L(0));await p.evaluate(()=>{AfterhoursQueue.set(['Long 02','Long 03','Long 04','Long 05','Long 06'].map(n=>T.byTitle(n).id))});await p.evaluate(()=>document.getElementById('mobileNow').click());await sleep(700);await p.evaluate(()=>{document.getElementById('queueTab').click()});await sleep(300);

@@ -84,6 +84,7 @@ const inflight=new Map(),jobs=new Map();
 // One network fetch per segment, shared by playback, prefetch and warm-up; result lands in the on-device cache.
 // The body is read as a stream into one buffer, so a player can decrypt and play the bytes that have already arrived.
 const RETRIES=4,STALL=15000,OFFLINE_WAIT=45000,isOffline=()=>typeof navigator!=='undefined'&&navigator.onLine===false;
+const puts=new Map(); // file -> being written to the device
 function startJob(p,url,bg=false){
   let st=jobs.get(p.file);if(st){stat.shared++;if(!bg)st.bg=false;return st}
   st={buf:new Uint8Array(p.bytes+16),got:0,finished:false,error:null,ping:new Set(),bg};stat.requests++;
@@ -112,7 +113,7 @@ function startJob(p,url,bg=false){
       if(e.final||n>=RETRIES||(st.bg&&n>=1)){stat.failures++;throw ac?.signal.aborted?Error('Download stalled. Check your connection.'):e}
       stat.retries++;await pause(n);if(st.cancelled)throw new DOMException('Cancelled','AbortError')}}
     const d=st.got===st.buf.length?st.buf.buffer:st.buf.slice(0,st.got).buffer,ahead=bg&&st.bg;if(bg){stat.prefetched+=st.got;if(!ahead)stat.prefetchUsed+=st.got}
-    ccPut(p.file,d,ahead);ccDrop(p.file+'.h');return d})();
+    const put=ccPut(p.file,d,ahead);puts.set(p.file,put);put.finally(()=>{if(puts.get(p.file)===put)puts.delete(p.file)});ccDrop(p.file+'.h');return d})();
   st.done.then(()=>{st.finished=true},e=>{st.finished=true;st.error=e}).finally(()=>{if(jobs.get(p.file)===st){jobs.delete(p.file);inflight.delete(p.file)}notify()});
   jobs.set(p.file,st);inflight.set(p.file,st.done);return st;
 }
@@ -127,7 +128,7 @@ async function prefetch(t,i=0,{background=false}={}){
   if(!p||!/^[a-f0-9]{32}-\d+\.bin$/.test(p.file)||!Number.isSafeInteger(p.bytes)||p.bytes<=0||p.bytes>PF_BYTES)return false;
   if(lru()[p.file]||prefetched.has(p.file))return true;
   const url=new URL(p.file,base);if(!trusted(url))return false;
-  try{const data=await fetchCipher(p,url,null,background);if(await cc())return true;
+  try{const data=await fetchCipher(p,url,null,background),put=puts.get(p.file);if(await cc())return put&&!await put?undefined:true; // undefined: arrived, but the device would not keep it
     // No Cache Storage (e.g. private browsing): keep it in the small in-memory prefetch instead.
     prefetchSweep();let total=data.byteLength;for(const e of prefetched.values())total+=e.data.byteLength;
     while(prefetched.size&&(prefetched.size>=PF_MAX||total>PF_BYTES)){const [f,e]=prefetched.entries().next().value;total-=e.data.byteLength;prefetched.delete(f)}

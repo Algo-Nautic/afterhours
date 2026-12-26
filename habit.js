@@ -34,13 +34,18 @@
  const D = document, KEY = 'afterhours:habit-v1', SIZES = [0, 1, 3, 8], F = () => G.AfterhoursPrefetch, V = () => G.AfterhoursVault, T = () => G.AfterhoursTasteAdapter;
  const song = id => { try { return trackBy(id); } catch { return null; } }, say = m => { try { toast(m); } catch {} };
  const ready = () => { try { return !!F() && !!V() && !!T() && tracks.some(t => t.vault); } catch { return false; } };
- const load = () => { let v = null; try { v = JSON.parse(localStorage.getItem(KEY)); } catch {} return { size: SIZES.includes(v?.size) ? v.size : 0, paused: !!v?.paused, ids: Array.isArray(v?.ids) ? v.ids : [], removed: v?.removed && typeof v.removed === 'object' ? v.removed : {} }; };
+ const load = () => { let v = null; try { v = JSON.parse(localStorage.getItem(KEY)); } catch {} return { size: SIZES.includes(v?.size) ? v.size : 0, paused: !!v?.paused, ids: Array.isArray(v?.ids) ? v.ids : [], removed: v?.removed && typeof v.removed === 'object' ? v.removed : {}, files: Array.isArray(v?.files) ? v.files : [] }; };
  const st = load(), save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
  const files = t => (t?.vault?.parts || []).map(p => p.file), own = () => new Set(F().offline()), mine = () => { const o = own(); return st.ids.filter(id => !o.has(id)).map(song).filter(t => t?.vault); };
  const changed = () => { dispatchEvent(new Event('afterhours:habit')); paint(); };
 
  // ---------- the set ----------
- const pin = () => { for (const t of mine()) V().pinFiles(files(t), true); };
+ // Remembers which files it holds, so one that no longer belongs to a song (removed, or replaced by a better copy) is let go too.
+ const pin = () => {
+  const now = new Set(mine().flatMap(files)), theirs = new Set(F().offline().map(song).flatMap(files)), lost = st.files.filter(f => !now.has(f) && !theirs.has(f));
+  if (lost.length) { V().pinFiles(lost, false); V().drop(lost); } V().pinFiles([...now], true);
+  const next = [...now]; if (next.join() !== st.files.join()) { st.files = next; save(); }
+ };
  const unpin = ids => { const o = own(); for (const id of ids) if (!o.has(id)) V().pinFiles(files(song(id)), false); };
  let at = 0;
  function refresh() {
@@ -49,7 +54,7 @@
   const taste = T(), journal = taste.journal() || {}, fresh = new Set(); try { for (const t of G.AfterhoursOracle?.newArrivals?.() || []) fresh.add(t.id); } catch {}
   const songs = [], had = new Set(st.ids), heard = journal.tracks || {};
   for (const t of tracks) { // only songs with a reason to be there: cheap also for a very large library
-   if (!t.vault) continue; const key = taste.key(t), favorite = taste.favorite(t), added = fresh.has(t.id);
+   if (!t.vault) continue; if (!had.has(t.id) && G.AfterhoursRest?.resting(t.id)) continue; const key = taste.key(t), favorite = taste.favorite(t), added = fresh.has(t.id);
    if (favorite || added || had.has(t.id) || Object.hasOwn(heard, key)) songs.push({ id: t.id, key, favorite, added, bytes: t.vault.bytes });
   }
   const next = pick({ songs, journal, now: at, budget: st.size * GB, kept: st.ids, pinned: F().offline(), removed: st.removed }).ids, keep = new Set(next);
@@ -108,9 +113,9 @@
  function pause(on) { st.paused = !!on; stuck = 0; save(); F()?.replan(0); changed(); }
  // Stop, and give the space back. Songs kept with "Keep offline", and the song playing or next, are left alone.
  async function free() {
-  const list = mine(); st.size = 0; st.ids = []; save();
-  for (const t of list) V().pinFiles(files(t), false);
-  F().replan(0); const n = await V().drop(list.flatMap(files)); changed(); return n;
+  const own = new Set(F().offline().map(song).flatMap(files)), list = [...new Set([...st.files, ...mine().flatMap(files)])].filter(f => !own.has(f)); st.size = 0; st.ids = []; st.files = []; save();
+  V().pinFiles(list, false);
+  F().replan(0); const n = await V().drop(list); changed(); return n;
  }
  async function remove(id) {
   if (!st.ids.includes(id)) return; st.ids = st.ids.filter(x => x !== id); st.removed[id] = Date.now() + OUT_DAYS * DAY; save();

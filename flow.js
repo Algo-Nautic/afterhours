@@ -245,6 +245,7 @@
  /* --------- queue integration: one auto pick, only when your queue is empty --------- */
  function syncPick() {
   const Q = g('queue'); if (!Q) return;
+  if (flowPick && flowPick !== userPick && Q.includes(flowPick) && AfterhoursQueue.yours(flowPick)) flowPick = null;
   if (flowPick && Q.includes(flowPick) && Q.length > 1) { if (flowPick !== userPick) AfterhoursQueue.unfeed([flowPick]); flowPick = null; commit(false); return; } // you're steering
   // A playlist, album or artist you started plays through first; Flow takes over when it runs out (like autoplay).
   if (inContext()) { if (flowPick && Q.length === 1 && Q[0] === flowPick && flowPick !== userPick) { AfterhoursQueue.unfeed([flowPick]); flowPick = null; commit(); } return; }

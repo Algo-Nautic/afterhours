@@ -444,6 +444,7 @@
   else if (a === 'pl') choosePlaylist(ids);
   else if (a === 'queue') { addQueue(ids, songs(ids.length)); stopSelect() }
   else if (a === 'unlist' && pl) { const old = pl.ids.slice(); pl.ids = pl.ids.filter(id => !ids.includes(id)); persist(); stopSelect(); notify(songs(old.length - pl.ids.length) + ' removed from ' + pl.name, 'Undo', () => { pl.ids = old; persist(); render() }) }
+  else if ((a === 'up' || a === 'down') && pl && (window.AfterhoursFilters?.active().length || query())) notify('Show the whole playlist to change its order');
   else if ((a === 'up' || a === 'down') && pl) { // Move among the songs that exist here; unknown ids keep their slots.
    const slots = pl.ids.map((id, i) => trackBy(id) ? i : -1).filter(i => i >= 0), L = slots.map(i => pl.ids[i]), on = id => ids.includes(id); if (a === 'up') { for (let i = 1; i < L.length; i++) if (on(L[i]) && !on(L[i - 1])) [L[i - 1], L[i]] = [L[i], L[i - 1]] } else { for (let i = L.length - 2; i >= 0; i--) if (on(L[i]) && !on(L[i + 1])) [L[i + 1], L[i]] = [L[i], L[i + 1]] } slots.forEach((s, i) => { pl.ids[s] = L[i] }); persist(); render() }
   else if (a === 'delete') { if (ids.length <= 5 || confirm('Remove ' + songs(ids.length) + ' from Afterhours?')) removeSongs(ids) }

@@ -17,7 +17,13 @@
  let list = clean(get(KEY, [])), arranging = false, sig = '', shown = [];
  const C = () => G.AfterhoursConnect, kind = v => v.startsWith('pl:') ? 'Playlist' : v.startsWith('album:') ? 'Album' : 'Artist';
  const playlist = v => playlists.find(p => p.id === v.slice(3));
- const songsOf = v => v.startsWith('pl:') ? (playlist(v)?.ids || []).map(trackBy).filter(Boolean) : C()?.viewList(v) || [];
+ // Albums and artists are looked up in the whole library, so that is done once until the library changes, not on every repaint.
+ let memo = new Map(), memoOf = null, memoAt = '';
+ const songsOf = v => {
+  if (v.startsWith('pl:')) return (playlist(v)?.ids || []).map(trackBy).filter(Boolean);
+  const at = tracks.length + ':' + requestedRows.length; if (memoOf !== tracks || memoAt !== at) { memo = new Map(); memoOf = tracks; memoAt = at; }
+  if (!memo.has(v)) memo.set(v, C()?.viewList(v) || []); return memo.get(v);
+ };
  const nameOf = v => v.startsWith('pl:') ? playlist(v)?.name || '' : v.slice(v.indexOf(':') + 1);
  const style = document.createElement('style');
  style.textContent = '.pins{margin:var(--s4) 0 0}.pins[hidden]{display:none}.pins-head{display:flex;align-items:center;justify-content:space-between;gap:var(--s2)}.pins-head h2{font-size:20px;margin:0}'

@@ -66,6 +66,7 @@
         active = s; const f = s.t.vault.parts[s.i].file, done = s.head ? await V().warmHead(s.t.vault, s.i) : await V().prefetch(s.t.vault, s.i, { background: s.p > 0 });
         active = null; if (s.head) headsUsed++;
         if (done === null) continue; // called off because you skipped: nothing is wrong with it, and it may be the very next song
+        if (done === undefined && s.p === 5) W.AfterhoursHabit?.got(s.t, s.i);
         if (!done && !again) { const x = failed.get(f) || { n: 0 }; failed.set(f, { n: x.n + 1, until: Date.now() + Math.min(300, 5 * 2 ** x.n) * sec }); clearTimeout(retryT); retryT = setTimeout(pump, 6000); }
         else if (done) { failed.delete(f); if (offline.includes(s.t.id)) changed(); if (s.p === 5) W.AfterhoursHabit?.got(s.t, s.i); }
         await wait(s.p >= 3 ? 150 : 0);
