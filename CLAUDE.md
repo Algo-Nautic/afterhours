@@ -9,7 +9,7 @@ See CONTRIBUTING.md for the parallel-development protocol and verification check
 1. Read [docs/NEXT-SESSION.md](docs/NEXT-SESSION.md), then `git status` and `git log --oneline -5`. Keep changes you did not make.
 2. Take the highest-priority unfinished item in [docs/backlog.json](docs/backlog.json) whose `dependencies` are done and `blockers` empty. Data safety and playback come first.
 3. Reproduce or measure first. Make the smallest complete change, with a test that fails without it.
-4. Run `node tests/run.mjs`. For playback on iPhone also run `scripts/iphone.sh`.
+4. Run `node scripts/stamp.mjs`, then `node tests/run.mjs`. For playback on iPhone also run `scripts/iphone.sh`.
 5. Update the backlog item, run `node scripts/docs.mjs`, update NEXT-SESSION and commit locally.
 
 **Ask the owner before:** pushing, deploying (site, Worker or importer), anything paid, destructive or irreversible data changes, deleting music or user data, or changing credentials.

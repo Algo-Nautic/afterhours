@@ -47,14 +47,22 @@
   function section() {
     const s = $d('settings'); if (!s || $d('dgSettings')) return; const at = $d('perfHealthRow') || [...s.querySelectorAll('h3')].find(h => /Remembered device/.test(h.textContent)), w = D.createElement('div'); w.id = 'dgSettings';
     w.innerHTML = '<h3>Playback and storage</h3>' + (P().supportsCrossfade ? '<div class="dg-row"><label for="dgFade">Crossfade <b id="dgFadeV"></b></label><input id="dgFade" type="range" min="0" max="12" step="1"></div><p class="dg-note">At 0, songs follow each other without a gap. Songs in a row from the same album are never blended.</p>' : '')
-      + '<div class="dg-row"><label for="dgMode">Load songs ahead</label><select id="dgMode"><option value="off">Off</option><option value="saver">Data saver: next song</option><option value="auto">Balanced: next three songs</option><option value="max">Most: next songs and favorites</option></select></div><div class="dg-row"><span id="dgStore" class="dg-note"></span></div><div class="dg-acts"><button type="button" id="dgOpen">Diagnostics</button><button type="button" id="dgClear">Clear cache</button><button type="button" id="dgUnpin">Remove offline songs</button></div><hr>';
+      + '<div class="dg-row"><label for="dgMode">Load songs ahead</label><select id="dgMode"><option value="off">Off</option><option value="saver">Data saver: next song</option><option value="auto">Balanced: next three songs</option><option value="max">Most: next songs and favorites</option></select></div><div class="dg-row"><span id="dgStore" class="dg-note"></span></div><p id="dgKeep" class="dg-note"></p><div class="dg-acts"><button type="button" id="dgOpen">Diagnostics</button><button type="button" id="dgClear">Clear cache</button><button type="button" id="dgUnpin">Remove offline songs</button></div><hr>';
     at ? s.insertBefore(w, at) : s.append(w);
     const r = $d('dgFade'); if (r) { const show = () => { $d('dgFadeV').textContent = +r.value ? r.value + ' s' : 'Off'; }; r.value = P().crossfade(); show(); r.oninput = show; r.onchange = () => { P().setCrossfade(r.value); show(); }; }
     $d('dgMode').value = F().mode(); $d('dgMode').onchange = e => F().setMode(e.target.value); $d('dgOpen').onclick = () => { s.close(); open(); };
     $d('dgClear').onclick = async () => { await V().clearCache(true); F().replan(); store(); say('Cache cleared. Offline songs were kept.'); }; $d('dgUnpin').onclick = () => { F().clearOffline(); store(); say('Offline songs removed'); };
     new MutationObserver(() => { if (s.open) store(); }).observe(s, { attributes: true, attributeFilter: ['open'] }); store();
   }
-  function store() { const e = $d('dgStore'); if (!e || !V()?.stats) return; const c = V().stats(), n = F().offline().length; e.textContent = mb(c.bytes - c.pinned) + ' of ' + mb(c.max) + ' cache used' + (n ? ' · ' + n + (n === 1 ? ' song' : ' songs') + ' kept offline (' + mb(c.pinned) + ')' : '') + '. Everything is stored encrypted.'; $d('dgUnpin').hidden = !n; }
+  function store() { const e = $d('dgStore'); if (!e || !V()?.stats) return; const c = V().stats(), n = F().offline().length; e.textContent = mb(c.bytes - c.pinned) + ' of ' + mb(c.max) + ' cache used' + (n ? ' · ' + n + (n === 1 ? ' song' : ' songs') + ' kept offline (' + mb(c.pinned) + ')' : '') + '. Everything is stored encrypted.'; $d('dgUnpin').hidden = !n; keep(); }
+  // Will the browser throw stored data away by itself? It decides; prefetch.js has asked. Say what it answered.
+  async function keep() {
+    const e = $d('dgKeep'), st = navigator.storage; if (!e || !st?.persisted) return;
+    try {
+      const [safe, u] = await Promise.all([st.persisted(), st.estimate?.()]), home = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+      e.textContent = (safe ? 'Protected: this browser will not remove Afterhours data by itself.' : 'Not protected: this browser may remove Afterhours data when space is short or after weeks without use. ' + (home ? 'Opening the app often helps.' : 'Adding Afterhours to the Home Screen helps.')) + (u?.usage ? ' In use altogether: ' + mb(u.usage) + '.' : '');
+    } catch { e.textContent = ''; }
+  }
 
   // ---------- offline, as a secondary action in the song sheet and on list pages ----------
   const label = t => ({ none: '⤓ Keep offline', saving: '⤓ Saving… tap to cancel', saved: '✓ Offline. Remove' }[F().offlineState(t)]);

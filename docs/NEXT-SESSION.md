@@ -10,9 +10,9 @@ Updated 26 December 2026. Branch `agent/claude/reliability`. **Nothing is pushed
 
 ## Next
 
-1. Read the two-hour soak result; run all 12 iPhone checks (`scripts/iphone.sh`).
-2. AH-R28 version stamps by script, AH-R07 storage protection shown, AH-R15 honest measure of recommendations.
-3. AH-R03 exact seeking in Safari on Mac.
+1. Read the two-hour soak result.
+2. AH-R03 exact seeking in Safari on Mac.
+3. AH-R20 passphrase check, AH-R30 large text, AH-R12 one search box.
 
 ## Waiting for the owner
 
@@ -29,6 +29,6 @@ node tests/run.mjs
 
 ## Remember
 
-- Never trust the iPhone's clock after a seek in a streamed FLAC. Seeks go to the copy in memory.
+- Never trust the iPhone's clock after a seek in a streamed FLAC. Seeks go to the copy in memory and must never reach the stream: Apple's parser then keeps a core busy for ever.
 - iPhone checks need a new port each run; `scripts/iphone.sh` takes care of it.
 - Keep the Mac quiet during a soak: overload causes false alarms.

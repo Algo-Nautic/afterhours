@@ -259,7 +259,7 @@ Most tracks have no audio measurements, so ALSO use your knowledge of the songs:
   const done = [], undo = { queue: (g('queue') || []).slice() };
   const Q = g('queue');
   if (p.play.length && Q) { const first = byId(p.play[0]); if (first) { g('playTrack')?.(first); Q.splice(0, 0, ...p.play.slice(1).filter(id => !Q.includes(id))); done.push(`▶ ${first.title}${p.play.length > 1 ? ` + ${p.play.length - 1} up next` : ''}`); } }
-  if (p.queue.length && Q) { const add = p.queue.filter(id => !Q.includes(id)); Q.push(...add); if (add.length) done.push(`+ ${add.length} queued`); }
+  if (p.queue.length && Q) { const add = p.queue.filter(id => !Q.includes(id)); Q.push(...add); W.AfterhoursInsight?.picked(add, 'ask'); if (add.length) done.push(`+ ${add.length} queued`); }
   if (p.play.length || p.queue.length) { try { g('persist')?.(); g('renderQueue')?.(); } catch {} }
   if (p.dj && W.AfterhoursDJ?.start) { try { if (W.AfterhoursDJ.start(p.dj)) done.push('◎ DJ on: ' + p.dj); } catch {} }
   return { done, undo };
@@ -294,7 +294,7 @@ Most tracks have no audio measurements, so ALSO use your knowledge of the songs:
   const acted = turn.actions && (turn.actions.play.length || turn.actions.queue.length || turn.actions.dj);
   if (!acted && (turn.error || !visible(extract(turn.content).prose)) && wantsMusic(text) && W.AfterhoursOracle?.vibe) {
    const queueOnly = /\b(queue|add|up next|after this)\b/i.test(text) && !/\b(play|put on|spin|start)\b/i.test(text);
-   if (queueOnly && W.AfterhoursOracle.preview) { try { const want = Number((/\b(\d{1,2})\b/.exec(text) || [])[1]) || 0, add = W.AfterhoursOracle.preview(text, want || 6), Q = g('queue'); if (add.length && Q) { Q.push(...add.map(t => t.id)); try { g('persist')?.(); g('renderQueue')?.(); } catch {} turn.error = false; turn.content = `The AI models were too slow just now, so the local engine read “${text}” and added ${add.length} measured tracks to Up Next.`; turn.actions = { play: [], queue: [], playlist: null, discover: [], dj: null, dropped: 0, done: [`+ ${add.length} queued`] }; turn.model = 'local engine'; } } catch {} }
+   if (queueOnly && W.AfterhoursOracle.preview) { try { const want = Number((/\b(\d{1,2})\b/.exec(text) || [])[1]) || 0, add = W.AfterhoursOracle.preview(text, want || 6), Q = g('queue'); if (add.length && Q) { Q.push(...add.map(t => t.id)); W.AfterhoursInsight?.picked(add.map(t => t.id), 'ask'); try { g('persist')?.(); g('renderQueue')?.(); } catch {} turn.error = false; turn.content = `The AI models were too slow just now, so the local engine read “${text}” and added ${add.length} measured tracks to Up Next.`; turn.actions = { play: [], queue: [], playlist: null, discover: [], dj: null, dropped: 0, done: [`+ ${add.length} queued`] }; turn.model = 'local engine'; } } catch {} }
    else try { const r = W.AfterhoursOracle.vibe(text); if (r?.tracks?.length) { turn.error = false; turn.content = `The AI models were too slow just now, so the local engine read “${text}” instead and is playing ${r.tracks.length} measured tracks.`; turn.actions = { play: [], queue: [], playlist: null, discover: [], dj: null, dropped: 0, done: ['▶ ' + (r.tracks[0]?.title || 'Playing'), `+ ${r.tracks.length - 1} up next`] }; turn.model = 'local engine'; } } catch {}
   }
   turn.pending = false; turn.status = ''; busy = null; keep(); paint();

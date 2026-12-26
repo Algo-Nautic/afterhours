@@ -31,6 +31,7 @@ From the repository root:
 
 ```sh
 (cd tests/e2e && npm install && npx playwright install chromium)   # once; also needs ffmpeg and openssl
+node scripts/stamp.mjs             # after changing a script or style: new versions in index.html
 node tests/run.mjs                 # everything, about 2.5 minutes; or: syntax unit e2e inject ui
 node --input-type=module --check < stats-worker/worker.js
 git diff --check

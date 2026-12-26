@@ -9,5 +9,7 @@ Branch `agent/claude/reliability`, from `755cf87`. Local commits only: nothing i
 | `2521970` | Content security policy, spoken names, injection test, importer text fix | B10–B13 |
 | `cd2ee71` | Songs cut off by a weak connection go on; far less work while playing | B04, B08, B09 |
 | `a245f10` | Favourites and playlists on every device; backlog and roadmap | R06 |
+| `4d5e3ea` | Documents, scripts, CI file; sync fits the Worker's limit | R01, R06 |
+| next | Endless wait and endless processor use after seeks; version stamps; storage protection shown; who picked each song | B15, B16, R07, R15, R25, R28 |
 
 Later commits: `git log --oneline 755cf87..`

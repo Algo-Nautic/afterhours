@@ -4,7 +4,7 @@
 
 ## Automated
 
-`node tests/run.mjs` on `a245f10`: **all passed.** 66 scripts, 31 unit suites, 26 browser playback checks, hostile names on 59 screens, 75 screens (15 pages on 5 sizes).
+All suites of `tests/run.mjs` on the version that fixed AH-B15 and AH-B16: **all passed.** 66 scripts, 33 unit suites, 28 browser playback checks, hostile names on 59 screens, 75 screens (15 pages on 5 sizes).
 
 The new checks were also run on the original app to prove that they can fail: damaged file, Reduce Motion, constant restyling and the injected script all fail there. Removing the escaping produces 23 injection failures.
 
@@ -14,12 +14,17 @@ Each test song carries its own time in its sound, so the check compares what is 
 
 | Run | Result |
 |---|---|
-| Original app | **5 of 7 failed**; sound up to 46 s from the clock |
+| Original app, all 12 checks | **8 failed**; sound up to 80 s from the clock |
 | iPhone 17e, `2521970` | 11 of 11 passed |
 | iPhone 17e, `cd2ee71`, only the interrupted-download check | passed; the original skips to the next song |
-| All 12 checks on the current version | **not run yet** |
+| Same check, later run | **failed**: iOS only waited instead of reporting an ending (AH-B15) |
+| All 12 checks, with AH-B15 and AH-B16 fixed | 12 passed. The run before it had 2 failures: a false alarm of the new seek path (fixed) and a check that assumed the song was not in memory (corrected) |
+| Processor use of the media process afterwards, idle | original 134%, before AH-B16 217%, now 22% of a core |
 | First soak, `05ad208` | 21 minutes clean, then one 2.3 s stall while the Mac was overloaded (AH-B14) |
-| Two-hour soak, `a245f10` | **running, no result yet** |
+| Second soak, `a245f10` | 16 minutes clean, stopped to test the newer version |
+| Two-hour soak on the current version | **running, no result yet** |
+
+The measuring tool was corrected on 26 December: it took the click of a starting player for a repeat. `tests/heard.test.cjs` proves that it still catches real repeats from 0.3 s, and the original app still fails.
 
 ## Not tested
 

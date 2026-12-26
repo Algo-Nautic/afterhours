@@ -132,7 +132,7 @@
   reject(); const have = owned().length; let need = AHEAD - have;
   if (S.endsAt) { const left = (S.endsAt - Date.now()) / 1000 - secondsPlanned(); if (left <= 0) need = 0; }
   if (need > 0) {
-   const r = plan(need); if (r.picks.length) { for (const p of r.picks) { S.picks.set(p.id, p); S.owned.push(p.id); queue.push(p.id); } sync(); S.lastPlan = r; }
+   const r = plan(need); if (r.picks.length) { for (const p of r.picks) { S.picks.set(p.id, p); S.owned.push(p.id); queue.push(p.id); window.AfterhoursInsight?.picked(p.id, 'dj'); } sync(); S.lastPlan = r; }
   }
   paint();
  }
@@ -145,7 +145,7 @@
  }
  function replan(head) {
   if (!S) return; reject(); removeOwned();
-  const r = plan(AHEAD); for (const p of r.picks) { S.picks.set(p.id, p); S.owned.push(p.id); queue.push(p.id); }
+  const r = plan(AHEAD); for (const p of r.picks) { S.picks.set(p.id, p); S.owned.push(p.id); queue.push(p.id); window.AfterhoursInsight?.picked(p.id, 'dj'); }
   sync(); S.lastPlan = r; S.note = describe(r, head); writeSettings(); paint(); return r;
  }
 
@@ -160,7 +160,7 @@
   S = { request: request || timeContext().name.toLowerCase() + ' (from time of day)', parsed, startedAt: Date.now(), minutes: parsed.minutes || null, endsAt: parsed.minutes ? Date.now() + parsed.minutes * 6e4 : null,
    steer: { energy: 0, stay: false, surprise: 0, avoid: [] }, picks: new Map(), owned: [], rejected: new Set(), anchor: cf ? { energy: cf.energy, bpm: cf.bpm } : null, note: '', lastPlan: null };
   snap = new Set(queue); S.userQueue = queue.length;
-  const r = plan(AHEAD); for (const p of r.picks) { S.picks.set(p.id, p); S.owned.push(p.id); queue.push(p.id); }
+  const r = plan(AHEAD); for (const p of r.picks) { S.picks.set(p.id, p); S.owned.push(p.id); queue.push(p.id); window.AfterhoursInsight?.picked(p.id, 'dj'); }
   sync(); S.lastPlan = r;
   const sk = r.skips, ctx = [timeContext().name]; ctx.push(cf ? 'opening from the measured energy of ' + cur.title + ' (' + tstr(cf.energy) + ')' : cur ? 'current track is not measured, so no energy to continue from' : 'nothing playing yet');
   ctx.push('target from ' + r.src + (r.target.energy != null ? ', energy ' + tstr(r.target.energy) : ''));

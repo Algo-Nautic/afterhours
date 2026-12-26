@@ -39,13 +39,21 @@
   // Switch the player from the service-worker stream to the in-memory copy of the same song, at `at` (or where it is).
   // A seek made while the in-memory copy is loading (a second lyric tap, scrubbing on) would be dropped by the
   // browser, or overwritten by the swap's own seek. Remember the latest one and apply it when the copy is ready.
-  let swapSeek = null;
+  let swapSeek = null, waiting = null;
+  const wanted = at => { try { window.AfterhoursPlaylog?.asked(at); } catch {} }; // the rewind alarm must know which moves were asked for
   try {
     const d = Object.getOwnPropertyDescriptor(a, 'currentTime') || Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime');
     if (d?.set && d.get) Object.defineProperty(a, 'currentTime', {
       configurable: true, get() { return swapSeek && Number.isFinite(swapSeek.at) ? swapSeek.at : d.get.call(a); },
-      set(v) { if (swapSeek && Number.isFinite(+v)) swapSeek.at = +v; try { d.set.call(a, v); } catch {} }
+      set(v) {
+        const at = +v; if (swapSeek && Number.isFinite(at)) swapSeek.at = at;
+        // Never let a seek reach a FLAC stream: Apple's parser searches the stream for the place, and when the player moves to
+        // the copy in memory that search goes on for ever, using a whole processor core per seek.
+        if (at >= .05 && a.readyState >= 1 && streamed() && cur()?.vault && V()?.holdBlob) { wanted(at); if (!waiting) goToMemory(cur(), at, false, true); return; }
+        try { d.set.call(a, v); } catch {}
+      }
     });
+    a.fastSeek = v => { a.currentTime = v; }; // the lock-screen slider
   } catch {}
   function swap(blob, at, playing) {
     const wasPlaying = playing || !a.paused && !a.ended, rate = a.playbackRate, url = URL.createObjectURL(blob);
@@ -79,18 +87,19 @@
   // guesses the position in a FLAC stream, plays a different part of the song than the clock shows, and the later move to
   // memory then jumps. The copy in memory has an exact index (flac-index.js), so every seek goes there. If it isn't ready,
   // fetch the rest of the song first: the clock waits at the place you asked for, silently, with the loading ring.
-  const SEEK_WAIT = 25000, CUT_WAIT = 60000; let waiting = null;
+  const SEEK_WAIT = 25000, CUT_WAIT = 60000;
   function endWait(w) { if (waiting !== w) return; waiting = null; clearTimeout(w.timer); clearTimeout(w.ring); a.muted = w.muted; document.documentElement.classList.remove('ah-buffering'); }
   function exactSeek() {
     const t = cur(); if (waiting || (swapping && swapping === t?.id) || !streamed() || !t?.vault || !V()?.holdBlob) return;
     if (a.currentTime >= .05) goToMemory(t, a.currentTime, false); // the very start is always exact
   }
-  function goToMemory(t, at, cut) {
+  function goToMemory(t, at, cut, held) { // held: the stream itself was not moved
     const ready = V().heldNow?.(t.vault);
     if (ready) { swap(ready, at, cut); return; }
     const r = req(), sk = (swapSeek = { at }), w = (waiting = { id: t.id, muted: a.muted, ended: cut }), until = Date.now() + (cut ? CUT_WAIT : SEEK_WAIT);
     a.muted = true; w.ring = setTimeout(() => { if (waiting === w && (!a.paused || w.ended)) document.documentElement.classList.add('ah-buffering'); }, 350);
     const giveUp = () => { if (waiting !== w) return; endWait(w); if (swapSeek === sk) swapSeek = null; if (w.silent && onSilence()) { gap = { id: t.id, at: sk.at }; restore(); return; }
+      if (held && r === req()) try { wanted(a.currentTime); toast('Could not jump there: the song has not been downloaded yet.'); } catch {}
       if (cut && r === req()) { try { dispatchEvent(new Event('afterhours:loadfail')); toast('The rest of “' + t.title + '” could not be downloaded.'); if (settings.autoNext) next(); } catch {} } };
     w.timer = setTimeout(giveUp, until - Date.now()); clearTimeout(holdTimer); holdFor = t.id;
     const fetchAll = () => V().holdBlob(t.vault).then(b => {
@@ -111,6 +120,22 @@
     if (!waiting) { if (!cutShort()) return; ev.stopImmediatePropagation(); goToMemory(cur(), a.currentTime, true); if (waiting && document.hidden) waitHidden(); return; }
     ev.stopImmediatePropagation(); waiting.ended = true;
   }, true);
+  // Or iOS reports nothing at all and waits on the broken stream for ever, even when the song has long been in memory.
+  // Give the stream 1.5 s, then use the copy as soon as there is one; after 20 s treat the song as cut off.
+  let stuckTimer = 0;
+  a.addEventListener('waiting', () => {
+    if (stuckTimer || !streamed() || !cur()?.vault || !V()?.holdBlob) return;
+    const t = cur(), at = a.currentTime, since = Date.now();
+    const look = () => {
+      stuckTimer = 0;
+      if (cur()?.id !== t.id || !streamed() || waiting || swapping || a.paused || a.ended || a.readyState >= 3 || a.currentTime > at + .3) return;
+      const ready = V().heldNow?.(t.vault);
+      if (ready) { swap(ready, a.currentTime, true); return; }
+      if (at > .05 && Date.now() - since >= 20000) { goToMemory(t, a.currentTime, true); if (waiting && document.hidden) waitHidden(); return; }
+      stuckTimer = setTimeout(look, 500);
+    };
+    stuckTimer = setTimeout(look, 1500);
+  });
   // Locked or left while a seek waits: a muted player lets iOS suspend the page, so wait on the silent clip instead.
   function waitHidden() { const w = waiting; if (!w || w.silent || a.paused && !w.ended) return; w.silent = true; a.muted = w.muted; hush(true); }
 

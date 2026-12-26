@@ -44,9 +44,9 @@
   // background.js passes other modules' seeks on, so look past it for who really asked.
   const caller = () => { const l = (Error().stack || '').split('\n').filter(x => /https?:/.test(x) && !/playlog\.js/.test(x)), x = l.find(y => !/background\.js/.test(y)) || l[0] || ''; return /([\w-]+\.js)[^:]*:(\d+)/.exec(x)?.slice(1, 3).join(':') || 'page'; };
   let system = 0; // seeks from the lock screen or headphones count as yours
-  g(() => Object.defineProperty(a, 'currentTime', { configurable: true, get() { return native.get.call(a); }, set(v) {
-    const by = caller(), mine = user() || performance.now() - system < 1500; det.seek({ to: +v, user: mine, by }); add('seek', { to: +(+v).toFixed(2), by, ...(mine ? { user: 1 } : {}) }); native.set.call(a, v);
-  } }));
+  // A wanted move of the clock. background.js also calls this for seeks that it answers without the player.
+  function asked(v) { const by = caller(), mine = user() || performance.now() - system < 1500; det.seek({ to: +v, user: mine, by }); add('seek', { to: +(+v).toFixed(2), by, ...(mine ? { user: 1 } : {}) }); }
+  g(() => Object.defineProperty(a, 'currentTime', { configurable: true, get() { return native.get.call(a); }, set(v) { asked(v); native.set.call(a, v); } }));
   const ms = navigator.mediaSession; if (ms?.setActionHandler) { const set = ms.setActionHandler.bind(ms); ms.setActionHandler = (x, h) => set(x, typeof h === 'function' ? d => { system = performance.now(); add('remote ' + x); return h(d); } : h); }
   let shown = 0;
   function look() {
@@ -61,6 +61,6 @@
   for (const e of ['visibilitychange', 'freeze', 'resume']) D.addEventListener(e, () => add(e)); for (const e of ['online', 'offline', 'pagehide', 'pageshow']) addEventListener(e, () => add(e));
   // The service worker reports the byte ranges the player asked for.
   navigator.serviceWorker?.addEventListener('message', e => { const d = e.data || {}; if (d.type === 'vault-stream-log') add('bytes', { stream: String(d.id).slice(0, 8), range: d.range, status: d.status, ...(d.recovered ? { recovered: 1 } : {}) }); });
-  root.AfterhoursPlaylog = Object.freeze({ log: () => log.slice(), rewinds: read, count: () => shown, clear() { try { localStorage.removeItem(KEY); } catch {} }, player: page,
+  root.AfterhoursPlaylog = Object.freeze({ asked, log: () => log.slice(), rewinds: read, count: () => shown, clear() { try { localStorage.removeItem(KEY); } catch {} }, player: page,
     text: (n = 60) => log.slice(-n).map(({ t, event, track, ...x }) => (t / 1000).toFixed(2) + ' ' + event + ' ' + JSON.stringify(x)).join('\n') });
 })(typeof window === 'undefined' ? globalThis : window);

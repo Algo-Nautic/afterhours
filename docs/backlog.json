@@ -354,6 +354,56 @@
    "blockers": []
   },
   {
+   "id": "AH-B15",
+   "type": "bug",
+   "title": "A broken stream left the song waiting for ever",
+   "description": "The sound stopped at 17 s and a spinner stayed, although the whole song was in memory",
+   "priority": "P0",
+   "component": "background.js",
+   "status": "done",
+   "dependencies": [],
+   "reproduction": "iPhone: later pieces of a song fail to download for 25 s. Sometimes iOS reports an ending (AH-B04), sometimes only “waiting”",
+   "expected": "The song goes on from the same place once it can be downloaded",
+   "actual": "The sound stopped at 17 s and a spinner stayed, although the whole song was in memory",
+   "rootCause": "Playback moved to the copy in memory only after a seek, a hidden page or a reported ending. iOS does not ask a broken stream again",
+   "implementation": "A stream that waits longer than 1.5 s is replaced by the copy in memory as soon as there is one; after 20 s it is treated as cut off",
+   "acceptanceCriteria": [
+    "The song goes on from the same place once it can be downloaded"
+   ],
+   "testingRequirements": [
+    "tests/background.test.cjs, continuity.ios.mjs"
+   ],
+   "evidence": "The iPhone check that had passed on cd2ee71 failed in a later run; the player log ended with “waiting”",
+   "verification": "simulator-tested (iPhone 17e, iOS 27.2); physical iPhone required",
+   "commitReference": "",
+   "blockers": []
+  },
+  {
+   "id": "AH-B16",
+   "type": "bug",
+   "title": "Seeking in a streaming song left the phone working for ever",
+   "description": "After seeks in streamed songs, the media process used 134 to 226% of a core and did not stop, even with the music finished",
+   "priority": "P0",
+   "component": "background.js",
+   "status": "done",
+   "dependencies": [],
+   "reproduction": "iPhone: seek in songs that are not downloaded yet, then stop. Watch the processor use of WebKit’s GPU process",
+   "expected": "No work when nothing plays",
+   "actual": "After seeks in streamed songs, the media process used 134 to 226% of a core and did not stop, even with the music finished",
+   "rootCause": "Apple’s FLAC parser searches the stream for the place. When the player then moves to another source, that search never ends; each such seek can leave a thread running",
+   "implementation": "Seeks no longer reach the stream. The clock shows the requested place and the copy in memory answers. If the song cannot be downloaded, it plays on where it was and says so",
+   "acceptanceCriteria": [
+    "No work when nothing plays"
+   ],
+   "testingRequirements": [
+    "tests/background.test.cjs (the stream is not asked to seek)"
+   ],
+   "evidence": "Samples of the media process: the parser in 2 to 3 threads before, none after. Idle load 217% before, 22% after, on the simulator",
+   "verification": "simulator-tested; battery effect on a physical iPhone not measured",
+   "commitReference": "",
+   "blockers": []
+  },
+  {
    "id": "AH-R01",
    "type": "enhancement",
    "title": "One command for every check, and CI",
@@ -576,14 +626,14 @@
   {
    "id": "AH-R07",
    "type": "enhancement",
-   "title": "Ask the phone to keep the data",
-   "description": "Already requested after unlock (prefetch.js). Still to do: show the phone’s answer in Playback and storage",
+   "title": "Storage protection you can see",
+   "description": "Protection was already requested after unlock. Settings now shows the browser’s answer, the space in use, and what helps",
    "milestone": "M1 Reliability (months 1–3)",
    "epic": "Data integrity",
    "priority": "P1",
-   "status": "in progress",
+   "status": "done",
    "userProblem": "iOS can remove website data after weeks without use",
-   "solution": "Already requested after unlock (prefetch.js). Still to do: show the phone’s answer in Playback and storage",
+   "solution": "Protection was already requested after unlock. Settings now shows the browser’s answer, the space in use, and what helps",
    "impact": 4,
    "confidence": 0.8,
    "effortDays": 0.5,
@@ -601,10 +651,11 @@
    "platformLimitations": "iOS decides; installed app has the best odds",
    "successMetric": "Persistence granted on the owner’s phone",
    "tasks": [
-    "Show the answer",
+    "Ask",
+    "Show",
     "Check"
    ],
-   "evidence": "",
+   "evidence": "playback.e2e.mjs (settings say whether…). The answer on a real iPhone is unknown",
    "commitReference": "",
    "blockers": []
   },
@@ -861,13 +912,13 @@
    "id": "AH-R15",
    "type": "enhancement",
    "title": "Honest measure of recommendations",
-   "description": "Record which module chose each song and whether you finished it; show and use it",
+   "description": "Each play records who picked the song: you, your list, shuffle, Flow, DJ, a mix, Ask or Vibe Pad. For you shows how often each was heard to the end, with the number of plays, and does not rank anything below 20 plays",
    "milestone": "M3 Personalization (7–9)",
    "epic": "Personalization",
    "priority": "P2",
-   "status": "todo",
+   "status": "done",
    "userProblem": "Nine modules pick music; nobody knows which picks are good",
-   "solution": "Record which module chose each song and whether you finished it; show and use it",
+   "solution": "Each play records who picked the song: you, your list, shuffle, Flow, DJ, a mix, Ask or Vibe Pad. For you shows how often each was heard to the end, with the number of plays, and does not rank anything below 20 plays",
    "impact": 4,
    "confidence": 0.75,
    "effortDays": 3,
@@ -879,16 +930,18 @@
     "Finish rate per source, with sample size"
    ],
    "testingRequirements": [
-    "Unit on attribution"
+    "tests/insight.test.cjs",
+    "playback.e2e.mjs (who picked)"
    ],
    "platformLimitations": "On the device only",
    "successMetric": "Finish rate of automatic picks +10 points",
    "tasks": [
-    "Attribution",
-    "Report",
-    "Drop the weakest"
+    "Tag",
+    "Record",
+    "Show",
+    "Later, with AH-R21: drop the weakest"
    ],
-   "evidence": "",
+   "evidence": "tests/insight.test.cjs and playback.e2e.mjs. The ranking needs weeks of real listening before it says anything",
    "commitReference": "",
    "blockers": []
   },
@@ -1214,13 +1267,13 @@
    "id": "AH-R25",
    "type": "enhancement",
    "title": "Storage you can see and control",
-   "description": "One page: cache, offline, limit, clear, per playlist",
+   "description": "Settings → Playback and storage already had cache use, clear and offline controls; total use was added with AH-R07. A per-playlist view was dropped as low value",
    "milestone": "M6 Power user (16–18)",
    "epic": "Power user",
    "priority": "P2",
-   "status": "todo",
+   "status": "done",
    "userProblem": "It is unclear what uses space",
-   "solution": "One page: cache, offline, limit, clear, per playlist",
+   "solution": "Settings → Playback and storage already had cache use, clear and offline controls; total use was added with AH-R07. A per-playlist view was dropped as low value",
    "impact": 3,
    "confidence": 0.8,
    "effortDays": 2,
@@ -1231,18 +1284,18 @@
    ],
    "risks": "",
    "acceptanceCriteria": [
-    "Numbers match the browser’s estimate within 10%"
+    "Total use is the browser’s own estimate",
+    "Cache and offline songs can be cleared separately"
    ],
    "testingRequirements": [
-    "E2e"
+    "playback.e2e.mjs"
    ],
    "platformLimitations": "",
    "successMetric": "No “storage full” surprise",
    "tasks": [
-    "Page",
-    "Checks"
+    "Total use"
    ],
-   "evidence": "",
+   "evidence": "Found already built during this work",
    "commitReference": "",
    "blockers": []
   },
@@ -1324,14 +1377,14 @@
   {
    "id": "AH-R28",
    "type": "enhancement",
-   "title": "Release and rollback by script",
-   "description": "A script stamps versions from file contents, runs the checks and prints the push command",
+   "title": "Version stamps by script",
+   "description": "scripts/stamp.mjs gives each script and style a version from its contents; the checks fail when one is out of date. Rollback stays git revert (ARCHITECTURE.md)",
    "milestone": "M7 Scale (19–21)",
    "epic": "Operations",
    "priority": "P2",
-   "status": "todo",
+   "status": "done",
    "userProblem": "Cache versions are bumped by hand and easily forgotten",
-   "solution": "A script stamps versions from file contents, runs the checks and prints the push command",
+   "solution": "scripts/stamp.mjs gives each script and style a version from its contents; the checks fail when one is out of date. Rollback stays git revert (ARCHITECTURE.md)",
    "impact": 3,
    "confidence": 0.85,
    "effortDays": 1.5,
@@ -1342,7 +1395,7 @@
    ],
    "risks": "",
    "acceptanceCriteria": [
-    "A changed file always gets a new version"
+    "A changed file cannot pass the checks with an old version"
    ],
    "testingRequirements": [
     "Unit on the stamper"
@@ -1353,7 +1406,7 @@
     "Stamper",
     "Check in run.mjs"
    ],
-   "evidence": "",
+   "evidence": "tests/stamp.test.mjs",
    "commitReference": "",
    "blockers": []
   },

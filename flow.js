@@ -250,8 +250,8 @@
   if (inContext()) { if (flowPick && Q.length === 1 && Q[0] === flowPick && flowPick !== userPick) { Q.splice(0, 1); flowPick = null; commit(); } return; }
   if (!st.on || !lastDoors.length) return;
   const want = lastDoors[0].x.t.id;
-  if (!Q.length) { Q.push(want); flowPick = want; userPick = null; commit(); }
-  else if (Q.length === 1 && Q[0] === flowPick && flowPick !== want && !chosenFor && flowPick !== userPick) { Q[0] = want; flowPick = want; userPick = null; commit(); }
+  if (!Q.length) { Q.push(want); flowPick = want; userPick = null; W.AfterhoursInsight?.picked(want, 'flow'); commit(); }
+  else if (Q.length === 1 && Q[0] === flowPick && flowPick !== want && !chosenFor && flowPick !== userPick) { Q[0] = want; flowPick = want; userPick = null; W.AfterhoursInsight?.picked(want, 'flow'); commit(); }
  }
  function inContext() {
   try {
@@ -267,7 +267,7 @@
   const d = lastDoors[i], Q = g('queue'); if (!d || !Q) return;
   const id = d.x.t.id;
   if (flowPick && Q[0] === flowPick) Q.shift(); const at = Q.indexOf(id); if (at >= 0) Q.splice(at, 1);
-  Q.unshift(id); flowPick = Q.length === 1 ? id : null; userPick = flowPick; chosenFor = forId;
+  W.AfterhoursInsight?.picked(id, null); Q.unshift(id); flowPick = Q.length === 1 ? id : null; userPick = flowPick; chosenFor = forId;
   st.learn = core.learnFrom(st.learn, d, lastDoors.filter((_, k) => k !== i)); st.chosen++; save();
   commit(); hideAsk();
   toast(`${DOORS[d.door].glyph} Next: ${d.x.t.title}` + (d.why[0] ? ' — ' + d.why[0] : ''));
@@ -366,7 +366,7 @@
   const a = b.dataset.fl;
   if (a === 'toggle') { st.on = !st.on; save(); if (!st.on && flowPick && flowPick !== userPick) { const Q = g('queue'); const i = Q?.indexOf(flowPick); if (i >= 0) Q.splice(i, 1); flowPick = null; } else syncPick(); commit(); }
   else if (a === 'clear') { st.thought = null; save(); dirty = true; refresh(); }
-  else if (a === 'lock') { const Q = g('queue'); if (!Q) return; if (flowPick && Q[0] === flowPick) { Q.shift(); flowPick = null; } const add = lastPlan.map(p => p.x.t.id).filter(id => !Q.includes(id)); Q.push(...add); chosenFor = forId; commit(); toast('Flow path queued · ' + add.length + ' songs'); }
+  else if (a === 'lock') { const Q = g('queue'); if (!Q) return; if (flowPick && Q[0] === flowPick) { Q.shift(); flowPick = null; } const add = lastPlan.map(p => p.x.t.id).filter(id => !Q.includes(id)); Q.push(...add); W.AfterhoursInsight?.picked(add, 'flow'); chosenFor = forId; commit(); toast('Flow path queued · ' + add.length + ' songs'); }
   else if (a === 'ask-x') hideAsk();
  }
  function onSubmit(e) {

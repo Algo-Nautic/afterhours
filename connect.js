@@ -78,11 +78,11 @@
  function pulseQueue() { const q = $c('queueTab'); if (!q) return; q.classList.remove('cx-pulse'); void q.offsetWidth; q.classList.add('cx-pulse') }
 
  // ---------- shared actions ----------
- function playNext(t) { try { queueAtPrev.delete(t.id) } catch {} queue.unshift(t.id); persist(); renderQueue(); pulseQueue(); notify('“' + t.title + '” plays next', 'Undo', () => { const i = queue.indexOf(t.id); if (i >= 0) queue.splice(i, 1); persist(); renderQueue() }) }
+ function playNext(t) { try { queueAtPrev.delete(t.id) } catch {} window.AfterhoursInsight?.picked(t.id, null); queue.unshift(t.id); persist(); renderQueue(); pulseQueue(); notify('“' + t.title + '” plays next', 'Undo', () => { const i = queue.indexOf(t.id); if (i >= 0) queue.splice(i, 1); persist(); renderQueue() }) }
  const playingId = () => (typeof current !== 'undefined' && current) ? current.id : null;
  function unqueue(ids) { for (const id of ids) { const i = queue.lastIndexOf(id); if (i >= 0) queue.splice(i, 1) } }
  function requeue(pairs) { for (const [i, id] of pairs.slice().sort((a, b) => a[0] - b[0])) { if (id === playingId() || queue.includes(id)) continue; queue.splice(Math.min(i, queue.length), 0, id) } }
- function addQueue(ids, what) { const add = ids.filter(id => playable(trackBy(id))); if (!add.length) return notify('Nothing playable to queue'); try { add.forEach(id => queueAtPrev.delete(id)) } catch {} queue.push(...add); persist(); renderQueue(); pulseQueue(); notify(what + ' added to queue', 'Undo', () => { unqueue(add); persist(); renderQueue() }) }
+ function addQueue(ids, what) { const add = ids.filter(id => playable(trackBy(id))); if (!add.length) return notify('Nothing playable to queue'); try { add.forEach(id => queueAtPrev.delete(id)) } catch {} window.AfterhoursInsight?.picked(add, null); queue.push(...add); persist(); renderQueue(); pulseQueue(); notify(what + ' added to queue', 'Undo', () => { unqueue(add); persist(); renderQueue() }) }
  function addToPlaylist(p, ids) { const fresh = ids.filter(id => !p.ids.includes(id)); if (!fresh.length) return notify('Already in ' + p.name, 'Open', () => go('pl:' + p.id)); p.ids.push(...fresh); persist(); render(); notify((fresh.length === 1 ? 'Added to ' : songs(fresh.length) + ' added to ') + p.name, 'Open', () => go('pl:' + p.id)) }
  function removeFromPlaylist(p, id) { const i = p.ids.indexOf(id); if (i < 0) return; p.ids.splice(i, 1); persist(); render(); notify('Removed from ' + p.name, 'Undo', () => { p.ids.splice(i, 0, id); persist(); render() }) }
  function newPlaylist(name, ids = []) { name = String(name || '').trim().slice(0, 60); if (!name) return null; const p = { id: crypto.randomUUID(), name, ids: [...new Set(ids)] }; playlists.push(p); persist(); render(); return p }

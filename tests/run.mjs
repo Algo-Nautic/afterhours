@@ -8,7 +8,7 @@ const pool=async(jobs,n)=>{const q=[...jobs];await Promise.all(Array.from({lengt
 const cpus=Math.max(2,Math.min(6,os.cpus().length>>1));
 if(on('syntax')){const n=await pool(fs.readdirSync(ROOT).filter(f=>f.endsWith('.js')).map(f=>['syntax '+f,['--check',f]]),cpus);
  // every script and style named by index.html must exist and carry a version, or phones keep the old copy
- const html=fs.readFileSync(path.join(ROOT,'index.html'),'utf8'),refs=[...html.matchAll(/(?:src|href)="([^":]+\.(?:js|css))(\?v=[^"]+)?"/g)],bad=refs.filter(m=>!fs.existsSync(path.join(ROOT,m[1]))||!m[2]).map(m=>m[1]);show({name:'index.html references'+(bad.length?': '+bad.join(', '):''),ok:!bad.length,out:'',s:0},true);console.log(n+' scripts checked, '+refs.length+' references')}
+ const html=fs.readFileSync(path.join(ROOT,'index.html'),'utf8'),refs=[...html.matchAll(/(?:src|href)="([^":]+\.(?:js|css))(\?v=[^"]+)?"/g)],bad=refs.filter(m=>!fs.existsSync(path.join(ROOT,m[1]))||!m[2]).map(m=>m[1]);show({name:'index.html references'+(bad.length?': '+bad.join(', '):''),ok:!bad.length,out:'',s:0},true);show(await run('versions in index.html',['scripts/stamp.mjs','--check']),true);console.log(n+' scripts checked, '+refs.length+' references')}
 if(on('unit')){const n=await pool(fs.readdirSync(HERE).filter(f=>/\.test\.[cm]js$/.test(f)).sort().map(f=>[f,[path.join('tests',f)]]),cpus);console.log(n+' unit suites run')}
 if(on('e2e')){const r=await run('browser playback checks',['tests/e2e/playback.e2e.mjs']);show(r);if(r.ok)console.log('     '+r.out.trim().split('\n').pop())}
 if(on('inject'))show(await run('hostile names on every screen',['tests/e2e/inject.e2e.mjs']));

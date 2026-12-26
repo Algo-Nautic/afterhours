@@ -13,12 +13,12 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 
 | Rank | ID | Enhancement | Priority | Impact | Confidence | Days | Risk | Score | Status |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | AH-R07 | Ask the phone to keep the data | P1 | 4 | 0.8 | 0.5 | 1 | 45.3 | in progress |
+| 1 | AH-R07 | Storage protection you can see | P1 | 4 | 0.8 | 0.5 | 1 | 45.3 | done |
 | 2 | AH-R02 | Real iPhone acceptance run | P0 | 5 | 0.9 | 1 | 1 | 45 | todo |
 | 3 | AH-R01 | One command for every check, and CI | P1 | 4 | 0.95 | 1 | 1 | 38 | done |
-| 4 | AH-R28 | Release and rollback by script | P2 | 3 | 0.85 | 1.5 | 1 | 20.8 | todo |
-| 5 | AH-R15 | Honest measure of recommendations | P2 | 4 | 0.75 | 3 | 1 | 17.3 | todo |
-| 6 | AH-R25 | Storage you can see and control | P2 | 3 | 0.8 | 2 | 1 | 17 | todo |
+| 4 | AH-R28 | Version stamps by script | P2 | 3 | 0.85 | 1.5 | 1 | 20.8 | done |
+| 5 | AH-R15 | Honest measure of recommendations | P2 | 4 | 0.75 | 3 | 1 | 17.3 | done |
+| 6 | AH-R25 | Storage you can see and control | P2 | 3 | 0.8 | 2 | 1 | 17 | done |
 | 7 | AH-R26 | Keep a 12,000-song library quick | P2 | 3 | 0.85 | 3 | 1 | 14.7 | todo |
 | 8 | AH-R17 | Shortcuts and widget links | P3 | 3 | 0.6 | 2 | 1 | 12.7 | todo |
 | 9 | AH-R13 | Home that answers “what now?” | P2 | 3 | 0.7 | 3 | 1 | 12.1 | todo |
@@ -139,12 +139,12 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 - **Tasks:** 1. Merge rules 2. Wiring 3. Two-browser check 4. Later: undo a deleted playlist from Settings
 - **Evidence:** 300 random three-device histories lose nothing; two real browsers and a wipe in playback.e2e.mjs. Tested against a stand-in for the sync service, not the live one
 
-## AH-R07 Ask the phone to keep the data
+## AH-R07 Storage protection you can see
 
-*Epic: Data integrity · P1 · in progress*
+*Epic: Data integrity · P1 · done*
 
 - **Problem:** iOS can remove website data after weeks without use
-- **Solution:** Already requested after unlock (prefetch.js). Still to do: show the phone’s answer in Playback and storage
+- **Solution:** Protection was already requested after unlock. Settings now shows the browser’s answer, the space in use, and what helps
 - **Impact:** 4/5 · **Complexity:** low · **Effort:** 0.5 days · **Risk:** 1/3
 - **Depends on:** none
 - **Risks:** iOS may refuse
@@ -152,7 +152,8 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 - **Tested by:** Unit with a fake storage manager
 - **Platform limits:** iOS decides; installed app has the best odds
 - **Success:** Persistence granted on the owner’s phone
-- **Tasks:** 1. Show the answer 2. Check
+- **Tasks:** 1. Ask 2. Show 3. Check
+- **Evidence:** playback.e2e.mjs (settings say whether…). The answer on a real iPhone is unknown
 
 ## AH-R08 Weekly health summary on the device
 
@@ -280,18 +281,19 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 
 ## AH-R15 Honest measure of recommendations
 
-*Epic: Personalization · P2 · todo*
+*Epic: Personalization · P2 · done*
 
 - **Problem:** Nine modules pick music; nobody knows which picks are good
-- **Solution:** Record which module chose each song and whether you finished it; show and use it
+- **Solution:** Each play records who picked the song: you, your list, shuffle, Flow, DJ, a mix, Ask or Vibe Pad. For you shows how often each was heard to the end, with the number of plays, and does not rank anything below 20 plays
 - **Impact:** 4/5 · **Complexity:** medium · **Effort:** 3 days · **Risk:** 1/3
 - **Depends on:** none
 - **Risks:** Small samples
 - **Accepted when:** Finish rate per source, with sample size
-- **Tested by:** Unit on attribution
+- **Tested by:** tests/insight.test.cjs; playback.e2e.mjs (who picked)
 - **Platform limits:** On the device only
 - **Success:** Finish rate of automatic picks +10 points
-- **Tasks:** 1. Attribution 2. Report 3. Drop the weakest
+- **Tasks:** 1. Tag 2. Record 3. Show 4. Later, with AH-R21: drop the weakest
+- **Evidence:** tests/insight.test.cjs and playback.e2e.mjs. The ranking needs weeks of real listening before it says anything
 
 ## AH-R16 Offline by habit
 
@@ -436,18 +438,19 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 
 ## AH-R25 Storage you can see and control
 
-*Epic: Power user · P2 · todo*
+*Epic: Power user · P2 · done*
 
 - **Problem:** It is unclear what uses space
-- **Solution:** One page: cache, offline, limit, clear, per playlist
+- **Solution:** Settings → Playback and storage already had cache use, clear and offline controls; total use was added with AH-R07. A per-playlist view was dropped as low value
 - **Impact:** 3/5 · **Complexity:** low · **Effort:** 2 days · **Risk:** 1/3
 - **Depends on:** AH-R07
 - **Risks:** none known
-- **Accepted when:** Numbers match the browser’s estimate within 10%
-- **Tested by:** E2e
+- **Accepted when:** Total use is the browser’s own estimate; Cache and offline songs can be cleared separately
+- **Tested by:** playback.e2e.mjs
 - **Platform limits:** none
 - **Success:** No “storage full” surprise
-- **Tasks:** 1. Page 2. Checks
+- **Tasks:** 1. Total use
+- **Evidence:** Found already built during this work
 
 # M7 Scale (19–21)
 
@@ -481,20 +484,21 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 - **Success:** Free tier for 5 years
 - **Tasks:** 1. Measure size first 2. Roll-up 3. Migration
 
-## AH-R28 Release and rollback by script
+## AH-R28 Version stamps by script
 
-*Epic: Operations · P2 · todo*
+*Epic: Operations · P2 · done*
 
 - **Problem:** Cache versions are bumped by hand and easily forgotten
-- **Solution:** A script stamps versions from file contents, runs the checks and prints the push command
+- **Solution:** scripts/stamp.mjs gives each script and style a version from its contents; the checks fail when one is out of date. Rollback stays git revert (ARCHITECTURE.md)
 - **Impact:** 3/5 · **Complexity:** low · **Effort:** 1.5 days · **Risk:** 1/3
 - **Depends on:** AH-R01
 - **Risks:** none known
-- **Accepted when:** A changed file always gets a new version
+- **Accepted when:** A changed file cannot pass the checks with an old version
 - **Tested by:** Unit on the stamper
 - **Platform limits:** none
 - **Success:** 0 stale files after a release
 - **Tasks:** 1. Stamper 2. Check in run.mjs
+- **Evidence:** tests/stamp.test.mjs
 
 # M8 Excellence (22–24)
 

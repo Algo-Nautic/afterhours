@@ -33,7 +33,15 @@
    favd: rich.filter(e => e.favd > 0).length, pld: rich.filter(e => e.pl).length, shuffleShare: rich.length ? rich.filter(e => e.shuf).length / rich.length : 0
   };
  }
- if (typeof module !== 'undefined' && module.exports) module.exports = { summarize, kindOf, median, KINDS };
+ // Who chose the song? Engines tag what they put in the queue (picked). A song you tapped is always yours.
+ const PICKERS = { you: 'You tapped it', list: 'Your queue and lists', shuffle: 'Shuffle', flow: 'Flow', dj: 'DJ', mix: 'Mixes and radio', ask: 'Ask and Oracle', vibe: 'Vibe Pad' }, ENOUGH = 20;
+ const picker = (via, tag, shuffle) => via === 'tap' ? 'you' : tag || (shuffle && (via === 'next' || via === 'auto') ? 'shuffle' : 'list');
+ // Finish rate per picker, with the number of plays, best first. Few plays say little, so those are kept apart.
+ function picks(events, now = Date.now(), days = 90) {
+  const m = {}; for (const e of events) if (e?.by && PICKERS[e.by] && (e.startedAt || 0) >= now - days * 864e5) { const x = m[e.by] = m[e.by] || { by: e.by, plays: 0, finished: 0, skipped: 0 }; x.plays++; if (e.completed) x.finished++; if (e.earlySkip) x.skipped++ }
+  const all = Object.values(m).map(x => ({ ...x, rate: x.finished / x.plays })); return { ranked: all.filter(x => x.plays >= ENOUGH).sort((a, b) => b.rate - a.rate), few: all.filter(x => x.plays < ENOUGH).sort((a, b) => b.plays - a.plays) };
+ }
+ if (typeof module !== 'undefined' && module.exports) module.exports = { summarize, kindOf, median, KINDS, picks, picker, PICKERS, ENOUGH };
  if (typeof window === 'undefined') return;
 
  // ---------- device side ----------
@@ -45,6 +53,9 @@
  const pwa = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
  let intent = null, open = null; // open: per-event live counters
  const mark = v => { intent = { v, at: Date.now() } };
+ const tags = new Map(); // song id → { by, at }: queued by an engine and not played yet
+ function picked(ids, by) { for (const id of [].concat(ids)) if (id) by ? tags.set(id, { by, at: Date.now() }) : tags.delete(id); while (tags.size > 500) tags.delete(tags.keys().next().value) }
+ function tagOf(id) { const t = tags.get(id); tags.delete(id); return t && Date.now() - t.at < 12 * 36e5 ? t.by : null }
  let lastHead = null; const head = () => { try { return queue[0] || null } catch { return null } };
  document.addEventListener('click', e => {
   lastHead = head();
@@ -65,6 +76,7 @@
    e.ctx = { k }; if (inCtx && (k === 'pl' || k === 'artist' || k === 'album')) e.ctx.n = String(ctx.label || '').slice(0, 60);
    const recentIntent = intent && Date.now() - intent.at < 5000 ? intent.v : null;
    e.via = t && lastHead === t.id && recentIntent !== 'tap' ? 'queue' : recentIntent || 'other';
+   let shuf = false; try { shuf = !!settings.shuffle } catch {} e.by = picker(e.via, tagOf(t?.id), shuf);
    e.dev = dev(); e.os = os(); if (pwa()) e.pwa = 1;
    const c = navigator.connection; if (c?.effectiveType) e.net = c.effectiveType;
    try { if (settings.shuffle) e.shuf = 1; if (settings.repeat) e.rep = 1 } catch {}
@@ -167,6 +179,7 @@
    + card('Your week', '<div class="in-week">' + s.weekday.map((m, i) => '<div><i style="--h:' + Math.max(3, m / wmax * 100) + '%"></i><span>' + wd[i] + '</span></div>').join('') + '</div><p class="in-foot">' + mm(s.minutes) + ' across ' + s.events + ' plays</p>', 'in-wide')
    + card('Listening habits', s.rich ? '<div class="in-stats"><div><b>' + pct(s.device.phone || 0, s.richMin) + '</b><span>on your phone</span></div><div><b>' + pct(s.bgMin, s.richMin) + '</b><span>with the screen off</span></div><div><b>' + pct(s.skipRate * s.events, s.events) + '</b><span>skipped early</span></div><div><b>' + (s.skipAt != null ? Math.round(s.skipAt) + 's' : '—') + '</b><span>typical skip point</span></div><div><b>' + (s.seeks != null ? s.seeks.toFixed(1) : '—') + '</b><span>seeks per song</span></div><div><b>' + pct(s.shuffleShare * 100, 100) + '</b><span>on shuffle</span></div></div>' : '')
    + card('Finish rate by source', Object.keys(s.completion).length ? bars(Object.fromEntries(Object.entries(s.completion).map(([k, v]) => [k, v * 100])), KINDS, 100) : '')
+   + card('Who picks best?', (p => p.ranked.length || p.few.length ? bars(Object.fromEntries(p.ranked.map(x => [PICKERS[x.by] + ' (' + x.plays + ')', x.rate * 100])), null, 100) + '<p class="in-foot">Songs played to the end, last 90 days, with the number of plays.' + (p.few.length ? ' Too few plays to judge: ' + p.few.map(x => esc2(PICKERS[x.by]) + ' ' + x.plays).join(', ') + '.' : '') + '</p>' : '')(picks(ev)))
    + card('The sound of your month', snd ? '<div class="in-stats"><div><b>' + Math.round(snd.bpm) + '</b><span>average BPM</span></div><div><b>' + Math.round(snd.energy * 100) + '</b><span>energy / 100</span></div><div><b>' + Math.round(snd.dance * 100) + '</b><span>danceability</span></div><div><b>' + Math.round(snd.valence * 100) + '</b><span>brightness of mood</span></div></div><p class="in-foot">From ' + mm(snd.minutes) + ' of measured songs' + (lib?.total ? ' · library analysed ' + lib.analysed + '/' + lib.total : '') + '</p>' : (lib?.total ? '<p class="in-foot">Measuring your library: ' + lib.analysed + ' of ' + lib.total + ' songs analysed' + (lib.enabled ? '' : ' (turn on library analysis in Sound settings)') + '.</p>' : ''))
    + card('What you did', Object.keys(T).length ? '<div class="in-stats"><div><b>' + (T.open || 0) + '</b><span>app opens</span></div><div><b>' + mm((T.fgSec || 0) / 60) + '</b><span>time in the app</span></div><div><b>' + (T.fav || 0) + '</b><span>favourites added</span></div><div><b>' + ((T.plAdd || 0) + (T.plNew || 0)) + '</b><span>playlist additions</span></div><div><b>' + (T.queued || 0) + '</b><span>songs queued</span></div><div><b>' + (T.search || 0) + '</b><span>searches</span></div>' + (T.removed ? '<div><b>' + T.removed + '</b><span>songs removed</span></div>' : '') + '</div>' : '')
    + card('Recent searches', a.searches.length ? '<div class="in-chips">' + a.searches.map(q => '<button type="button" data-in-q="' + esc2(q) + '">' + esc2(q) + '</button>').join('') + '</div>' : '')
@@ -176,5 +189,5 @@
  let rT = 0; const later = () => { clearTimeout(rT); rT = setTimeout(render, 300) };
  const st = $i('studio'); if (st) new MutationObserver(later).observe(st, { attributes: true, attributeFilter: ['class'] });
  setInterval(() => { if (!document.hidden) later() }, 30000);
- G.AfterhoursInsight = { open: openEvent, close: closeEvent, render, summarize: () => summarize(allEvents()), activity };
+ G.AfterhoursInsight = { picked, current: () => open?.e.by || null, picks: () => picks(allEvents()), open: openEvent, close: closeEvent, render, summarize: () => summarize(allEvents()), activity };
 })(typeof window === 'undefined' ? globalThis : window);

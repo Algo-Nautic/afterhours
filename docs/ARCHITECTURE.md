@@ -19,7 +19,7 @@ Scripts are ordinary globals loaded in the order of `index.html`. `app.js` owns 
 1. A song starts as a stream from the service worker, so it starts quickly.
 2. Meanwhile `background.js` collects the whole song in memory. `flac-index.js` wraps the FLAC in an MP4 header with an exact table of positions. The audio itself is not changed.
 3. A seek, hiding the app or locking the phone moves playback to that copy. **Never trust the clock after a seek inside a streamed FLAC:** iOS guesses the position.
-4. iOS reports a cut stream as a normal ending. `background.js` compares the time with the song's length and waits for the rest.
+4. iOS reports a cut stream as a normal ending, or only waits. `background.js` compares the time with the song's length and waits for the rest.
 5. `playlog.js` records playback events on the device and saves an entry when the position jumps back without a request.
 
 ## Synced data
@@ -28,7 +28,7 @@ Scripts are ordinary globals loaded in the order of `index.html`. `app.js` owns 
 
 ## Rules that are easy to break
 
-- Bump `?v=` in `index.html` when a script or style changes, or phones keep the old copy.
+- After changing a script or style, run `node scripts/stamp.mjs`. It updates the versions in `index.html`; without that, phones keep the old copy. The checks fail if you forget.
 - The content security policy allows scripts from files only: no inline scripts or `onclick="…"` attributes.
 - Escape every title and artist before it goes into HTML; `inject.e2e.mjs` checks this.
 - Do not set a changing style value on the page root, and do not use page-wide `:has()`: both restyle every element.

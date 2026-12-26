@@ -13,9 +13,12 @@ window.Heard=(()=>{
  function stop(){clearInterval(timer);return rows}
  // How far the sound is behind (-) or ahead (+) of the clock, once both are running.
  async function error(a){const t=a.currentTime;await until(()=>!a.paused&&!a.muted&&a.currentTime>t+.35&&read()!==null,25000);await sleep(250);const e=[];for(let i=0;i<9;i++){const h=read();if(h!==null)e.push(h-a.currentTime);await sleep(40)}return e.length?med(e):NaN}
- // Largest step back in what was heard, and the longest silence. One odd reading is a measuring window that spans a cut, so
- // each reading is the middle of three; a real repeat of a quarter second lasts six readings or more. `raw` shows the worst spot.
- function continuity(r){const v=r.filter(x=>x[1]!==null),m=v.map((x,i)=>i&&i<v.length-1?med([v[i-1][1],x[1],v[i+1][1]]):null);let best=null,back=0,at=null,k=0,gap=0;
+ // Largest step back in what was heard, and the longest silence. The click of a player starting can be misread once or twice,
+ // each time as a different place. Real sound, repeated or not, moves on at the speed of time, so a reading counts only when
+ // one of its near neighbours agrees with it. A real repeat of a quarter second is six agreeing readings or more.
+ // Then each reading is the middle of three. `raw` shows the worst spot.
+ function continuity(r){const agree=(x,y)=>!!y&&y[1]!==null&&Math.abs((y[1]-x[1])-(y[0]-x[0])/1000)<.12;
+  const v=r.filter((x,i)=>x[1]!==null&&[-2,-1,1,2].some(k=>agree(x,r[i+k]))),m=v.map((x,i)=>i&&i<v.length-1?med([v[i-1][1],x[1],v[i+1][1]]):null);let best=null,back=0,at=null,k=0,gap=0;
   v.forEach((x,i)=>{if(i)gap=Math.max(gap,x[0]-v[i-1][0]);if(m[i]===null)return;if(best!==null&&best-m[i]>back){back=best-m[i];at=m[i];k=r.indexOf(x)}if(best===null||m[i]>best)best=m[i]});
   const c={repeated:+back.toFixed(2),at:at&&+at.toFixed(1),gapMs:Math.round(gap)};Object.defineProperty(c,'raw',{value:r.slice(Math.max(0,k-12),k+12).map(x=>Math.round(x[0]-r[0][0])+':'+(x[1]===null?'-':x[1].toFixed(2))+'/'+x[2].toFixed(2)).join(' ')});return c}
  return {attach,read,start,stop,error,continuity,say,sleep,until};

@@ -377,7 +377,7 @@
   if (!seq.length) seq = pool;
   if (bt.length >= 3) { const keep = new Set(pool.map(t => t.id)); seq = seq.filter(t => keep.has(t.id)); for (const t of pool) if (!seq.includes(t)) seq.push(t); }
   const ids = seq.map(t => t.id), first = trackBy(ids[0]);
-  queue.splice(0, queue.length, ...ids.slice(1));
+  queue.splice(0, queue.length, ...ids.slice(1)); window.AfterhoursInsight?.picked(ids, 'ask');
   persist(); renderQueue();
   playTrack(first);
   const mins = Math.round(seq.reduce((a, t) => a + (t.duration || 0), 0) / 60);
@@ -410,6 +410,7 @@
   const seed = cur || (arc === 'cooldown' ? lib.slice().sort((a, b) => F(b).energy - F(a).energy)[0] : arc === 'rise' ? lib.slice().sort((a, b) => F(a).energy - F(b).energy)[0] : lib[0]);
   const seq = buildFlow(seed, { length: 20, arc, pool, base });
   const rest = (cur ? seq.slice(1) : seq).map(t => t.id);
+  window.AfterhoursInsight?.picked(rest, 'ask');
   if (cur) { queue.splice(0, queue.length, ...rest); persist(); renderQueue(); }
   else { queue.splice(0, queue.length, ...rest.slice(1)); persist(); renderQueue(); playTrack(trackBy(rest[0])); }
   toast('✦ ' + label + ' · ' + seq.length + ' tracks, harmonically ordered');
@@ -459,7 +460,7 @@
   const { picked } = selectTracks(p, ctx);
   const pool = [seedTrack, ...picked.map(x => x.t)].filter((t, i, a) => a.findIndex(x => sonicKey(x) === sonicKey(t)) === i);
   const seq = buildFlow(seedTrack, { length: pool.length, arc: 'steady', pool, base: F(seedTrack).energy });
-  queue.splice(0, queue.length, ...seq.slice(1).map(t => t.id)); persist(); renderQueue(); playTrack(seedTrack);
+  queue.splice(0, queue.length, ...seq.slice(1).map(t => t.id)); window.AfterhoursInsight?.picked(seq.slice(1).map(t => t.id), 'ask'); persist(); renderQueue(); playTrack(seedTrack);
   toast('✦ More like ' + seedTrack.title + ' · ' + seq.length + ' tracks');
   return { tracks: seq, chips: p.chips };
  }
@@ -770,7 +771,7 @@
     pool.forEach((t, i) => { if (chosen.includes(t)) return; const h = histOf(j, t); const v = compat(prev, t) + (favorites.has(t.id) ? .1 : 0) - h.skip * .3 - .2 * (artists.get(t.artist) || 0) - (t.artist === prev.artist ? .25 : 0) + .15 * (r => r.value * r.confidence)(SP(t, spc)) + Math.random() * .08; if (v > bs) { bs = v; bi = i; } });
     if (bi < 0) break; const t = pool[bi]; chosen.push(t); artists.set(t.artist, (artists.get(t.artist) || 0) + 1); prev = t;
    }
-   if (chosen.length) { queue.push(...chosen.map(t => t.id)); persist(); renderQueue(); }
+   if (chosen.length) { queue.push(...chosen.map(t => t.id)); window.AfterhoursInsight?.picked(chosen.map(t => t.id), 'ask'); persist(); renderQueue(); }
   } catch {}
  }
  audio.addEventListener('playing', topUp);

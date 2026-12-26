@@ -130,7 +130,7 @@
  function applyQueue(mode) {
   if (!result.length) return; try {
    undoQ = queue.slice(); const ids = result.map(r => r.id);
-   if (mode === 'replace') queue.splice(0, queue.length, ...ids); else queue.push(...ids.filter(id => !queue.includes(id)));
+   W.AfterhoursInsight?.picked(ids, 'vibe'); if (mode === 'replace') queue.splice(0, queue.length, ...ids); else queue.push(...ids.filter(id => !queue.includes(id)));
    renderQueue(); const a = $('audio');
    if (mode === 'replace' && (!cur() || a?.paused)) { const first = queue.shift(); renderQueue(); playTrack(trackBy(first)); }
    toast(mode === 'replace' ? `Vibe journey loaded · ${ids.length} tracks` : `Added ${ids.length} tracks to Up Next`);

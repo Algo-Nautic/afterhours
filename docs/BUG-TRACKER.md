@@ -1,7 +1,7 @@
 <!-- Generated from backlog.json by scripts/docs.mjs. Do not edit here. -->
 # Bug tracker
 
-Updated 2026-12-26. 13 fixed, 1 open. “Fixed” means fixed on this branch; nothing is deployed until it is pushed.
+Updated 2026-12-26. 15 fixed, 1 open. “Fixed” means fixed on this branch; nothing is deployed until it is pushed.
 
 | ID | Priority | Status | Problem | Commit |
 |---|---|---|---|---|
@@ -19,6 +19,8 @@ Updated 2026-12-26. 13 fixed, 1 open. “Fixed” means fixed on this branch; no
 | AH-B12 | P1 | done | No content security policy | 2521970 |
 | AH-B13 | P2 | done | Accented text could be corrupted on its way to the importer | 2521970 |
 | AH-B14 | P2 | open | Clock can run ahead when the sound stalls | – |
+| AH-B15 | P0 | done | A broken stream left the song waiting for ever | – |
+| AH-B16 | P0 | done | Seeking in a streaming song left the phone working for ever | – |
 
 ## AH-B01 Songs jump back or forward and repeat
 
@@ -187,3 +189,27 @@ Updated 2026-12-26. 13 fixed, 1 open. “Fixed” means fixed on this branch; no
 - **Fix:** None yet: watch the quiet two-hour soak and real phones
 - **Regression test:** continuity.ios.mjs (SOAK)
 - **Verified:** open
+
+## AH-B15 A broken stream left the song waiting for ever
+
+- **Severity:** P0 · **Component:** background.js · **Status:** done
+- **Reproduce:** iPhone: later pieces of a song fail to download for 25 s. Sometimes iOS reports an ending (AH-B04), sometimes only “waiting”
+- **Expected:** The song goes on from the same place once it can be downloaded
+- **Actual:** The sound stopped at 17 s and a spinner stayed, although the whole song was in memory
+- **Root cause:** Playback moved to the copy in memory only after a seek, a hidden page or a reported ending. iOS does not ask a broken stream again
+- **Evidence:** The iPhone check that had passed on cd2ee71 failed in a later run; the player log ended with “waiting”
+- **Fix:** A stream that waits longer than 1.5 s is replaced by the copy in memory as soon as there is one; after 20 s it is treated as cut off
+- **Regression test:** tests/background.test.cjs, continuity.ios.mjs
+- **Verified:** simulator-tested (iPhone 17e, iOS 27.2); physical iPhone required
+
+## AH-B16 Seeking in a streaming song left the phone working for ever
+
+- **Severity:** P0 · **Component:** background.js · **Status:** done
+- **Reproduce:** iPhone: seek in songs that are not downloaded yet, then stop. Watch the processor use of WebKit’s GPU process
+- **Expected:** No work when nothing plays
+- **Actual:** After seeks in streamed songs, the media process used 134 to 226% of a core and did not stop, even with the music finished
+- **Root cause:** Apple’s FLAC parser searches the stream for the place. When the player then moves to another source, that search never ends; each such seek can leave a thread running
+- **Evidence:** Samples of the media process: the parser in 2 to 3 threads before, none after. Idle load 217% before, 22% after, on the simulator
+- **Fix:** Seeks no longer reach the stream. The clock shows the requested place and the copy in memory answers. If the song cannot be downloaded, it plays on where it was and says so
+- **Regression test:** tests/background.test.cjs (the stream is not asked to seek)
+- **Verified:** simulator-tested; battery effect on a physical iPhone not measured
