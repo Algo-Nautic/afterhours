@@ -42,6 +42,7 @@
   // --- excluded ---
   'afterhours:rewinds-v1': ['exclude', null, 'Playback faults seen on this device, for diagnosis'],
   'afterhours:offline-lists-v1': ['exclude', null, 'Which playlists this device keeps offline'],
+  'afterhours:jump-back-v1': ['exclude', null, 'Last playlists and albums on this device, for Home'],
   'afterhours:week-health-v1': ['exclude', null, 'Daily playback counts of this device, for the weekly note'],
   'afterhours:library-sync-v1': ['exclude', null, 'What was last synced of your favourites and playlists; rebuilt from them'],
   'afterhours:library-audit-sync': ['exclude', null, 'Library-audit sync bookkeeping, regenerated from the vault'],

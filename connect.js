@@ -47,10 +47,10 @@
   render(); const m = document.querySelector('.main'); m?.scrollTo?.({ top: 0, behavior: 'smooth' }); window.scrollTo({ top: 0, behavior: 'smooth' });
  }
  let anchorAt = null; // where the playing song last sat in this context
- function setContext(v, ids, q = '') { anchorAt = null; if (v?.startsWith('pl:')) { plUsed[v.slice(3)] = Date.now(); save('cx-pl-used', plUsed) } ctx = { v, ids: ids.slice(), q, label: q ? 'Search “' + q + '”' : label(v) }; save('cx-context', ctx); paintFrom() }
+ function setContext(v, ids, q = '') { anchorAt = null; if (v?.startsWith('pl:')) { plUsed[v.slice(3)] = Date.now(); save('cx-pl-used', plUsed) } const f = !q && v === view && !!window.AfterhoursFilters?.active().length; ctx = { v, ids: ids.slice(), q, f, label: q ? 'Search “' + q + '”' : label(v) }; save('cx-context', ctx); paintFrom() }
  function source() {
   if (!ctx) return null;
-  const pl = !ctx.q && playlistOf(ctx.v);
+  const pl = !ctx.q && !ctx.f && playlistOf(ctx.v); // a filtered list plays as you saw it
   const a = (pl ? pl.ids : ctx.ids).map(trackBy).filter(Boolean);
   const id = typeof anchorId === 'function' ? anchorId() : current?.id; // the loading song counts too
   if (!id) return null;
@@ -528,6 +528,6 @@
   }) || null;
   if (removedCount()) prune(); render();
  }
- window.AfterhoursConnect = { prune, removeSongs, restoreSongs, render: onRender, now: onNow, queue: onQueue, viewList, title, source, go, openTrack, playNext, notify, context: () => ctx && { ...ctx } };
+ window.AfterhoursConnect = { prune, removeSongs, restoreSongs, render: onRender, now: onNow, queue: onQueue, viewList, title, source, go, openTrack, playNext, notify, setContext, context: () => ctx && { ...ctx } };
  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else setTimeout(init, 0);
 })();

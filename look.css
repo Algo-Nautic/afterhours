@@ -8,6 +8,22 @@
 @property --tint-h{syntax:'<number>';inherits:true;initial-value:128}
 @property --tint-s{syntax:'<percentage>';inherits:true;initial-value:14%}
 
+/* filters above every song list, and the mark of a song that plays without a connection */
+.fi-bar{display:flex;gap:var(--s2);margin:0 0 var(--s3);overflow-x:auto;scrollbar-width:none}.fi-bar[hidden]{display:none}.fi-bar::-webkit-scrollbar{display:none}
+.fi-bar button{flex:none;min-height:40px;padding:0 var(--s4);border-radius:99px;border:1px solid var(--edge);background:var(--surface-1);color:var(--ink-2);font-size:13px;font-weight:600}
+.fi-bar button[aria-pressed=true]{background:var(--accent);border-color:transparent;color:#14180f}
+.fi-dot{display:inline-grid;place-items:center;width:14px;height:14px;margin-right:6px;border-radius:50%;background:hsl(84 76% 73%/.2);color:var(--accent);font-size:10px;line-height:1;vertical-align:1px}
+
+/* Home: jump back in */
+.jb{margin:var(--s4) 0 0}.jb[hidden]{display:none}.jb h2{font-size:20px;margin:0 0 var(--s3)}
+.jb-row{display:flex;gap:var(--s3);overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;padding-bottom:var(--s1)}.jb-row::-webkit-scrollbar{display:none}
+.jb-card{position:relative;flex:0 0 148px;scroll-snap-align:start}
+.jb-open{display:block;width:100%;padding:0;border:0;background:none;text-align:left;color:inherit}
+.jb-open .art{width:148px!important;height:148px!important;border-radius:var(--r2)!important;overflow:hidden;font-size:40px}
+.jb-open b,.jb-open small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.jb-open b{margin-top:var(--s2);font-size:var(--t-m)}.jb-open small{margin-top:2px;font-size:var(--t-s);color:var(--ink-2)}
+.jb-play{position:absolute;right:var(--s2);top:96px;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:var(--accent);color:#14180f;font-size:15px;box-shadow:0 4px 14px #0007}
+.jb-open:active .art{transform:scale(.97)}.jb-open .art{transition:transform var(--fast) var(--ease)}
+
 @media (max-width:720px){
  /* the player takes its colour from the cover; lightness is fixed, so text keeps its contrast on every cover */
  #right,.player{transition:--tint-h var(--slow) var(--ease),--tint-s var(--slow) var(--ease)}
