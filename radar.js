@@ -53,9 +53,11 @@
   const playedWith = (kind, key) => L.filter(t => (Number(jt[sonicKey(t)]?.count) || 0) > 0 && (kind === 'tag' ? (t.vault?.features?.tags || []).some(g => N(g) === key) : (t.vault?.features?.writers || []).some(x => N(x.name) === key))).length;
   return { artists, tags, writers, am, playedWith, tagKeys: new Map(tags.map(x => [x.key, x.w])), writerKeys: new Map(writers.map(x => [x.key, x.w])), maxA: artists[0]?.score || 1, maxT: tags[0]?.w || 1, maxW: writers[0]?.w || 1 };
  }
+ const plain = new WeakMap(); // a song's compared name, worked out once and again only if the song is renamed
+ const plainOf = t => { let k = plain.get(t); if (!k || k.t !== t.title || k.a !== t.artist) plain.set(t, k = { t: t.title, a: t.artist, title: N(t.title), artist: N(t.artist) }); return k; };
  function ownedSets() {
   const keys = new Set(), titles = new Set(), artists = new Set();
-  for (const t of lib()) { keys.add(N(t.title) + '|' + N(t.artist)); titles.add(N(t.title)); artists.add(N(t.artist)); }
+  for (const t of lib()) { const k = plainOf(t); keys.add(k.title + '|' + k.artist); titles.add(k.title); artists.add(k.artist); }
   for (const x of window.AfterhoursDiscovery?.requests?.() || []) keys.add(N(x.title) + '|' + N(x.artist));
   return { keys, titles, artists };
  }
@@ -158,7 +160,7 @@
   S.rels = out.filter(realRel).slice(0, 12); S.relsAt = Date.now(); putL(RELS_KEY, { at: S.relsAt, rels: S.rels });
   banner();
  }
- const visibleRels = () => { const owned = ownedSets(), albums = ownedAlbums(), fb = feedback(); return S.rels.filter(r => recentEnough(r.date) && !relOwned(r, owned, albums) && !fb.ids.includes(r.id)); };
+ const visibleRels = () => { if (!S.rels.length) return []; const owned = ownedSets(), albums = ownedAlbums(), fb = feedback(); return S.rels.filter(r => recentEnough(r.date) && !relOwned(r, owned, albums) && !fb.ids.includes(r.id)); };
  // Only real MusicBrainz release groups (UUID ids) by real artists survive a cache load; this
 // drops test fixtures and the bundled demo artist so a stale cache can never show fake releases.
  const REAL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -251,6 +253,7 @@
 
  function loadCache() { loadRels(); const c = getL(CACHE_KEY, null); if (c?.cands && c.at) { if (!S.at || S.at < c.at) { S.cands = c.cands; S.at = c.at; S.seed = c.seed || null; S.error = c.error || ''; } return c; } return null; }
  function visible() {
+  if (!S.cands.length) return [];
   const owned = ownedSets(), fb = feedback();
   return S.cands.filter(c => !owned.keys.has(N(c.title) + '|' + N(c.artist)) && !fb.ids.includes(c.id));
  }

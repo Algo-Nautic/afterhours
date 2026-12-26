@@ -155,6 +155,9 @@ const tests={
   // holding opens the song's options once, and does not start selecting behind them
   await touch('touchStart',row.x,row.y);await sleep(900);await touch('touchEnd');await sleep(300);const h=await p.evaluate(()=>({sheet:document.getElementById('trackDialog').open,sel:document.body.classList.contains('cx-selecting')}));assert.deepEqual(h,{sheet:true,sel:false});
   await p.click('#cxSheetActions [data-s=select]');assert.equal(await p.textContent('#cxSelBar b'),'1 selected')},
+ async 'typing a search does no work for hidden pages, and For you is right when opened'(p){
+  await play(p,L(0));const n=await p.evaluate(async()=>{let n=0;const I=AfterhoursIntelligence,o=I.recommend;const real=I.render;let k=0;window.AfterhoursIntelligence={...I,render(...a){k++;return real.apply(I,a)}};const s=document.getElementById('search');for(const v of ['L','Lo','Lon']){s.value=v;s.dispatchEvent(new Event('input',{bubbles:true}));await new Promise(r=>setTimeout(r,80))}const typed=k;s.value='';view='studio';render();await new Promise(r=>setTimeout(r,80));return {typed,opened:k-typed,plays:document.getElementById('journalStarts').textContent}});
+  assert.equal(n.typed,0);assert(n.opened>0);assert(+n.plays>=1,JSON.stringify(n))},
  async 'settings say whether the browser protects stored data'(p){
   const show=safe=>p.evaluate(async safe=>{navigator.storage.persisted=async()=>safe;const s=document.getElementById('settings');if(s.open)s.close();await new Promise(r=>setTimeout(r,50));s.showModal();await new Promise(r=>setTimeout(r,250));return document.getElementById('dgKeep').textContent},safe);
   assert.match(await show(true),/^Protected: .* In use altogether: [\d.]+ [MG]B\.$/);assert.match(await show(false),/^Not protected: .*Home Screen/)},
