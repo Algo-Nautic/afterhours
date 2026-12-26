@@ -235,7 +235,7 @@
     let add = [];
     if (ids.length) {
       add = ids.filter(id => !queue.includes(id));
-      try { queue.push(...add); persist(); renderQueue(); } catch (e) { return { ok: false, queued: [], unavailable, message: 'Could not add to the queue.' }; }
+      try { AfterhoursQueue.add(add); persist(); renderQueue(); } catch (e) { return { ok: false, queued: [], unavailable, message: 'Could not add to the queue.' }; }
       try { toast?.(add.length ? 'Queued ' + add.length + ' song' + (add.length === 1 ? '' : 's') + ' from this session' : 'These songs are already in Up Next'); } catch {}
     }
     const message = ids.length

@@ -287,7 +287,7 @@
       const art = findTracks(m[2] || m[1]).artist;
       if (art.length) {
         const pick = art.slice().sort(() => Math.random() - .5); haptic(); fn('playTrack')?.(pick[0]);
-        try { const ids = pick.slice(1, 8).map(x => x.id); queue.unshift(...ids.filter(id => !queue.includes(id))); fn('persist')?.(); fn('renderQueue')?.(); } catch {}
+        try { const ids = pick.slice(1, 8).map(x => x.id); AfterhoursQueue.first(ids.filter(id => !queue.includes(id))); fn('persist')?.(); fn('renderQueue')?.(); } catch {}
         return `▶ ${pick[0].artist} · ${Math.min(pick.length, 8)} songs`;
       }
     }
@@ -420,7 +420,7 @@
       .map(t => { const b = S.features(t)?.bpm; if (!b) return null; const d = Math.min(Math.abs(b - cadence), Math.abs(b * 2 - cadence), Math.abs(b / 2 - cadence)); return { t, b, d }; })
       .filter(x => x && x.d <= 12).sort((x, y) => x.d - y.d)[0];
     if (!best) { say(`👟 ${cadence} spm — no measured track within ±12 BPM yet`); return; }
-    try { const i = queue.indexOf(best.t.id); if (i >= 0) queue.splice(i, 1); queue.unshift(best.t.id); fn('persist')?.(); fn('renderQueue')?.(); } catch {}
+    try { AfterhoursQueue.lead(best.t.id); fn('persist')?.(); fn('renderQueue')?.(); } catch {}
     say(`👟 Tempo Sync: next is ${best.t.title} · ${Math.round(best.b)} BPM for your ${cadence} steps/min`);
   }
 

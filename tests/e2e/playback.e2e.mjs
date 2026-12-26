@@ -178,7 +178,7 @@ const tests={
  async 'browser storage is full: next, favourites and the end of a song still work'(p){
   await play(p,L(0));const full=await p.evaluate(()=>{let n=0;for(let size=1<<20;size>=1;size>>=1)for(;;){try{localStorage.setItem('zz'+n,'x'.repeat(size));n++}catch{break}}try{localStorage.setItem('zz-more','xxxxxxxxxxxxxxxxxxxx');return false}catch{return true}});assert(full);
   await p.evaluate(()=>{settings.autoNext=true;settings.shuffle=false;next()});await p.waitForFunction(()=>current&&current.title!=='Long 00'&&audio.currentTime>.3,null,{timeout:8000});const second=await p.evaluate(()=>current.title);
-  await p.evaluate(()=>fav(current));assert(await p.evaluate(()=>favorites.has(current.id)));await p.evaluate(()=>{audio.currentTime=audio.duration-.6});await p.waitForFunction(t=>current&&current.title!==t&&audio.currentTime>.3,second,{timeout:9000});
+  await p.evaluate(()=>fav(current));assert(await p.evaluate(()=>favorites.has(current.id)));await p.evaluate(async()=>{await T.until(()=>Number.isFinite(audio.duration),5000);audio.currentTime=audio.duration-.6});await p.waitForFunction(t=>current&&current.title!==t&&audio.currentTime>.3,second,{timeout:9000});
   await p.waitForFunction(()=>/storage is full/.test(document.getElementById('toast')?.textContent||''),null,{timeout:3000}).catch(()=>{throw Error('does not say that it cannot save')})},
  async 'no room for songs on the device: they still play'(p){
   await p.evaluate(()=>{Cache.prototype.put=()=>Promise.reject(new DOMException('full','QuotaExceededError'))});await play(p,L(3));assert(await moving(p));await p.evaluate(()=>next());await p.waitForFunction(()=>current&&current.title!=='Long 03'&&audio.currentTime>.3,null,{timeout:9000});assert(await moving(p))},
@@ -188,11 +188,18 @@ const tests={
   await p.close();const q=await open(b.ctx,rig,{unlock:false});await play(q,L(5));assert(await moving(q));await q.evaluate(()=>{audio.currentTime=40});await sleep(1200);assert(await moving(q));assert.equal(await q.evaluate(()=>current.title),'Long 05');assert.deepEqual(q.errors,[])},
  async 'the app is killed: it comes back at the same song and place, with the latest favourite'(p,rig,b){
   await play(p,L(4));await p.evaluate(()=>{audio.currentTime=21});await sleep(6500);await p.evaluate(()=>{const t=T.byTitle('Long 06');if(!favorites.has(t.id))fav(t)});const at=await p.evaluate(()=>audio.currentTime);
-  const c=await b.ctx.newCDPSession(p);p.on('crash',()=>{});c.send('Page.crash').catch(()=>{});await sleep(700);
+  const c=await b.ctx.newCDPSession(p);const dead=new Promise(r=>p.once('crash',r));c.send('Page.crash').catch(()=>{});await Promise.race([dead,sleep(15000).then(()=>{throw Error('the page did not crash')})]);await sleep(300);
   const q=await open(b.ctx,rig,{unlock:false});await q.waitForFunction(()=>current?.title==='Long 04'&&audio.currentTime>5,null,{timeout:9000});
   const r=await q.evaluate(()=>({at:audio.currentTime,paused:audio.paused,fav:favorites.has(T.byTitle('Long 06').id)}));assert(Math.abs(r.at-at)<8,at+' '+JSON.stringify(r));assert(r.paused&&r.fav,JSON.stringify(r));await q.evaluate(()=>toggle());await sleep(600);assert(await moving(q));assert(await q.evaluate(()=>audio.currentTime)>=r.at)},
  async 'two quick taps on a song start it once'(p){
   await p.evaluate(()=>{view='all';render();window.__plays=[];audio.addEventListener('playing',()=>__plays.push(current?.title))});const r=p.locator('#rows tr[data-id] .track').nth(2);const t=await r.locator('b').textContent();await r.dblclick();await p.waitForFunction(t=>current?.title===t&&audio.currentTime>.5,t,{timeout:9000});assert(await moving(p));assert.equal(await p.evaluate(()=>tracks.length&&document.querySelectorAll('audio').length),1)},
+ async 'undo in Up next brings back a cleared queue, without the song that has played since'(p){
+  await play(p,L(0));await p.evaluate(()=>{AfterhoursQueue.set(['Long 02','Long 03','Long 04'].map(n=>T.byTitle(n).id));renderQueue()});await sleep(50);const names=()=>p.evaluate(()=>queue.map(id=>trackBy(id).title));
+  await p.evaluate(()=>{AfterhoursQueue.set([]);renderQueue();document.getElementById('queueTab').click()});await sleep(50);await p.evaluate(()=>document.querySelector('.experience-queue-undo').click());assert.deepEqual(await names(),['Long 02','Long 03','Long 04']);
+  await p.evaluate(()=>AfterhoursQueue.move(2,0));await sleep(50);assert.deepEqual(await names(),['Long 04','Long 02','Long 03']);await p.evaluate(()=>next());await p.waitForFunction(()=>current?.title==='Long 04');await p.evaluate(()=>document.querySelector('.experience-queue-undo').click());assert.deepEqual(await names(),['Long 02','Long 03']);
+  // what came by itself stays when you take back your own change, and a song you queue yourself outlives Flow's own pick of it
+  const r=await p.evaluate(async()=>{const id=n=>T.byTitle(n).id,tick=()=>new Promise(r=>setTimeout(r,30)),out={};AfterhoursQueue.set([id('Long 02')]);await tick();AfterhoursQueue.add([id('Long 03')]);await tick();AfterhoursQueue.feed([id('Long 05')]);AfterhoursQueue.undo();out.fed=queue.map(x=>trackBy(x).title);
+   AfterhoursQueue.set([id('Long 06'),id('Long 06')]);AfterhoursQueue.unfeed([id('Long 06')]);out.mine=queue.map(x=>trackBy(x).title);return out});assert.deepEqual(r,{fed:['Long 02','Long 05'],mine:['Long 06']})},
  async 'jump back in: Home continues a playlist at the song you left'(p){
   await p.evaluate(()=>{const ids=['Long 02','Long 04','Long 06'].map(n=>T.byTitle(n).id);playlists.push({id:'jb1',name:'Evening',ids});settings.shuffle=false;settings.autoNext=true;view='pl:jb1';render()});
   await p.click('#rows tr[data-id]:nth-child(2) .track');await p.waitForFunction(()=>current?.title==='Long 04'&&audio.currentTime>.3);

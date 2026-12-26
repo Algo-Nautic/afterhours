@@ -120,7 +120,7 @@
  /* ---------- queue ---------- */
  const owned = () => S ? S.owned.filter(id => queue.includes(id)) : [];
  const sync = () => { try { persist(); } catch {} try { renderQueue(); } catch {} snap = new Set(queue); };
- function removeOwned() { const own = new Set(S.owned); for (let i = queue.length - 1; i >= 0; i--) if (own.has(queue[i])) queue.splice(i, 1); S.owned = []; }
+ function removeOwned() { const own = new Set(S.owned); AfterhoursQueue.forget(own); S.owned = []; }
  function secondsPlanned() { let s = 0; const cur = typeof current !== 'undefined' ? current : null; if (cur) s += Math.max(0, (cur.duration || audio.duration || 210) - (audio.currentTime || 0)); for (const id of queue) s += trackBy(id)?.duration || 210; return s; }
  // The playing or still-loading song (current is null while it loads).
  const anchor = () => typeof anchorId === 'function' ? anchorId() : typeof current !== 'undefined' ? current?.id : undefined;
@@ -132,7 +132,7 @@
   reject(); const have = owned().length; let need = AHEAD - have;
   if (S.endsAt) { const left = (S.endsAt - Date.now()) / 1000 - secondsPlanned(); if (left <= 0) need = 0; }
   if (need > 0) {
-   const r = plan(need); if (r.picks.length) { for (const p of r.picks) { S.picks.set(p.id, p); S.owned.push(p.id); queue.push(p.id); window.AfterhoursInsight?.picked(p.id, 'dj'); } sync(); S.lastPlan = r; }
+   const r = plan(need); if (r.picks.length) { for (const p of r.picks) { S.picks.set(p.id, p); S.owned.push(p.id); AfterhoursQueue.feed([p.id]); window.AfterhoursInsight?.picked(p.id, 'dj'); } sync(); S.lastPlan = r; }
   }
   paint();
  }
@@ -145,7 +145,7 @@
  }
  function replan(head) {
   if (!S) return; reject(); removeOwned();
-  const r = plan(AHEAD); for (const p of r.picks) { S.picks.set(p.id, p); S.owned.push(p.id); queue.push(p.id); window.AfterhoursInsight?.picked(p.id, 'dj'); }
+  const r = plan(AHEAD); for (const p of r.picks) { S.picks.set(p.id, p); S.owned.push(p.id); AfterhoursQueue.feed([p.id]); window.AfterhoursInsight?.picked(p.id, 'dj'); }
   sync(); S.lastPlan = r; S.note = describe(r, head); writeSettings(); paint(); return r;
  }
 
@@ -160,7 +160,7 @@
   S = { request: request || timeContext().name.toLowerCase() + ' (from time of day)', parsed, startedAt: Date.now(), minutes: parsed.minutes || null, endsAt: parsed.minutes ? Date.now() + parsed.minutes * 6e4 : null,
    steer: { energy: 0, stay: false, surprise: 0, avoid: [] }, picks: new Map(), owned: [], rejected: new Set(), anchor: cf ? { energy: cf.energy, bpm: cf.bpm } : null, note: '', lastPlan: null };
   snap = new Set(queue); S.userQueue = queue.length;
-  const r = plan(AHEAD); for (const p of r.picks) { S.picks.set(p.id, p); S.owned.push(p.id); queue.push(p.id); window.AfterhoursInsight?.picked(p.id, 'dj'); }
+  const r = plan(AHEAD); for (const p of r.picks) { S.picks.set(p.id, p); S.owned.push(p.id); AfterhoursQueue.feed([p.id]); window.AfterhoursInsight?.picked(p.id, 'dj'); }
   sync(); S.lastPlan = r;
   const sk = r.skips, ctx = [timeContext().name]; ctx.push(cf ? 'opening from the measured energy of ' + cur.title + ' (' + tstr(cf.energy) + ')' : cur ? 'current track is not measured, so no energy to continue from' : 'nothing playing yet');
   ctx.push('target from ' + r.src + (r.target.energy != null ? ', energy ' + tstr(r.target.energy) : ''));

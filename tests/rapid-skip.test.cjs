@@ -28,6 +28,7 @@ function make(hidden, ready = []) {
   ctx.window = ctx; ctx.all = all; vm.createContext(ctx);
   vm.runInContext(`let current=all[0],tracks=all,queue=[],settings={},recent=[],playRequest=1,pendingPlayTiming=null,vaultFetch=null,objectURL=null,mediaTrack=null;
 ${syncSrc}\nfunction renderNow(){syncMediaSession()}\nfunction render(){renderNow()}\n${appSrc}\nrenderNow();`, ctx);
+  require('./lib/queue-door.cjs')(ctx);
   vm.runInContext(read('background.js'), ctx);
   return { ctx, audio, ms, handlers, seen, played, press: a => handlers[a]({}), cur: () => vm.runInContext('current&&current.id', ctx), loading: () => vm.runInContext('loadingTrack&&loadingTrack.id', ctx), emptied: () => emptied,
     open: async id => { held.push(id); (gates[id] || []).forEach(g => g.res()); await tick(); }, fail: async id => { (gates[id] || []).forEach(g => g.rej(Error('net'))); await tick(); } };

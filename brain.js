@@ -258,8 +258,8 @@ Most tracks have no audio measurements, so ALSO use your knowledge of the songs:
  function apply(p) {
   const done = [], undo = { queue: (g('queue') || []).slice() };
   const Q = g('queue');
-  if (p.play.length && Q) { const first = byId(p.play[0]); if (first) { g('playTrack')?.(first); Q.splice(0, 0, ...p.play.slice(1).filter(id => !Q.includes(id))); done.push(`▶ ${first.title}${p.play.length > 1 ? ` + ${p.play.length - 1} up next` : ''}`); } }
-  if (p.queue.length && Q) { const add = p.queue.filter(id => !Q.includes(id)); Q.push(...add); W.AfterhoursInsight?.picked(add, 'ask'); if (add.length) done.push(`+ ${add.length} queued`); }
+  if (p.play.length && Q) { const first = byId(p.play[0]); if (first) { g('playTrack')?.(first); AfterhoursQueue.first(p.play.slice(1).filter(id => !Q.includes(id))); done.push(`▶ ${first.title}${p.play.length > 1 ? ` + ${p.play.length - 1} up next` : ''}`); } }
+  if (p.queue.length && Q) { const add = p.queue.filter(id => !Q.includes(id)); AfterhoursQueue.add(add); W.AfterhoursInsight?.picked(add, 'ask'); if (add.length) done.push(`+ ${add.length} queued`); }
   if (p.play.length || p.queue.length) { try { g('persist')?.(); g('renderQueue')?.(); } catch {} }
   if (p.dj && W.AfterhoursDJ?.start) { try { if (W.AfterhoursDJ.start(p.dj)) done.push('◎ DJ on: ' + p.dj); } catch {} }
   return { done, undo };
@@ -294,7 +294,7 @@ Most tracks have no audio measurements, so ALSO use your knowledge of the songs:
   const acted = turn.actions && (turn.actions.play.length || turn.actions.queue.length || turn.actions.dj);
   if (!acted && (turn.error || !visible(extract(turn.content).prose)) && wantsMusic(text) && W.AfterhoursOracle?.vibe) {
    const queueOnly = /\b(queue|add|up next|after this)\b/i.test(text) && !/\b(play|put on|spin|start)\b/i.test(text);
-   if (queueOnly && W.AfterhoursOracle.preview) { try { const want = Number((/\b(\d{1,2})\b/.exec(text) || [])[1]) || 0, add = W.AfterhoursOracle.preview(text, want || 6), Q = g('queue'); if (add.length && Q) { Q.push(...add.map(t => t.id)); W.AfterhoursInsight?.picked(add.map(t => t.id), 'ask'); try { g('persist')?.(); g('renderQueue')?.(); } catch {} turn.error = false; turn.content = `The AI models were too slow just now, so the local engine read “${text}” and added ${add.length} measured tracks to Up Next.`; turn.actions = { play: [], queue: [], playlist: null, discover: [], dj: null, dropped: 0, done: [`+ ${add.length} queued`] }; turn.model = 'local engine'; } } catch {} }
+   if (queueOnly && W.AfterhoursOracle.preview) { try { const want = Number((/\b(\d{1,2})\b/.exec(text) || [])[1]) || 0, add = W.AfterhoursOracle.preview(text, want || 6), Q = g('queue'); if (add.length && Q) { AfterhoursQueue.add(add.map(t => t.id)); W.AfterhoursInsight?.picked(add.map(t => t.id), 'ask'); try { g('persist')?.(); g('renderQueue')?.(); } catch {} turn.error = false; turn.content = `The AI models were too slow just now, so the local engine read “${text}” and added ${add.length} measured tracks to Up Next.`; turn.actions = { play: [], queue: [], playlist: null, discover: [], dj: null, dropped: 0, done: [`+ ${add.length} queued`] }; turn.model = 'local engine'; } } catch {} }
    else try { const r = W.AfterhoursOracle.vibe(text); if (r?.tracks?.length) { turn.error = false; turn.content = `The AI models were too slow just now, so the local engine read “${text}” instead and is playing ${r.tracks.length} measured tracks.`; turn.actions = { play: [], queue: [], playlist: null, discover: [], dj: null, dropped: 0, done: ['▶ ' + (r.tracks[0]?.title || 'Playing'), `+ ${r.tracks.length - 1} up next`] }; turn.model = 'local engine'; } } catch {}
   }
   turn.pending = false; turn.status = ''; busy = null; keep(); paint();
@@ -411,7 +411,7 @@ Most tracks have no audio measurements, so ALSO use your knowledge of the songs:
   log.onclick = e => { const t = e.target.closest('button'); if (!t) return; const d = t.dataset;
    if (d.sg) return ask(SUGGEST[+d.sg][2]);
    if (d.retry) { if (busy) return; const q = chat[+d.retry - 1]?.content; chat.splice(+d.retry - 1, 2); keep(); return ask(q); }
-   if (d.undo) { const m = chat[+d.undo], Q = g('queue'); if (m?.undo && Q) { Q.splice(0, Q.length, ...m.undo.queue); try { g('persist')?.(); g('renderQueue')?.(); } catch {} m.undo = null; say('Up Next restored'); paint(); } }
+   if (d.undo) { const m = chat[+d.undo], Q = g('queue'); if (m?.undo && Q) { AfterhoursQueue.set(m.undo.queue); try { g('persist')?.(); g('renderQueue')?.(); } catch {} m.undo = null; say('Up Next restored'); paint(); } }
    if (d.pl) { const m = chat[+d.pl]; if (m?.actions?.playlist && !m.actions.saved) { savePlaylist(m.actions.playlist); m.actions.saved = true; keep(); paint(); } }
    if (d.disc) { const [mi, k] = d.disc.split(':').map(Number), x = chat[mi]?.actions?.discover?.[k]; if (x) findOutside(x); } };
   ta.oninput = () => { ta.style.height = 'auto'; ta.style.height = Math.min(120, ta.scrollHeight) + 'px'; };

@@ -2,7 +2,7 @@
 
 # Scorecard
 
-Updated 26 December 2026. **19 before, 69 now, out of 100.** Each score is the share of its criteria that are shown to be true, so it can only rise when something is proven. Not proven counts as no. It measures this list, not taste. The target is 100 everywhere except where a browser cannot do it.
+Updated 26 December 2026. **19 before, 70 now, out of 100.** Each score is the share of its criteria that are shown to be true, so it can only rise when something is proven. Not proven counts as no. It measures this list, not taste. The target is 100 everywhere except where a browser cannot do it.
 
 | Area | Before | Now | Missing |
 |---|---|---|---|
@@ -14,7 +14,7 @@ Updated 26 December 2026. **19 before, 69 now, out of 100.** Each score is the s
 | Visual quality | 0 | **75** | One set of colours, sizes and motion for all screens (main phone screens done, full-screen modes not) |
 | Accessibility | 0 | **80** | VoiceOver run through (AH-R30) |
 | Offline | 25 | **75** | Checked as an installed app on an iPhone (not run) |
-| Architecture | 0 | **50** | Queue in one tested module (queue changed in several files); Explicit modules instead of globals (AH-R31) |
+| Architecture | 0 | **75** | Explicit modules instead of globals (AH-R31) |
 | Maintainability | 0 | **50** | Types checked (not started); Code readable without reformatting (app.js has very long lines) |
 | Test coverage | 40 | **80** | Checks run on GitHub for each change (written, never run) |
 | Resource efficiency | 0 | **67** | Battery measured on a phone (not possible here) |
@@ -87,7 +87,7 @@ Updated 26 December 2026. **19 before, 69 now, out of 100.** Each score is the s
 **Architecture**
 
 - Yes: One owner for the player. player.test
-- No: Queue in one tested module. queue changed in several files
+- Yes: Queue in one tested module. queue.js; queue.test finds any other writer
 - No: Explicit modules instead of globals. AH-R31
 - Yes: Decisions written down with alternatives. DECISIONS.md
 
@@ -100,8 +100,8 @@ Updated 26 December 2026. **19 before, 69 now, out of 100.** Each score is the s
 
 **Test coverage**
 
-- Yes: Pure logic covered by unit suites. 42 suites
-- Yes: Real browser playback covered. 45 checks
+- Yes: Pure logic covered by unit suites. 43 suites
+- Yes: Real browser playback covered. 46 checks
 - Yes: What is heard is measured on iPhone. continuity.ios
 - Yes: Random and failure testing. chaos.e2e
 - No: Checks run on GitHub for each change. written, never run

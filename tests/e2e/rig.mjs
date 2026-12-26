@@ -55,7 +55,7 @@ export async function startRig({root=REPO,vault,net={}}){
   res.end();
  });
  const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.wav':'audio/wav','.png':'image/png','.webmanifest':'application/manifest+json'};
- const site=http.createServer((req,res)=>{let p=decodeURIComponent(new URL(req.url,'http://x').pathname);if(p==='/')p='/index.html';if(cond.siteDown){req.socket.destroy();return;}const f=path.join(root,p);if(!f.startsWith(root)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){res.writeHead(404);return res.end();}res.writeHead(200,{'Content-Type':types[path.extname(f)]||'application/octet-stream','Cache-Control':'no-cache'});res.end(req.method==='HEAD'?undefined:fs.readFileSync(f));});
+ const site=http.createServer((req,res)=>{let p=decodeURIComponent(new URL(req.url,'http://x').pathname);if(p==='/')p='/index.html';if(cond.siteDown){req.socket.destroy();return;}const f=path.join(root,p);if(!f.startsWith(root)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){res.writeHead(404);return res.end();}res.writeHead(200,{'Content-Length':fs.statSync(f).size,'Content-Type':types[path.extname(f)]||'application/octet-stream','Cache-Control':'no-cache'});res.end(req.method==='HEAD'?undefined:fs.readFileSync(f));});
  await new Promise(r=>api.listen(0,'127.0.0.1',r));await new Promise(r=>site.listen(0,'127.0.0.1',r));
  fs.rmSync(tmp,{recursive:true});
  return {cond,log,url:'http://localhost:'+site.address().port+'/',apiPort:api.address().port,stop(){api.closeAllConnections();site.closeAllConnections();api.close();site.close();}};
@@ -74,7 +74,8 @@ export async function launch(rig,{profile}={}){
 }
 export async function open(ctx,rig,{unlock=true}={}){
  const page=ctx.pages()[0]?.url()==='about:blank'?ctx.pages()[0]:await ctx.newPage();page.errors=[];page.on('pageerror',e=>page.errors.push(String(e.stack||e).split('\n').slice(0,3).join(' ')));
- const t0=Date.now();await page.goto(rig.url,{waitUntil:'load'});
+ const t0=Date.now(),open=new Set();page.on('request',r=>open.add(r));for(const e of ['requestfinished','requestfailed'])page.on(e,r=>open.delete(r));
+ await page.goto(rig.url,{waitUntil:'load'}).catch(e=>{throw Error(String(e.message).split('\n')[0]+' still loading: '+[...open].map(r=>r.url().slice(-60)).join(', '))});
  if(unlock){await page.waitForSelector('#vaultDialog[open]');await page.evaluate(([p,t])=>{vaultPassword.value=p;vaultGitHubToken.value=t;vaultForm.requestSubmit()},[PASS,TOKEN]);}
  await page.waitForFunction(()=>tracks.some(t=>t.vault),null,{timeout:30000});page.libraryMs=Date.now()-t0;
  await page.evaluate(()=>{

@@ -19,7 +19,7 @@ const src = fs.readFileSync(__dirname + '/../background.js', 'utf8');
     playable: () => true, trackBy: id => [t1, t2, t3, t4].find(t => t.id === id), persist() { events.push('persist'); },
     playTrack(t) { events.push('play:' + t.id); }, next() { events.push('next'); }, previous() { events.push('previous'); },
     AfterhoursVault: { holdBlob: v => { events.push('hold:' + v.id); return new Promise(r => (gates[v.id] = r)); } } };
-  ctx.window = ctx; vm.createContext(ctx); vm.runInContext(src, ctx);
+  ctx.window = ctx; vm.createContext(ctx); require('./lib/queue-door.cjs')(ctx); vm.runInContext(src, ctx);
   ctx.navigator.mediaSession.setActionHandler('nexttrack', () => ctx.next()); // set later by another module: still wrapped
   const p1 = handlers.nexttrack({}); await null;
   assert.deepStrictEqual(events, ['hold:t3'], 'queue first, current song untouched');

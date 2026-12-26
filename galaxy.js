@@ -371,7 +371,7 @@
   if (n.t.fake) { say(`(fake star) ${a}: ${t.title}`); return; }
   try {
     if (a === 'play') { playTrack(t); }
-    else if (a === 'queue') { queue.unshift(t.id); persist(); renderQueue(); say('Queued next: ' + t.title); }
+    else if (a === 'queue') { AfterhoursQueue.first([t.id]); persist(); renderQueue(); say('Queued next: ' + t.title); }
     else if (a === 'conn') { window.AfterhoursGraph?.open?.(t); }
     else if (a === 'flow') { const o = window.AfterhoursOracle; if (o?.buildFlow) { o.buildFlow(t); say('Building a flow from ' + t.title); } else say('Flow builder not available yet'); }
   } catch (e) { console.warn('[galaxy]', e); say('Could not do that'); }

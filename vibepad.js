@@ -130,13 +130,13 @@
  function applyQueue(mode) {
   if (!result.length) return; try {
    undoQ = queue.slice(); const ids = result.map(r => r.id);
-   W.AfterhoursInsight?.picked(ids, 'vibe'); if (mode === 'replace') queue.splice(0, queue.length, ...ids); else queue.push(...ids.filter(id => !queue.includes(id)));
+   W.AfterhoursInsight?.picked(ids, 'vibe'); if (mode === 'replace') AfterhoursQueue.set(ids); else AfterhoursQueue.add(ids.filter(id => !queue.includes(id)));
    renderQueue(); const a = $('audio');
-   if (mode === 'replace' && (!cur() || a?.paused)) { const first = queue.shift(); renderQueue(); playTrack(trackBy(first)); }
+   if (mode === 'replace' && (!cur() || a?.paused)) { const first = queue[0]; AfterhoursQueue.take(0); renderQueue(); playTrack(trackBy(first)); }
    toast(mode === 'replace' ? `Vibe journey loaded · ${ids.length} tracks` : `Added ${ids.length} tracks to Up Next`);
   } catch (e) { console.warn('vibepad', e); } paintList();
  }
- function undo() { if (!undoQ) return; try { queue.splice(0, queue.length, ...undoQ); renderQueue(); toast('Up Next restored'); } catch {} undoQ = null; paintList(); }
+ function undo() { if (!undoQ) return; try { AfterhoursQueue.set(undoQ); renderQueue(); toast('Up Next restored'); } catch {} undoQ = null; paintList(); }
  const PRESETS = {
   Sunrise: () => Array.from({ length: 30 }, (_, i) => ({ x: .1 + .8 * i / 29, y: .15 + .7 * Math.pow(i / 29, .8) })),
   'Peak & cool': () => Array.from({ length: 40 }, (_, i) => { const t = i / 39; return { x: .15 + .75 * Math.sin(Math.PI * t), y: .3 + .4 * t }; }),

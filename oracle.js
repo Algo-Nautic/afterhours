@@ -377,7 +377,7 @@
   if (!seq.length) seq = pool;
   if (bt.length >= 3) { const keep = new Set(pool.map(t => t.id)); seq = seq.filter(t => keep.has(t.id)); for (const t of pool) if (!seq.includes(t)) seq.push(t); }
   const ids = seq.map(t => t.id), first = trackBy(ids[0]);
-  queue.splice(0, queue.length, ...ids.slice(1)); window.AfterhoursInsight?.picked(ids, 'ask');
+  AfterhoursQueue.set(ids.slice(1)); window.AfterhoursInsight?.picked(ids, 'ask');
   persist(); renderQueue();
   playTrack(first);
   const mins = Math.round(seq.reduce((a, t) => a + (t.duration || 0), 0) / 60);
@@ -411,8 +411,8 @@
   const seq = buildFlow(seed, { length: 20, arc, pool, base });
   const rest = (cur ? seq.slice(1) : seq).map(t => t.id);
   window.AfterhoursInsight?.picked(rest, 'ask');
-  if (cur) { queue.splice(0, queue.length, ...rest); persist(); renderQueue(); }
-  else { queue.splice(0, queue.length, ...rest.slice(1)); persist(); renderQueue(); playTrack(trackBy(rest[0])); }
+  if (cur) { AfterhoursQueue.set(rest); persist(); renderQueue(); }
+  else { AfterhoursQueue.set(rest.slice(1)); persist(); renderQueue(); playTrack(trackBy(rest[0])); }
   toast('✦ ' + label + ' · ' + seq.length + ' tracks, harmonically ordered');
  }
 
@@ -460,7 +460,7 @@
   const { picked } = selectTracks(p, ctx);
   const pool = [seedTrack, ...picked.map(x => x.t)].filter((t, i, a) => a.findIndex(x => sonicKey(x) === sonicKey(t)) === i);
   const seq = buildFlow(seedTrack, { length: pool.length, arc: 'steady', pool, base: F(seedTrack).energy });
-  queue.splice(0, queue.length, ...seq.slice(1).map(t => t.id)); window.AfterhoursInsight?.picked(seq.slice(1).map(t => t.id), 'ask'); persist(); renderQueue(); playTrack(seedTrack);
+  AfterhoursQueue.set(seq.slice(1).map(t => t.id)); window.AfterhoursInsight?.picked(seq.slice(1).map(t => t.id), 'ask'); persist(); renderQueue(); playTrack(seedTrack);
   toast('✦ More like ' + seedTrack.title + ' · ' + seq.length + ' tracks');
   return { tracks: seq, chips: p.chips };
  }
@@ -505,9 +505,9 @@
    { id: 'void', t: 'Open The Void', k: 'void visualizer visual', ic: '◉', run: () => window.AfterhoursVoid?.open() },
    { id: 'galaxy', t: 'Open Sonic Galaxy', k: 'galaxy map sonic 3d', ic: '✺', run: () => window.AfterhoursGalaxy?.open() },
    { id: 'sleep', t: 'Sleep timer', k: 'sleep timer', ic: '☾', run: () => click('sleepTimerBtn') },
-   { id: 'clear', t: 'Clear queue', k: 'clear queue empty', ic: '✕', run: () => { queue.splice(0, queue.length); persist(); renderQueue(); toast('Queue cleared'); } },
+   { id: 'clear', t: 'Clear queue', k: 'clear queue empty', ic: '✕', run: () => { AfterhoursQueue.set([]); persist(); renderQueue(); toast('Queue cleared'); } },
    { id: 'studio', t: 'Go to Mix studio', k: 'mix studio go', ic: '▤', run: () => document.querySelector('[data-view="studio"]')?.click() },
-   { id: 'new', t: 'Play new arrivals', k: 'new arrivals recent added latest', ic: '✚', run: () => { const n = newArrivals(); if (!n.length) return toast('No new arrivals this week'); const ids = n.map(t => t.id); queue.splice(0, queue.length, ...ids.slice(1)); persist(); renderQueue(); playTrack(trackBy(ids[0])); toast('✦ ' + n.length + ' new arrivals'); } },
+   { id: 'new', t: 'Play new arrivals', k: 'new arrivals recent added latest', ic: '✚', run: () => { const n = newArrivals(); if (!n.length) return toast('No new arrivals this week'); const ids = n.map(t => t.id); AfterhoursQueue.set(ids.slice(1)); persist(); renderQueue(); playTrack(trackBy(ids[0])); toast('✦ ' + n.length + ' new arrivals'); } },
    { id: 'radar', t: 'Discovery radar', k: 'discovery radar discover new music', ic: '◎', run: () => window.AfterhoursRadar?.open() },
    { id: 'findnew', t: 'Find new music', k: 'find new music discover songs artists', ic: '◎', run: () => window.AfterhoursRadar?.open() },
    { id: 'reqstatus', t: 'Request status', k: 'request status pipeline import queue', ic: '◎', run: () => window.AfterhoursRadar?.open({ tab: 'requests' }) },
@@ -691,7 +691,7 @@
  function activate({ shift } = {}) {
   const it = items[sel]; if (!it) return;
   if (it.type === 'track') {
-   if (shift) { queue.unshift(it.t.id); persist(); renderQueue(); toast('Up next: ' + it.t.title); return; }
+   if (shift) { AfterhoursQueue.first([it.t.id]); persist(); renderQueue(); toast('Up next: ' + it.t.title); return; }
    close(); playTrack(it.t); return;
   }
   if (it.type === 'info') return;
@@ -713,7 +713,7 @@
    if (it.type === 'vibe') runParsed(it.p);
    else if (it.type === 'sug') runSuggestion(it.s);
    else if (it.type === 'artist') runParsed(parse('by ' + it.a, {}));
-   else if (it.type === 'pl') { const ids = (it.pl.ids || []).map(trackBy).filter(t => t && playable(t)); if (!ids.length) return toast('Playlist is empty'); queue.splice(0, queue.length, ...ids.slice(1).map(t => t.id)); persist(); renderQueue(); playTrack(ids[0]); toast('Playing ' + it.pl.name); }
+   else if (it.type === 'pl') { const ids = (it.pl.ids || []).map(trackBy).filter(t => t && playable(t)); if (!ids.length) return toast('Playlist is empty'); AfterhoursQueue.set(ids.slice(1).map(t => t.id)); persist(); renderQueue(); playTrack(ids[0]); toast('Playing ' + it.pl.name); }
   };
   if (it.type === 'vibe' || it.type === 'sug' || it.type === 'artist') {
    if (thinking) return; thinking = true; panel.classList.add('thinking');
@@ -771,7 +771,7 @@
     pool.forEach((t, i) => { if (chosen.includes(t)) return; const h = histOf(j, t); const v = compat(prev, t) + (favorites.has(t.id) ? .1 : 0) - h.skip * .3 - .2 * (artists.get(t.artist) || 0) - (t.artist === prev.artist ? .25 : 0) + .15 * (r => r.value * r.confidence)(SP(t, spc)) + Math.random() * .08; if (v > bs) { bs = v; bi = i; } });
     if (bi < 0) break; const t = pool[bi]; chosen.push(t); artists.set(t.artist, (artists.get(t.artist) || 0) + 1); prev = t;
    }
-   if (chosen.length) { queue.push(...chosen.map(t => t.id)); window.AfterhoursInsight?.picked(chosen.map(t => t.id), 'ask'); persist(); renderQueue(); }
+   if (chosen.length) { AfterhoursQueue.feed(chosen.map(t => t.id)); window.AfterhoursInsight?.picked(chosen.map(t => t.id), 'ask'); persist(); renderQueue(); }
   } catch {}
  }
  audio.addEventListener('playing', topUp);

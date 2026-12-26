@@ -4,6 +4,7 @@ const src = fs.readFileSync(path.join(__dirname, '..', 'connect.js'), 'utf8').sp
 const pick = p => src.find(l => l.trimStart().startsWith(p)) || assert.fail('missing ' + p);
 const ctx = vm.createContext({ queue: [], current: null });
 vm.runInContext(['const playingId', 'function unqueue', 'function requeue'].map(pick).join('\n') + '\nthis.unqueue = unqueue; this.requeue = requeue;', ctx);
+require('./lib/queue-door.cjs')(ctx);
 const run = (q, cur, f) => { ctx.queue.splice(0, ctx.queue.length, ...q); vm.runInContext('current = ' + JSON.stringify(cur ? { id: cur } : null), ctx); f(); return ctx.queue.slice(); };
 // add-to-queue undo after the head played: removes only what was added
 assert.deepStrictEqual(run(['b', 'x', 'y'], 'a', () => ctx.unqueue(['x', 'y'])), ['b']);

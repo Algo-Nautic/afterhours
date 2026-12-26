@@ -251,7 +251,7 @@
     pending = null;
     const pausedNow = hushed && a.paused;
     const { t, q } = p.list[p.at];
-    try { if (q && Array.isArray(queue)) { queue.splice(0, q); if (typeof persist === 'function') persist(); } } catch {}
+    try { if (q && Array.isArray(queue)) { window.AfterhoursQueue.take(0, q); if (typeof persist === 'function') persist(); } } catch {}
     try { if (p.action === 'nexttrack') shuffleNext = null; } catch {}
     if (typeof navigate === 'function') navigate(t, p.action === 'nexttrack' ? 'next' : 'prev'); else playTrack(t);
     if (pausedNow) { try { loadPaused = true; } catch {} a.pause(); } // the silent clip stops looping once the new song is in the player (loadstart)

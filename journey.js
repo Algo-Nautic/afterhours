@@ -180,7 +180,7 @@
   document.querySelector('.jr-toast')?.remove(); clearTimeout(undoTimer);
   const t = el('div', 'jr-toast'); t.setAttribute('role', 'status'); t.append(el('span', '', label));
   const b = el('button', '', 'Undo'); b.type = 'button';
-  b.onclick = () => { const env = G(); if (env.queue.length === prev.length && [...env.queue].sort().join('|') === [...prev].sort().join('|')) { env.queue.splice(0, env.queue.length, ...prev); try { persist(); } catch {} renderQueue(); } t.remove(); undo = null; };
+  b.onclick = () => { const env = G(); if (env.queue.length === prev.length && [...env.queue].sort().join('|') === [...prev].sort().join('|')) { AfterhoursQueue.set(prev); try { persist(); } catch {} renderQueue(); } t.remove(); undo = null; };
   t.append(b); document.body.append(t); undoTimer = setTimeout(() => t.remove(), 7000);
  }
 
@@ -188,7 +188,7 @@
   const env = G(); shape = arc; lsSet(SHAPE_KEY, arc);
   const prev = env.queue.slice(), p = plan(undefined, { arc });
   if (!p.changed) { try { toast(p.free < 2 ? 'Not enough measured, unpinned tracks to reorder' : 'Already in the best ' + arc + ' order'); } catch {} repaintSoon(); return; }
-  env.queue.splice(0, env.queue.length, ...p.order); try { persist(); } catch {} renderQueue();
+  AfterhoursQueue.set(p.order); try { persist(); } catch {} renderQueue();
   undo = prev; showUndo(prev, 'Reordered ' + p.free + ' tracks · ' + arc);
  }
 

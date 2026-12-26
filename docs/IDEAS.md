@@ -15,7 +15,7 @@
 | 21 | Limit connections to known addresses | 3 | 5 | 1 | 1 | 1 |  |
 | 20 | Clear message when a song needs a connection | 4 | 2 | 1 | 1 | 0.5 |  |
 | 19 | Cover colours in the player | 3 | 5 | 2 | 0 | 1 | done |
-| 18 | Undo for every queue change, in one place | 4 | 4 | 3 | 1 | 2 |  |
+| 18 | Undo for every queue change, in one place | 4 | 4 | 3 | 1 | 2 | done |
 | 18 | Sleep timer: end of album | 3 | 3 | 2 | 0 | 0.5 |  |
 | 18 | Type to filter inside a playlist or album | 4 | 4 | 1 | 0 | 1 |  |
 | 18 | Rest list: hide songs you are tired of for a month | 4 | 2 | 5 | 0 | 1 |  |

@@ -56,10 +56,10 @@
   return out;
  }
  function applyProposal() {
-  if (!proposal?.length) return; try { undoQ = queue.slice(); for (const p of proposal) if (queue[p.i] === p.from.id) queue[p.i] = p.to.t.id; persist(); renderQueue(); toast(`Foresight swapped ${proposal.length} track${proposal.length > 1 ? 's' : ''}`); } catch (e) { console.warn(e); }
+  if (!proposal?.length) return; try { undoQ = queue.slice(); const next = queue.slice(); for (const p of proposal) if (next[p.i] === p.from.id) next[p.i] = p.to.t.id; AfterhoursQueue.set(next); persist(); renderQueue(); toast(`Foresight swapped ${proposal.length} track${proposal.length > 1 ? 's' : ''}`); } catch (e) { console.warn(e); }
   proposal = null; paint();
  }
- function undo() { if (!undoQ) return; try { queue.splice(0, queue.length, ...undoQ); persist(); renderQueue(); toast('Up Next restored'); } catch {} undoQ = null; paint(); }
+ function undo() { if (!undoQ) return; try { AfterhoursQueue.set(undoQ); persist(); renderQueue(); toast('Up Next restored'); } catch {} undoQ = null; paint(); }
 
  /* ---------- Auto-Level ---------- */
  // Measured energy is a calibrated loudness proxy: energy = (dBFS_rms + 38) / 30 (sonic.js buildFeatures).
