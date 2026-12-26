@@ -286,7 +286,11 @@ const tests={
   await p.evaluate(()=>{settings.shuffle=false;AfterhoursQueue.set([])});await play(p,'Long 01');await p.evaluate(()=>next());await p.waitForFunction(()=>current?.title==='Long 02',null,{timeout:9000}); // a playlist played in order
   await play(p,'Long 02');await p.evaluate(()=>{view='home';render();scrollTo(0,0)});assert.match(await p.textContent('.rest-link'),/Resting · 1 song/);await p.click('.rest-link');assert.match(await p.textContent('#restDialog'),/Long 02.*back/s);
   if(process.env.SHOTS){await sleep(300);await p.screenshot({path:process.env.SHOTS+'/resting.png'})}
-  await p.click('#restDialog [data-rest]');assert.match(await p.textContent('#restDialog'),/Nothing is resting/);assert.equal(await p.evaluate(()=>AfterhoursRest.resting(T.byTitle('Long 02').id)),false)},
+  await p.click('#restDialog [data-rest]');assert.match(await p.textContent('#restDialog'),/Nothing is resting/);assert.equal(await p.evaluate(()=>AfterhoursRest.resting(T.byTitle('Long 02').id)),false);
+  // rest all but three: the DJ, Flow and a vibe plan can only offer those
+  const r=await p.evaluate(async()=>{restDialog.close();const open=['Long 00','Long 04','Long 05','Long 06'];settings.shuffle=false;AfterhoursQueue.set([]);for(const t of AfterhoursTasteAdapter.library())if(!open.includes(t.title)){const b=document.createElement('button');b.dataset.rest=t.id;document.body.append(b);b.click();b.remove()}
+   view='all';render();const x=T.byTitle('Long 00');AfterhoursConnect.setContext('all',tracks.map(t=>t.id));await playTrack(x);await T.until(()=>current?.id===x.id);AfterhoursFlow.refresh();await new Promise(r=>setTimeout(r,500));const flow=AfterhoursFlow.doors().map(d=>d.x.t.title),vibe=AfterhoursOracle.preview('chill',8).map(t=>t.title);AfterhoursQueue.set([]);AfterhoursDJ.start('anything');await new Promise(r=>setTimeout(r,500));const dj=AfterhoursDJ.state().plan.map(x=>x.title);AfterhoursDJ.stop();return {flow,vibe,dj}});
+  for(const [k,v] of Object.entries(r))assert(v.length&&v.every(t=>['Long 04','Long 05','Long 06'].includes(t)),k+' offered '+v)},
  async 'artist page: your top songs, only once you have played some'(p){
   await p.setViewportSize({width:390,height:780});await p.evaluate(()=>{settings.shuffle=false;settings.autoNext=true;view='artist:Artist 1';render()});assert(!await p.isVisible('.top-songs'),'hidden with no history');
   for(const n of ['Long 11','Long 06','Long 11'])await play(p,n);await p.evaluate(()=>{audio.pause();view='artist:Artist 1';render();scrollTo(0,0)});
