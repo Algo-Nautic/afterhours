@@ -248,7 +248,7 @@
  }
 
  function selectTracks(p, ctx) {
-  let pool = library();
+  let pool = library().filter(t => !window.AfterhoursRest?.resting(t.id));
   if (ctx.cur && p.similar) pool = pool.filter(t => sonicKey(t) !== sonicKey(ctx.cur));
   const notes = [];
   const keep = (fn, note) => { const r = pool.filter(fn); if (r.length) pool = r; else notes.push(note); };
@@ -289,7 +289,7 @@
  const writersOf = t => (t?.vault?.features?.writers || []).map(w => String(w.name || '').toLowerCase()).filter(Boolean);
  function buildFlow(seed, opts = {}) {
   const arc = opts.arc || 'wave', BEAM = opts.beam || 6, keepAll = !!opts.keepAll;
-  let pool = (opts.pool || library()); if (!keepAll) pool = pool.filter(t => playable(t));
+  let pool = (opts.pool || library()); if (!keepAll) pool = pool.filter(t => playable(t) && !window.AfterhoursRest?.resting(t.id));
   const seedKey = seed ? sonicKey(seed) : null;
   if (!keepAll) pool = pool.filter(t => sonicKey(t) !== seedKey);
   const n = Math.max(1, Math.min(opts.length || 20, pool.length + (seed ? 1 : 0), keepAll ? Infinity : MAX_FLOW));
@@ -386,7 +386,7 @@
   return { tracks: seq, chips: p.chips, reason: why || null };
  }
  // ✦ Brain picked specific library tracks by name (most tracks have no audio measurements): use them as the pool.
- function brainPicks(p) { const ids = p?.brainTracks || []; if (!ids.length) return []; const cur = typeof current !== 'undefined' ? current : null; return ids.map(trackBy).filter(t => t && playable(t) && t.id !== cur?.id).map(t => ({ t })); }
+ function brainPicks(p) { const ids = p?.brainTracks || []; if (!ids.length) return []; const cur = typeof current !== 'undefined' ? current : null; return ids.map(trackBy).filter(t => t && playable(t) && t.id !== cur?.id && !window.AfterhoursRest?.resting(t.id)).map(t => ({ t })); }
  // Plan a flow for a vibe without touching playback (used by Brain's local fallback for "queue …").
  function preview(text, n) {
   const cur = typeof current !== 'undefined' ? current : null, p = parse(text, { cur });
@@ -763,7 +763,7 @@
    const key = sonicKey(current) + ':' + playRequest; if (key === lastTop) return; lastTop = key;
    const inQ = new Set(queue), recentIds = new Set((recent || []).slice(0, 12));
    const j = journal(), ck = sonicKey(current);
-   const cands = library().filter(t => t.id !== current.id && sonicKey(t) !== ck && !inQ.has(t.id));
+   const cands = library().filter(t => t.id !== current.id && sonicKey(t) !== ck && !inQ.has(t.id) && !window.AfterhoursRest?.resting(t.id));
    const fresh = cands.filter(t => !recentIds.has(t.id)), pool = fresh.length >= 3 ? fresh : cands;
    const chosen = [], artists = new Map(); let prev = current; const spc = window.AfterhoursSoundprint?.context?.();
    for (let n = 0; n < 5 && pool.length; n++) {

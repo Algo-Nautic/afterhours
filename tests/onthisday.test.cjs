@@ -1,0 +1,12 @@
+'use strict';
+const assert = require('node:assert'), { day, note, recall } = require('../onthisday.js');
+const at = (y, m, d) => new Date(y, m - 1, d, 12).getTime(), now = at(2026, 12, 26), ev = (k, t, extra) => ({ trackKey: k, startedAt: t, ...extra });
+let days = note({}, [ev('a', at(2025, 12, 27)), ev('b', at(2025, 12, 26)), ev('b', at(2025, 12, 26)), ev('skip', at(2025, 12, 26), { earlySkip: true }), ev('old', at(2024, 1, 1)), ev('h', at(2026, 6, 25)), {}], now);
+assert.deepStrictEqual(days, { '2025-12-27': { a: 1 }, '2025-12-26': { b: 2 }, '2026-06-25': { h: 1 } }, 'skips and very old days are left out');
+assert.deepStrictEqual(recall(days, now), { label: 'A year ago', keys: ['b', 'a'] });
+assert.deepStrictEqual(note(days, [ev('b', at(2025, 12, 26))], now)['2025-12-26'], { b: 2 }, 'a half forgotten day keeps its count');
+assert.equal(Object.keys(note({}, ['p', 'q', 'r', 's', 't'].map(k => ev(k, now)), now)[day(new Date(now))]).length, 3);
+assert.deepStrictEqual(recall({ '2026-06-25': { h: 1 } }, now), { label: 'Six months ago', keys: ['h'] });
+assert.equal(recall({ '2025-12-20': { x: 9 }, '2026-12-25': { y: 9 } }, now), null, 'only about this date'); assert.equal(recall({}, now), null); assert.equal(recall(undefined, now), null);
+assert.deepStrictEqual(recall({ '2026-02-28': { m: 1 } }, at(2026, 8, 31)), { label: 'Six months ago', keys: ['m'] }, 'a date the month does not have');
+console.log('onthisday ok');
