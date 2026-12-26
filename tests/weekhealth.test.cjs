@@ -1,0 +1,14 @@
+'use strict';
+const assert = require('node:assert'), { judge } = require('../weekhealth.js'), T = 20000, kinds = d => judge(d, T).map(x => x.k);
+const steady = { [T - 10]: { plays: 100, starts: 100, slow: 5, fails: 2 } };
+assert.deepStrictEqual(kinds({}), []); assert.deepStrictEqual(kinds(null), []);
+assert.deepStrictEqual(kinds({ ...steady, [T]: { plays: 50, starts: 50, slow: 3, fails: 1 } }), [], 'a usual week says nothing');
+assert.deepStrictEqual(kinds({ [T]: { rewinds: 1 } }), ['rewinds'], 'one rewind is one too many');
+assert.deepStrictEqual(kinds({ [T - 7]: { rewinds: 4 } }), [], 'last week is over'); assert.deepStrictEqual(kinds({ [T - 6]: { rewinds: 4 } }), ['rewinds']);
+assert.deepStrictEqual(kinds({ [T]: { plays: 10, fails: 2 } }), [], 'two failures are chance'); assert.deepStrictEqual(kinds({ [T]: { plays: 100, fails: 4 } }), [], 'under 5%');
+assert.deepStrictEqual(kinds({ ...steady, [T]: { plays: 40, fails: 4 } }), ['fails']);
+assert.deepStrictEqual(kinds({ [T - 9]: { plays: 40, fails: 4 }, [T]: { plays: 40, fails: 4 } }), [], 'no worse than before');
+assert.deepStrictEqual(kinds({ ...steady, [T]: { starts: 19, slow: 19 } }), [], 'too few to say'); assert.deepStrictEqual(kinds({ ...steady, [T]: { starts: 20, slow: 4 } }), ['slow']);
+assert.deepStrictEqual(kinds({ [T - 9]: { starts: 50, slow: 15 }, [T]: { starts: 50, slow: 15 } }), [], 'always slow is not news');
+assert.match(judge({ [T]: { plays: 40, fails: 4 } }, T)[0].text, /4 of 40/);
+console.log('weekly health ok');

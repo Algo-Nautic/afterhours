@@ -694,7 +694,7 @@
    "milestone": "M1 Reliability (months 1–3)",
    "epic": "Diagnostics",
    "priority": "P2",
-   "status": "todo",
+   "status": "done",
    "userProblem": "Problems are only visible if you open diagnostics",
    "solution": "A quiet note when rewinds, failed starts or slow starts rise",
    "impact": 2,
@@ -717,7 +717,7 @@
     "Note",
     "Check"
    ],
-   "evidence": "",
+   "evidence": "tests/weekhealth.test.cjs; playback.e2e.mjs (a bad week)",
    "commitReference": "",
    "blockers": []
   },

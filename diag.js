@@ -36,7 +36,7 @@
     D.body.append(d); d.addEventListener('close', () => clearInterval(timer));
     d.addEventListener('click', async e => {
       if (e.target.closest('.close')) return d.close(); const b = e.target.closest('[data-dg]')?.dataset.dg;
-      if (b === 'reset') { P().resetMetrics(); W.AfterhoursPlaylog?.clear(); paint(); }
+      if (b === 'reset') { P().resetMetrics(); W.AfterhoursPlaylog?.clear(); W.AfterhoursWeek?.clear(); paint(); }
       if (b === 'copy') { const s = snapshot(); s.prefetch.waiting.forEach(x => delete x.title); if (s.prefetch.active) delete s.prefetch.active.title; try { await navigator.clipboard.writeText(JSON.stringify({ ...s, log: P().log(), rewinds: W.AfterhoursPlaylog?.rewinds(), player: W.AfterhoursPlaylog?.log().slice(-200) }, null, 1)); say('Report copied'); } catch { say('Could not copy the report'); } }
     }); return d;
   }

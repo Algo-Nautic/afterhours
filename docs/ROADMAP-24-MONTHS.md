@@ -25,7 +25,7 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 | 10 | AH-R32 | Screenshot comparison | P3 | 2 | 0.7 | 1.5 | 1 | 11.4 | todo |
 | 11 | AH-R03 | Exact seeking in Safari on Mac | P1 | 4 | 0.8 | 2 | 2 | 11.3 | blocked |
 | 12 | AH-R06 | Favourites and playlists survive a lost device | P0 | 5 | 0.85 | 4 | 2 | 10.6 | done |
-| 13 | AH-R08 | Weekly health summary on the device | P2 | 2 | 0.7 | 2 | 1 | 9.9 | todo |
+| 13 | AH-R08 | Weekly health summary on the device | P2 | 2 | 0.7 | 2 | 1 | 9.9 | done |
 | 14 | AH-R20 | Key and token rotation in the app | P1 | 4 | 0.8 | 3 | 2 | 9.2 | in progress |
 | 15 | AH-R16 | Offline by habit | P2 | 4 | 0.7 | 3 | 2 | 8.1 | todo |
 | 16 | AH-R12 | Search that is one box | P1 | 4 | 0.7 | 5 | 2 | 6.3 | in progress |
@@ -157,7 +157,7 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 
 ## AH-R08 Weekly health summary on the device
 
-*Epic: Diagnostics · P2 · todo*
+*Epic: Diagnostics · P2 · done*
 
 - **Problem:** Problems are only visible if you open diagnostics
 - **Solution:** A quiet note when rewinds, failed starts or slow starts rise
@@ -169,6 +169,7 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 - **Platform limits:** none
 - **Success:** Owner notices a regression within a week
 - **Tasks:** 1. Thresholds 2. Note 3. Check
+- **Evidence:** tests/weekhealth.test.cjs; playback.e2e.mjs (a bad week)
 
 ## AH-R32 Screenshot comparison
 

@@ -109,6 +109,11 @@ const tests={
   await type('stop');await p.press('#search','Enter');await sleep(200);assert.equal(await p.inputValue('#search'),'stop','a word that may be a title still searches');
   await type('what did i play today');await p.press('#search','Enter');await p.waitForSelector('.ask-answer:not([hidden])',{timeout:3000});await p.keyboard.press('Escape');
   await type('<img src=x onerror=window.__pwned=1> songs for the rain');assert(!(await p.evaluate(()=>window.__pwned||document.querySelector('#oneBox img'))),'text stays text')},
+ async 'a bad week is mentioned once, a usual week never'(p){
+  const id=await p.evaluate(()=>tracks.find(t=>t.vault).id);await p.evaluate(i=>{const a=document.getElementById('audio');a.muted=true;return playTrack(trackBy(i))},id);await p.waitForFunction(()=>Object.values(AfterhoursWeek.days())[0]?.starts===1,null,{timeout:10000});
+  assert.equal(await p.evaluate(()=>AfterhoursWeek.words()),'');
+  const r=await p.evaluate(()=>{dispatchEvent(new CustomEvent('afterhours:rewind',{detail:{}}));AfterhoursWeek.tell();const said=document.getElementById('toast').textContent;document.getElementById('toast').textContent='';AfterhoursWeek.tell();return {said,again:document.getElementById('toast').textContent,line:document.getElementById('dgWeek').textContent,kept:localStorage.getItem('afterhours:week-health-v1')}});
+  assert.match(r.said,/trouble this week/);assert.equal(r.again,'');assert.match(r.line,/jumped back by itself once/);assert(!r.kept.includes(id),'no song ids');await p.evaluate(()=>{AfterhoursDiag.open();document.querySelector('[data-dg=reset]').click()});assert.equal(await p.evaluate(()=>AfterhoursWeek.words()),'')},
  async 'settings say whether the browser protects stored data'(p){
   const show=safe=>p.evaluate(async safe=>{navigator.storage.persisted=async()=>safe;const s=document.getElementById('settings');if(s.open)s.close();await new Promise(r=>setTimeout(r,50));s.showModal();await new Promise(r=>setTimeout(r,250));return document.getElementById('dgKeep').textContent},safe);
   assert.match(await show(true),/^Protected: .* In use altogether: [\d.]+ [MG]B\.$/);assert.match(await show(false),/^Not protected: .*Home Screen/)},
