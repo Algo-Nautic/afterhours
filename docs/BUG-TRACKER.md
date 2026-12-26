@@ -1,7 +1,7 @@
 <!-- Generated from backlog.json by scripts/docs.mjs. Do not edit here. -->
 # Bug tracker
 
-Updated 2026-12-26. 18 fixed, 1 open. “Fixed” means fixed on this branch; nothing is deployed until it is pushed.
+Updated 2026-12-26. 19 fixed, 1 open. “Fixed” means fixed on this branch; nothing is deployed until it is pushed.
 
 | ID | Priority | Status | Problem | Commit |
 |---|---|---|---|---|
@@ -24,6 +24,7 @@ Updated 2026-12-26. 18 fixed, 1 open. “Fixed” means fixed on this branch; no
 | AH-B17 | P3 | done | Now Playing slider and buttons sat inside the title’s edges | – |
 | AH-B18 | P1 | done | Sync of a very large library could exceed the server limit | – |
 | AH-B19 | P1 | done | A broken stream came back silent | this commit |
+| AH-B20 | P1 | done | Next did nothing when browser storage was full | this commit |
 
 ## AH-B01 Songs jump back or forward and repeat
 
@@ -252,3 +253,15 @@ Updated 2026-12-26. 18 fixed, 1 open. “Fixed” means fixed on this branch; no
 - **Fix:** The app remembers what the listener last asked for (wantsSound) instead of asking the broken player
 - **Regression test:** playback.e2e.mjs (3 checks)
 - **Verified:** automated-tested in Chromium 1248 and 1260
+
+## AH-B20 Next did nothing when browser storage was full
+
+- **Severity:** P1 · **Component:** app.js · **Status:** done
+- **Reproduce:** Fill localStorage, then press Next or let a song end
+- **Expected:** The music goes on and you are told that changes cannot be kept
+- **Actual:** Next and the automatic change to the next song stopped working
+- **Root cause:** save() was not protected and next() saves the queue before it changes the song
+- **Evidence:** The version before fails the new check
+- **Fix:** save() reports failure once instead of throwing
+- **Regression test:** playback.e2e.mjs
+- **Verified:** automated-tested

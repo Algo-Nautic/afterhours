@@ -8,6 +8,14 @@
 @property --tint-h{syntax:'<number>';inherits:true;initial-value:128}
 @property --tint-s{syntax:'<percentage>';inherits:true;initial-value:14%}
 
+/* one palette on every size: sheets, builders and cards share the surfaces above */
+html{background:#111713!important}
+.experience-ready dialog.modal{background:var(--solid)!important;border-color:var(--edge)!important;color:var(--ink)}
+.experience-ready :is(.mix-builder,.recommendation-row,.cx-tile,.cx-pl-card){background:var(--surface-1)!important;border-color:var(--edge)!important}
+.experience-ready :is(.mix-secondary,.mix-builder button:not(.green):not([aria-pressed=true]):not(.active)){background:var(--surface-2)!important;border-color:var(--edge)!important;color:var(--ink)}
+.experience-ready .mix-preview{border-color:var(--edge)!important}
+.experience-ready #nowQuality.tag{background:var(--surface-1)!important;border-color:var(--edge)!important}
+
 /* filters above every song list, and the mark of a song that plays without a connection */
 .fi-bar{display:flex;gap:var(--s2);margin:0 0 var(--s3);overflow-x:auto;scrollbar-width:none}.fi-bar[hidden]{display:none}.fi-bar::-webkit-scrollbar{display:none}
 .fi-bar button{flex:none;min-height:40px;padding:0 var(--s4);border-radius:99px;border:1px solid var(--edge);background:var(--surface-1);color:var(--ink-2);font-size:13px;font-weight:600}

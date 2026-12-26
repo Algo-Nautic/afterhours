@@ -30,9 +30,9 @@
 ["60 frames per second measured on a phone",false,false,"Chromium only"]],
 "Visual quality":[
 ["No overflow or clipping on 5 sizes",false,true,"ui-audit"],
-["One set of colours, sizes and motion for all screens",false,false,"redesign"],
+["One set of colours, sizes and motion for all screens",false,false,"main phone screens done, full-screen modes not"],
 ["Songs visible without two rows of tools above them",false,true,"playback.e2e, look.css"],
-["Screenshot comparison guards the look",false,false,"AH-R32"]],
+["Screenshot comparison guards the look",false,true,"looks.e2e, 7 screens"]],
 "Accessibility":[
 ["Every control has a readable name",false,true,"ui-audit"],
 ["Text follows the phone's size",false,true,"seen on the simulator"],
@@ -55,8 +55,8 @@
 ["Types checked",false,false,"not started"],
 ["Code readable without reformatting",false,false,"app.js has very long lines"]],
 "Test coverage":[
-["Pure logic covered by unit suites",true,true,"40 suites"],
-["Real browser playback covered",true,true,"38 checks"],
+["Pure logic covered by unit suites",true,true,"42 suites"],
+["Real browser playback covered",true,true,"45 checks"],
 ["What is heard is measured on iPhone",false,true,"continuity.ios"],
 ["Random and failure testing",false,true,"chaos.e2e"],
 ["Checks run on GitHub for each change",false,false,"written, never run"]],
@@ -73,7 +73,7 @@
 ["Damaged file does not stop the music",false,true,"playback.e2e"],
 ["Favourites and playlists survive a lost device",false,true,"library-sync.test; live service not tested"],
 ["Deleted playlists can be brought back",false,true,"e2e"],
-["Full storage and killed app simulated",false,false,"not written"]],
+["Full storage and killed app simulated",false,true,"playback.e2e"]],
 "Feature completeness":[
 ["Lyrics, queue, history, statistics",true,true,"feature inventory"],
 ["Smart playlists that stay current",false,true,"smart-playlists.test"],

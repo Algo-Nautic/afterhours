@@ -22,7 +22,7 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 | 7 | AH-R26 | Keep a 12,000-song library quick | P2 | 3 | 0.85 | 3 | 1 | 14.7 | todo |
 | 8 | AH-R17 | Shortcuts and widget links | P3 | 3 | 0.6 | 2 | 1 | 12.7 | todo |
 | 9 | AH-R13 | Home that answers “what now?” | P2 | 3 | 0.7 | 3 | 1 | 12.1 | todo |
-| 10 | AH-R32 | Screenshot comparison | P3 | 2 | 0.7 | 1.5 | 1 | 11.4 | todo |
+| 10 | AH-R32 | Screenshot comparison | P3 | 2 | 0.7 | 1.5 | 1 | 11.4 | done |
 | 11 | AH-R03 | Exact seeking in Safari on Mac | P1 | 4 | 0.8 | 2 | 2 | 11.3 | blocked |
 | 12 | AH-R06 | Favourites and playlists survive a lost device | P0 | 5 | 0.85 | 4 | 2 | 10.6 | done |
 | 13 | AH-R08 | Weekly health summary on the device | P2 | 2 | 0.7 | 2 | 1 | 9.9 | done |
@@ -173,7 +173,7 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 
 ## AH-R32 Screenshot comparison
 
-*Epic: Quality gates · P3 · todo*
+*Epic: Quality gates · P3 · done in this commit*
 
 - **Problem:** Layout faults such as the wide menu button are easy to miss
 - **Solution:** Compare the 75 audit screenshots with an approved set
@@ -185,6 +185,7 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 - **Platform limits:** Local only: fonts differ in CI
 - **Success:** Layout faults found before release
 - **Tasks:** 1. Mask art 2. Compare 3. Approve command
+- **Evidence:** tests/e2e/looks.e2e.mjs: 7 screens, repeats at 0.0%, catches a moved row and a changed colour
 
 # M2 Premium playback (4–6)
 

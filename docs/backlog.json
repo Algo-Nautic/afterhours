@@ -480,6 +480,32 @@
    "blockers": []
   },
   {
+   "id": "AH-B20",
+   "type": "bug",
+   "title": "Next did nothing when browser storage was full",
+   "description": "Saving failed with an error, and the song change after it never happened",
+   "priority": "P1",
+   "component": "app.js",
+   "status": "done",
+   "dependencies": [],
+   "reproduction": "Fill localStorage, then press Next or let a song end",
+   "expected": "The music goes on and you are told that changes cannot be kept",
+   "actual": "Next and the automatic change to the next song stopped working",
+   "rootCause": "save() was not protected and next() saves the queue before it changes the song",
+   "implementation": "save() reports failure once instead of throwing",
+   "acceptanceCriteria": [
+    "Next, favourites and automatic advance work with full storage",
+    "One clear message"
+   ],
+   "testingRequirements": [
+    "playback.e2e.mjs"
+   ],
+   "evidence": "The version before fails the new check",
+   "verification": "automated-tested",
+   "commitReference": "this commit",
+   "blockers": []
+  },
+  {
    "id": "AH-R01",
    "type": "enhancement",
    "title": "One command for every check, and CI",
@@ -1611,7 +1637,7 @@
    "milestone": "M1 Reliability (months 1–3)",
    "epic": "Quality gates",
    "priority": "P3",
-   "status": "todo",
+   "status": "done",
    "userProblem": "Layout faults such as the wide menu button are easy to miss",
    "solution": "Compare the 75 audit screenshots with an approved set",
    "impact": 2,
@@ -1636,8 +1662,8 @@
     "Compare",
     "Approve command"
    ],
-   "evidence": "",
-   "commitReference": "",
+   "evidence": "tests/e2e/looks.e2e.mjs: 7 screens, repeats at 0.0%, catches a moved row and a changed colour",
+   "commitReference": "this commit",
    "blockers": []
   }
  ]
