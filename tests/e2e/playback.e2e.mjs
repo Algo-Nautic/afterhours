@@ -264,6 +264,39 @@ const tests={
   await p.evaluate(()=>AfterhoursDiag.open());const t=await p.textContent('#diagBody');assert.match(t,/Long 00/);assert.match(t,/Time to first audio/);assert(!/undefined|NaN/.test(t),t);
   for(const [w,h,n] of [[1280,860,'desktop'],[375,812,'phone']]){await p.setViewportSize({width:w,height:h});await sleep(200);const o=await p.evaluate(()=>[diagDialog.scrollWidth,diagDialog.clientWidth]);assert(o[0]<=o[1]+1,'sideways scroll '+o);if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/diag-'+n+'.png'});}
   await p.evaluate(()=>{diagDialog.close();document.getElementById('settings').showModal();dgSettings.scrollIntoView()});await sleep(200);if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/settings.png'});},
+ async 'lyric timing moves every view without seeking or pausing, and is remembered per song'(p){
+  await p.setViewportSize({width:390,height:780});
+  await p.evaluate(()=>{T.byTitle('Long 00').lyrics=['First','Second','Third','Fourth','Fifth','Sixth'].map((w,i)=>'[00:'+String(5+i*8).padStart(2,'0')+'.00]'+w+' line').join('\n')});
+  await play(p,L(0));await p.evaluate(()=>{window.seeks=0;window.pauses=0;audio.addEventListener('seeking',()=>seeks++);audio.addEventListener('pause',()=>pauses++);AfterhoursLyrics.open()});await p.waitForSelector('#lyricsPage .lyr-time:not([hidden])');
+  const see=()=>p.evaluate(()=>({t:lyricLines.map(l=>l.time),shown:document.querySelector('.lyr-tune output').textContent,offset:AfterhoursLyrics.offset(),seeks,pauses,playing:!audio.paused,id:current.id,saved:JSON.parse(localStorage.getItem('afterhours:lyrics-offsets-v1')||'{}')}));
+  await p.click('#lyricsPage .lyr-time');await p.click('[data-lt=later]');await p.click('[data-lt=later]');let n=await see();
+  assert.deepEqual([n.t[0],n.t[1],n.shown,n.saved[n.id].s],[5.5,13.5,'+0.50 s',.5]);assert.deepEqual([n.seeks,n.pauses,n.playing],[0,0,true],'changing the timing touched the music');
+  for(const [w,h] of [[390,780],[375,667]]){await p.setViewportSize({width:w,height:h});await sleep(200);const small=await p.evaluate(()=>[...document.querySelectorAll('.lyr-head button,.lyr-tune button')].filter(b=>b.offsetHeight&&(b.offsetHeight<44||b.offsetWidth<44||b.getBoundingClientRect().right>innerWidth||b.getBoundingClientRect().bottom>innerHeight)).map(b=>b.textContent));assert.deepEqual(small,[],w+': controls too small or off screen')}
+  if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/lyrics-timing.png'});
+  // "this line is now": the tapped line gets the current position, the music is left where it is
+  await p.click('[data-lt=now]');const at=await p.evaluate(()=>audio.currentTime);await p.click('#lyricsPage [data-pl="1"]');n=await see();
+  assert(Math.abs(n.t[1]-at)<.6&&n.t[1]<=await p.evaluate(()=>audio.currentTime),JSON.stringify({at,n}));assert(n.offset<0);assert.deepEqual([n.seeks,n.pauses],[0,0]);
+  // and a tap on a line goes to where it is now shown
+  await p.click('#lyricsPage [data-pl="3"]');await p.waitForFunction(()=>seeks===1&&!audio.seeking);const [pos,want]=await p.evaluate(()=>[audio.currentTime,lyricLines[3].time]);assert(Math.abs(pos-want)<1.5,pos+' is not '+want);
+  const kept=(await see()).offset;await play(p,L(1));assert.equal(await p.evaluate(()=>AfterhoursLyrics.offset()),0,'another song has its own timing');
+  await play(p,L(0));await p.waitForFunction(t=>lyricLines.length===6&&Math.abs(lyricLines[0].time-t)<1e-9,5+kept);
+  await p.evaluate(()=>audio.pause());await p.click('#lyricsPage .lyr-time');await p.click('[data-lt=reset]');n=await see();assert.deepEqual([n.t[0],n.shown,n.saved[n.id].s,n.playing],[5,'0.00 s',0,false]);
+  // the stop at 15 seconds, and a full device
+  await p.evaluate(()=>{Storage.prototype.setItem=()=>{throw new DOMException('full','QuotaExceededError')}});
+  for(let i=0;i<60;i++)await p.click('[data-lt=earlier]');n=await see();assert.deepEqual([n.offset,n.t[0]],[-15,-10]);assert(await p.isDisabled('[data-lt=earlier]'));},
+ async 'lyrics stay where you scrolled for a moment, then follow again'(p){
+  await p.setViewportSize({width:390,height:780});
+  await p.evaluate(()=>{T.byTitle('Long 00').lyrics=Array.from({length:40},(_,i)=>'[00:'+String(1+i).padStart(2,'0')+'.00]Line number '+(i+1)).join('\n')});
+  await play(p,L(0));await p.evaluate(()=>{AfterhoursPlayer.seek(8);AfterhoursLyrics.open()});await sleep(900);
+  const top=()=>p.evaluate(()=>document.querySelector('.lyr-body').scrollTop),off=()=>p.evaluate(()=>{const b=document.querySelector('.lyr-body'),l=b.querySelector('.lyr-l.now');return Math.abs(l.offsetTop+l.offsetHeight/2-b.scrollTop-b.clientHeight/2)});
+  await p.mouse.move(200,400);await p.mouse.wheel(0,500);await sleep(300);const held=await top();await sleep(1600);assert.equal(await top(),held,'pulled away while reading');
+  await sleep(3200);assert((await off())<60,'did not come back to the current line');},
+ async 'synced: a lyric timing reaches a second device'(p,rig){
+  const rows=new Map(),serve=ctx=>ctx.route('https://sync.workers.dev/**',async r=>{const q=r.request(),h={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'*'};if(q.method()==='OPTIONS')return r.fulfill({status:204,headers:h});if(!q.url().includes('/v1/state'))return r.fulfill({status:200,headers:h,json:{devices:[],events:[]}});
+   if(q.method()==='PUT'){const d=q.postDataJSON();rows.set(d.id,d);return r.fulfill({status:200,headers:h,json:{ok:true}})}const ids=new URL(q.url()).searchParams.getAll('id');return r.fulfill({status:200,headers:h,json:{devices:[...rows.values()].filter(x=>ids.includes(x.id))}})});
+  const nudge=async q=>{await q.evaluate(()=>{T.byTitle('Long 00').lyrics='[00:05.00]First line\n[00:13.00]Second line'});await play(q,L(0));await q.evaluate(()=>AfterhoursLyrics.open());await q.waitForSelector('#lyricsPage .lyr-time:not([hidden])')};
+  await serve(p.context());await nudge(p);await p.click('#lyricsPage .lyr-time');await p.click('[data-lt=later]');const n=rows.size;await sleep(4000);assert(rows.size>0,'nothing was sent '+n);assert(!/First line|vault-/.test(JSON.stringify([...rows.values()])),'the server must only see ciphertext');
+  const b2=await launch(rig);try{await serve(b2.ctx);const q=await open(b2.ctx,rig);await nudge(q);await q.waitForFunction(()=>AfterhoursLyrics.offset()===.25&&lyricLines[0].time===5.25,null,{timeout:12000});assert.deepEqual(q.errors,[])}finally{await b2.close()}},
 };
 const todo=Object.entries(tests).filter(([n])=>!process.argv[2]||n.includes(process.argv[2]));let bad=0;const total=todo.length;
 const lane=async()=>{while(todo.length){const [name,fn]=todo.shift(),rig=await startRig({root:process.env.APP||undefined,vault:name.startsWith('large')?big:name.startsWith('synced')?linked:vault,net:{ttfb:250,mbps:80}}),b=await launch(rig);

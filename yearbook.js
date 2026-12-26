@@ -39,6 +39,7 @@
   'afterhours:taste-history-v1': ['include', 'replace', 'Taste history: your accepted/undone taste-rule changes'],
   'afterhours:taste-dismiss-v1': ['include', 'replace', 'Taste suggestions you dismissed (with expiry)'],
   'afterhours:taste-quality-v1': ['include', 'replace', 'Taste quality preference'],
+  'afterhours:lyrics-offsets-v1': ['include', 'replace', 'Lyric timing you set for single songs'],
   // --- excluded ---
   'afterhours:rewinds-v1': ['exclude', null, 'Playback faults seen on this device, for diagnosis'],
   'afterhours:offline-lists-v1': ['exclude', null, 'Which playlists this device keeps offline'],

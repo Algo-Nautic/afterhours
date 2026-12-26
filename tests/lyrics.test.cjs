@@ -40,3 +40,15 @@ assert.ok(L.verify({title:'तुम ही हो',artist:'Arijit Singh'},{trac
 console.log('Hinglish romanization tests passed');
 assert.equal(R('दर्द'),'Dard'); assert.equal(R('इश्क़'),'Ishq'); assert.equal(R('मित्र'),'Mitra'); assert.equal(R('फ़िक्र'),'Fikr'); assert.equal(R('में'),'Mein'); assert.equal(R('जाने'),'Jaane'); assert.equal(R('हमारा'),'Hamara'); assert.equal(R('आँखें'),'Aankhein'); assert.equal(R('सत्य'),'Satya');
 console.log('Final-cluster tests passed');
+// timing nudge: + shows lyrics later, − earlier, ±15 s at most; the maths is shared by every view
+assert.equal(L.clampOffset(.25),.25); assert.equal(L.clampOffset(99),15); assert.equal(L.clampOffset(-99),-15); assert.equal(L.clampOffset('x'),0); assert.equal(L.clampOffset(undefined),0);
+const base=[{time:2,text:'First line'},{time:10,text:'Second line'}];
+assert.deepEqual(L.shiftLines(base,.5).map(l=>[l.time,l.text]),[[2.5,'First line'],[10.5,'Second line']]); assert.equal(base[0].time,2,'the saved text is not changed');
+assert.equal(L.shiftLines(base,0),base); assert.equal(L.shiftLines(base,-5)[0].time,-3,'a line moved before the start stays in order');
+assert.equal(L.offsetFor(10,11.337),1.3); assert.equal(L.offsetFor(10,8.75),-1.25); assert.equal(L.offsetFor(0,100),15);
+for(const at of [0,3.01,59.99]) assert.ok(10+L.offsetFor(10,at+5)<=at+5+1e-9,'the chosen line is current at once');
+assert.equal(L.formatOffset(.5),'+0.50 s'); assert.equal(L.formatOffset(-1.25),'−1.25 s'); assert.equal(L.formatOffset(0),'0.00 s');
+// stored offsets: the newest wins per song, a reset (s: 0) travels too, damaged entries are dropped
+assert.deepEqual(L.adopt({a:{at:5,s:1},b:{at:5,s:2}},{a:{at:9,s:0},b:{at:1,s:3},c:{at:2,s:80},d:{s:1},e:null}),{a:{at:9,s:0},b:{at:5,s:2},c:{at:2,s:15}});
+assert.deepEqual(Object.keys(L.adopt({a:{at:1,s:1},b:{at:2,s:1}},null,1)),['b'],'only the newest are kept');
+console.log('Lyric timing tests passed');
