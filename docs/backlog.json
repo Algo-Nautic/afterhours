@@ -1,0 +1,1512 @@
+{
+ "version": 1,
+ "updated": "2026-12-26",
+ "note": "Source of truth. docs/ROADMAP-24-MONTHS.md and docs/BUG-TRACKER.md are generated: node scripts/docs.mjs",
+ "items": [
+  {
+   "id": "AH-B01",
+   "type": "bug",
+   "title": "Songs jump back or forward and repeat",
+   "description": "After a seek the sound was 9 to 46 s away from the clock; moving to the in-memory copy then jumped and repeated audio",
+   "priority": "P0",
+   "component": "background.js, vault.js, flac-index.js",
+   "status": "done",
+   "dependencies": [],
+   "reproduction": "iPhone: seek in a streamed FLAC, or lock the phone after seeking",
+   "expected": "The sound is always at the time the clock shows",
+   "actual": "After a seek the sound was 9 to 46 s away from the clock; moving to the in-memory copy then jumped and repeated audio",
+   "rootCause": "iOS guesses byte positions when seeking in FLAC, so the clock and the sound disagree; the app trusted the clock when it changed player source",
+   "implementation": "FLAC is wrapped, without re-encoding, in an MP4 header with an exact index; seeks are answered only from that copy",
+   "acceptanceCriteria": [
+    "The sound is always at the time the clock shows"
+   ],
+   "testingRequirements": [
+    "tests/flac-index.test.cjs, tests/background.test.cjs, tests/e2e/continuity.ios.mjs"
+   ],
+   "evidence": "Original app: 5 of 7 iPhone checks failed. Raw player test: FLAC up to 31 s off, MP4 with a sample table 0.05 s off",
+   "verification": "simulator-tested (iPhone 17e simulator, iOS 27.2); physical iPhone required",
+   "commitReference": "05ad208",
+   "blockers": []
+  },
+  {
+   "id": "AH-B02",
+   "type": "bug",
+   "title": "Song reloaded when the browser restarts the service worker",
+   "description": "The worker forgot the stream and answered 404; the player reloaded the song",
+   "priority": "P0",
+   "component": "vault-stream-sw.js, vault.js",
+   "status": "done",
+   "dependencies": [],
+   "reproduction": "Stop the service worker while a song streams",
+   "expected": "Playback continues",
+   "actual": "The worker forgot the stream and answered 404; the player reloaded the song",
+   "rootCause": "Stream details lived only in worker memory",
+   "implementation": "The worker asks the page for the details again",
+   "acceptanceCriteria": [
+    "Playback continues"
+   ],
+   "testingRequirements": [
+    "tests/stream-sw.test.cjs, playback.e2e.mjs"
+   ],
+   "evidence": "New Chromium check fails on the original, passes now",
+   "verification": "automated-tested",
+   "commitReference": "05ad208",
+   "blockers": []
+  },
+  {
+   "id": "AH-B03",
+   "type": "bug",
+   "title": "A thumb resting on the cover replayed the song",
+   "description": "The song was sought back repeatedly to where the hold began",
+   "priority": "P0",
+   "component": "pocket.js",
+   "status": "done",
+   "dependencies": [],
+   "reproduction": "Hold the Now Playing cover without turning it",
+   "expected": "Nothing happens until the cover is really turned",
+   "actual": "The song was sought back repeatedly to where the hold began",
+   "rootCause": "Hold-to-scratch sought on every tiny movement, from the start position",
+   "implementation": "Only a real turn seeks, counted from the current position",
+   "acceptanceCriteria": [
+    "Nothing happens until the cover is really turned"
+   ],
+   "testingRequirements": [
+    "playback.e2e.mjs"
+   ],
+   "evidence": "New Chromium check fails on the original, passes now",
+   "verification": "automated-tested",
+   "commitReference": "05ad208",
+   "blockers": []
+  },
+  {
+   "id": "AH-B04",
+   "type": "bug",
+   "title": "Songs skipped when the connection dropped mid-song",
+   "description": "iOS reported a normal ending after about 17 s and the next song started",
+   "priority": "P0",
+   "component": "background.js",
+   "status": "done",
+   "dependencies": [],
+   "reproduction": "iPhone: later pieces of a song fail to download for 25 s",
+   "expected": "The song waits and goes on from the same place",
+   "actual": "iOS reported a normal ending after about 17 s and the next song started",
+   "rootCause": "iOS treats a cut stream as a complete file",
+   "implementation": "An early ending keeps the place, retries for up to a minute, goes on from memory",
+   "acceptanceCriteria": [
+    "The song waits and goes on from the same place"
+   ],
+   "testingRequirements": [
+    "tests/background.test.cjs, continuity.ios.mjs"
+   ],
+   "evidence": "Two simulators side by side: old app skipped, new app resumed at 18.3 s",
+   "verification": "simulator-tested (iPhone 17e simulator, iOS 27.2); physical iPhone required",
+   "commitReference": "cd2ee71",
+   "blockers": []
+  },
+  {
+   "id": "AH-B05",
+   "type": "bug",
+   "title": "Closing Now Playing with Reduce Motion froze the page",
+   "description": "An exception left the page behind it unresponsive",
+   "priority": "P1",
+   "component": "ios.js",
+   "status": "done",
+   "dependencies": [],
+   "reproduction": "Turn on Reduce Motion, open and close Now Playing",
+   "expected": "The sheet closes",
+   "actual": "An exception left the page behind it unresponsive",
+   "rootCause": "A timer variable was read before it was initialised",
+   "implementation": "Variable declared first",
+   "acceptanceCriteria": [
+    "The sheet closes"
+   ],
+   "testingRequirements": [
+    "playback.e2e.mjs"
+   ],
+   "evidence": "New check fails on the original, passes now",
+   "verification": "automated-tested",
+   "commitReference": "e3e2ed1",
+   "blockers": []
+  },
+  {
+   "id": "AH-B06",
+   "type": "bug",
+   "title": "A damaged file stopped the music",
+   "description": "“Couldn’t load” and silence",
+   "priority": "P1",
+   "component": "app.js",
+   "status": "done",
+   "dependencies": [],
+   "reproduction": "Play a file the browser cannot decode",
+   "expected": "The next song plays",
+   "actual": "“Couldn’t load” and silence",
+   "rootCause": "Only download failures moved on, decode failures did not",
+   "implementation": "Moves on after 1.2 s, at most three times in a row",
+   "acceptanceCriteria": [
+    "The next song plays"
+   ],
+   "testingRequirements": [
+    "playback.e2e.mjs"
+   ],
+   "evidence": "New check fails on the original, passes now",
+   "verification": "automated-tested",
+   "commitReference": "e3e2ed1",
+   "blockers": []
+  },
+  {
+   "id": "AH-B07",
+   "type": "bug",
+   "title": "“Audio cannot be played” shown while switching songs",
+   "description": "A false error message",
+   "priority": "P2",
+   "component": "app.js",
+   "status": "done",
+   "dependencies": [],
+   "reproduction": "Press Play while a song is loading",
+   "expected": "No error",
+   "actual": "A false error message",
+   "rootCause": "A normal AbortError was reported as a failure",
+   "implementation": "AbortError ignored",
+   "acceptanceCriteria": [
+    "No error"
+   ],
+   "testingRequirements": [
+    "manual"
+   ],
+   "evidence": "Seen in the simulator",
+   "verification": "code-reviewed",
+   "commitReference": "05ad208",
+   "blockers": []
+  },
+  {
+   "id": "AH-B08",
+   "type": "bug",
+   "title": "The page restyled itself constantly while playing",
+   "description": "76% of one processor core with 2,000 songs",
+   "priority": "P1",
+   "component": "ambient.js, sonic.js, acquire.js, ios.css",
+   "status": "done",
+   "dependencies": [],
+   "reproduction": "Play a song with the library open",
+   "expected": "Little work while playing",
+   "actual": "76% of one processor core with 2,000 songs",
+   "rootCause": "Beat values were set on the page root 30 times a second, a hidden card rewrote its text at the same rate, and page-wide :has() rules re-checked every element each time",
+   "implementation": "Values go only to the elements that use them; text written on change; class instead of :has()",
+   "acceptanceCriteria": [
+    "Little work while playing"
+   ],
+   "testingRequirements": [
+    "playback.e2e.mjs (restyle check), vitals.mjs"
+   ],
+   "evidence": "Profile before and after: 76% to 14%",
+   "verification": "automated-tested in Chromium; battery effect on a phone not measured",
+   "commitReference": "cd2ee71",
+   "blockers": []
+  },
+  {
+   "id": "AH-B09",
+   "type": "bug",
+   "title": "Duplicate filtering compared every song with every other",
+   "description": "About 72 million comparisons each time",
+   "priority": "P2",
+   "component": "studio.js",
+   "status": "done",
+   "dependencies": [],
+   "reproduction": "Open a library of 12,000 songs",
+   "expected": "Linear work",
+   "actual": "About 72 million comparisons each time",
+   "rootCause": "findIndex inside filter",
+   "implementation": "A Set, same result",
+   "acceptanceCriteria": [
+    "Linear work"
+   ],
+   "testingRequirements": [
+    "playback.e2e.mjs (12,000 songs)"
+   ],
+   "evidence": "Profile of the 2,000-song library",
+   "verification": "automated-tested",
+   "commitReference": "cd2ee71",
+   "blockers": []
+  },
+  {
+   "id": "AH-B10",
+   "type": "bug",
+   "title": "Phone pages slid sideways; Home menu button squeezed the search box",
+   "description": "Pages 8 px too wide; the menu button was 131 pt wide on Home",
+   "priority": "P2",
+   "component": "ios.css, connect.css",
+   "status": "done",
+   "dependencies": [],
+   "reproduction": "Open any page on a phone",
+   "expected": "No sideways scroll, wide search box",
+   "actual": "Pages 8 px too wide; the menu button was 131 pt wide on Home",
+   "rootCause": "Mismatched margins and an ID rule that beat the intended one",
+   "implementation": "Margins matched, one rule with enough weight",
+   "acceptanceCriteria": [
+    "No sideways scroll, wide search box"
+   ],
+   "testingRequirements": [
+    "ui-audit.mjs"
+   ],
+   "evidence": "75 screenshots before and after",
+   "verification": "simulator-tested and automated-tested",
+   "commitReference": "2521970",
+   "blockers": []
+  },
+  {
+   "id": "AH-B11",
+   "type": "bug",
+   "title": "Player and close buttons were read out as symbols",
+   "description": "“⏮”, “Ⅱ”, “✕”",
+   "priority": "P2",
+   "component": "index.html, app.js",
+   "status": "done",
+   "dependencies": [],
+   "reproduction": "VoiceOver on the player",
+   "expected": "Words",
+   "actual": "“⏮”, “Ⅱ”, “✕”",
+   "rootCause": "No accessible names",
+   "implementation": "Labels, and Play/Pause follows the state",
+   "acceptanceCriteria": [
+    "Words"
+   ],
+   "testingRequirements": [
+    "ui-audit.mjs (symbol rule)"
+   ],
+   "evidence": "iPhone accessibility tree",
+   "verification": "simulator-tested (accessibility tree); VoiceOver itself not run",
+   "commitReference": "2521970",
+   "blockers": []
+  },
+  {
+   "id": "AH-B12",
+   "type": "bug",
+   "title": "No content security policy",
+   "description": "It ran; the page holds a GitHub token in memory",
+   "priority": "P1",
+   "component": "index.html",
+   "status": "done",
+   "dependencies": [],
+   "reproduction": "Inject an inline script",
+   "expected": "It is refused",
+   "actual": "It ran; the page holds a GitHub token in memory",
+   "rootCause": "No policy",
+   "implementation": "script-src self, no frames, objects or base; the font handler moved into app.js",
+   "acceptanceCriteria": [
+    "It is refused"
+   ],
+   "testingRequirements": [
+    "inject.e2e.mjs"
+   ],
+   "evidence": "inject.e2e.mjs fails on the original",
+   "verification": "automated-tested and simulator-tested",
+   "commitReference": "2521970",
+   "blockers": []
+  },
+  {
+   "id": "AH-B13",
+   "type": "bug",
+   "title": "Accented text could be corrupted on its way to the importer",
+   "description": "Replacement characters",
+   "priority": "P2",
+   "component": "ops-render/server.mjs",
+   "status": "done",
+   "dependencies": [],
+   "reproduction": "A request whose é is split between two packets",
+   "expected": "Text unchanged",
+   "actual": "Replacement characters",
+   "rootCause": "Each packet was decoded on its own",
+   "implementation": "Packets joined before decoding",
+   "acceptanceCriteria": [
+    "Text unchanged"
+   ],
+   "testingRequirements": [
+    "render-request.test.mjs"
+   ],
+   "evidence": "Code review",
+   "verification": "code-reviewed; takes effect only after the importer is deployed",
+   "commitReference": "2521970",
+   "blockers": []
+  },
+  {
+   "id": "AH-B14",
+   "type": "bug",
+   "title": "Clock can run ahead when the sound stalls",
+   "description": "Once in 22 min: sound stopped at 47.3 s, clock ran to 49.9 s, then returned. Heard as a gap, not a repeat",
+   "priority": "P2",
+   "component": "iOS media player",
+   "status": "open",
+   "dependencies": [],
+   "reproduction": "Overload the Mac while the simulator plays",
+   "expected": "Clock and sound stop together",
+   "actual": "Once in 22 min: sound stopped at 47.3 s, clock ran to 49.9 s, then returned. Heard as a gap, not a repeat",
+   "rootCause": "Not established; it coincided with a full test run on the same Mac",
+   "implementation": "None yet: watch the quiet two-hour soak and real phones",
+   "acceptanceCriteria": [
+    "Clock and sound stop together"
+   ],
+   "testingRequirements": [
+    "continuity.ios.mjs (SOAK)"
+   ],
+   "evidence": "soak run 1",
+   "verification": "open",
+   "commitReference": "",
+   "blockers": []
+  },
+  {
+   "id": "AH-R01",
+   "type": "enhancement",
+   "title": "One command for every check, and CI",
+   "description": "tests/run.mjs runs syntax, unit, playback, injection and screen checks; a GitHub Actions file runs them on every branch",
+   "milestone": "M1 Reliability (months 1–3)",
+   "epic": "Quality gates",
+   "priority": "P1",
+   "status": "todo",
+   "userProblem": "Regressions reach the phone because checks are run by hand",
+   "solution": "tests/run.mjs runs syntax, unit, playback, injection and screen checks; a GitHub Actions file runs them on every branch",
+   "impact": 4,
+   "confidence": 0.95,
+   "effortDays": 1,
+   "risk": 1,
+   "complexity": "low",
+   "dependencies": [],
+   "risks": "Timing checks can be flaky on slow runners",
+   "acceptanceCriteria": [
+    "One command runs everything",
+    "CI file runs the same command"
+   ],
+   "testingRequirements": [
+    "Run it locally; CI proves itself on first push"
+   ],
+   "platformLimitations": "CI has no iPhone Safari",
+   "successMetric": "No merge with a failing check",
+   "tasks": [
+    "Runner",
+    "CI file",
+    "Start and simulator scripts"
+   ],
+   "evidence": "",
+   "commitReference": "",
+   "blockers": []
+  },
+  {
+   "id": "AH-R02",
+   "type": "enhancement",
+   "title": "Real iPhone acceptance run",
+   "description": "A ten-minute checklist, and the in-app rewind log as proof",
+   "milestone": "M1 Reliability (months 1–3)",
+   "epic": "Playback reliability",
+   "priority": "P0",
+   "status": "todo",
+   "userProblem": "A simulator is not a phone: locking, Bluetooth, calls and memory pressure behave differently",
+   "solution": "A ten-minute checklist, and the in-app rewind log as proof",
+   "impact": 5,
+   "confidence": 0.9,
+   "effortDays": 1,
+   "risk": 1,
+   "complexity": "low",
+   "dependencies": [],
+   "risks": "Needs the owner",
+   "acceptanceCriteria": [
+    "Two hours locked over Bluetooth with no entry in “Jumped back by itself”",
+    "Checklist filled in"
+   ],
+   "testingRequirements": [
+    "docs/TEST-RESULTS.md checklist"
+   ],
+   "platformLimitations": "Physical device only",
+   "successMetric": "0 unwanted rewinds in 2 h",
+   "tasks": [
+    "Write checklist",
+    "Run on iPhone 16e",
+    "File findings"
+   ],
+   "evidence": "",
+   "commitReference": "",
+   "blockers": [
+    "Needs the owner’s phone, and a deployment or local network address"
+   ]
+  },
+  {
+   "id": "AH-R03",
+   "type": "enhancement",
+   "title": "Exact seeking in Safari on Mac",
+   "description": "Use the exact copy on desktop Safari too",
+   "milestone": "M1 Reliability (months 1–3)",
+   "epic": "Playback reliability",
+   "priority": "P1",
+   "status": "todo",
+   "userProblem": "Safari on Mac uses the same Apple player and probably makes the same seek errors",
+   "solution": "Use the exact copy on desktop Safari too",
+   "impact": 4,
+   "confidence": 0.8,
+   "effortDays": 2,
+   "risk": 2,
+   "complexity": "medium",
+   "dependencies": [],
+   "risks": "Whole song in memory; second player for crossfade uses its own source",
+   "acceptanceCriteria": [
+    "Seeks within 0.4 s of the clock in Safari"
+   ],
+   "testingRequirements": [
+    "Heard-versus-clock check in Safari"
+   ],
+   "platformLimitations": "Not testable in Chromium",
+   "successMetric": "Seek error p99 < 0.4 s",
+   "tasks": [
+    "Measure Safari",
+    "Reuse background.js seek path",
+    "Regression check"
+   ],
+   "evidence": "",
+   "commitReference": "",
+   "blockers": []
+  },
+  {
+   "id": "AH-R04",
+   "type": "enhancement",
+   "title": "Exact seeking for variable-rate MP3",
+   "description": "Scan MP3 frames as flac-index.js does and wrap them the same way",
+   "milestone": "M1 Reliability (months 1–3)",
+   "epic": "Playback reliability",
+   "priority": "P2",
+   "status": "todo",
+   "userProblem": "VBR MP3 seeks are up to 3 s off on iPhone",
+   "solution": "Scan MP3 frames as flac-index.js does and wrap them the same way",
+   "impact": 2,
+   "confidence": 0.8,
+   "effortDays": 3,
+   "risk": 2,
+   "complexity": "medium",
+   "dependencies": [],
+   "risks": "Encoder delay handling",
+   "acceptanceCriteria": [
+    "VBR MP3 seeks within 0.4 s"
+   ],
+   "testingRequirements": [
+    "Unit test against ffmpeg frame table; iPhone check"
+   ],
+   "platformLimitations": "iOS and Safari only",
+   "successMetric": "Seek error p99 < 0.4 s",
+   "tasks": [
+    "MP3 frame scanner",
+    "MP4 wrapper",
+    "Checks"
+   ],
+   "evidence": "",
+   "commitReference": "",
+   "blockers": []
+  },
+  {
+   "id": "AH-R05",
+   "type": "enhancement",
+   "title": "Seek at once on a song that is still downloading",
+   "description": "Build the exact index for the pieces needed first: fetch from the target piece, keep the old sound until ready",
+   "milestone": "M1 Reliability (months 1–3)",
+   "epic": "Playback reliability",
+   "priority": "P1",
+   "status": "todo",
+   "userProblem": "A seek right after a cold start waits for the whole song (30–40 MB)",
+   "solution": "Build the exact index for the pieces needed first: fetch from the target piece, keep the old sound until ready",
+   "impact": 4,
+   "confidence": 0.6,
+   "effortDays": 6,
+   "risk": 3,
+   "complexity": "high",
+   "dependencies": [
+    "AH-R02"
+   ],
+   "risks": "The index needs earlier frame sizes; may need a per-song index stored in the vault",
+   "acceptanceCriteria": [
+    "Cold seek under 2 s at 40 Mbit/s"
+   ],
+   "testingRequirements": [
+    "iPhone check with slow network"
+   ],
+   "platformLimitations": "iOS needs a complete index before playing",
+   "successMetric": "Cold seek p95 < 2 s",
+   "tasks": [
+    "Prototype index in the vault catalogue",
+    "Player path",
+    "Checks"
+   ],
+   "evidence": "",
+   "commitReference": "",
+   "blockers": []
+  },
+  {
+   "id": "AH-R06",
+   "type": "enhancement",
+   "title": "Favourites and playlists survive a lost device",
+   "description": "They travel through the existing end-to-end encrypted sync, with a three-way merge, deletions that travel, and protection against a wiped device deleting everything. File backup and restore already existed",
+   "milestone": "M1 Reliability (months 1–3)",
+   "epic": "Data integrity",
+   "priority": "P0",
+   "status": "done",
+   "userProblem": "Favourites and your own playlists existed only in one browser. Clearing website data or losing the phone lost them unless you had saved a backup file by hand",
+   "solution": "They travel through the existing end-to-end encrypted sync, with a three-way merge, deletions that travel, and protection against a wiped device deleting everything. File backup and restore already existed",
+   "impact": 5,
+   "confidence": 0.85,
+   "effortDays": 4,
+   "risk": 2,
+   "complexity": "medium",
+   "dependencies": [],
+   "risks": "Very large collections: each of two documents holds about 50 KB compressed; Settings says so if that is exceeded",
+   "acceptanceCriteria": [
+    "A wiped browser gets favourites and playlists back",
+    "Two devices editing one playlist apart keep both edits",
+    "The server sees only ciphertext"
+   ],
+   "testingRequirements": [
+    "tests/library-sync.test.cjs",
+    "playback.e2e.mjs (synced)"
+   ],
+   "platformLimitations": "Uses existing Worker storage; no new cost",
+   "successMetric": "0 lost playlists",
+   "tasks": [
+    "Merge rules",
+    "Wiring",
+    "Two-browser check",
+    "Later: undo a deleted playlist from Settings"
+   ],
+   "evidence": "300 random three-device histories lose nothing; two real browsers and a wipe in playback.e2e.mjs. Tested against a stand-in for the sync service, not the live one",
+   "commitReference": "",
+   "blockers": []
+  },
+  {
+   "id": "AH-R07",
+   "type": "enhancement",
+   "title": "Ask the phone to keep the data",
+   "description": "Already requested after unlock (prefetch.js). Still to do: show the phone’s answer in Playback and storage",
+   "milestone": "M1 Reliability (months 1–3)",
+   "epic": "Data integrity",
+   "priority": "P1",
+   "status": "in progress",
+   "userProblem": "iOS can remove website data after weeks without use",
+   "solution": "Already requested after unlock (prefetch.js). Still to do: show the phone’s answer in Playback and storage",
+   "impact": 4,
+   "confidence": 0.8,
+   "effortDays": 0.5,
+   "risk": 1,
+   "complexity": "low",
+   "dependencies": [],
+   "risks": "iOS may refuse",
+   "acceptanceCriteria": [
+    "Requested once after unlock",
+    "State visible in diagnostics"
+   ],
+   "testingRequirements": [
+    "Unit with a fake storage manager"
+   ],
+   "platformLimitations": "iOS decides; installed app has the best odds",
+   "successMetric": "Persistence granted on the owner’s phone",
+   "tasks": [
+    "Show the answer",
+    "Check"
+   ],
+   "evidence": "",
+   "commitReference": "",
+   "blockers": []
+  },
+  {
+   "id": "AH-R08",
+   "type": "enhancement",
+   "title": "Weekly health summary on the device",
+   "description": "A quiet note when rewinds, failed starts or slow starts rise",
+   "milestone": "M1 Reliability (months 1–3)",
+   "epic": "Diagnostics",
+   "priority": "P2",
+   "status": "todo",
+   "userProblem": "Problems are only visible if you open diagnostics",
+   "solution": "A quiet note when rewinds, failed starts or slow starts rise",
+   "impact": 2,
+   "confidence": 0.7,
+   "effortDays": 2,
+   "risk": 1,
+   "complexity": "low",
+   "dependencies": [],
+   "risks": "Noise",
+   "acceptanceCriteria": [
+    "Shown only when a threshold is crossed"
+   ],
+   "testingRequirements": [
+    "Unit on the thresholds"
+   ],
+   "platformLimitations": "",
+   "successMetric": "Owner notices a regression within a week",
+   "tasks": [
+    "Thresholds",
+    "Note",
+    "Check"
+   ],
+   "evidence": "",
+   "commitReference": "",
+   "blockers": []
+  },
+  {
+   "id": "AH-R09",
+   "type": "enhancement",
+   "title": "Smaller, faster start",
+   "description": "Load immersive modes only when opened",
+   "milestone": "M2 Premium playback (4–6)",
+   "epic": "Performance",
+   "priority": "P2",
+   "status": "todo",
+   "userProblem": "65 scripts are parsed at start; the longest task was about 0.4 s on a slowed CPU",
+   "solution": "Load immersive modes only when opened",
+   "impact": 3,
+   "confidence": 0.8,
+   "effortDays": 4,
+   "risk": 2,
+   "complexity": "medium",
+   "dependencies": [
+    "AH-R01"
+   ],
+   "risks": "Order-dependent globals",
+   "acceptanceCriteria": [
+    "Longest start task under 200 ms at 4x slowdown"
+   ],
+   "testingRequirements": [
+    "vitals.mjs before and after"
+   ],
+   "platformLimitations": "",
+   "successMetric": "Library shown p50 < 500 ms at 4x slowdown",
+   "tasks": [
+    "Hub loader",
+    "Move void, galaxy, lucid, lens, warp, dna, yearbook",
+    "Measure"
+   ],
+   "evidence": "",
+   "commitReference": "",
+   "blockers": []
+  },
+  {
+   "id": "AH-R10",
+   "type": "enhancement",
+   "title": "Even loudness on iPhone",
+   "description": "Measure loudness once and store it; apply where volume can be set",
+   "milestone": "M2 Premium playback (4–6)",
+   "epic": "Premium playback",
+   "priority": "P2",
+   "status": "todo",
+   "userProblem": "Loud and quiet songs follow each other; Auto-Level needs Web Audio, which breaks the lock screen on iPhone",
+   "solution": "Measure loudness once and store it; apply where volume can be set",
+   "impact": 3,
+   "confidence": 0.4,
+   "effortDays": 5,
+   "risk": 3,
+   "complexity": "high",
+   "dependencies": [],
+   "risks": "iOS ignores volume set by a page",
+   "acceptanceCriteria": [
+    "Honest per-platform behaviour"
+   ],
+   "testingRequirements": [
+    "Loudness unit test against ffmpeg"
+   ],
+   "platformLimitations": "No volume control for web pages on iOS",
+   "successMetric": "Spread between songs < 2 LU on computers",
+   "tasks": [
+    "Measure",
+    "Store",
+    "Apply on computers"
+   ],
+   "evidence": "",
+   "commitReference": "",
+   "blockers": []
+  },
+  {
+   "id": "AH-R11",
+   "type": "enhancement",
+   "title": "Gapless albums on iPhone",
+   "description": "Join the next song of the same album into one MP4 timeline",
+   "milestone": "M2 Premium playback (4–6)",
+   "epic": "Premium playback",
+   "priority": "P2",
+   "status": "todo",
+   "userProblem": "There is a short gap between songs on iPhone",
+   "solution": "Join the next song of the same album into one MP4 timeline",
+   "impact": 3,
+   "confidence": 0.4,
+   "effortDays": 8,
+   "risk": 3,
+   "complexity": "high",
+   "dependencies": [
+    "AH-R02"
+   ],
+   "risks": "Lock-screen metadata and position mapping",
+   "acceptanceCriteria": [
+    "Gap under 50 ms on a phone"
+   ],
+   "testingRequirements": [
+    "Heard-versus-clock across the join"
+   ],
+   "platformLimitations": "Needs ManagedMediaSource, iOS 17.1+",
+   "successMetric": "Gap p95 < 50 ms",
+   "tasks": [
+    "Prototype",
+    "Decide",
+    "Build"
+   ],
+   "evidence": "",
+   "commitReference": "",
+   "blockers": []
+  },
+  {
+   "id": "AH-R12",
+   "type": "enhancement",
+   "title": "Search that is one box",
+   "description": "One search box that routes: library, everywhere, or a request in words",
+   "milestone": "M2 Premium playback (4–6)",
+   "epic": "Daily use",
+   "priority": "P1",
+   "status": "todo",
+   "userProblem": "Ask, Oracle, Brain and search overlap, so it is unclear where to type",
+   "solution": "One search box that routes: library, everywhere, or a request in words",
+   "impact": 4,
+   "confidence": 0.7,
+   "effortDays": 5,
+   "risk": 2,
+   "complexity": "medium",
+   "dependencies": [],
+   "risks": "Muscle memory for shortcuts",
+   "acceptanceCriteria": [
+    "Every current query still works from the one box"
+   ],
+   "testingRequirements": [
+    "Table of 40 queries and expected routes"
+   ],
+   "platformLimitations": "",
+   "successMetric": "Fewer than one zero-result search in ten",
+   "tasks": [
+    "Query table",
+    "Router",
+    "Remove duplicate entry points"
+   ],
+   "evidence": "",
+   "commitReference": "",
+   "blockers": []
+  },
+  {
+   "id": "AH-R13",
+   "type": "enhancement",
+   "title": "Home that answers “what now?”",
+   "description": "Resume, today’s mix, recently added and the last albums first; numbers below",
+   "milestone": "M3 Personalization (7–9)",
+   "epic": "Personalization",
+   "priority": "P2",
+   "status": "todo",
+   "userProblem": "Home shows statistics before music",
+   "solution": "Resume, today’s mix, recently added and the last albums first; numbers below",
+   "impact": 3,
+   "confidence": 0.7,
+   "effortDays": 3,
+   "risk": 1,
+   "complexity": "low",
+   "dependencies": [],
+   "risks": "Taste",
+   "acceptanceCriteria": [
+    "Playing something takes one tap from Home"
+   ],
+   "testingRequirements": [
+    "Screen audit and screenshots"
+   ],
+   "platformLimitations": "",
+   "successMetric": "Share of plays started from Home rises",
+   "tasks": [
+    "Order",
+    "Remove low-value cards",
+    "Measure"
+   ],
+   "evidence": "",
+   "commitReference": "",
+   "blockers": []
+  },
+  {
+   "id": "AH-R14",
+   "type": "enhancement",
+   "title": "Smart playlists that keep themselves",
+   "description": "A saved rule appears in Playlists, updates itself and can be kept offline",
+   "milestone": "M3 Personalization (7–9)",
+   "epic": "Personalization",
+   "priority": "P2",
+   "status": "todo",
+   "userProblem": "Rules exist but the result is not a normal playlist",
+   "solution": "A saved rule appears in Playlists, updates itself and can be kept offline",
+   "impact": 3,
+   "confidence": 0.7,
+   "effortDays": 4,
+   "risk": 2,
+   "complexity": "medium",
+   "dependencies": [],
+   "risks": "Large offline downloads",
+   "acceptanceCriteria": [
+    "Rule list behaves like a playlist everywhere"
+   ],
+   "testingRequirements": [
+    "Unit on rule results; e2e play and offline"
+   ],
+   "platformLimitations": "",
+   "successMetric": "At least two used weekly",
+   "tasks": [
+    "Model",
+    "Playlist page",
+    "Offline"
+   ],
+   "evidence": "",
+   "commitReference": "",
+   "blockers": []
+  },
+  {
+   "id": "AH-R15",
+   "type": "enhancement",
+   "title": "Honest measure of recommendations",
+   "description": "Record which module chose each song and whether you finished it; show and use it",
+   "milestone": "M3 Personalization (7–9)",
+   "epic": "Personalization",
+   "priority": "P2",
+   "status": "todo",
+   "userProblem": "Nine modules pick music; nobody knows which picks are good",
+   "solution": "Record which module chose each song and whether you finished it; show and use it",
+   "impact": 4,
+   "confidence": 0.75,
+   "effortDays": 3,
+   "risk": 1,
+   "complexity": "medium",
+   "dependencies": [],
+   "risks": "Small samples",
+   "acceptanceCriteria": [
+    "Finish rate per source, with sample size"
+   ],
+   "testingRequirements": [
+    "Unit on attribution"
+   ],
+   "platformLimitations": "On the device only",
+   "successMetric": "Finish rate of automatic picks +10 points",
+   "tasks": [
+    "Attribution",
+    "Report",
+    "Drop the weakest"
+   ],
+   "evidence": "",
+   "commitReference": "",
+   "blockers": []
+  },
+  {
+   "id": "AH-R16",
+   "type": "enhancement",
+   "title": "Offline by habit",
+   "description": "Opt-in: keep heavy rotation and next up within a size limit, on Wi-Fi",
+   "milestone": "M3 Personalization (7–9)",
+   "epic": "Offline",
+   "priority": "P2",
+   "status": "todo",
+   "userProblem": "You must choose songs to keep offline",
+   "solution": "Opt-in: keep heavy rotation and next up within a size limit, on Wi-Fi",
+   "impact": 4,
+   "confidence": 0.7,
+   "effortDays": 3,
+   "risk": 2,
+   "complexity": "medium",
+   "dependencies": [
+    "AH-R07"
+   ],
+   "risks": "Storage pressure",
+   "acceptanceCriteria": [
+    "Stays under the limit; never evicts chosen songs"
+   ],
+   "testingRequirements": [
+    "Unit on selection; e2e offline"
+   ],
+   "platformLimitations": "iOS does not tell Wi-Fi from mobile data",
+   "successMetric": "Nine of ten starts need no network",
+   "tasks": [
+    "Selector",
+    "Limit",
+    "Checks"
+   ],
+   "evidence": "",
+   "commitReference": "",
+   "blockers": []
+  },
+  {
+   "id": "AH-R17",
+   "type": "enhancement",
+   "title": "Shortcuts and widget links",
+   "description": "Links such as ?play=mix that Shortcuts, Siri and a home-screen icon can open",
+   "milestone": "M4 Ecosystem (10–12)",
+   "epic": "Ecosystem",
+   "priority": "P3",
+   "status": "todo",
+   "userProblem": "Starting music needs several taps",
+   "solution": "Links such as ?play=mix that Shortcuts, Siri and a home-screen icon can open",
+   "impact": 3,
+   "confidence": 0.6,
+   "effortDays": 2,
+   "risk": 1,
+   "complexity": "low",
+   "dependencies": [],
+   "risks": "iOS needs one tap before sound",
+   "acceptanceCriteria": [
+    "Links open the right song or mix"
+   ],
+   "testingRequirements": [
+    "E2e per link"
+   ],
+   "platformLimitations": "A web app cannot start sound without a tap, and links may open Safari instead of the installed app",
+   "successMetric": "Owner uses one daily",
+   "tasks": [
+    "Links",
+    "Guide"
+   ],
+   "evidence": "",
+   "commitReference": "",
+   "blockers": []
+  },
+  {
+   "id": "AH-R18",
+   "type": "enhancement",
+   "title": "Remote control between your devices",
+   "description": "Encrypted commands through the existing state service",
+   "milestone": "M4 Ecosystem (10–12)",
+   "epic": "Ecosystem",
+   "priority": "P3",
+   "status": "todo",
+   "userProblem": "The phone cannot control the Mac",
+   "solution": "Encrypted commands through the existing state service",
+   "impact": 2,
+   "confidence": 0.5,
+   "effortDays": 6,
+   "risk": 2,
+   "complexity": "medium",
+   "dependencies": [],
+   "risks": "Polling cost and delay",
+   "acceptanceCriteria": [
+    "Command acts within 3 s"
+   ],
+   "testingRequirements": [
+    "Two-page e2e"
+   ],
+   "platformLimitations": "No push without a new service",
+   "successMetric": "Used weekly or removed",
+   "tasks": [
+    "Decide by interviewing the owner",
+    "Prototype"
+   ],
+   "evidence": "",
+   "commitReference": "",
+   "blockers": []
+  },
+  {
+   "id": "AH-R19",
+   "type": "enhancement",
+   "title": "CarPlay and Apple Watch: do not build",
+   "description": "Neither is open to web apps. Standard media keys already give titles and skip buttons in the car. A native shell needs a paid developer account and a second app to maintain",
+   "milestone": "M4 Ecosystem (10–12)",
+   "epic": "Ecosystem",
+   "priority": "P4",
+   "status": "rejected",
+   "userProblem": "Wish for native surfaces",
+   "solution": "Neither is open to web apps. Standard media keys already give titles and skip buttons in the car. A native shell needs a paid developer account and a second app to maintain",
+   "impact": 1,
+   "confidence": 0.9,
+   "effortDays": 0,
+   "risk": 1,
+   "complexity": "high",
+   "dependencies": [],
+   "risks": "Large lasting cost",
+   "acceptanceCriteria": [
+    "Decision recorded"
+   ],
+   "testingRequirements": [
+    "None"
+   ],
+   "platformLimitations": "Requires a native app",
+   "successMetric": "None",
+   "tasks": [
+    "Recorded"
+   ],
+   "evidence": "",
+   "commitReference": "",
+   "blockers": []
+  },
+  {
+   "id": "AH-R20",
+   "type": "enhancement",
+   "title": "Key and token rotation in the app",
+   "description": "A strength check when sealing, a written rotation routine, and a stronger key function for new seals",
+   "milestone": "M4 Ecosystem (10–12)",
+   "epic": "Security",
+   "priority": "P1",
+   "status": "todo",
+   "userProblem": "access-seal.json is public: whoever guesses the passphrase offline gets the read token and the library",
+   "solution": "A strength check when sealing, a written rotation routine, and a stronger key function for new seals",
+   "impact": 4,
+   "confidence": 0.8,
+   "effortDays": 3,
+   "risk": 2,
+   "complexity": "medium",
+   "dependencies": [],
+   "risks": "Locking yourself out",
+   "acceptanceCriteria": [
+    "Weak passphrases are refused for a new seal",
+    "Rotation tested on a copy"
+   ],
+   "testingRequirements": [
+    "Unit on seal versions; e2e unlock with old and new"
+   ],
+   "platformLimitations": "",
+   "successMetric": "Passphrase of at least 5 random words",
+   "tasks": [
+    "Strength check",
+    "Versioned key function",
+    "Guide"
+   ],
+   "evidence": "",
+   "commitReference": "",
+   "blockers": [
+    "Changing real credentials needs the owner"
+   ]
+  },
+  {
+   "id": "AH-R21",
+   "type": "enhancement",
+   "title": "Merge the intelligence engines",
+   "description": "One scoring service, several faces",
+   "milestone": "M5 Intelligence (13–15)",
+   "epic": "Consolidation",
+   "priority": "P2",
+   "status": "todo",
+   "userProblem": "Flow, Journey, DJ, Foresight, Soundprint, Intelligence and Taste each rank songs in their own way",
+   "solution": "One scoring service, several faces",
+   "impact": 3,
+   "confidence": 0.6,
+   "effortDays": 10,
+   "risk": 3,
+   "complexity": "high",
+   "dependencies": [
+    "AH-R15"
+   ],
+   "risks": "Behaviour changes",
+   "acceptanceCriteria": [
+    "Same or better finish rate; less code"
+   ],
+   "testingRequirements": [
+    "Replay of recorded sessions"
+   ],
+   "platformLimitations": "",
+   "successMetric": "Three fewer modules, finish rate not lower",
+   "tasks": [
+    "Replay harness",
+    "Shared features",
+    "Move one engine at a time"
+   ],
+   "evidence": "",
+   "commitReference": "",
+   "blockers": []
+  },
+  {
+   "id": "AH-R22",
+   "type": "enhancement",
+   "title": "Ask in words, answered from your library",
+   "description": "On-device parser first; the gateway only when asked",
+   "milestone": "M5 Intelligence (13–15)",
+   "epic": "Intelligence",
+   "priority": "P3",
+   "status": "todo",
+   "userProblem": "The Brain needs a gateway and a token",
+   "solution": "On-device parser first; the gateway only when asked",
+   "impact": 2,
+   "confidence": 0.6,
+   "effortDays": 4,
+   "risk": 1,
+   "complexity": "medium",
+   "dependencies": [
+    "AH-R12"
+   ],
+   "risks": "Weak answers offline",
+   "acceptanceCriteria": [
+    "40 example queries answered without network"
+   ],
+   "testingRequirements": [
+    "Query table"
+   ],
+   "platformLimitations": "No on-device model for web apps on iOS",
+   "successMetric": "80% answered locally",
+   "tasks": [
+    "Examples",
+    "Parser",
+    "Fallback"
+   ],
+   "evidence": "",
+   "commitReference": "",
+   "blockers": []
+  },
+  {
+   "id": "AH-R23",
+   "type": "enhancement",
+   "title": "Fix wrong titles and duplicates in place",
+   "description": "Edit title, artist and album in the app; merge duplicates with undo",
+   "milestone": "M5 Intelligence (13–15)",
+   "epic": "Library quality",
+   "priority": "P2",
+   "status": "todo",
+   "userProblem": "Library health lists problems but fixing is elsewhere",
+   "solution": "Edit title, artist and album in the app; merge duplicates with undo",
+   "impact": 3,
+   "confidence": 0.7,
+   "effortDays": 5,
+   "risk": 2,
+   "complexity": "medium",
+   "dependencies": [],
+   "risks": "The catalogue is shared state",
+   "acceptanceCriteria": [
+    "Edits sync, survive refresh and can be undone"
+   ],
+   "testingRequirements": [
+    "Unit on overlay; e2e"
+   ],
+   "platformLimitations": "Local overlay first; the vault itself is not changed",
+   "successMetric": "No known duplicate left",
+   "tasks": [
+    "Overlay",
+    "Edit sheet",
+    "Merge"
+   ],
+   "evidence": "",
+   "commitReference": "",
+   "blockers": []
+  },
+  {
+   "id": "AH-R24",
+   "type": "enhancement",
+   "title": "Equalizer: computers only",
+   "description": "FX Rack already has the graph; add five bands there",
+   "milestone": "M6 Power user (16–18)",
+   "epic": "Power user",
+   "priority": "P4",
+   "status": "todo",
+   "userProblem": "Wish for an equalizer",
+   "solution": "FX Rack already has the graph; add five bands there",
+   "impact": 1,
+   "confidence": 0.8,
+   "effortDays": 2,
+   "risk": 1,
+   "complexity": "low",
+   "dependencies": [],
+   "risks": "Low use",
+   "acceptanceCriteria": [
+    "Five bands, remembered"
+   ],
+   "testingRequirements": [
+    "Unit on filter values"
+   ],
+   "platformLimitations": "Web Audio breaks lock-screen playback on iPhone",
+   "successMetric": "Used or removed",
+   "tasks": [
+    "Bands"
+   ],
+   "evidence": "",
+   "commitReference": "",
+   "blockers": []
+  },
+  {
+   "id": "AH-R25",
+   "type": "enhancement",
+   "title": "Storage you can see and control",
+   "description": "One page: cache, offline, limit, clear, per playlist",
+   "milestone": "M6 Power user (16–18)",
+   "epic": "Power user",
+   "priority": "P2",
+   "status": "todo",
+   "userProblem": "It is unclear what uses space",
+   "solution": "One page: cache, offline, limit, clear, per playlist",
+   "impact": 3,
+   "confidence": 0.8,
+   "effortDays": 2,
+   "risk": 1,
+   "complexity": "low",
+   "dependencies": [
+    "AH-R07"
+   ],
+   "risks": "",
+   "acceptanceCriteria": [
+    "Numbers match the browser’s estimate within 10%"
+   ],
+   "testingRequirements": [
+    "E2e"
+   ],
+   "platformLimitations": "",
+   "successMetric": "No “storage full” surprise",
+   "tasks": [
+    "Page",
+    "Checks"
+   ],
+   "evidence": "",
+   "commitReference": "",
+   "blockers": []
+  },
+  {
+   "id": "AH-R26",
+   "type": "enhancement",
+   "title": "Keep a 12,000-song library quick",
+   "description": "Budgets checked in CI: open, search and plan at 12,000 songs",
+   "milestone": "M7 Scale (19–21)",
+   "epic": "Scale",
+   "priority": "P2",
+   "status": "todo",
+   "userProblem": "Work that grows with the library runs often",
+   "solution": "Budgets checked in CI: open, search and plan at 12,000 songs",
+   "impact": 3,
+   "confidence": 0.85,
+   "effortDays": 3,
+   "risk": 1,
+   "complexity": "medium",
+   "dependencies": [
+    "AH-R01"
+   ],
+   "risks": "",
+   "acceptanceCriteria": [
+    "Search under 50 ms, plan under 50 ms"
+   ],
+   "testingRequirements": [
+    "large-library checks"
+   ],
+   "platformLimitations": "",
+   "successMetric": "p95 under budget",
+   "tasks": [
+    "Budgets",
+    "Fix what exceeds them"
+   ],
+   "evidence": "",
+   "commitReference": "",
+   "blockers": []
+  },
+  {
+   "id": "AH-R27",
+   "type": "enhancement",
+   "title": "Database growth limit",
+   "description": "Monthly encrypted roll-ups; keep raw events for 18 months",
+   "milestone": "M7 Scale (19–21)",
+   "epic": "Backend",
+   "priority": "P3",
+   "status": "todo",
+   "userProblem": "play_events grows without end",
+   "solution": "Monthly encrypted roll-ups; keep raw events for 18 months",
+   "impact": 2,
+   "confidence": 0.7,
+   "effortDays": 4,
+   "risk": 3,
+   "complexity": "medium",
+   "dependencies": [
+    "AH-R06"
+   ],
+   "risks": "Deleting data by mistake",
+   "acceptanceCriteria": [
+    "Totals unchanged after roll-up"
+   ],
+   "testingRequirements": [
+    "Unit on a copy of the schema"
+   ],
+   "platformLimitations": "Needs a production migration",
+   "successMetric": "Free tier for 5 years",
+   "tasks": [
+    "Measure size first",
+    "Roll-up",
+    "Migration"
+   ],
+   "evidence": "",
+   "commitReference": "",
+   "blockers": [
+    "Production database change needs approval"
+   ]
+  },
+  {
+   "id": "AH-R28",
+   "type": "enhancement",
+   "title": "Release and rollback by script",
+   "description": "A script stamps versions from file contents, runs the checks and prints the push command",
+   "milestone": "M7 Scale (19–21)",
+   "epic": "Operations",
+   "priority": "P2",
+   "status": "todo",
+   "userProblem": "Cache versions are bumped by hand and easily forgotten",
+   "solution": "A script stamps versions from file contents, runs the checks and prints the push command",
+   "impact": 3,
+   "confidence": 0.85,
+   "effortDays": 1.5,
+   "risk": 1,
+   "complexity": "low",
+   "dependencies": [
+    "AH-R01"
+   ],
+   "risks": "",
+   "acceptanceCriteria": [
+    "A changed file always gets a new version"
+   ],
+   "testingRequirements": [
+    "Unit on the stamper"
+   ],
+   "platformLimitations": "",
+   "successMetric": "0 stale files after a release",
+   "tasks": [
+    "Stamper",
+    "Check in run.mjs"
+   ],
+   "evidence": "",
+   "commitReference": "",
+   "blockers": []
+  },
+  {
+   "id": "AH-R29",
+   "type": "enhancement",
+   "title": "Remove what nobody uses",
+   "description": "Count opens on the device; merge Void and Lucid, Warp into Memory; retire the rest with notice",
+   "milestone": "M8 Excellence (22–24)",
+   "epic": "Consolidation",
+   "priority": "P2",
+   "status": "todo",
+   "userProblem": "Seven full-screen modes overlap; each costs upkeep",
+   "solution": "Count opens on the device; merge Void and Lucid, Warp into Memory; retire the rest with notice",
+   "impact": 3,
+   "confidence": 0.6,
+   "effortDays": 6,
+   "risk": 2,
+   "complexity": "medium",
+   "dependencies": [
+    "AH-R09"
+   ],
+   "risks": "Losing a favourite",
+   "acceptanceCriteria": [
+    "The owner confirms each removal"
+   ],
+   "testingRequirements": [
+    "Screen audit"
+   ],
+   "platformLimitations": "",
+   "successMetric": "20% less code",
+   "tasks": [
+    "Counters",
+    "Proposal",
+    "Removal"
+   ],
+   "evidence": "",
+   "commitReference": "",
+   "blockers": [
+    "Each removal is the owner’s choice"
+   ]
+  },
+  {
+   "id": "AH-R30",
+   "type": "enhancement",
+   "title": "Large text and VoiceOver",
+   "description": "Follow the system text size, allow zoom, check VoiceOver order",
+   "milestone": "M8 Excellence (22–24)",
+   "epic": "Accessibility",
+   "priority": "P1",
+   "status": "todo",
+   "userProblem": "Text sizes are fixed and pinch zoom is blocked",
+   "solution": "Follow the system text size, allow zoom, check VoiceOver order",
+   "impact": 3,
+   "confidence": 0.8,
+   "effortDays": 4,
+   "risk": 2,
+   "complexity": "medium",
+   "dependencies": [],
+   "risks": "Layouts break at large sizes",
+   "acceptanceCriteria": [
+    "No loss at 200% text",
+    "Every control has a name"
+   ],
+   "testingRequirements": [
+    "ui-audit.mjs at 200%"
+   ],
+   "platformLimitations": "Safari’s text size does not reach every fixed size",
+   "successMetric": "0 hard findings at 200%",
+   "tasks": [
+    "Relative sizes",
+    "Zoom",
+    "Audit"
+   ],
+   "evidence": "",
+   "commitReference": "",
+   "blockers": []
+  },
+  {
+   "id": "AH-R31",
+   "type": "enhancement",
+   "title": "Architecture: explicit modules",
+   "description": "Move to ES modules one owner area at a time, starting with playback",
+   "milestone": "M8 Excellence (22–24)",
+   "epic": "Architecture",
+   "priority": "P3",
+   "status": "todo",
+   "userProblem": "Modules share globals and patch each other",
+   "solution": "Move to ES modules one owner area at a time, starting with playback",
+   "impact": 3,
+   "confidence": 0.6,
+   "effortDays": 15,
+   "risk": 3,
+   "complexity": "high",
+   "dependencies": [
+    "AH-R01",
+    "AH-R21"
+   ],
+   "risks": "Large change for little visible gain",
+   "acceptanceCriteria": [
+    "No behaviour change; each step ships alone"
+   ],
+   "testingRequirements": [
+    "All checks"
+   ],
+   "platformLimitations": "",
+   "successMetric": "No global writes from outside the owner",
+   "tasks": [
+    "Map of globals",
+    "Playback",
+    "Library",
+    "Intelligence"
+   ],
+   "evidence": "",
+   "commitReference": "",
+   "blockers": []
+  },
+  {
+   "id": "AH-R32",
+   "type": "enhancement",
+   "title": "Screenshot comparison",
+   "description": "Compare the 75 audit screenshots with an approved set",
+   "milestone": "M1 Reliability (months 1–3)",
+   "epic": "Quality gates",
+   "priority": "P3",
+   "status": "todo",
+   "userProblem": "Layout faults such as the wide menu button are easy to miss",
+   "solution": "Compare the 75 audit screenshots with an approved set",
+   "impact": 2,
+   "confidence": 0.7,
+   "effortDays": 1.5,
+   "risk": 1,
+   "complexity": "low",
+   "dependencies": [
+    "AH-R01"
+   ],
+   "risks": "False alarms from fonts and generated art",
+   "acceptanceCriteria": [
+    "A 5 px shift of a control is reported"
+   ],
+   "testingRequirements": [
+    "Self-test with a shifted control"
+   ],
+   "platformLimitations": "Local only: fonts differ in CI",
+   "successMetric": "Layout faults found before release",
+   "tasks": [
+    "Mask art",
+    "Compare",
+    "Approve command"
+   ],
+   "evidence": "",
+   "commitReference": "",
+   "blockers": []
+  }
+ ]
+}

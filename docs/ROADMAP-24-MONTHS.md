@@ -1,0 +1,543 @@
+<!-- Generated from backlog.json by scripts/docs.mjs. Do not edit here. -->
+# 24-month roadmap
+
+Updated 2026-12-26. The dates are an order, not a schedule.
+
+**The honest starting point.** Afterhours already has nearly every feature on a premium player’s list: gapless and crossfade on computers, synced lyrics, offline songs, smart rules, mixes, DJ, yearly recap, cross-device resume, encrypted sync. What it lacks is proof on a real phone, a safety net for your data, and fewer overlapping ways to do the same thing. So this plan adds little and strengthens a lot. It replaces neither ROADMAP.md nor ROADMAP-2028.md, but where they add more visual modes, this one wins.
+
+**Not worth building:** CarPlay and Watch apps, social features, an own cache server, more visualizers, an equalizer on iPhone (it would break lock-screen playback).
+
+## Ranking
+
+Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority, not score, decides ties with data safety and playback. Days are days of one engineer.
+
+| Rank | ID | Enhancement | Priority | Impact | Confidence | Days | Risk | Score | Status |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | AH-R07 | Ask the phone to keep the data | P1 | 4 | 0.8 | 0.5 | 1 | 45.3 | in progress |
+| 2 | AH-R02 | Real iPhone acceptance run | P0 | 5 | 0.9 | 1 | 1 | 45 | todo |
+| 3 | AH-R01 | One command for every check, and CI | P1 | 4 | 0.95 | 1 | 1 | 38 | todo |
+| 4 | AH-R28 | Release and rollback by script | P2 | 3 | 0.85 | 1.5 | 1 | 20.8 | todo |
+| 5 | AH-R15 | Honest measure of recommendations | P2 | 4 | 0.75 | 3 | 1 | 17.3 | todo |
+| 6 | AH-R25 | Storage you can see and control | P2 | 3 | 0.8 | 2 | 1 | 17 | todo |
+| 7 | AH-R26 | Keep a 12,000-song library quick | P2 | 3 | 0.85 | 3 | 1 | 14.7 | todo |
+| 8 | AH-R17 | Shortcuts and widget links | P3 | 3 | 0.6 | 2 | 1 | 12.7 | todo |
+| 9 | AH-R13 | Home that answers “what now?” | P2 | 3 | 0.7 | 3 | 1 | 12.1 | todo |
+| 10 | AH-R32 | Screenshot comparison | P3 | 2 | 0.7 | 1.5 | 1 | 11.4 | todo |
+| 11 | AH-R03 | Exact seeking in Safari on Mac | P1 | 4 | 0.8 | 2 | 2 | 11.3 | todo |
+| 12 | AH-R06 | Favourites and playlists survive a lost device | P0 | 5 | 0.85 | 4 | 2 | 10.6 | done |
+| 13 | AH-R08 | Weekly health summary on the device | P2 | 2 | 0.7 | 2 | 1 | 9.9 | todo |
+| 14 | AH-R20 | Key and token rotation in the app | P1 | 4 | 0.8 | 3 | 2 | 9.2 | todo |
+| 15 | AH-R16 | Offline by habit | P2 | 4 | 0.7 | 3 | 2 | 8.1 | todo |
+| 16 | AH-R12 | Search that is one box | P1 | 4 | 0.7 | 5 | 2 | 6.3 | todo |
+| 17 | AH-R09 | Smaller, faster start | P2 | 3 | 0.8 | 4 | 2 | 6 | todo |
+| 18 | AH-R22 | Ask in words, answered from your library | P3 | 2 | 0.6 | 4 | 1 | 6 | todo |
+| 19 | AH-R30 | Large text and VoiceOver | P1 | 3 | 0.8 | 4 | 2 | 6 | todo |
+| 20 | AH-R24 | Equalizer: computers only | P4 | 1 | 0.8 | 2 | 1 | 5.7 | todo |
+| 21 | AH-R14 | Smart playlists that keep themselves | P2 | 3 | 0.7 | 4 | 2 | 5.2 | todo |
+| 22 | AH-R23 | Fix wrong titles and duplicates in place | P2 | 3 | 0.7 | 5 | 2 | 4.7 | todo |
+| 23 | AH-R04 | Exact seeking for variable-rate MP3 | P2 | 2 | 0.8 | 3 | 2 | 4.6 | todo |
+| 24 | AH-R29 | Remove what nobody uses | P2 | 3 | 0.6 | 6 | 2 | 3.7 | todo |
+| 25 | AH-R05 | Seek at once on a song that is still downloading | P1 | 4 | 0.6 | 6 | 3 | 3.3 | todo |
+| 26 | AH-R27 | Database growth limit | P3 | 2 | 0.7 | 4 | 3 | 2.3 | todo |
+| 27 | AH-R18 | Remote control between your devices | P3 | 2 | 0.5 | 6 | 2 | 2 | todo |
+| 28 | AH-R21 | Merge the intelligence engines | P2 | 3 | 0.6 | 10 | 3 | 1.9 | todo |
+| 29 | AH-R10 | Even loudness on iPhone | P2 | 3 | 0.4 | 5 | 3 | 1.8 | todo |
+| 30 | AH-R31 | Architecture: explicit modules | P3 | 3 | 0.6 | 15 | 3 | 1.5 | todo |
+| 31 | AH-R11 | Gapless albums on iPhone | P2 | 3 | 0.4 | 8 | 3 | 1.4 | todo |
+
+# M1 Reliability (months 1–3)
+
+## AH-R01 One command for every check, and CI
+
+*Epic: Quality gates · P1 · todo*
+
+- **Problem:** Regressions reach the phone because checks are run by hand
+- **Solution:** tests/run.mjs runs syntax, unit, playback, injection and screen checks; a GitHub Actions file runs them on every branch
+- **Impact:** 4/5 · **Complexity:** low · **Effort:** 1 days · **Risk:** 1/3
+- **Depends on:** none
+- **Risks:** Timing checks can be flaky on slow runners
+- **Accepted when:** One command runs everything; CI file runs the same command
+- **Tested by:** Run it locally; CI proves itself on first push
+- **Platform limits:** CI has no iPhone Safari
+- **Success:** No merge with a failing check
+- **Tasks:** 1. Runner 2. CI file 3. Start and simulator scripts
+
+## AH-R02 Real iPhone acceptance run
+
+*Epic: Playback reliability · P0 · todo*
+
+- **Problem:** A simulator is not a phone: locking, Bluetooth, calls and memory pressure behave differently
+- **Solution:** A ten-minute checklist, and the in-app rewind log as proof
+- **Impact:** 5/5 · **Complexity:** low · **Effort:** 1 days · **Risk:** 1/3
+- **Depends on:** none · **Blocked by:** Needs the owner’s phone, and a deployment or local network address
+- **Risks:** Needs the owner
+- **Accepted when:** Two hours locked over Bluetooth with no entry in “Jumped back by itself”; Checklist filled in
+- **Tested by:** docs/TEST-RESULTS.md checklist
+- **Platform limits:** Physical device only
+- **Success:** 0 unwanted rewinds in 2 h
+- **Tasks:** 1. Write checklist 2. Run on iPhone 16e 3. File findings
+
+## AH-R03 Exact seeking in Safari on Mac
+
+*Epic: Playback reliability · P1 · todo*
+
+- **Problem:** Safari on Mac uses the same Apple player and probably makes the same seek errors
+- **Solution:** Use the exact copy on desktop Safari too
+- **Impact:** 4/5 · **Complexity:** medium · **Effort:** 2 days · **Risk:** 2/3
+- **Depends on:** none
+- **Risks:** Whole song in memory; second player for crossfade uses its own source
+- **Accepted when:** Seeks within 0.4 s of the clock in Safari
+- **Tested by:** Heard-versus-clock check in Safari
+- **Platform limits:** Not testable in Chromium
+- **Success:** Seek error p99 < 0.4 s
+- **Tasks:** 1. Measure Safari 2. Reuse background.js seek path 3. Regression check
+
+## AH-R04 Exact seeking for variable-rate MP3
+
+*Epic: Playback reliability · P2 · todo*
+
+- **Problem:** VBR MP3 seeks are up to 3 s off on iPhone
+- **Solution:** Scan MP3 frames as flac-index.js does and wrap them the same way
+- **Impact:** 2/5 · **Complexity:** medium · **Effort:** 3 days · **Risk:** 2/3
+- **Depends on:** none
+- **Risks:** Encoder delay handling
+- **Accepted when:** VBR MP3 seeks within 0.4 s
+- **Tested by:** Unit test against ffmpeg frame table; iPhone check
+- **Platform limits:** iOS and Safari only
+- **Success:** Seek error p99 < 0.4 s
+- **Tasks:** 1. MP3 frame scanner 2. MP4 wrapper 3. Checks
+
+## AH-R05 Seek at once on a song that is still downloading
+
+*Epic: Playback reliability · P1 · todo*
+
+- **Problem:** A seek right after a cold start waits for the whole song (30–40 MB)
+- **Solution:** Build the exact index for the pieces needed first: fetch from the target piece, keep the old sound until ready
+- **Impact:** 4/5 · **Complexity:** high · **Effort:** 6 days · **Risk:** 3/3
+- **Depends on:** AH-R02
+- **Risks:** The index needs earlier frame sizes; may need a per-song index stored in the vault
+- **Accepted when:** Cold seek under 2 s at 40 Mbit/s
+- **Tested by:** iPhone check with slow network
+- **Platform limits:** iOS needs a complete index before playing
+- **Success:** Cold seek p95 < 2 s
+- **Tasks:** 1. Prototype index in the vault catalogue 2. Player path 3. Checks
+
+## AH-R06 Favourites and playlists survive a lost device
+
+*Epic: Data integrity · P0 · done*
+
+- **Problem:** Favourites and your own playlists existed only in one browser. Clearing website data or losing the phone lost them unless you had saved a backup file by hand
+- **Solution:** They travel through the existing end-to-end encrypted sync, with a three-way merge, deletions that travel, and protection against a wiped device deleting everything. File backup and restore already existed
+- **Impact:** 5/5 · **Complexity:** medium · **Effort:** 4 days · **Risk:** 2/3
+- **Depends on:** none
+- **Risks:** Very large collections: each of two documents holds about 50 KB compressed; Settings says so if that is exceeded
+- **Accepted when:** A wiped browser gets favourites and playlists back; Two devices editing one playlist apart keep both edits; The server sees only ciphertext
+- **Tested by:** tests/library-sync.test.cjs; playback.e2e.mjs (synced)
+- **Platform limits:** Uses existing Worker storage; no new cost
+- **Success:** 0 lost playlists
+- **Tasks:** 1. Merge rules 2. Wiring 3. Two-browser check 4. Later: undo a deleted playlist from Settings
+- **Evidence:** 300 random three-device histories lose nothing; two real browsers and a wipe in playback.e2e.mjs. Tested against a stand-in for the sync service, not the live one
+
+## AH-R07 Ask the phone to keep the data
+
+*Epic: Data integrity · P1 · in progress*
+
+- **Problem:** iOS can remove website data after weeks without use
+- **Solution:** Already requested after unlock (prefetch.js). Still to do: show the phone’s answer in Playback and storage
+- **Impact:** 4/5 · **Complexity:** low · **Effort:** 0.5 days · **Risk:** 1/3
+- **Depends on:** none
+- **Risks:** iOS may refuse
+- **Accepted when:** Requested once after unlock; State visible in diagnostics
+- **Tested by:** Unit with a fake storage manager
+- **Platform limits:** iOS decides; installed app has the best odds
+- **Success:** Persistence granted on the owner’s phone
+- **Tasks:** 1. Show the answer 2. Check
+
+## AH-R08 Weekly health summary on the device
+
+*Epic: Diagnostics · P2 · todo*
+
+- **Problem:** Problems are only visible if you open diagnostics
+- **Solution:** A quiet note when rewinds, failed starts or slow starts rise
+- **Impact:** 2/5 · **Complexity:** low · **Effort:** 2 days · **Risk:** 1/3
+- **Depends on:** none
+- **Risks:** Noise
+- **Accepted when:** Shown only when a threshold is crossed
+- **Tested by:** Unit on the thresholds
+- **Platform limits:** none
+- **Success:** Owner notices a regression within a week
+- **Tasks:** 1. Thresholds 2. Note 3. Check
+
+## AH-R32 Screenshot comparison
+
+*Epic: Quality gates · P3 · todo*
+
+- **Problem:** Layout faults such as the wide menu button are easy to miss
+- **Solution:** Compare the 75 audit screenshots with an approved set
+- **Impact:** 2/5 · **Complexity:** low · **Effort:** 1.5 days · **Risk:** 1/3
+- **Depends on:** AH-R01
+- **Risks:** False alarms from fonts and generated art
+- **Accepted when:** A 5 px shift of a control is reported
+- **Tested by:** Self-test with a shifted control
+- **Platform limits:** Local only: fonts differ in CI
+- **Success:** Layout faults found before release
+- **Tasks:** 1. Mask art 2. Compare 3. Approve command
+
+# M2 Premium playback (4–6)
+
+## AH-R09 Smaller, faster start
+
+*Epic: Performance · P2 · todo*
+
+- **Problem:** 65 scripts are parsed at start; the longest task was about 0.4 s on a slowed CPU
+- **Solution:** Load immersive modes only when opened
+- **Impact:** 3/5 · **Complexity:** medium · **Effort:** 4 days · **Risk:** 2/3
+- **Depends on:** AH-R01
+- **Risks:** Order-dependent globals
+- **Accepted when:** Longest start task under 200 ms at 4x slowdown
+- **Tested by:** vitals.mjs before and after
+- **Platform limits:** none
+- **Success:** Library shown p50 < 500 ms at 4x slowdown
+- **Tasks:** 1. Hub loader 2. Move void, galaxy, lucid, lens, warp, dna, yearbook 3. Measure
+
+## AH-R10 Even loudness on iPhone
+
+*Epic: Premium playback · P2 · todo*
+
+- **Problem:** Loud and quiet songs follow each other; Auto-Level needs Web Audio, which breaks the lock screen on iPhone
+- **Solution:** Measure loudness once and store it; apply where volume can be set
+- **Impact:** 3/5 · **Complexity:** high · **Effort:** 5 days · **Risk:** 3/3
+- **Depends on:** none
+- **Risks:** iOS ignores volume set by a page
+- **Accepted when:** Honest per-platform behaviour
+- **Tested by:** Loudness unit test against ffmpeg
+- **Platform limits:** No volume control for web pages on iOS
+- **Success:** Spread between songs < 2 LU on computers
+- **Tasks:** 1. Measure 2. Store 3. Apply on computers
+
+## AH-R11 Gapless albums on iPhone
+
+*Epic: Premium playback · P2 · todo*
+
+- **Problem:** There is a short gap between songs on iPhone
+- **Solution:** Join the next song of the same album into one MP4 timeline
+- **Impact:** 3/5 · **Complexity:** high · **Effort:** 8 days · **Risk:** 3/3
+- **Depends on:** AH-R02
+- **Risks:** Lock-screen metadata and position mapping
+- **Accepted when:** Gap under 50 ms on a phone
+- **Tested by:** Heard-versus-clock across the join
+- **Platform limits:** Needs ManagedMediaSource, iOS 17.1+
+- **Success:** Gap p95 < 50 ms
+- **Tasks:** 1. Prototype 2. Decide 3. Build
+
+## AH-R12 Search that is one box
+
+*Epic: Daily use · P1 · todo*
+
+- **Problem:** Ask, Oracle, Brain and search overlap, so it is unclear where to type
+- **Solution:** One search box that routes: library, everywhere, or a request in words
+- **Impact:** 4/5 · **Complexity:** medium · **Effort:** 5 days · **Risk:** 2/3
+- **Depends on:** none
+- **Risks:** Muscle memory for shortcuts
+- **Accepted when:** Every current query still works from the one box
+- **Tested by:** Table of 40 queries and expected routes
+- **Platform limits:** none
+- **Success:** Fewer than one zero-result search in ten
+- **Tasks:** 1. Query table 2. Router 3. Remove duplicate entry points
+
+# M3 Personalization (7–9)
+
+## AH-R13 Home that answers “what now?”
+
+*Epic: Personalization · P2 · todo*
+
+- **Problem:** Home shows statistics before music
+- **Solution:** Resume, today’s mix, recently added and the last albums first; numbers below
+- **Impact:** 3/5 · **Complexity:** low · **Effort:** 3 days · **Risk:** 1/3
+- **Depends on:** none
+- **Risks:** Taste
+- **Accepted when:** Playing something takes one tap from Home
+- **Tested by:** Screen audit and screenshots
+- **Platform limits:** none
+- **Success:** Share of plays started from Home rises
+- **Tasks:** 1. Order 2. Remove low-value cards 3. Measure
+
+## AH-R14 Smart playlists that keep themselves
+
+*Epic: Personalization · P2 · todo*
+
+- **Problem:** Rules exist but the result is not a normal playlist
+- **Solution:** A saved rule appears in Playlists, updates itself and can be kept offline
+- **Impact:** 3/5 · **Complexity:** medium · **Effort:** 4 days · **Risk:** 2/3
+- **Depends on:** none
+- **Risks:** Large offline downloads
+- **Accepted when:** Rule list behaves like a playlist everywhere
+- **Tested by:** Unit on rule results; e2e play and offline
+- **Platform limits:** none
+- **Success:** At least two used weekly
+- **Tasks:** 1. Model 2. Playlist page 3. Offline
+
+## AH-R15 Honest measure of recommendations
+
+*Epic: Personalization · P2 · todo*
+
+- **Problem:** Nine modules pick music; nobody knows which picks are good
+- **Solution:** Record which module chose each song and whether you finished it; show and use it
+- **Impact:** 4/5 · **Complexity:** medium · **Effort:** 3 days · **Risk:** 1/3
+- **Depends on:** none
+- **Risks:** Small samples
+- **Accepted when:** Finish rate per source, with sample size
+- **Tested by:** Unit on attribution
+- **Platform limits:** On the device only
+- **Success:** Finish rate of automatic picks +10 points
+- **Tasks:** 1. Attribution 2. Report 3. Drop the weakest
+
+## AH-R16 Offline by habit
+
+*Epic: Offline · P2 · todo*
+
+- **Problem:** You must choose songs to keep offline
+- **Solution:** Opt-in: keep heavy rotation and next up within a size limit, on Wi-Fi
+- **Impact:** 4/5 · **Complexity:** medium · **Effort:** 3 days · **Risk:** 2/3
+- **Depends on:** AH-R07
+- **Risks:** Storage pressure
+- **Accepted when:** Stays under the limit; never evicts chosen songs
+- **Tested by:** Unit on selection; e2e offline
+- **Platform limits:** iOS does not tell Wi-Fi from mobile data
+- **Success:** Nine of ten starts need no network
+- **Tasks:** 1. Selector 2. Limit 3. Checks
+
+# M4 Ecosystem (10–12)
+
+## AH-R17 Shortcuts and widget links
+
+*Epic: Ecosystem · P3 · todo*
+
+- **Problem:** Starting music needs several taps
+- **Solution:** Links such as ?play=mix that Shortcuts, Siri and a home-screen icon can open
+- **Impact:** 3/5 · **Complexity:** low · **Effort:** 2 days · **Risk:** 1/3
+- **Depends on:** none
+- **Risks:** iOS needs one tap before sound
+- **Accepted when:** Links open the right song or mix
+- **Tested by:** E2e per link
+- **Platform limits:** A web app cannot start sound without a tap, and links may open Safari instead of the installed app
+- **Success:** Owner uses one daily
+- **Tasks:** 1. Links 2. Guide
+
+## AH-R18 Remote control between your devices
+
+*Epic: Ecosystem · P3 · todo*
+
+- **Problem:** The phone cannot control the Mac
+- **Solution:** Encrypted commands through the existing state service
+- **Impact:** 2/5 · **Complexity:** medium · **Effort:** 6 days · **Risk:** 2/3
+- **Depends on:** none
+- **Risks:** Polling cost and delay
+- **Accepted when:** Command acts within 3 s
+- **Tested by:** Two-page e2e
+- **Platform limits:** No push without a new service
+- **Success:** Used weekly or removed
+- **Tasks:** 1. Decide by interviewing the owner 2. Prototype
+
+## AH-R19 CarPlay and Apple Watch: do not build
+
+*Epic: Ecosystem · P4 · rejected*
+
+- **Problem:** Wish for native surfaces
+- **Solution:** Neither is open to web apps. Standard media keys already give titles and skip buttons in the car. A native shell needs a paid developer account and a second app to maintain
+- **Impact:** 1/5 · **Complexity:** high · **Effort:** 0 days · **Risk:** 1/3
+- **Depends on:** none
+- **Risks:** Large lasting cost
+- **Accepted when:** Decision recorded
+- **Tested by:** None
+- **Platform limits:** Requires a native app
+- **Success:** None
+- **Tasks:** 1. Recorded
+
+## AH-R20 Key and token rotation in the app
+
+*Epic: Security · P1 · todo*
+
+- **Problem:** access-seal.json is public: whoever guesses the passphrase offline gets the read token and the library
+- **Solution:** A strength check when sealing, a written rotation routine, and a stronger key function for new seals
+- **Impact:** 4/5 · **Complexity:** medium · **Effort:** 3 days · **Risk:** 2/3
+- **Depends on:** none · **Blocked by:** Changing real credentials needs the owner
+- **Risks:** Locking yourself out
+- **Accepted when:** Weak passphrases are refused for a new seal; Rotation tested on a copy
+- **Tested by:** Unit on seal versions; e2e unlock with old and new
+- **Platform limits:** none
+- **Success:** Passphrase of at least 5 random words
+- **Tasks:** 1. Strength check 2. Versioned key function 3. Guide
+
+# M5 Intelligence (13–15)
+
+## AH-R21 Merge the intelligence engines
+
+*Epic: Consolidation · P2 · todo*
+
+- **Problem:** Flow, Journey, DJ, Foresight, Soundprint, Intelligence and Taste each rank songs in their own way
+- **Solution:** One scoring service, several faces
+- **Impact:** 3/5 · **Complexity:** high · **Effort:** 10 days · **Risk:** 3/3
+- **Depends on:** AH-R15
+- **Risks:** Behaviour changes
+- **Accepted when:** Same or better finish rate; less code
+- **Tested by:** Replay of recorded sessions
+- **Platform limits:** none
+- **Success:** Three fewer modules, finish rate not lower
+- **Tasks:** 1. Replay harness 2. Shared features 3. Move one engine at a time
+
+## AH-R22 Ask in words, answered from your library
+
+*Epic: Intelligence · P3 · todo*
+
+- **Problem:** The Brain needs a gateway and a token
+- **Solution:** On-device parser first; the gateway only when asked
+- **Impact:** 2/5 · **Complexity:** medium · **Effort:** 4 days · **Risk:** 1/3
+- **Depends on:** AH-R12
+- **Risks:** Weak answers offline
+- **Accepted when:** 40 example queries answered without network
+- **Tested by:** Query table
+- **Platform limits:** No on-device model for web apps on iOS
+- **Success:** 80% answered locally
+- **Tasks:** 1. Examples 2. Parser 3. Fallback
+
+## AH-R23 Fix wrong titles and duplicates in place
+
+*Epic: Library quality · P2 · todo*
+
+- **Problem:** Library health lists problems but fixing is elsewhere
+- **Solution:** Edit title, artist and album in the app; merge duplicates with undo
+- **Impact:** 3/5 · **Complexity:** medium · **Effort:** 5 days · **Risk:** 2/3
+- **Depends on:** none
+- **Risks:** The catalogue is shared state
+- **Accepted when:** Edits sync, survive refresh and can be undone
+- **Tested by:** Unit on overlay; e2e
+- **Platform limits:** Local overlay first; the vault itself is not changed
+- **Success:** No known duplicate left
+- **Tasks:** 1. Overlay 2. Edit sheet 3. Merge
+
+# M6 Power user (16–18)
+
+## AH-R24 Equalizer: computers only
+
+*Epic: Power user · P4 · todo*
+
+- **Problem:** Wish for an equalizer
+- **Solution:** FX Rack already has the graph; add five bands there
+- **Impact:** 1/5 · **Complexity:** low · **Effort:** 2 days · **Risk:** 1/3
+- **Depends on:** none
+- **Risks:** Low use
+- **Accepted when:** Five bands, remembered
+- **Tested by:** Unit on filter values
+- **Platform limits:** Web Audio breaks lock-screen playback on iPhone
+- **Success:** Used or removed
+- **Tasks:** 1. Bands
+
+## AH-R25 Storage you can see and control
+
+*Epic: Power user · P2 · todo*
+
+- **Problem:** It is unclear what uses space
+- **Solution:** One page: cache, offline, limit, clear, per playlist
+- **Impact:** 3/5 · **Complexity:** low · **Effort:** 2 days · **Risk:** 1/3
+- **Depends on:** AH-R07
+- **Risks:** none known
+- **Accepted when:** Numbers match the browser’s estimate within 10%
+- **Tested by:** E2e
+- **Platform limits:** none
+- **Success:** No “storage full” surprise
+- **Tasks:** 1. Page 2. Checks
+
+# M7 Scale (19–21)
+
+## AH-R26 Keep a 12,000-song library quick
+
+*Epic: Scale · P2 · todo*
+
+- **Problem:** Work that grows with the library runs often
+- **Solution:** Budgets checked in CI: open, search and plan at 12,000 songs
+- **Impact:** 3/5 · **Complexity:** medium · **Effort:** 3 days · **Risk:** 1/3
+- **Depends on:** AH-R01
+- **Risks:** none known
+- **Accepted when:** Search under 50 ms, plan under 50 ms
+- **Tested by:** large-library checks
+- **Platform limits:** none
+- **Success:** p95 under budget
+- **Tasks:** 1. Budgets 2. Fix what exceeds them
+
+## AH-R27 Database growth limit
+
+*Epic: Backend · P3 · todo*
+
+- **Problem:** play_events grows without end
+- **Solution:** Monthly encrypted roll-ups; keep raw events for 18 months
+- **Impact:** 2/5 · **Complexity:** medium · **Effort:** 4 days · **Risk:** 3/3
+- **Depends on:** AH-R06 · **Blocked by:** Production database change needs approval
+- **Risks:** Deleting data by mistake
+- **Accepted when:** Totals unchanged after roll-up
+- **Tested by:** Unit on a copy of the schema
+- **Platform limits:** Needs a production migration
+- **Success:** Free tier for 5 years
+- **Tasks:** 1. Measure size first 2. Roll-up 3. Migration
+
+## AH-R28 Release and rollback by script
+
+*Epic: Operations · P2 · todo*
+
+- **Problem:** Cache versions are bumped by hand and easily forgotten
+- **Solution:** A script stamps versions from file contents, runs the checks and prints the push command
+- **Impact:** 3/5 · **Complexity:** low · **Effort:** 1.5 days · **Risk:** 1/3
+- **Depends on:** AH-R01
+- **Risks:** none known
+- **Accepted when:** A changed file always gets a new version
+- **Tested by:** Unit on the stamper
+- **Platform limits:** none
+- **Success:** 0 stale files after a release
+- **Tasks:** 1. Stamper 2. Check in run.mjs
+
+# M8 Excellence (22–24)
+
+## AH-R29 Remove what nobody uses
+
+*Epic: Consolidation · P2 · todo*
+
+- **Problem:** Seven full-screen modes overlap; each costs upkeep
+- **Solution:** Count opens on the device; merge Void and Lucid, Warp into Memory; retire the rest with notice
+- **Impact:** 3/5 · **Complexity:** medium · **Effort:** 6 days · **Risk:** 2/3
+- **Depends on:** AH-R09 · **Blocked by:** Each removal is the owner’s choice
+- **Risks:** Losing a favourite
+- **Accepted when:** The owner confirms each removal
+- **Tested by:** Screen audit
+- **Platform limits:** none
+- **Success:** 20% less code
+- **Tasks:** 1. Counters 2. Proposal 3. Removal
+
+## AH-R30 Large text and VoiceOver
+
+*Epic: Accessibility · P1 · todo*
+
+- **Problem:** Text sizes are fixed and pinch zoom is blocked
+- **Solution:** Follow the system text size, allow zoom, check VoiceOver order
+- **Impact:** 3/5 · **Complexity:** medium · **Effort:** 4 days · **Risk:** 2/3
+- **Depends on:** none
+- **Risks:** Layouts break at large sizes
+- **Accepted when:** No loss at 200% text; Every control has a name
+- **Tested by:** ui-audit.mjs at 200%
+- **Platform limits:** Safari’s text size does not reach every fixed size
+- **Success:** 0 hard findings at 200%
+- **Tasks:** 1. Relative sizes 2. Zoom 3. Audit
+
+## AH-R31 Architecture: explicit modules
+
+*Epic: Architecture · P3 · todo*
+
+- **Problem:** Modules share globals and patch each other
+- **Solution:** Move to ES modules one owner area at a time, starting with playback
+- **Impact:** 3/5 · **Complexity:** high · **Effort:** 15 days · **Risk:** 3/3
+- **Depends on:** AH-R01; AH-R21
+- **Risks:** Large change for little visible gain
+- **Accepted when:** No behaviour change; each step ships alone
+- **Tested by:** All checks
+- **Platform limits:** none
+- **Success:** No global writes from outside the owner
+- **Tasks:** 1. Map of globals 2. Playback 3. Library 4. Intelligence

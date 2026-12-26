@@ -1,8 +1,8 @@
 // End-to-end playback checks in real Chromium with synthetic audio. Usage: node tests/e2e/playback.e2e.mjs [name filter]
 import assert from 'node:assert';
 import fs from 'node:fs';
-import {buildVault,startRig,launch,open,sleep} from './rig.mjs';
-const vault=buildVault({long:22,short:6}),big=buildVault({long:3,short:0,longSeconds:20,filler:12000}),L=i=>'Long '+String(i).padStart(2,'0');
+import {buildVault,startRig,launch,open,sleep,PASS,TOKEN} from './rig.mjs';
+const vault=buildVault({long:22,short:6}),big=buildVault({long:3,short:0,longSeconds:20,filler:12000}),linked=buildVault({long:6,short:0,longSeconds:20,statsSync:{secret:'ab'.repeat(32),endpoint:'https://sync.workers.dev'}}),L=i=>'Long '+String(i).padStart(2,'0');
 const play=(p,t)=>p.evaluate(t=>{const x=T.byTitle(t);return T.start(x.id,()=>playTrack(x))},t);
 const full=(p,t)=>p.evaluate(t=>T.until(()=>AfterhoursVault.cached(T.byTitle(t).vault).full),t);
 const lib=p=>p.evaluate(()=>{view='all';render()}),cachedAll=async(p,...ts)=>{for(const t of ts)await p.evaluate(async t=>{const v=T.byTitle(t).vault;for(let i=0;i<v.parts.length;i++)await AfterhoursVault.prefetch(v,i)},t)};
@@ -80,6 +80,16 @@ const tests={
   await p.setViewportSize({width:390,height:844});await play(p,L(0));await p.evaluate(()=>{view='all';render()});await sleep(4000);
   const r=await p.evaluate(()=>new Promise(done=>{let root=0,nodes=0;const by={},o=new MutationObserver(l=>l.forEach(e=>{if(e.target===document.documentElement||e.target===document.body)root++;if(e.type==='childList'){nodes++;const k=e.target.id||e.target.className||e.target.nodeName;by[k]=(by[k]||0)+1}}));o.observe(document,{subtree:true,childList:true,attributes:true});setTimeout(()=>{o.disconnect();done({root,nodes,by})},2000)}));
   assert(r.root<=4,'page root changed '+r.root+' times in 2 s');assert(r.nodes<=80,'text rewritten '+r.nodes+' times in 2 s: '+JSON.stringify(r.by));},
+ async 'synced: favourites and playlists reach a second device and survive a wipe'(p,rig,b){
+  const rows=new Map(),serve=ctx=>ctx.route('https://sync.workers.dev/**',async r=>{const q=r.request(),h={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'*'};if(q.method()==='OPTIONS')return r.fulfill({status:204,headers:h});if(!q.url().includes('/v1/state'))return r.fulfill({status:200,headers:h,json:{devices:[],events:[]}});
+   if(q.method()==='PUT'){const d=q.postDataJSON();rows.set(d.id,d);return r.fulfill({status:200,headers:h,json:{ok:true}})}const ids=new URL(q.url()).searchParams.getAll('id');return r.fulfill({status:200,headers:h,json:{devices:[...rows.values()].filter(x=>!ids.length||ids.includes(x.id))}})});
+  const push=p=>p.evaluate(async()=>{dispatchEvent(new Event('afterhours:state'));await new Promise(r=>setTimeout(r,1400));await AfterhoursLibrarySync.sync();await new Promise(r=>setTimeout(r,900));await AfterhoursLibrarySync.sync()}),see=p=>p.evaluate(()=>({f:[...favorites].map(i=>trackBy(i)?.title).sort(),p:playlists.map(x=>[x.name,x.ids.map(i=>trackBy(i)?.title)])}));
+  await serve(b.ctx);await p.evaluate(()=>{favorites.add(T.byTitle('Long 01').id);imported.push({id:'metadata-aaa',title:'Not here yet',artist:'Someone',album:'Else'});rebuild();playlists.push({id:'mine',name:'Rain',ids:[T.byTitle('Long 02').id,'metadata-aaa']});persist()});await push(p);
+  assert(rows.size>=2,'nothing was sent');assert(!/Rain|Not here|vault-/.test(JSON.stringify([...rows.values()])),'the server must only see ciphertext');
+  const b2=await launch(rig);try{await serve(b2.ctx);const q=await open(b2.ctx,rig);await push(q);const want={f:['Long 01'],p:[['Rain',['Long 02','Not here yet']]]};assert.deepEqual(await see(q),want);
+   await q.evaluate(()=>{playlists[0].ids.push(T.byTitle('Long 03').id);persist()});await push(q);await push(p);assert.deepEqual((await see(p)).p[0][1],['Long 02','Not here yet','Long 03']);
+   await q.evaluate(()=>{for(const k of Object.keys(localStorage))if(/favorites|playlists|library-sync|imported/.test(k))localStorage.removeItem(k)});await q.reload();await q.evaluate(([p,t])=>{if(vaultDialog.open){vaultPassword.value=p;vaultGitHubToken.value=t;vaultForm.requestSubmit()}},[PASS,TOKEN]);await q.waitForFunction(()=>tracks.some(t=>t.vault),null,{timeout:15000});await push(q);assert.deepEqual((await see(q)).p[0][1].length,3);assert.deepEqual((await see(q)).f,['Long 01']);assert.deepEqual(q.errors,[]);
+   await q.evaluate(()=>document.getElementById('settings').showModal());await sleep(200);assert.match(await q.textContent('#librarySync p'),/Saved, encrypted/)}finally{await b2.close()}},
  async 'large library of 12,000 songs opens and plays'(p){assert.equal(await p.evaluate(()=>tracks.filter(t=>t.vault).length),12003);const ms=await p.evaluate(()=>{const t=performance.now();for(let i=0;i<20;i++)upcoming(3);return (performance.now()-t)/20});assert(ms<50,'queue planning '+ms);await play(p,L(1));assert(await moving(p));},
  async 'diagnostics, crossfade setting and Keep offline are usable'(p){
   await play(p,L(0));await p.evaluate(()=>{const x=T.byTitle('Long 01');chosen=x;trackDialog.showModal()});await p.waitForSelector('[data-dg-off]');assert.match(await p.textContent('[data-dg-off]'),/Keep offline/);await p.click('[data-dg-off]');await p.evaluate(()=>T.until(()=>AfterhoursPrefetch.offlineState(T.byTitle('Long 01'))==='saved'));assert.match(await p.textContent('[data-dg-off]'),/Offline/);await p.evaluate(()=>trackDialog.close());
@@ -88,6 +98,6 @@ const tests={
   await p.evaluate(()=>{diagDialog.close();document.getElementById('settings').showModal();dgSettings.scrollIntoView()});await sleep(200);if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/settings.png'});},
 };
 const todo=Object.entries(tests).filter(([n])=>!process.argv[2]||n.includes(process.argv[2]));let bad=0;const total=todo.length;
-const lane=async()=>{while(todo.length){const [name,fn]=todo.shift(),rig=await startRig({root:process.env.APP||undefined,vault:name.startsWith('large')?big:vault,net:{ttfb:250,mbps:80}}),b=await launch(rig);
+const lane=async()=>{while(todo.length){const [name,fn]=todo.shift(),rig=await startRig({root:process.env.APP||undefined,vault:name.startsWith('large')?big:name.startsWith('synced')?linked:vault,net:{ttfb:250,mbps:80}}),b=await launch(rig);
  try{const p=await open(b.ctx,rig);await Promise.race([fn(p,rig,b),sleep(60000).then(()=>{throw Error('test took over 60 s')})]);assert.deepEqual(p.errors,[],'page errors');console.log('ok   '+name);}catch(e){bad++;console.log('FAIL '+name+'\n     '+String(e.message).slice(0,2500));}finally{await b.close().catch(()=>{});rig.stop();}}};
 await Promise.all([lane(),lane(),lane(),lane()]);console.log(bad?bad+' failed':total+' end-to-end checks passed');process.exit(bad?1:0);

@@ -1,0 +1,189 @@
+<!-- Generated from backlog.json by scripts/docs.mjs. Do not edit here. -->
+# Bug tracker
+
+Updated 2026-12-26. 13 fixed, 1 open. “Fixed” means fixed on this branch; nothing is deployed until it is pushed.
+
+| ID | Priority | Status | Problem | Commit |
+|---|---|---|---|---|
+| AH-B01 | P0 | done | Songs jump back or forward and repeat | 05ad208 |
+| AH-B02 | P0 | done | Song reloaded when the browser restarts the service worker | 05ad208 |
+| AH-B03 | P0 | done | A thumb resting on the cover replayed the song | 05ad208 |
+| AH-B04 | P0 | done | Songs skipped when the connection dropped mid-song | cd2ee71 |
+| AH-B05 | P1 | done | Closing Now Playing with Reduce Motion froze the page | e3e2ed1 |
+| AH-B06 | P1 | done | A damaged file stopped the music | e3e2ed1 |
+| AH-B07 | P2 | done | “Audio cannot be played” shown while switching songs | 05ad208 |
+| AH-B08 | P1 | done | The page restyled itself constantly while playing | cd2ee71 |
+| AH-B09 | P2 | done | Duplicate filtering compared every song with every other | cd2ee71 |
+| AH-B10 | P2 | done | Phone pages slid sideways; Home menu button squeezed the search box | 2521970 |
+| AH-B11 | P2 | done | Player and close buttons were read out as symbols | 2521970 |
+| AH-B12 | P1 | done | No content security policy | 2521970 |
+| AH-B13 | P2 | done | Accented text could be corrupted on its way to the importer | 2521970 |
+| AH-B14 | P2 | open | Clock can run ahead when the sound stalls | – |
+
+## AH-B01 Songs jump back or forward and repeat
+
+- **Severity:** P0 · **Component:** background.js, vault.js, flac-index.js · **Status:** done
+- **Reproduce:** iPhone: seek in a streamed FLAC, or lock the phone after seeking
+- **Expected:** The sound is always at the time the clock shows
+- **Actual:** After a seek the sound was 9 to 46 s away from the clock; moving to the in-memory copy then jumped and repeated audio
+- **Root cause:** iOS guesses byte positions when seeking in FLAC, so the clock and the sound disagree; the app trusted the clock when it changed player source
+- **Evidence:** Original app: 5 of 7 iPhone checks failed. Raw player test: FLAC up to 31 s off, MP4 with a sample table 0.05 s off
+- **Fix:** FLAC is wrapped, without re-encoding, in an MP4 header with an exact index; seeks are answered only from that copy
+- **Regression test:** tests/flac-index.test.cjs, tests/background.test.cjs, tests/e2e/continuity.ios.mjs
+- **Verified:** simulator-tested (iPhone 17e simulator, iOS 27.2); physical iPhone required
+
+## AH-B02 Song reloaded when the browser restarts the service worker
+
+- **Severity:** P0 · **Component:** vault-stream-sw.js, vault.js · **Status:** done
+- **Reproduce:** Stop the service worker while a song streams
+- **Expected:** Playback continues
+- **Actual:** The worker forgot the stream and answered 404; the player reloaded the song
+- **Root cause:** Stream details lived only in worker memory
+- **Evidence:** New Chromium check fails on the original, passes now
+- **Fix:** The worker asks the page for the details again
+- **Regression test:** tests/stream-sw.test.cjs, playback.e2e.mjs
+- **Verified:** automated-tested
+
+## AH-B03 A thumb resting on the cover replayed the song
+
+- **Severity:** P0 · **Component:** pocket.js · **Status:** done
+- **Reproduce:** Hold the Now Playing cover without turning it
+- **Expected:** Nothing happens until the cover is really turned
+- **Actual:** The song was sought back repeatedly to where the hold began
+- **Root cause:** Hold-to-scratch sought on every tiny movement, from the start position
+- **Evidence:** New Chromium check fails on the original, passes now
+- **Fix:** Only a real turn seeks, counted from the current position
+- **Regression test:** playback.e2e.mjs
+- **Verified:** automated-tested
+
+## AH-B04 Songs skipped when the connection dropped mid-song
+
+- **Severity:** P0 · **Component:** background.js · **Status:** done
+- **Reproduce:** iPhone: later pieces of a song fail to download for 25 s
+- **Expected:** The song waits and goes on from the same place
+- **Actual:** iOS reported a normal ending after about 17 s and the next song started
+- **Root cause:** iOS treats a cut stream as a complete file
+- **Evidence:** Two simulators side by side: old app skipped, new app resumed at 18.3 s
+- **Fix:** An early ending keeps the place, retries for up to a minute, goes on from memory
+- **Regression test:** tests/background.test.cjs, continuity.ios.mjs
+- **Verified:** simulator-tested (iPhone 17e simulator, iOS 27.2); physical iPhone required
+
+## AH-B05 Closing Now Playing with Reduce Motion froze the page
+
+- **Severity:** P1 · **Component:** ios.js · **Status:** done
+- **Reproduce:** Turn on Reduce Motion, open and close Now Playing
+- **Expected:** The sheet closes
+- **Actual:** An exception left the page behind it unresponsive
+- **Root cause:** A timer variable was read before it was initialised
+- **Evidence:** New check fails on the original, passes now
+- **Fix:** Variable declared first
+- **Regression test:** playback.e2e.mjs
+- **Verified:** automated-tested
+
+## AH-B06 A damaged file stopped the music
+
+- **Severity:** P1 · **Component:** app.js · **Status:** done
+- **Reproduce:** Play a file the browser cannot decode
+- **Expected:** The next song plays
+- **Actual:** “Couldn’t load” and silence
+- **Root cause:** Only download failures moved on, decode failures did not
+- **Evidence:** New check fails on the original, passes now
+- **Fix:** Moves on after 1.2 s, at most three times in a row
+- **Regression test:** playback.e2e.mjs
+- **Verified:** automated-tested
+
+## AH-B07 “Audio cannot be played” shown while switching songs
+
+- **Severity:** P2 · **Component:** app.js · **Status:** done
+- **Reproduce:** Press Play while a song is loading
+- **Expected:** No error
+- **Actual:** A false error message
+- **Root cause:** A normal AbortError was reported as a failure
+- **Evidence:** Seen in the simulator
+- **Fix:** AbortError ignored
+- **Regression test:** manual
+- **Verified:** code-reviewed
+
+## AH-B08 The page restyled itself constantly while playing
+
+- **Severity:** P1 · **Component:** ambient.js, sonic.js, acquire.js, ios.css · **Status:** done
+- **Reproduce:** Play a song with the library open
+- **Expected:** Little work while playing
+- **Actual:** 76% of one processor core with 2,000 songs
+- **Root cause:** Beat values were set on the page root 30 times a second, a hidden card rewrote its text at the same rate, and page-wide :has() rules re-checked every element each time
+- **Evidence:** Profile before and after: 76% to 14%
+- **Fix:** Values go only to the elements that use them; text written on change; class instead of :has()
+- **Regression test:** playback.e2e.mjs (restyle check), vitals.mjs
+- **Verified:** automated-tested in Chromium; battery effect on a phone not measured
+
+## AH-B09 Duplicate filtering compared every song with every other
+
+- **Severity:** P2 · **Component:** studio.js · **Status:** done
+- **Reproduce:** Open a library of 12,000 songs
+- **Expected:** Linear work
+- **Actual:** About 72 million comparisons each time
+- **Root cause:** findIndex inside filter
+- **Evidence:** Profile of the 2,000-song library
+- **Fix:** A Set, same result
+- **Regression test:** playback.e2e.mjs (12,000 songs)
+- **Verified:** automated-tested
+
+## AH-B10 Phone pages slid sideways; Home menu button squeezed the search box
+
+- **Severity:** P2 · **Component:** ios.css, connect.css · **Status:** done
+- **Reproduce:** Open any page on a phone
+- **Expected:** No sideways scroll, wide search box
+- **Actual:** Pages 8 px too wide; the menu button was 131 pt wide on Home
+- **Root cause:** Mismatched margins and an ID rule that beat the intended one
+- **Evidence:** 75 screenshots before and after
+- **Fix:** Margins matched, one rule with enough weight
+- **Regression test:** ui-audit.mjs
+- **Verified:** simulator-tested and automated-tested
+
+## AH-B11 Player and close buttons were read out as symbols
+
+- **Severity:** P2 · **Component:** index.html, app.js · **Status:** done
+- **Reproduce:** VoiceOver on the player
+- **Expected:** Words
+- **Actual:** “⏮”, “Ⅱ”, “✕”
+- **Root cause:** No accessible names
+- **Evidence:** iPhone accessibility tree
+- **Fix:** Labels, and Play/Pause follows the state
+- **Regression test:** ui-audit.mjs (symbol rule)
+- **Verified:** simulator-tested (accessibility tree); VoiceOver itself not run
+
+## AH-B12 No content security policy
+
+- **Severity:** P1 · **Component:** index.html · **Status:** done
+- **Reproduce:** Inject an inline script
+- **Expected:** It is refused
+- **Actual:** It ran; the page holds a GitHub token in memory
+- **Root cause:** No policy
+- **Evidence:** inject.e2e.mjs fails on the original
+- **Fix:** script-src self, no frames, objects or base; the font handler moved into app.js
+- **Regression test:** inject.e2e.mjs
+- **Verified:** automated-tested and simulator-tested
+
+## AH-B13 Accented text could be corrupted on its way to the importer
+
+- **Severity:** P2 · **Component:** ops-render/server.mjs · **Status:** done
+- **Reproduce:** A request whose é is split between two packets
+- **Expected:** Text unchanged
+- **Actual:** Replacement characters
+- **Root cause:** Each packet was decoded on its own
+- **Evidence:** Code review
+- **Fix:** Packets joined before decoding
+- **Regression test:** render-request.test.mjs
+- **Verified:** code-reviewed; takes effect only after the importer is deployed
+
+## AH-B14 Clock can run ahead when the sound stalls
+
+- **Severity:** P2 · **Component:** iOS media player · **Status:** open
+- **Reproduce:** Overload the Mac while the simulator plays
+- **Expected:** Clock and sound stop together
+- **Actual:** Once in 22 min: sound stopped at 47.3 s, clock ran to 49.9 s, then returned. Heard as a gap, not a repeat
+- **Root cause:** Not established; it coincided with a full test run on the same Mac
+- **Evidence:** soak run 1
+- **Fix:** None yet: watch the quiet two-hour soak and real phones
+- **Regression test:** continuity.ios.mjs (SOAK)
+- **Verified:** open

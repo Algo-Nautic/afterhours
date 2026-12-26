@@ -32,7 +32,7 @@ const checks=()=>{const H=Heard,{sleep,until,say}=H,T=i=>tracks.find(t=>t.title=
   await until(()=>vaultDialog.open||tracks.some(t=>t.vault));if(vaultDialog.open){vaultPassword.value='%PASS%';vaultGitHubToken.value='%TOKEN%';vaultForm.requestSubmit()}await until(()=>tracks.some(t=>t.vault));document.body.append(b);say('ready');
   b.onclick=async()=>{b.remove();H.attach(audio);settings.autoNext=false;let bad=0;if('%REPL%'){say('repl');Object.assign(window,{T,go,hide,streamed,exact,whole,until,sleep});for(;;){const c=await (await fetch('/__cmd')).text();if(c)try{const v=await (0,eval)('(async()=>{'+c+'})()');await say('» '+(typeof v==='string'?v:JSON.stringify(v)))}catch(e){await say('» ERR '+e.message)}else await sleep(300)}}
   const SOAK=+'%SOAK%'||0;if(SOAK){ // long listening: first half untouched, then with interruptions
-   settings.autoNext=true;tracks=tracks.filter(t=>!t.demo)/* sample songs carry no time code */;view='all';render();const t0=performance.now(),end=t0+SOAK*6e4,c={checks:0,repeats:0,off:0,stuck:0,gapMax:0,songs:0};let song=null,rep=t0;await go(0);
+   settings.autoNext=true;settings.hideDemo=true;rebuild();/* sample songs carry no time code */view='all';render();const t0=performance.now(),end=t0+SOAK*6e4,c={checks:0,repeats:0,off:0,stuck:0,gapMax:0,songs:0};let song=null,rep=t0;await go(0);
    while(performance.now()<end){const calm=performance.now()<t0+SOAK*3e4,id=current?.id;if(id!==song){song=id;c.songs++}
     H.start(audio);await sleep(calm?20000:9000);const r=H.stop();c.checks++;
     if(current?.id===id&&!audio.paused){const q=H.continuity(r);c.gapMax=Math.max(c.gapMax,q.gapMs);if(q.repeated>.25){c.repeats++;await say('REPEAT '+JSON.stringify(q)+' ['+q.raw+']\n'+AfterhoursPlaylog.text(40))}
