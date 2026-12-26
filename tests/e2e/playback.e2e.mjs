@@ -293,6 +293,13 @@ const tests={
   const rows=await p.evaluate(()=>[...document.querySelectorAll('.top-songs button')].map(b=>[b.querySelector('b').textContent,b.querySelector('small').textContent]));assert.deepEqual(rows,[['Long 11','2 plays'],['Long 06','1 play']]);
   await p.click('.top-songs button:nth-of-type(2)');await p.waitForFunction(()=>current?.title==='Long 06'&&audio.currentTime>.3,null,{timeout:9000});assert.equal(await p.evaluate(()=>AfterhoursConnect.context().v),'artist:Artist 1');
   if(process.env.SHOTS){await sleep(3500);await p.evaluate(()=>scrollTo(0,0));await p.screenshot({path:process.env.SHOTS+'/top-songs.png'});await p.locator('.top-songs').scrollIntoViewIfNeeded();await p.screenshot({path:process.env.SHOTS+'/top-songs-list.png'})}},
+ async 'on this day: Home offers what you played a year ago, once a day'(p){
+  await p.setViewportSize({width:390,height:780});await p.evaluate(()=>{settings.autoNext=true;view='home';render()});assert(!await p.isVisible('.otd'),'nothing to look back on');
+  await p.evaluate(()=>{const d=new Date();d.setFullYear(d.getFullYear()-1);const k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),a=AfterhoursTasteAdapter;save('onthisday-v1',{days:{[k]:{[a.key(T.byTitle('Long 08'))]:4,[a.key(T.byTitle('Long 09'))]:2}},done:''})});
+  await p.reload();await p.waitForFunction(()=>typeof tracks!=='undefined'&&tracks.some(t=>t.vault),null,{timeout:30000});await p.evaluate(()=>{view='home';render();scrollTo(0,0)});await p.waitForSelector('.otd:not([hidden])');assert.match(await p.textContent('.otd'),/A year ago you played.*Long 08.*and 1 more/);
+  if(process.env.SHOTS){await sleep(500);await p.screenshot({path:process.env.SHOTS+'/on-this-day.png'})}
+  await p.click('[data-otd=play]');await p.waitForFunction(()=>current?.title==='Long 08'&&audio.currentTime>.3,null,{timeout:9000});assert.deepEqual(await p.evaluate(()=>queue.slice(0,1).map(id=>trackBy(id).title)),['Long 09']);
+  await p.evaluate(()=>render());assert(!await p.isVisible('.otd'),'once a day');await p.reload();await p.waitForFunction(()=>typeof tracks!=='undefined'&&tracks.some(t=>t.vault),null,{timeout:30000});await p.evaluate(()=>{view='home';render()});await sleep(300);assert(!await p.isVisible('.otd'))},
 };
 const todo=Object.entries(tests).filter(([n])=>!process.argv[2]||n.includes(process.argv[2]));let bad=0;const total=todo.length;
 const lane=async()=>{while(todo.length){const [name,fn]=todo.shift(),rig=await startRig({root:process.env.APP||undefined,vault:name.startsWith('large')?big:name.startsWith('synced')?linked:vault,net:{ttfb:250,mbps:80}}),b=await launch(rig);
