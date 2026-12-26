@@ -40,6 +40,7 @@
   'afterhours:taste-dismiss-v1': ['include', 'replace', 'Taste suggestions you dismissed (with expiry)'],
   'afterhours:taste-quality-v1': ['include', 'replace', 'Taste quality preference'],
   // --- excluded ---
+  'afterhours:rewinds-v1': ['exclude', null, 'Playback faults seen on this device, for diagnosis'],
   'afterhours:library-sync-v1': ['exclude', null, 'What was last synced of your favourites and playlists; rebuilt from them'],
   'afterhours:library-audit-sync': ['exclude', null, 'Library-audit sync bookkeeping, regenerated from the vault'],
   'afterhours:stats-device-v1': ['exclude', null, 'This device\'s sync identity (UUID). Restoring it onto another device would merge two devices into one history'],

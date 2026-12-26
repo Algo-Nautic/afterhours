@@ -19,6 +19,8 @@ Included in backups ("Your year" / Settings > Backup) unless marked excluded. Th
 | taste-history-v1, taste-dismiss-v1, taste-quality-v1 | taste-rule change history, dismissed suggestions, quality preference | yes |
 | radar-feedback-v1, journey-pins, journey-shape, stage-mode, ambient, void-scene | preferences and feedback | yes |
 | galaxy-seen-v1, oracle-seen-v1, acquire-seen-v1, `radar-banner-v1` (no prefix) | "already seen" markers | yes |
+| library-sync-v1 | what was last synced of your favourites and playlists (song ids, names, times) | no: rebuilt |
+| rewinds-v1 | times when playback jumped back by itself, for diagnosis | no |
 | stats-device-v1 | random UUID identifying this device for sync (not a secret) | no: identity must not move between devices |
 | stats-revision-v1, event-archive-pending-v1, event-archive-ack-v1, library-audit-sync | sync bookkeeping and upload queue | no |
 | queue, last, sleep-v1, dj-settings | transient playback/timer state | no |
@@ -43,7 +45,7 @@ Endpoint: your `*.workers.dev` Worker (`stats-worker/worker.js`). The client aut
 |---|---|---|
 | device_stats | one snapshot per device: totals, per-track counts, days, last 100 events | payload AES-GCM encrypted client-side; device id, revision, timestamp in clear |
 | play_events | the event archive (every play: track, artist, seconds, hour...) | payload AES-GCM encrypted; device id, event id, revision, timestamp in clear |
-| device_state | continuity state per device | payload encrypted (see worker); ids/revision/timestamp in clear |
+| device_state | continuity state per device, and synced documents: removed songs, sound measurements, activity, favourites and playlists | payload encrypted (see worker); ids/revision/timestamp in clear |
 | metadata_cache | cached MusicBrainz answers (public data) | no; contains names you looked up |
 | metadata_rate | single throttle timestamp | no |
 | pipeline_status | import-pipeline status | payload encrypted; written by the pipeline bearer |

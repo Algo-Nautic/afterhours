@@ -132,6 +132,12 @@ New discovery requests require a specific recording, credited artist, selected r
 
 An independent limited FLAC upgrade pass can replace earlier compressed versions when a genuinely matched FLAC becomes available. Existing playable versions remain until verified lossless replacements are published; the cleanup process never deletes a source whose cloud copy differs byte-for-byte. If storage approaches the safety cap, the original is retained locally rather than silently downgraded.
 
+## Project documents
+
+[Next session](docs/NEXT-SESSION.md) · [architecture](docs/ARCHITECTURE.md) · [features](docs/FEATURE-INVENTORY.md) · [audit](docs/AUDIT.md) · [bugs](docs/BUG-TRACKER.md) · [24-month roadmap](docs/ROADMAP-24-MONTHS.md) · [test results](docs/TEST-RESULTS.md) · [performance](docs/PERFORMANCE-BASELINE.md)
+
+Favourites and playlists are kept in step between your devices, end-to-end encrypted, once the library is unlocked. Settings shows when they were last saved.
+
 ## Working with multiple coding agents
 
 Use the [parallel-development guide](CONTRIBUTING.md) and [shared agent instructions](AGENTS.md). Each agent owns its own branch and checkout; integrate tested changes into production main without overwriting another agent's work. Claude Code also loads [CLAUDE.md](CLAUDE.md).

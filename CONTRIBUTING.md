@@ -30,18 +30,20 @@ Afterhours is a static, mobile-first private music player. Production is the `ma
 From the repository root:
 
 ```sh
-for f in app.js mobile.js studio.js discovery.js stats.js vault.js vault-stream-sw.js device-vault.js hub.js sonic.js ambient.js oracle.js void.js galaxy.js sound.js radar.js acquire.js soundprint.js sleeves.js stage.js ask.js lucid.js lens.js vibepad.js warp.js fx.js foresight.js dna.js; do node --check "$f" || exit 1; done
+(cd tests/e2e && npm install && npx playwright install chromium)   # once; also needs ffmpeg and openssl
+node tests/run.mjs                 # everything, about 2.5 minutes; or: syntax unit e2e inject ui
 node --input-type=module --check < stats-worker/worker.js
 git diff --check
-python3 -m http.server 8766 --bind 127.0.0.1
+node scripts/dev.mjs               # the app at http://127.0.0.1:8766/
 ```
 
-For playback changes, also run the browser checks (synthetic audio, no account or real library; needs ffmpeg and openssl):
+All checks use synthetic audio, no account and no real library. For playback changes also run:
 
 ```sh
-cd tests/e2e && npm install && npm test   # playback, offline, retries, crossfade, large library
-npm run bench                             # timings; pass another app folder to compare
-node ios.mjs                              # then open the printed address on an iPhone simulator
+scripts/iphone.sh                  # does the listener hear what the clock says? then tap "Start checks"
+scripts/iphone.sh "iPhone 17e" 120 # the same as a two-hour soak
+node tests/e2e/bench.mjs           # start and seek times; pass another app folder to compare
+node tests/e2e/vitals.mjs          # processor use, memory and start-up
 ```
 
 Test desktop and mobile demo playback, navigation, search, queue, playlists, available/unavailable filters, seeking, lyrics, and smart mixes. Test changed private features using only authorized credentials locally; never paste credentials into code, logs, commits or screenshots. Check that listening events remain encrypted and retry offline, and that discovery imports cannot proceed without explicit authorization for the exact recording. Verify media availability from the committed private index and referenced chunks, not staged files.

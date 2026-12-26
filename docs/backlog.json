@@ -361,7 +361,7 @@
    "milestone": "M1 Reliability (months 1–3)",
    "epic": "Quality gates",
    "priority": "P1",
-   "status": "todo",
+   "status": "done",
    "userProblem": "Regressions reach the phone because checks are run by hand",
    "solution": "tests/run.mjs runs syntax, unit, playback, injection and screen checks; a GitHub Actions file runs them on every branch",
    "impact": 4,
@@ -385,8 +385,8 @@
     "CI file",
     "Start and simulator scripts"
    ],
-   "evidence": "",
-   "commitReference": "",
+   "evidence": "Runs locally. The CI file is valid YAML but has never run: that needs a push",
+   "commitReference": "e3e2ed1",
    "blockers": []
   },
   {
@@ -551,7 +551,7 @@
    "risk": 2,
    "complexity": "medium",
    "dependencies": [],
-   "risks": "Very large collections: each of two documents holds about 50 KB compressed; Settings says so if that is exceeded",
+   "risks": "Each of four documents may hold 60,000 characters; a test covers 2,000 favourites and 40 playlists of 100 songs. If two devices save within the same second, one side's edit to the same playlist can lose; a fix needs a compare-and-set in the Worker",
    "acceptanceCriteria": [
     "A wiped browser gets favourites and playlists back",
     "Two devices editing one playlist apart keep both edits",
@@ -570,7 +570,7 @@
     "Later: undo a deleted playlist from Settings"
    ],
    "evidence": "300 random three-device histories lose nothing; two real browsers and a wipe in playback.e2e.mjs. Tested against a stand-in for the sync service, not the live one",
-   "commitReference": "",
+   "commitReference": "a245f10",
    "blockers": []
   },
   {

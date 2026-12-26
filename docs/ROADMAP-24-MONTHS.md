@@ -15,7 +15,7 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | AH-R07 | Ask the phone to keep the data | P1 | 4 | 0.8 | 0.5 | 1 | 45.3 | in progress |
 | 2 | AH-R02 | Real iPhone acceptance run | P0 | 5 | 0.9 | 1 | 1 | 45 | todo |
-| 3 | AH-R01 | One command for every check, and CI | P1 | 4 | 0.95 | 1 | 1 | 38 | todo |
+| 3 | AH-R01 | One command for every check, and CI | P1 | 4 | 0.95 | 1 | 1 | 38 | done |
 | 4 | AH-R28 | Release and rollback by script | P2 | 3 | 0.85 | 1.5 | 1 | 20.8 | todo |
 | 5 | AH-R15 | Honest measure of recommendations | P2 | 4 | 0.75 | 3 | 1 | 17.3 | todo |
 | 6 | AH-R25 | Storage you can see and control | P2 | 3 | 0.8 | 2 | 1 | 17 | todo |
@@ -49,7 +49,7 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 
 ## AH-R01 One command for every check, and CI
 
-*Epic: Quality gates · P1 · todo*
+*Epic: Quality gates · P1 · done in e3e2ed1*
 
 - **Problem:** Regressions reach the phone because checks are run by hand
 - **Solution:** tests/run.mjs runs syntax, unit, playback, injection and screen checks; a GitHub Actions file runs them on every branch
@@ -61,6 +61,7 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 - **Platform limits:** CI has no iPhone Safari
 - **Success:** No merge with a failing check
 - **Tasks:** 1. Runner 2. CI file 3. Start and simulator scripts
+- **Evidence:** Runs locally. The CI file is valid YAML but has never run: that needs a push
 
 ## AH-R02 Real iPhone acceptance run
 
@@ -124,13 +125,13 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 
 ## AH-R06 Favourites and playlists survive a lost device
 
-*Epic: Data integrity · P0 · done*
+*Epic: Data integrity · P0 · done in a245f10*
 
 - **Problem:** Favourites and your own playlists existed only in one browser. Clearing website data or losing the phone lost them unless you had saved a backup file by hand
 - **Solution:** They travel through the existing end-to-end encrypted sync, with a three-way merge, deletions that travel, and protection against a wiped device deleting everything. File backup and restore already existed
 - **Impact:** 5/5 · **Complexity:** medium · **Effort:** 4 days · **Risk:** 2/3
 - **Depends on:** none
-- **Risks:** Very large collections: each of two documents holds about 50 KB compressed; Settings says so if that is exceeded
+- **Risks:** Each of four documents may hold 60,000 characters; a test covers 2,000 favourites and 40 playlists of 100 songs. If two devices save within the same second, one side's edit to the same playlist can lose; a fix needs a compare-and-set in the Worker
 - **Accepted when:** A wiped browser gets favourites and playlists back; Two devices editing one playlist apart keep both edits; The server sees only ciphertext
 - **Tested by:** tests/library-sync.test.cjs; playback.e2e.mjs (synced)
 - **Platform limits:** Uses existing Worker storage; no new cost

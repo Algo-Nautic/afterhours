@@ -2,13 +2,13 @@
 // library-sync.js — favourites and playlists, safe on every device (Claude-owned).
 // They used to live only in this browser: clearing website data or losing the phone lost them. They now travel through the
 // same end-to-end encrypted documents as removed songs (syncdoc.js); the server only ever stores ciphertext.
-// One flat map of stamped entries, split over two documents:
+// One flat map of stamped entries, split over four documents (the Worker accepts 60,000 characters each):
 //   'f:<song>'  {at, on: 1|0}             a favourite, or one that was taken back
 //   'p:<id>'    {at, n: name, r: [songs]} a playlist; x: 1 when deleted (its songs are kept for 30 days)
 // A song is written as its library id when every device knows that id, otherwise as its title, artist and album.
 // Two devices that edit the same playlist while apart both keep their additions and removals (three-way merge).
 (function (G) {
- const DAY = 864e5, AUTO = 1; // AUTO: made by the app or already here on the first run, so anything stamped by a person wins
+ const DAY = 864e5, SHARDS = 4, AUTO = 1; // AUTO: made by the app or already here on the first run, so anything stamped by a person wins
  const same = (a, b) => !!a && !!b && !!a.x === !!b.x && (a.on || 0) === (b.on || 0) && a.n === b.n && JSON.stringify(a.r || []) === JSON.stringify(b.r || []);
  const live = e => !!e && !e.x && (e.r !== undefined || e.on === 1);
  function refOf(id, track) {
@@ -53,14 +53,14 @@
   return { value: out, pull, push };
  }
  function prune(entries, now) { for (const [k, e] of Object.entries(entries)) if (!live(e) && e.at > AUTO) { if (now - e.at > 400 * DAY) delete entries[k]; else if (e.r?.length && now - e.at > 30 * DAY) e.r = []; } return entries; }
- const shard = key => { let h = 0; for (const c of key) h = (h * 31 + c.charCodeAt(0)) | 0; return (h >>> 0) % 2; };
+ const shard = key => { let h = 0; for (const c of key) h = (h * 31 + c.charCodeAt(0)) | 0; return (h >>> 0) % SHARDS; };
  const part = (entries, i) => Object.fromEntries(Object.entries(entries).filter(([k]) => shard(k) === i));
- const core = { refOf, stamp, merge, mergeList, prune, shard, part, live, same };
+ const core = { refOf, stamp, merge, mergeList, prune, shard, part, live, same, SHARDS };
  if (typeof module !== 'undefined' && module.exports) module.exports = core;
  if (typeof window === 'undefined') return;
 
  const KEY = 'library-sync-v1', read = () => { const v = get(KEY, null); return v && typeof v === 'object' && v.e ? v : null; };
- let known = read(), docs = [], tentative = [null, null], timer = 0, applying = false, lostNow = false;
+ let known = read(), docs = [], tentative = [], timer = 0, applying = false, lostNow = false;
  const store = () => save(KEY, known);
  // Local state → stamped entries. Called before every merge, so an edit made a moment ago is never missed.
  function collect() {
@@ -96,7 +96,7 @@
  }
  function start() {
   if (!G.AfterhoursSync) return;
-  docs = [0, 1].map(i => G.AfterhoursSync.doc('library-' + i, {
+  docs = Array.from({ length: SHARDS }, (_, i) => G.AfterhoursSync.doc('library-' + i, {
    every: 120000,
    local: () => { collect(); return part(known.e, i); },
    merge: (l, r) => {

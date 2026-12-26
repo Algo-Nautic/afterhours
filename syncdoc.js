@@ -50,8 +50,8 @@
   let bytes = enc.encode(JSON.stringify({ v: 1, data }));
   if (canZip && bytes.length > 2000) { const z = await stream(bytes, CompressionStream), out = new Uint8Array(z.length + 1); out[0] = 1; out.set(z, 1); bytes = out }
   const iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, ...aad(d) }, d.key, bytes));
+  if (Math.ceil(ct.byteLength / 3) * 4 > 60000) throw Error('sync doc too large: ' + d.name); // the Worker's own limit
   const body = JSON.stringify({ id: d.row, revision: Date.now(), payload: { v: 1, iv: b64(iv), ciphertext: b64(ct) } });
-  if (body.length > 69000) throw Error('sync doc too large: ' + d.name);
   const r = await fetch(new URL('/v1/state', c.base), { method: 'PUT', headers: { Authorization: 'Bearer ' + c.bearer, 'Content-Type': 'application/json' }, body });
   if (!r.ok) throw Error('sync ' + r.status);
  }
