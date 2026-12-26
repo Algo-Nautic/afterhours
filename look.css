@@ -17,8 +17,9 @@ html{background:#111713!important}
 .experience-ready #nowQuality.tag{background:var(--surface-1)!important;border-color:var(--edge)!important}
 
 /* filters above every song list, and the mark of a song that plays without a connection */
-.fi-bar{display:flex;gap:var(--s2);margin:0 0 var(--s3);overflow-x:auto;scrollbar-width:none}.fi-bar[hidden]{display:none}.fi-bar::-webkit-scrollbar{display:none}
+.fi-bar{display:flex;gap:var(--s2);margin:-4px -4px calc(var(--s3) - 4px);padding:4px;overflow-x:auto;scrollbar-width:none}.fi-bar[hidden]{display:none}.fi-bar::-webkit-scrollbar{display:none}
 .fi-bar button{flex:none;min-height:40px;padding:0 var(--s4);border-radius:99px;border:1px solid var(--edge);background:var(--surface-1);color:var(--ink-2);font-size:13px;font-weight:600}
+.fi-bar input{flex:1 0 150px;max-width:280px;min-width:0;height:40px;padding:0 var(--s4);border-radius:99px;border:1px solid var(--edge);background:var(--surface-1);color:var(--ink);font:500 16px 'DM Sans',sans-serif;-webkit-appearance:none;appearance:none}.fi-bar input[hidden]{display:none}.fi-bar input::placeholder{color:var(--ink-2);font-size:14px}
 .fi-bar button[aria-pressed=true]{background:var(--accent);border-color:transparent;color:#14180f}
 .fi-dot{display:inline-grid;place-items:center;width:14px;height:14px;margin-right:6px;border-radius:50%;background:hsl(84 76% 73%/.2);color:var(--accent);font-size:10px;line-height:1;vertical-align:1px}
 

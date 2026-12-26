@@ -26,6 +26,16 @@ const tests={
  async 'shuffle: what is prefetched is what plays'(p){
   await lib(p);await p.evaluate(()=>{settings.shuffle=true});await play(p,L(0));const plan=await p.evaluate(()=>{queue=[];return upcoming(3).map(t=>t.id)});assert.equal(new Set(plan).size,3);
   const got=[];for(let i=0;i<3;i++)got.push(await p.evaluate(()=>{queue=[];next();return anchorId()})),await sleep(150);assert.deepEqual(got,plan);},
+ async 'sleep at end of album plays the album out, then stops'(p){
+  await p.evaluate(()=>{view='all';render();for(const n of ['Short 00','Short 01'])T.byTitle(n).album='Night';T.byTitle('Short 02').album='Other';AfterhoursQueue.set(['Short 01','Short 02'].map(n=>T.byTitle(n).id));document.querySelector('[data-sleep=album]').click()});assert.match(await p.textContent('#sleepTimerBtn'),/End of album/);
+  await play(p,'Short 00');await p.evaluate(()=>{audio.currentTime=5.5});await p.waitForFunction(()=>current?.title==='Short 01'&&audio.currentTime>.3,null,{timeout:8000});await p.evaluate(()=>{audio.currentTime=5.5});await sleep(3800);
+  assert.deepEqual(await p.evaluate(()=>[current.title,audio.paused||audio.ended]),['Short 01',true]);assert(!/album/.test(await p.textContent('#sleepTimerBtn')),'the timer is used up')},
+ async 'typing in a playlist narrows it, keeps its order, and that is what plays'(p){
+  await p.evaluate(()=>{playlists.push({id:'ty1',name:'Typed',ids:['Long 07','Short 03','Long 01','Short 01'].map(n=>T.byTitle(n).id)});settings.shuffle=false;settings.autoNext=true;view='pl:ty1';render()});const titles=()=>p.evaluate(()=>[...document.querySelectorAll('#rows tr[data-id] b')].map(b=>b.textContent));
+  await p.click('[data-fi-text]');await p.keyboard.type('long ',{delay:30});await sleep(100);assert.deepEqual(await titles(),['Long 07','Long 01']);assert.equal(await p.evaluate(()=>document.activeElement.matches('[data-fi-text]')),true,'typing goes on');assert.equal(await p.evaluate(()=>audio.paused),true,'the space bar is a space');
+  await p.click('#rows tr[data-id] .track');await p.waitForFunction(()=>current?.title==='Long 07'&&audio.currentTime>.3);await p.evaluate(()=>next());await p.waitForFunction(()=>current?.title==='Long 01',null,{timeout:8000});
+  await p.fill('[data-fi-text]','zzzz');await sleep(100);assert.equal((await titles()).length,0);assert(await p.isVisible('[data-fi-text]'));if(process.env.SHOTS){await p.setViewportSize({width:390,height:780});await sleep(300);await p.screenshot({path:process.env.SHOTS+'/typed0.png'});await p.fill('[data-fi-text]','long');await sleep(200);await p.screenshot({path:process.env.SHOTS+'/typed.png'})}
+  await p.focus('[data-fi-text]');await p.keyboard.press('Escape');assert.equal((await titles()).length,4);await p.evaluate(()=>{view='all';render()});assert(!await p.isVisible('[data-fi-text]'),'the library has the search box')},
  async 'repeat replays the same song'(p){await p.evaluate(()=>{settings.repeat=true});await play(p,'Short 00');await p.evaluate(()=>{audio.currentTime=6.5});await sleep(3000);assert.equal(await p.evaluate(()=>current.title),'Short 00');assert(await moving(p));},
  async 'gapless: next song is sounding before the last one stops, and is counted once'(p){
   await p.evaluate(()=>{view='all';render();queue=['Short 01','Short 02'].map(t=>T.byTitle(t).id)});await play(p,'Short 00');

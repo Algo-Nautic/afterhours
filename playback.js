@@ -96,7 +96,7 @@
     const live = tailAlive(); tailFor = null; if (!live || !ms) return end();
     const v = tail.volume, t0 = now(); fader = setInterval(() => { const k = Math.min(1, (now() - t0) / ms); tail.volume = v * (1 - k); if (k === 1) { clearInterval(fader); end(); } }, 10);
   }
-  const sleepAtEnd = () => !!read('afterhours:sleep-v1', null)?.endTrack;
+  const sleepAtEnd = () => !!(window.AfterhoursStudio?.sleepsHere?.() ?? read('afterhours:sleep-v1', null)?.endTrack);
   const nextUp = () => { try { return upcoming(1)[0] || null; } catch { return null; } };
   const ready = t => !!t && (!t.vault || !!V()?.heldNow?.(t.vault));
   const effects = () => { try { return !!W.AfterhoursSonic?.inserted?.(); } catch { return false; } };

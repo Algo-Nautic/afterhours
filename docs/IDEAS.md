@@ -13,18 +13,18 @@
 | 22 | Go back to where you were in a long list after opening a song | 4 | 5 | 1 | 0 | 1 | done |
 | 21 | Media keys and headset buttons tested per browser | 4 | 5 | 1 | 2 | 2 |  |
 | 21 | Limit connections to known addresses | 3 | 5 | 1 | 1 | 1 | done as far as it can be: the sync address is one you type in |
-| 20 | Clear message when a song needs a connection | 4 | 2 | 1 | 1 | 0.5 |  |
+| 20 | Clear message when a song needs a connection | 4 | 2 | 1 | 1 | 0.5 | done |
 | 19 | Cover colours in the player | 3 | 5 | 2 | 0 | 1 | done |
 | 18 | Undo for every queue change, in one place | 4 | 4 | 3 | 1 | 2 | done |
-| 18 | Sleep timer: end of album | 3 | 3 | 2 | 0 | 0.5 |  |
-| 18 | Type to filter inside a playlist or album | 4 | 4 | 1 | 0 | 1 |  |
+| 18 | Sleep timer: end of album | 3 | 3 | 2 | 0 | 0.5 | done |
+| 18 | Type to filter inside a playlist or album | 4 | 4 | 1 | 0 | 1 | done |
 | 18 | Rest list: hide songs you are tired of for a month | 4 | 2 | 5 | 0 | 1 |  |
 | 18 | Quick filter chips in Library: loved, offline, not heard | 4 | 4 | 1 | 0 | 1 | done |
 | 18 | Pin favourites to the top of Home | 4 | 4 | 1 | 0 | 1 |  |
-| 14 | Screenshot comparison in the checks (AH-R32) | 2 | 5 | 1 | 2 | 2 |  |
+| 14 | Screenshot comparison in the checks (AH-R32) | 2 | 5 | 1 | 2 | 2 | done |
 | 14 | One search box for songs and commands | 4 | 5 | 4 | 0 | 4 | done |
 | 14 | Seek at once in a song that is still downloading (AH-R05) | 5 | 4 | 3 | 2 | 6 |  |
-| 13 | Full-storage and killed-app tests | 3 | 3 | 1 | 2 | 2 |  |
+| 13 | Full-storage and killed-app tests | 3 | 3 | 1 | 2 | 2 | done |
 | 13 | Sleep timer that fades out on computers | 3 | 3 | 2 | 0 | 1 |  |
 | 13 | Auto-keep the songs you play most (AH-R16) | 4 | 4 | 3 | 1 | 4 |  |
 | 13 | Artist page: your top songs first | 3 | 3 | 2 | 0 | 1 |  |
