@@ -18,7 +18,7 @@ const KNOWN_ERRORS=['Expected source SHA-256','Album, artist, title or recording
 const publicError=e=>{if(e instanceof OwnedError)return e.message;const msg=String(e?.message||'');return KNOWN_ERRORS.some(prefix=>msg.startsWith(prefix))?msg.slice(0,300):'Import could not be verified. No unverified recording was published.';};
 const check=(v,m)=>{if(!v)throw Error(m);};
 const json=(r,code,body)=>{r.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});r.end(JSON.stringify(body));};
-const readBody=async req=>{let b='',n=0;for await(const c of req){n+=c.length;if(n>32768)throw Error('Request is too large');b+=c.toString('utf8');}return JSON.parse(b);};
+const readBody=async req=>{const b=[];let n=0;for await(const c of req){n+=c.length;if(n>32768)throw Error('Request is too large');b.push(c);}return JSON.parse(Buffer.concat(b).toString('utf8'));};/* join first: a letter such as é can be split between two packets */
 const config=()=>({
  bearer:process.env.INGEST_BEARER||'',
  owner:process.env.GITHUB_OWNER||'',

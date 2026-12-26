@@ -17,10 +17,11 @@ const shim=`{const f=window.fetch;window.fetch=(u,o)=>{const s=String(u?.url||u)
 const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.wav':'audio/wav','.png':'image/png','.webmanifest':'application/manifest+json'};
 http.createServer((q,r)=>{const u=new URL(q.url,'http://x'),p=u.pathname;
  if(p==='/__log'){let b='';q.on('data',d=>b+=d).on('end',()=>{console.log(b);r.end();if(/^\d+ failed|^all iPhone/.test(b))setTimeout(()=>process.exit(/^all/.test(b)?0:1),200)});return}
+ if(p==='/__shim.js'||p==='/__checks.js'){r.writeHead(200,{'Content-Type':'text/javascript','Cache-Control':'no-store'});return r.end(p==='/__shim.js'?shim:checks)} // files, not inline: the page's security policy stays on
  if(p==='/__cut'){cut=300000;return r.end()}
  if(p.startsWith('/__api/')){const n=p.split('/').pop(),b=p.includes('/afterhours-stream/')&&vault.files.get(n);return setTimeout(()=>{if(!b){r.writeHead(404);return r.end()}r.writeHead(200,{'Content-Length':b.length});if(cut&&b.length>cut){const c=cut;cut=0;r.write(b.subarray(0,c),()=>setTimeout(()=>r.destroy(),200));return}r.end(b)},300)}
  const f=path.join(ROOT,p==='/'?'index.html':decodeURIComponent(p));if(!f.startsWith(ROOT)||!fs.existsSync(f)){r.writeHead(404);return r.end()}
- let b=fs.readFileSync(f);if(p==='/')b=String(b).replace('<head>','<head><script>'+shim+'</script>').replace('</body>','<script>'+checks+'</script></body>');
+ let b=fs.readFileSync(f);if(p==='/')b=String(b).replace('<head>','<head><script src="__shim.js"></script>').replace('</body>','<script src="__checks.js"></script></body>');
  const m=/^bytes=(\d+)-(\d*)$/.exec(q.headers.range||'');if(m){const e=Math.min(b.length-1,m[2]?+m[2]:b.length-1); // Safari only plays files served with ranges
   r.writeHead(206,{'Content-Type':types[path.extname(f)]||'application/octet-stream','Accept-Ranges':'bytes','Content-Range':`bytes ${m[1]}-${e}/${b.length}`,'Content-Length':e-m[1]+1});return r.end(b.subarray(+m[1],e+1))}
  r.writeHead(200,{'Content-Type':types[path.extname(f)]||'application/octet-stream','Cache-Control':'no-store'});r.end(q.method==='HEAD'?undefined:b)}).listen(+process.env.PORT||8857,'127.0.0.1',()=>console.log('open http://127.0.0.1:'+(process.env.PORT||8857)+'/'));

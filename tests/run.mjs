@@ -1,4 +1,4 @@
-// One command for every automatic check: node tests/run.mjs [syntax|unit|e2e|ui ...]   (no argument = all)
+// One command for every automatic check: node tests/run.mjs [syntax|unit|e2e|inject|ui ...]   (no argument = all)
 // Syntax and unit suites run side by side; the browser suites run after them, one at a time, because they time real playback.
 import {spawn} from 'node:child_process';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {fileURLToPath} from 'node:url';
 const HERE=path.dirname(fileURLToPath(import.meta.url)),ROOT=path.dirname(HERE),want=process.argv.slice(2),on=n=>!want.length||want.includes(n);
@@ -11,5 +11,6 @@ if(on('syntax')){const n=await pool(fs.readdirSync(ROOT).filter(f=>f.endsWith('.
  const html=fs.readFileSync(path.join(ROOT,'index.html'),'utf8'),refs=[...html.matchAll(/(?:src|href)="([^":]+\.(?:js|css))(\?v=[^"]+)?"/g)],bad=refs.filter(m=>!fs.existsSync(path.join(ROOT,m[1]))||!m[2]).map(m=>m[1]);show({name:'index.html references'+(bad.length?': '+bad.join(', '):''),ok:!bad.length,out:'',s:0},true);console.log(n+' scripts checked, '+refs.length+' references')}
 if(on('unit')){const n=await pool(fs.readdirSync(HERE).filter(f=>/\.test\.[cm]js$/.test(f)).sort().map(f=>[f,[path.join('tests',f)]]),cpus);console.log(n+' unit suites run')}
 if(on('e2e')){const r=await run('browser playback checks',['tests/e2e/playback.e2e.mjs']);show(r);if(r.ok)console.log('     '+r.out.trim().split('\n').pop())}
+if(on('inject'))show(await run('hostile names on every screen',['tests/e2e/inject.e2e.mjs']));
 if(on('ui'))show(await run('screen audit, 15 screens on 5 sizes',['tests/e2e/ui-audit.mjs']));
 console.log(failed.length?failed.length+' failed: '+failed.join(', '):'all checks passed');process.exit(failed.length?1:0);
