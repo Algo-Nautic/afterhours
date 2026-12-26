@@ -100,8 +100,8 @@ Updated 26 December 2026. **19 before, 70 now, out of 100.** Each score is the s
 
 **Test coverage**
 
-- Yes: Pure logic covered by unit suites. 43 suites
-- Yes: Real browser playback covered. 46 checks
+- Yes: Pure logic covered by unit suites. 44 suites
+- Yes: Real browser playback covered. 47 checks
 - Yes: What is heard is measured on iPhone. continuity.ios
 - Yes: Random and failure testing. chaos.e2e
 - No: Checks run on GitHub for each change. written, never run

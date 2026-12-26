@@ -39,7 +39,7 @@
 | 11 | Start radio from a playlist or album | 3 | 3 | 1 | 0 | 1 |  |
 | 11 | Keyboard map on the Mac, shown with ? | 3 | 3 | 1 | 0 | 1 |  |
 | 11 | Lyrics: tap a line to go there, hold to share it as an image | 3 | 3 | 3 | 0 | 2 |  |
-| 10 | Drag to reorder the queue with a finger | 4 | 4 | 1 | 0 | 3 |  |
+| 10 | Drag to reorder the queue with a finger | 4 | 4 | 1 | 0 | 3 | done |
 | 10 | Even loudness on iPhone from stored gain (AH-R10) | 5 | 5 | 2 | -1 | 6 | needs a second copy or volume, which iOS locks: feasibility first |
 | 10 | Playlist covers made from their albums | 2 | 4 | 1 | 0 | 1 |  |
 | 10 | Never play this again, on all devices | 4 | 2 | 1 | 0 | 1 |  |

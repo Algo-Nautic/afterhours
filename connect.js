@@ -343,7 +343,7 @@
    if (current) html += '<div class="cx-qh"><span>Now playing</span></div>' + qRow(current, 'data-qnow="1"', '<span class="cx-eq' + (audio.paused ? ' paused' : '') + '"><i></i><i></i><i></i></span>');
    const items = queue.map((id, i) => [trackBy(id), i]).filter(([t]) => t);
    html += '<div class="cx-qh"><span>Next in queue' + (items.length ? ' · ' + items.length : '') + '</span>' + (items.length ? '<span><button type="button" data-q="save">Save as playlist</button><button type="button" data-q="clear">Clear</button></span>' : '') + '</div>';
-   html += items.length ? items.map(([t, i]) => qRow(t, 'data-qi="' + i + '" draggable="true"', '<button type="button" class="cx-qx" data-q="rm" aria-label="Remove ' + esc(t.title) + ' from queue">×</button>')).join('') : '<div class="cx-qempty">Use <b>⤒ Play next</b> or <b>＋ Add to queue</b> from any song’s ··· menu.</div>';
+   html += items.length ? items.map(([t, i]) => qRow(t, 'data-qi="' + i + '" draggable="true"', '<button type="button" class="cx-qx" data-q="rm" aria-label="Remove ' + esc(t.title) + ' from queue">×</button><button type="button" class="cx-grip" aria-label="Move ' + esc(t.title) + ', use the up and down arrow keys"><span aria-hidden="true"></span></button>')).join('') : '<div class="cx-qempty">Use <b>⤒ Play next</b> or <b>＋ Add to queue</b> from any song’s ··· menu.</div>';
    const src = source() || (current ? window.list() : []);
    if (current && src.length) {
     const ok = src.filter(playable), i = ok.findIndex(t => t.id === current.id);
