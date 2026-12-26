@@ -264,6 +264,19 @@ const tests={
   await p.evaluate(()=>AfterhoursDiag.open());const t=await p.textContent('#diagBody');assert.match(t,/Long 00/);assert.match(t,/Time to first audio/);assert(!/undefined|NaN/.test(t),t);
   for(const [w,h,n] of [[1280,860,'desktop'],[375,812,'phone']]){await p.setViewportSize({width:w,height:h});await sleep(200);const o=await p.evaluate(()=>[diagDialog.scrollWidth,diagDialog.clientWidth]);assert(o[0]<=o[1]+1,'sideways scroll '+o);if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/diag-'+n+'.png'});}
   await p.evaluate(()=>{diagDialog.close();document.getElementById('settings').showModal();dgSettings.scrollIntoView()});await sleep(200);if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/settings.png'});},
+ async 'pins: a playlist, album and artist on Home, reordered, played, kept after reload'(p){
+  await p.setViewportSize({width:390,height:780});await p.evaluate(()=>{playlists.push({id:'pn1',name:'Late <b>drive</b>',ids:['Long 03','Long 05','Long 07'].map(n=>T.byTitle(n).id)});persist();settings.shuffle=false;settings.autoNext=true});
+  for(const v of ['pl:pn1','album:Album 1','artist:Artist 2']){await p.evaluate(v=>{view=v;render()},v);await p.click('#cxHeader [data-pin]');assert.equal(await p.getAttribute('#cxHeader [data-pin]','aria-pressed'),'true')}
+  if(process.env.SHOTS){await sleep(400);await p.screenshot({path:process.env.SHOTS+'/pin-artist-page.png'})}
+  const names=()=>p.evaluate(()=>[...document.querySelectorAll('.pin-card b')].map(b=>b.textContent));await p.evaluate(()=>{view='home';render();scrollTo(0,0)});assert.deepEqual(await names(),['Late <b>drive</b>','Album 1','Artist 2']);
+  if(process.env.SHOTS){await sleep(3500);await p.screenshot({path:process.env.SHOTS+'/pins.png'})}
+  await p.click('[data-pin-arrange]');await p.click('[data-pin-v="artist:Artist 2"][data-pin-move="-1"]');assert.deepEqual(await names(),['Late <b>drive</b>','Artist 2','Album 1']);
+  const small=await p.evaluate(()=>[...document.querySelectorAll('.pins button:not(.pin-open)')].filter(b=>{const r=b.getBoundingClientRect();return r.width<44||r.height<44}).length);assert.equal(small,0,'buttons are at least 44 px');
+  if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/pins-arrange.png'});await p.click('[data-pin-arrange]');
+  await p.reload();await p.waitForFunction(()=>typeof tracks!=='undefined'&&tracks.some(t=>t.vault)&&document.querySelectorAll('.pin-card').length===3,null,{timeout:30000});assert.deepEqual(await names(),['Late <b>drive</b>','Artist 2','Album 1']);
+  await p.evaluate(()=>{window.T={byTitle:s=>tracks.find(t=>t.title===s)};settings.shuffle=false;settings.autoNext=true;view='home';render()});await p.click('[data-pin-play="pl:pn1"]');await p.waitForFunction(()=>current?.title==='Long 03'&&audio.currentTime>.3,null,{timeout:9000});await p.evaluate(()=>next());await p.waitForFunction(()=>current?.title==='Long 05',null,{timeout:9000});
+  await p.setViewportSize({width:320,height:700});await p.evaluate(()=>{view='home';render();scrollTo(0,0)});assert(await p.evaluate(()=>document.documentElement.scrollWidth<=321),'no sideways scroll at 320 px');if(process.env.SHOTS){await sleep(300);await p.screenshot({path:process.env.SHOTS+'/pins-320.png'})}
+  await p.evaluate(()=>{playlists.splice(playlists.findIndex(x=>x.id==='pn1'),1);persist();render()});assert.deepEqual(await names(),['Artist 2','Album 1'],'a deleted playlist vanishes')},
 };
 const todo=Object.entries(tests).filter(([n])=>!process.argv[2]||n.includes(process.argv[2]));let bad=0;const total=todo.length;
 const lane=async()=>{while(todo.length){const [name,fn]=todo.shift(),rig=await startRig({root:process.env.APP||undefined,vault:name.startsWith('large')?big:name.startsWith('synced')?linked:vault,net:{ttfb:250,mbps:80}}),b=await launch(rig);

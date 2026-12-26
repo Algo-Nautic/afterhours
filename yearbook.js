@@ -52,6 +52,7 @@
   'afterhours:event-archive-ack-v1': ['exclude', null, 'Upload acknowledgement bookkeeping'],
   'afterhours:queue': ['exclude', null, 'Transient playback queue'],
   'afterhours:last': ['exclude', null, 'Transient last-track/position state'],
+  'afterhours:pins-v1': ['include', 'replace', 'Playlists, albums and artists you pinned to Home'],
   'afterhours:sleep-v1': ['exclude', null, 'Transient sleep-timer state'],
   'afterhours:dj-settings': ['exclude', null, 'Transient DJ session state (end time)'],
   'afterhours:manifest': ['exclude', null, 'Media-server URL cache; may embed access tokens in the URL'],

@@ -160,7 +160,7 @@
    + (pl && window.AfterhoursOfflineLists && list.some(t => t.vault) ? '<button type="button" data-h="offline" aria-pressed="' + !!kept + '">' + (kept ? '✓ Kept offline' : '⤓ Keep offline') + '</button>' : '')
    + (list.length ? '<button type="button" data-h="select">☑ Select</button>' : '')
    + (pl ? (smart ? '' : '<button type="button" data-h="rename">✎ Rename</button>') + '<button type="button" data-h="dup">⧉ Duplicate</button><button type="button" data-h="delete" class="cx-danger">Delete</button>' : '')
-   + (k !== 'pl' && ok.length ? '<button type="button" data-h="save">♡ Save as playlist</button>' : '') + '</div></div>';
+   + (k !== 'pl' && ok.length ? '<button type="button" data-h="save">♡ Save as playlist</button>' : '') + (window.AfterhoursPins?.button(view) || '') + '</div></div>';
  }
  function pivots() {
   const q = query(); let box = $c('cxPivots'); const lib = $c('libraryListing');
@@ -197,7 +197,7 @@
    if (view !== lastView) { if (lastView && !goingBack) { back.push(here?.v === lastView ? here : { v: lastView, q: '' }); if (back.length > 20) back.shift() } goingBack = false; lastView = view; here = null; if (selecting && selView !== view) stopSelect(true) }
    if (['home', 'studio'].includes(view)) back.length = 0;
    document.body.dataset.cxView = query() ? 'search' : kind(view);
-   decorateRows(); header(); pivots(); emptyState(); sidebar(); shelf(); mobileNav(); selBar();
+   decorateRows(); header(); pivots(); emptyState(); sidebar(); shelf(); mobileNav(); selBar(); for (const m of ['Pins']) window['Afterhours' + m]?.paint();
   } catch (e) { console.warn('connect render', e) }
  }
 
