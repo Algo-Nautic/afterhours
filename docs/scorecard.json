@@ -1,0 +1,81 @@
+{"updated":"26 December 2026","note":"b = the app as it was (755cf87), n = this branch. true: shown by the evidence. false: not true, or not shown.",
+"areas":{
+"Playback reliability":[
+["No jump or repeat after a seek on iPhone",false,true,"12 iPhone checks: original failed 8, now 0"],
+["A lost connection waits instead of skipping the song",false,true,"playback.e2e, iPhone suite"],
+["Random use with failures breaks no rule",false,true,"chaos.e2e; it cannot run on the original"],
+["Only the engine touches the player",false,true,"player.test"],
+["Two hours without a repeat, stall or stop",false,false,"soak running, no result yet"],
+["Confirmed on a real iPhone",false,false,"owner, AH-R02"]],
+"Startup":[
+["First paint under 0.5 s",true,true,"368 to 272 ms"],
+["Library shown under 1 s on a slow processor",false,true,"1327 to 727 ms"],
+["No start task over 200 ms on a slow processor",false,false,"1014 to 393 ms"],
+["Under 40 scripts at start",false,false,"about 70, AH-R09"]],
+"Streaming":[
+["Loaded song starts under 300 ms (p95)",true,true,"bench"],
+["Remote song starts under 1.5 s (p95)",true,true,"bench, simulated network"],
+["No song downloaded twice",true,true,"bench"],
+["Seek at once in a song still downloading",false,false,"AH-R05"]],
+"Audio continuity":[
+["Gapless on computers",true,true,"playback.e2e"],
+["Next song under 100 ms after the last (p95)",true,true,"bench"],
+["Gapless albums on iPhone",false,false,"AH-R11"],
+["Even loudness on iPhone",false,false,"AH-R10"]],
+"Responsiveness":[
+["Search under 100 ms with 10,000 songs",false,true,"31 ms; original not measured"],
+["Search under 100 ms with 100,000 songs",false,false,"109 ms"],
+["Pages open under 100 ms with 10,000 songs",false,true,"28 to 29 ms; original not measured"],
+["Library open while playing uses under a fifth of a core",false,true,"76% to 14%"],
+["60 frames per second measured on a phone",false,false,"Chromium only"]],
+"Visual quality":[
+["No overflow or clipping on 5 sizes",false,true,"ui-audit"],
+["One set of colours, sizes and motion for all screens",false,false,"redesign"],
+["Songs visible without two rows of tools above them",false,false,"redesign"],
+["Screenshot comparison guards the look",false,false,"AH-R32"]],
+"Accessibility":[
+["Every control has a readable name",false,true,"ui-audit"],
+["Text follows the phone's size",false,true,"seen on the simulator"],
+["Works with Reduce Motion",false,true,"playback.e2e"],
+["Main controls at least 40 px",false,true,"ui-audit; smaller ones remain in dialogs"],
+["VoiceOver run through",false,false,"AH-R30"]],
+"Offline":[
+["Saved songs play without a connection",true,true,"playback.e2e"],
+["A playlist can be kept offline",false,true,"offline-lists.test, e2e"],
+["You see whether storage is protected",false,true,"playback.e2e"],
+["Checked as an installed app on an iPhone",false,false,"not run"]],
+"Architecture":[
+["One owner for the player",false,true,"player.test"],
+["Queue in one tested module",false,false,"queue changed in several files"],
+["Explicit modules instead of globals",false,false,"AH-R31"],
+["Decisions written down with alternatives",false,true,"DECISIONS.md"]],
+"Maintainability":[
+["One command runs every check",false,true,"tests/run.mjs"],
+["Versions stamped by script",false,true,"stamp.mjs"],
+["Types checked",false,false,"not started"],
+["Code readable without reformatting",false,false,"app.js has very long lines"]],
+"Test coverage":[
+["Pure logic covered by unit suites",true,true,"39 suites"],
+["Real browser playback covered",true,true,"35 checks"],
+["What is heard is measured on iPhone",false,true,"continuity.ios"],
+["Random and failure testing",false,true,"chaos.e2e"],
+["Checks run on GitHub for each change",false,false,"written, never run"]],
+"Resource efficiency":[
+["Memory flat over 80 songs",false,true,"6.4 to 7.2 MB; original not compared"],
+["Idle phone does no work",false,true,"134% to 22% of a core"],
+["Battery measured on a phone",false,false,"not possible here"]],
+"Privacy":[
+["Songs and history encrypted before they leave",true,true,"code review"],
+["Injected scripts blocked",false,true,"inject.e2e"],
+["No tracking or advertising",true,true,"code review"],
+["Connections limited to known addresses",false,false,"any https address allowed"]],
+"Error recovery":[
+["Damaged file does not stop the music",false,true,"playback.e2e"],
+["Favourites and playlists survive a lost device",false,true,"library-sync.test; live service not tested"],
+["Deleted playlists can be brought back",false,true,"e2e"],
+["Full storage and killed app simulated",false,false,"not written"]],
+"Feature completeness":[
+["Lyrics, queue, history, statistics",true,true,"feature inventory"],
+["Smart playlists that stay current",false,true,"smart-playlists.test"],
+["One search box for songs and commands",false,true,"onebox.test"],
+["Control one device from another",false,false,"AH-R18"]]}}
