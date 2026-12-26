@@ -1,7 +1,7 @@
 <!-- Generated from backlog.json by scripts/docs.mjs. Do not edit here. -->
 # Bug tracker
 
-Updated 2026-12-26. 20 fixed, 1 open. “Fixed” means fixed on this branch; nothing is deployed until it is pushed.
+Updated 2026-12-26. 21 fixed, 1 open. “Fixed” means fixed on this branch; nothing is deployed until it is pushed.
 
 | ID | Priority | Status | Problem | Commit |
 |---|---|---|---|---|
@@ -26,6 +26,7 @@ Updated 2026-12-26. 20 fixed, 1 open. “Fixed” means fixed on this branch; no
 | AH-B19 | P1 | done | A broken stream came back silent | this commit |
 | AH-B20 | P1 | done | Next did nothing when browser storage was full | this commit |
 | AH-B21 | P2 | done | Very long lists took more than half a minute to draw | this commit |
+| AH-B22 | P2 | done | A second quick Next sometimes waited for the network | this commit |
 
 ## AH-B01 Songs jump back or forward and repeat
 
@@ -277,4 +278,16 @@ Updated 2026-12-26. 20 fixed, 1 open. “Fixed” means fixed on this branch; no
 - **Evidence:** Phone size 1.8 s, longest pause 140 ms. Desktop size 7 s with one pause of 1.3 s, which remains; drawing only the visible rows would remove it
 - **Fix:** Each row is handled once; song lookups remember the position; parts grow with the list
 - **Regression test:** playback.e2e.mjs, Back in a list of 12,000
+- **Verified:** automated-tested
+
+## AH-B22 A second quick Next sometimes waited for the network
+
+- **Severity:** P2 · **Component:** prefetch.js, vault.js · **Status:** done
+- **Reproduce:** Press Next while the following song is being fetched, then press it again within 5 seconds
+- **Expected:** The second song starts at once
+- **Actual:** It waited for the network, about 0.6 s in the benchmark; its opening arrived after 7.0 s
+- **Root cause:** A download called off by Next was counted as a failed one
+- **Evidence:** The version before fails the new check; 30 presses with none over 150 ms, before 1 to 2 in 30
+- **Fix:** A called-off download is tried again at once
+- **Regression test:** playback.e2e.mjs
 - **Verified:** automated-tested

@@ -55,7 +55,9 @@ export async function startRig({root=REPO,vault,net={}}){
   res.end();
  });
  const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.wav':'audio/wav','.png':'image/png','.webmanifest':'application/manifest+json'};
- const site=http.createServer((req,res)=>{let p=decodeURIComponent(new URL(req.url,'http://x').pathname);if(p==='/')p='/index.html';if(cond.siteDown){req.socket.destroy();return;}const f=path.join(root,p);if(!f.startsWith(root)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){res.writeHead(404);return res.end();}res.writeHead(200,{'Content-Length':fs.statSync(f).size,'Content-Type':types[path.extname(f)]||'application/octet-stream','Cache-Control':'no-cache'});res.end(req.method==='HEAD'?undefined:fs.readFileSync(f));});
+ const site=http.createServer((req,res)=>{let p=decodeURIComponent(new URL(req.url,'http://x').pathname);if(p==='/')p='/index.html';if(cond.siteDown){req.socket.destroy();return;}const f=path.join(root,p);if(!f.startsWith(root)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){res.writeHead(404);return res.end();}const d=fs.readFileSync(f),h={'Content-Type':types[path.extname(f)]||'application/octet-stream','Cache-Control':'no-cache','Accept-Ranges':'bytes'},m=/^bytes=(\d+)-(\d*)$/.exec(req.headers.range||''); // parts of a file, like GitHub Pages: without them the browser cannot seek
+  const from=m?+m[1]:0,to=m&&m[2]?Math.min(+m[2],d.length-1):d.length-1;if(m&&from>=d.length){res.writeHead(416,{'Content-Range':'bytes */'+d.length});return res.end();}
+  res.writeHead(m?206:200,{...h,'Content-Length':to-from+1,...(m?{'Content-Range':`bytes ${from}-${to}/${d.length}`}:{})});res.end(req.method==='HEAD'?undefined:d.subarray(from,to+1));});
  await new Promise(r=>api.listen(0,'127.0.0.1',r));await new Promise(r=>site.listen(0,'127.0.0.1',r));
  fs.rmSync(tmp,{recursive:true});
  return {cond,log,url:'http://localhost:'+site.address().port+'/',apiPort:api.address().port,stop(){api.closeAllConnections();site.closeAllConnections();api.close();site.close();}};

@@ -12,7 +12,7 @@
 | 22 | Offline songs marked in every list | 4 | 4 | 1 | 1 | 1 | done |
 | 22 | Go back to where you were in a long list after opening a song | 4 | 5 | 1 | 0 | 1 | done |
 | 21 | Media keys and headset buttons tested per browser | 4 | 5 | 1 | 2 | 2 |  |
-| 21 | Limit connections to known addresses | 3 | 5 | 1 | 1 | 1 |  |
+| 21 | Limit connections to known addresses | 3 | 5 | 1 | 1 | 1 | done as far as it can be: the sync address is one you type in |
 | 20 | Clear message when a song needs a connection | 4 | 2 | 1 | 1 | 0.5 |  |
 | 19 | Cover colours in the player | 3 | 5 | 2 | 0 | 1 | done |
 | 18 | Undo for every queue change, in one place | 4 | 4 | 3 | 1 | 2 | done |

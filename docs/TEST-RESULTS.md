@@ -22,7 +22,9 @@ Each test song carries its own time in its sound, so the check compares what is 
 | Processor use of the media process afterwards, idle | original 134%, before AH-B16 217%, now 22% of a core |
 | First soak, `05ad208` | 21 minutes clean, then one 2.3 s stall while the Mac was overloaded (AH-B14) |
 | Second soak, `a245f10` | 16 minutes clean, stopped to test the newer version |
-| Two-hour soak on the current version | **running, no result yet** |
+| Two-hour soak, `a0e69b0` | First 60 minutes untouched: clean. Then, with scripted interruptions, sound about 1.07 s behind the clock in 4 readings (AH-B14). Stopped at 69 minutes, **not passed** |
+| Two-hour soak, `01a3675` | **running, no result yet** |
+| The same with a bare page, no Afterhours code | **running, no result yet**; shows whether that second comes from the app or from the simulator |
 
 The measuring tool was corrected on 26 December: it took the click of a starting player for a repeat. `tests/heard.test.cjs` proves that it still catches real repeats from 0.3 s, and the original app still fails.
 

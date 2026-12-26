@@ -129,7 +129,7 @@ async function prefetch(t,i=0,{background=false}={}){
     // No Cache Storage (e.g. private browsing): keep it in the small in-memory prefetch instead.
     prefetchSweep();let total=data.byteLength;for(const e of prefetched.values())total+=e.data.byteLength;
     while(prefetched.size&&(prefetched.size>=PF_MAX||total>PF_BYTES)){const [f,e]=prefetched.entries().next().value;total-=e.data.byteLength;prefetched.delete(f)}
-    prefetched.set(p.file,{data,at:Date.now()});return true}catch{return false}
+    prefetched.set(p.file,{data,at:Date.now()});return true}catch(e){return e?.name==='AbortError'?null:false} // null: called off, not failed
 }
 // Warm the first segments of a track into the on-device cache so tapping it plays at once.
 async function warm(t,parts=1){let ok=true;for(let i=0;i<Math.min(parts,t?.parts?.length||0)&&ok;i++)ok=await prefetch(t,i);return ok}

@@ -531,6 +531,31 @@
    "blockers": []
   },
   {
+   "id": "AH-B22",
+   "type": "bug",
+   "title": "A second quick Next sometimes waited for the network",
+   "description": "The song after next was put off for 5 seconds if it was downloading when Next was pressed",
+   "priority": "P2",
+   "component": "prefetch.js, vault.js",
+   "status": "done",
+   "dependencies": [],
+   "reproduction": "Press Next while the following song is being fetched, then press it again within 5 seconds",
+   "expected": "The second song starts at once",
+   "actual": "It waited for the network, about 0.6 s in the benchmark; its opening arrived after 7.0 s",
+   "rootCause": "A download called off by Next was counted as a failed one",
+   "implementation": "A called-off download is tried again at once",
+   "acceptanceCriteria": [
+    "The opening arrives within 4 s with a 0.9 s network delay"
+   ],
+   "testingRequirements": [
+    "playback.e2e.mjs"
+   ],
+   "evidence": "The version before fails the new check; 30 presses with none over 150 ms, before 1 to 2 in 30",
+   "verification": "automated-tested",
+   "commitReference": "this commit",
+   "blockers": []
+  },
+  {
    "id": "AH-R01",
    "type": "enhancement",
    "title": "One command for every check, and CI",

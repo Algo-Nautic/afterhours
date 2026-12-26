@@ -11,15 +11,15 @@
  const panel = document.getElementById('queuePanel'); if (!panel) return;
  let h = null;
  const buzz = () => { try { navigator.vibrate?.(8); } catch {} }, rowsOf = () => [...panel.querySelectorAll('.cx-qrow[data-qi]')];
- const scroller = el => { for (let n = el.parentElement; n; n = n.parentElement) if (n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY)) return n; return document.scrollingElement; };
+ const scroller = el => { for (let n = el.parentElement; n; n = n.parentElement) if (n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY)) return n; return null; }; // nothing scrolls: never move the page behind
  function place() {
-  const by = h.y - h.y0 + h.box.scrollTop - h.s0, to = slot(h.mids, h.at, h.mids[h.at] + by); h.row.style.transform = `translateY(${by}px)`;
+  const by = h.y - h.y0 + (h.box ? h.box.scrollTop - h.s0 : 0), to = slot(h.mids, h.at, h.mids[h.at] + by); h.row.style.transform = `translateY(${by}px)`;
   if (to === h.to) return; h.to = to; buzz();
-  h.rows.forEach((r, i) => { if (r !== h.row) r.style.transform = i > h.at && i <= to ? `translateY(${-h.size}px)` : i < h.at && i >= to ? `translateY(${h.size}px)` : ''; });
+  h.rows.forEach((r, i) => { if (r !== h.row) r.style.transform = i > h.at && i <= to ? `translateY(${h.mids[i - 1] - h.mids[i]}px)` : i < h.at && i >= to ? `translateY(${h.mids[i + 1] - h.mids[i]}px)` : ''; });
  }
  function frame() {
   if (!h) return; if (!h.row.isConnected) return end(false); // the queue changed under the finger
-  const b = h.box === document.scrollingElement ? { top: 0, bottom: innerHeight } : h.box.getBoundingClientRect(), v = crawl(h.y, Math.max(0, b.top), Math.min(innerHeight, b.bottom));
+  const b = h.box?.getBoundingClientRect(), v = b && h.moved && crawl(h.y, Math.max(0, b.top), Math.min(innerHeight, b.bottom));
   if (v) { const was = h.box.scrollTop; h.box.scrollTop = Math.max(0, Math.min(h.max, was + v)); if (h.box.scrollTop !== was) place(); } h.raf = requestAnimationFrame(frame);
  }
  function end(keep) {
@@ -30,10 +30,10 @@
  panel.addEventListener('pointerdown', e => {
   const g = e.target.closest('.cx-grip'), row = g?.closest('.cx-qrow[data-qi]'); if (!row || h || !e.isPrimary || e.button) return; e.preventDefault();
   const box = scroller(row), rows = rowsOf(), at = rows.indexOf(row), mids = rows.map(r => { const q = r.getBoundingClientRect(); return q.top + q.height / 2; });
-  h = { id: queue[+row.dataset.qi], from: +row.dataset.qi, pid: e.pointerId, row, rows, at, to: at, mids, box, s0: box.scrollTop, max: box.scrollHeight - box.clientHeight, y0: e.clientY, y: e.clientY, size: rows.length > 1 ? Math.abs(mids[at] - mids[at ? at - 1 : 1]) : 0, raf: 0 };
+  h = { id: queue[+row.dataset.qi], from: +row.dataset.qi, pid: e.pointerId, row, rows, at, to: at, mids, box, s0: box?.scrollTop, max: box && box.scrollHeight - box.clientHeight, moved: false, y0: e.clientY, y: e.clientY, raf: 0 };
   panel.classList.add('ro-on'); row.classList.add('ro-held'); buzz(); h.raf = requestAnimationFrame(frame);
  });
- addEventListener('pointermove', e => { if (h && e.pointerId === h.pid) { h.y = e.clientY; place(); } }, { passive: true });
+ addEventListener('pointermove', e => { if (h && e.pointerId === h.pid) { h.y = e.clientY; if (h.moved ||= Math.abs(h.y - h.y0) > 6) place(); } }, { passive: true });
  addEventListener('pointerup', e => { if (h && e.pointerId === h.pid) end(true); });
  addEventListener('pointercancel', e => { if (h && e.pointerId === h.pid) end(false); });
  addEventListener('keydown', e => { if (h && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(false); } }, true);

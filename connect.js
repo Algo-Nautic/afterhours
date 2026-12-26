@@ -51,9 +51,10 @@
  function note(e) {
   if (!ready) return; const q = query(), row = e.target.closest?.('#rows tr[data-id]');
   if (!row && here && here.v === view && here.q === q && e.target.closest?.('dialog,.cx-sheet')) return; // a menu opened from that row
-  here = { v: view, q, y: scrollY, id: row?.dataset.id, off: row?.getBoundingClientRect().top };
+  here = { v: view, q, y: scrollY, i: row ? [...row.parentElement.children].indexOf(row) : -1, id: row?.dataset.id, off: row?.getBoundingClientRect().top };
  }
  function putBack(p) {
+  if (p.v === 'recent' || !list().some(t => t.id === p.id)) p = { ...p, id: null }; // it moved up or left the list: the height on the page still stands
   const at = () => {
    const r = p.id && document.querySelector('#rows tr[data-id="' + CSS.escape(p.id) + '"]'), m = document.querySelector('.main');
    if (!r) return window.scrollTo({ top: p.y || 0, behavior: 'instant' });
@@ -378,7 +379,7 @@
   } catch (e) { console.warn('connect queue', e) }
  }
  function wireQueue() {
-  document.addEventListener('click', note, true);
+  addEventListener('click', note, true); // on window: before the links below change the page
   const panel = $c('queuePanel');
   panel.addEventListener('click', e => {
    const b = e.target.closest('[data-q]'), row = e.target.closest('.cx-qrow');
@@ -514,7 +515,7 @@
  }
  function goBack() {
   let p = back.pop(); while (p && (p.v === view || (p.v.startsWith('pl:') && !playlistOf(p.v)))) p = back.pop();
-  goingBack = true; try { rowsReach = p?.id || null; go(p?.v || 'home', !!p); if (p?.q) { $c('search').value = p.q; render() } } finally { rowsReach = null } if (p) putBack(p);
+  goingBack = true; try { rowsReach = p?.i >= 0 ? p : null; go(p?.v || 'home', !!p); if (p?.q) { $c('search').value = p.q; render() } } finally { rowsReach = null } if (p) putBack(p);
  }
  function mobileNav() {
   const nav = $c('mobileNav'); if (!nav) return; const k = kind(view);
