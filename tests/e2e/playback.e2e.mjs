@@ -98,6 +98,17 @@ const tests={
  async 'Now Playing on a phone: slider and buttons line up with the title'(p){
   await p.setViewportSize({width:390,height:780});await p.evaluate(()=>mobileNow.click());await sleep(600);
   const [title,slider]=await p.evaluate(()=>['nowTitle','expandedSeek'].map(i=>{const r=document.getElementById(i).closest('#right>*').getBoundingClientRect();return [r.left,r.width]}));assert(Math.abs(title[0]-slider[0])<2&&slider[1]>330,JSON.stringify({title,slider}))},
+ async 'one search box: commands, moods and questions beside the songs'(p){
+  await p.route(/itunes\.apple\.com/,r=>r.abort());
+  const type=async v=>{await p.fill('#search',v);await sleep(120);return p.evaluate(()=>[...document.querySelectorAll('#oneBox:not([hidden]) button b')].map(x=>x.textContent))};
+  const title=await p.evaluate(()=>tracks.find(t=>t.vault).title);
+  assert.deepEqual(await type(title),[],'a song title needs no extra row');
+  assert.match((await type('songs for a rainy evening'))[0],/^Build a mix/);assert.match((await type('what should I hear next?'))[0],/^Ask Brain/);await sleep(200);assert.equal(await p.locator('[data-cx=ask]:visible').count(),0,'asked twice');
+  assert.match((await type('play '+title))[0],/^Play /);await p.press('#search','Enter');
+  await p.waitForFunction(t=>current?.title===t,title,{timeout:5000});assert.equal(await p.inputValue('#search'),'');assert.equal(await p.locator('#oneBox button').count(),0);
+  await type('stop');await p.press('#search','Enter');await sleep(200);assert.equal(await p.inputValue('#search'),'stop','a word that may be a title still searches');
+  await type('what did i play today');await p.press('#search','Enter');await p.waitForSelector('.ask-answer:not([hidden])',{timeout:3000});await p.keyboard.press('Escape');
+  await type('<img src=x onerror=window.__pwned=1> songs for the rain');assert(!(await p.evaluate(()=>window.__pwned||document.querySelector('#oneBox img'))),'text stays text')},
  async 'settings say whether the browser protects stored data'(p){
   const show=safe=>p.evaluate(async safe=>{navigator.storage.persisted=async()=>safe;const s=document.getElementById('settings');if(s.open)s.close();await new Promise(r=>setTimeout(r,50));s.showModal();await new Promise(r=>setTimeout(r,250));return document.getElementById('dgKeep').textContent},safe);
   assert.match(await show(true),/^Protected: .* In use altogether: [\d.]+ [MG]B\.$/);assert.match(await show(false),/^Not protected: .*Home Screen/)},

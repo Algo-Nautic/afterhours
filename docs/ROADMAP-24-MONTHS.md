@@ -28,7 +28,7 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 | 13 | AH-R08 | Weekly health summary on the device | P2 | 2 | 0.7 | 2 | 1 | 9.9 | todo |
 | 14 | AH-R20 | Key and token rotation in the app | P1 | 4 | 0.8 | 3 | 2 | 9.2 | in progress |
 | 15 | AH-R16 | Offline by habit | P2 | 4 | 0.7 | 3 | 2 | 8.1 | todo |
-| 16 | AH-R12 | Search that is one box | P1 | 4 | 0.7 | 5 | 2 | 6.3 | todo |
+| 16 | AH-R12 | Search that is one box | P1 | 4 | 0.7 | 5 | 2 | 6.3 | in progress |
 | 17 | AH-R09 | Smaller, faster start | P2 | 3 | 0.8 | 4 | 2 | 6 | todo |
 | 18 | AH-R22 | Ask in words, answered from your library | P3 | 2 | 0.6 | 4 | 1 | 6 | todo |
 | 19 | AH-R30 | Large text and VoiceOver | P1 | 3 | 0.8 | 4 | 2 | 6 | in progress |
@@ -234,10 +234,10 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 
 ## AH-R12 Search that is one box
 
-*Epic: Daily use · P1 · todo*
+*Epic: Daily use · P1 · in progress*
 
 - **Problem:** Ask, Oracle, Brain and search overlap, so it is unclear where to type
-- **Solution:** One search box that routes: library, everywhere, or a request in words
+- **Solution:** Built: the main search offers commands, moods and questions in a row above the songs (onebox.js); return runs a command only when it cannot be a song’s name. To do: look at it on the iPhone, and decide with the owner whether the separate Ask button can go
 - **Impact:** 4/5 · **Complexity:** medium · **Effort:** 5 days · **Risk:** 2/3
 - **Depends on:** none
 - **Risks:** Muscle memory for shortcuts
@@ -245,7 +245,8 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 - **Tested by:** Table of 40 queries and expected routes
 - **Platform limits:** none
 - **Success:** Fewer than one zero-result search in ten
-- **Tasks:** 1. Query table 2. Router 3. Remove duplicate entry points
+- **Tasks:** 1. Query table (done) 2. Router (done) 3. iPhone check 4. Remove duplicate entry points
+- **Evidence:** tests/onebox.test.cjs (45 queries), playback.e2e.mjs (one search box); seen at phone size in Chromium only
 
 # M3 Personalization (7–9)
 

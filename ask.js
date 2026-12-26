@@ -168,6 +168,10 @@
  }
  function close() { if (!root) return; const n = root; root = null; n.remove(); W.AfterhoursHub?.popOverlay(n); }
  document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'j') { if (document.querySelector('dialog[open]') && !root) return; e.preventDefault(); root ? close() : open(); } });
- W.AfterhoursAsk = { open, close, run, parse };
+ // For the main search box (onebox.js): run without the palette, and open it only when there is something to read.
+ function act(text) { run(text); if (answer && !root) { const a = answer; open(text); answer = a; paint(); } }
+ const match = q => { const b = best(q)[0]; return b && b.s >= 45 ? b.t : null; };
+ const titled = low => all().some(t => String(t.title || '').toLowerCase().includes(low));
+ W.AfterhoursAsk = { open, close, run, parse, describe, act, match, titled };
  W.AfterhoursHub?.register({ id: 'ask', label: 'Ask Afterhours', icon: '⌥', hint: '⌘J · commands & questions', order: 58, open: () => open() });
 })(typeof window === 'undefined' ? globalThis : window);

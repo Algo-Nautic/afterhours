@@ -11,7 +11,7 @@ Updated 26 December 2026. Branch `agent/claude/reliability`. **Nothing is pushed
 ## Next
 
 1. Read the two-hour soak result.
-2. AH-R12 one search box; the rest of AH-R30 (VoiceOver) and AH-R20 (rotation).
+2. AH-R12: look at the one search box on the iPhone; the rest of AH-R30 (VoiceOver) and AH-R20 (rotation).
 3. AH-R09 smaller, faster start.
 
 ## Waiting for the owner

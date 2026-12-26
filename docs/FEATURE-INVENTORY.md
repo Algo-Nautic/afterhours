@@ -16,6 +16,7 @@ Taken from the in-app feature list, the module headers and the screens, 26 Decem
 | | Favourites and playlists on every device | `library-sync.js` | unit, browser |
 | | Remove and restore songs | `connect.js` | unit (merge) |
 | | Library health | `library-audit.js` | screen |
+| Search | One box: songs, commands, moods, questions | `onebox.js` (with `ask.js`, `oracle.js`, `brain.js`) | unit, e2e |
 | Getting music | Search everywhere, one-tap play | `findall.js`, `acquire.js` | partly unit |
 | | YouTube links, bought files | `inhale.js`, `import.js` | partly unit |
 | | Requests and arrivals | `tracker.js` | screen |
