@@ -13,17 +13,21 @@ export const REPO=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../
 const MiB=1048576,sleep=ms=>new Promise(r=>setTimeout(r,ms));
 export const PASS='synthetic-test-passphrase',TOKEN='github_pat_synthetic_test_only';
 
-export function buildVault({long=14,short=6,longSeconds=60,shortSeconds=8,filler=0}={}){
+export function buildVault({long=14,short=6,longSeconds=60,shortSeconds=8,filler=0,coded=0,codedSeconds=120}={}){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ah-rig-')),files=new Map(),tracks=[];
  const header={version:1,kdf:'PBKDF2-SHA256',iterations:600000,salt:randomBytes(16).toString('base64')},key=vaultKey(PASS,header);
- const add=(title,seconds,i)=>{
-  const f=path.join(dir,i+'.flac');execFileSync('ffmpeg',['-v','error','-f','lavfi','-i',`anoisesrc=d=${seconds}:c=pink:a=0.2:seed=${i+1}:r=44100`,'-f','lavfi','-i',`sine=f=${220+i*20}:d=${seconds}:r=44100`,'-filter_complex','[0][1]amix=2,aformat=channel_layouts=stereo','-sample_fmt','s16',f]);
+ // Coded songs say what second you are hearing: the pitch is 1000 + 20*t Hz. The noise under it changes loudness a lot, so
+ // the FLAC bitrate varies like real music (a steady bitrate hides players that guess a position from the file size).
+ const add=(title,seconds,i,code)=>{
+  const f=path.join(dir,i+'.flac');if(code)execFileSync('ffmpeg',['-v','error','-f','lavfi','-i',`aevalsrc='0.35*sin(2*PI*(1000*t+10*t*t))':d=${seconds}:s=44100`,'-f','lavfi','-i',`anoisesrc=d=${seconds}:c=white:a=0.5:r=44100:seed=${i+1}`,'-filter_complex',`[1]volume='if(lt(t,${seconds*.3}),0.0005,if(lt(t,${seconds*.6}),0.4,0.02))':eval=frame[n];[0][n]amix=2:normalize=0,aformat=channel_layouts=stereo`,'-sample_fmt','s16',f]);
+  else execFileSync('ffmpeg',['-v','error','-f','lavfi','-i',`anoisesrc=d=${seconds}:c=pink:a=0.2:seed=${i+1}:r=44100`,'-f','lavfi','-i',`sine=f=${220+i*20}:d=${seconds}:r=44100`,'-filter_complex','[0][1]amix=2,aformat=channel_layouts=stereo','-sample_fmt','s16',f]);
   const b=fs.readFileSync(f),id=randomBytes(16).toString('hex'),parts=[];let o=0,n=0;
   while(o<b.length){const s=Math.min(n?4*MiB:512*1024,b.length-o),{iv,data}=encrypt(key,b.subarray(o,o+s),id+':'+n),file=id+'-'+n+'.bin';files.set(file,data);parts.push({file,iv,bytes:s,repo:'afterhours-stream'});o+=s;n++;}
   tracks.push({id,title,artist:'Artist '+(i%5),album:'Album '+(i%4),duration:seconds,quality:'FLAC',mime:'audio/flac',bytes:b.length,parts});
  };
  for(let i=0;i<long;i++)add('Long '+String(i).padStart(2,'0'),longSeconds,i);
  for(let i=0;i<short;i++)add('Short '+String(i).padStart(2,'0'),shortSeconds,long+i);
+ for(let i=0;i<coded;i++)add('Coded '+i,codedSeconds,long+short+i,true);
  for(let i=0;i<filler;i++){const id=randomBytes(16).toString('hex');tracks.push({id,title:'Filler '+i,artist:'Artist '+(i%400),album:'Album '+(i%900),duration:200,quality:'FLAC',mime:'audio/flac',bytes:100,parts:[{file:id+'-0.bin',iv:'AAAAAAAAAAAAAAAA',bytes:100,repo:'afterhours-stream'}]});}
  files.set('vault-index.json',sealManifest(header,key,{tracks,requests:[],playlists:[]}));fs.rmSync(dir,{recursive:true});
  return {files,tracks};

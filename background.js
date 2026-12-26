@@ -41,14 +41,14 @@
   // browser, or overwritten by the swap's own seek. Remember the latest one and apply it when the copy is ready.
   let swapSeek = null;
   try {
-    const d = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime');
+    const d = Object.getOwnPropertyDescriptor(a, 'currentTime') || Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime');
     if (d?.set && d.get) Object.defineProperty(a, 'currentTime', {
       configurable: true, get() { return swapSeek && Number.isFinite(swapSeek.at) ? swapSeek.at : d.get.call(a); },
       set(v) { if (swapSeek && Number.isFinite(+v)) swapSeek.at = +v; try { d.set.call(a, v); } catch {} }
     });
   } catch {}
-  function swap(blob, at) {
-    const wasPlaying = !a.paused && !a.ended, rate = a.playbackRate, url = URL.createObjectURL(blob);
+  function swap(blob, at, playing) {
+    const wasPlaying = playing || !a.paused && !a.ended, rate = a.playbackRate, url = URL.createObjectURL(blob);
     if (!Number.isFinite(at)) at = a.currentTime;
     const id = cur()?.id, r = req(), sk = (swapSeek = { at });
     const onMeta = () => {
@@ -67,21 +67,40 @@
   }
   async function toBlob() {
     const t = cur(), r = req(); if (!t?.vault || !V()?.holdBlob) return;
-    if (swapping === t.id || !document.hidden || !streamed()) return;
+    if (waiting || swapping === t.id || !document.hidden || !streamed()) return;
     swapping = t.id;
     try {
       const blob = await V().holdBlob(t.vault);
-      if (!blob || r !== req() || cur()?.id !== t.id || !streamed()) return;
+      if (!blob || waiting || !document.hidden || r !== req() || cur()?.id !== t.id || !streamed()) return; // back in front already: leave the stream alone
       swap(blob);
     } catch {} finally { if (swapping === t.id) swapping = null; }
   }
-  // A seek on a streamed song (tapping a lyric line, the scrubber, the lock screen) asks the stream for bytes that may
-  // not have downloaded yet, so playback stopped to load. Once the whole song is in memory, seek there instead.
-  function seekFromMemory() {
-    if ((swapping && swapping === cur()?.id) || !streamed()) return;
-    const t = cur(), b = t?.vault && V()?.heldNow?.(t.vault); if (!b) return;
-    swap(b, a.currentTime);
+  // A seek on a streamed song (tapping a lyric line, the scrubber, a saved place) must not be answered by the stream: iOS
+  // guesses the position in a FLAC stream, plays a different part of the song than the clock shows, and the later move to
+  // memory then jumps. The copy in memory has an exact index (flac-index.js), so every seek goes there. If it isn't ready,
+  // fetch the rest of the song first: the clock waits at the place you asked for, silently, with the loading ring.
+  const SEEK_WAIT = 25000; let waiting = null;
+  function endWait(w) { if (waiting !== w) return; waiting = null; clearTimeout(w.timer); clearTimeout(w.ring); a.muted = w.muted; document.documentElement.classList.remove('ah-buffering'); }
+  function exactSeek() {
+    const t = cur(); if (waiting || (swapping && swapping === t?.id) || !streamed() || !t?.vault || !V()?.holdBlob) return;
+    const at = a.currentTime, ready = V().heldNow?.(t.vault); if (at < .05) return; // the very start is always exact
+    if (ready) { swap(ready, at); return; }
+    const r = req(), sk = (swapSeek = { at }), w = (waiting = { id: t.id, muted: a.muted });
+    a.muted = true; w.ring = setTimeout(() => { if (waiting === w && !a.paused) document.documentElement.classList.add('ah-buffering'); }, 350);
+    const giveUp = () => { if (waiting !== w) return; endWait(w); if (swapSeek === sk) swapSeek = null; if (w.silent && onSilence()) { gap = { id: t.id, at: sk.at }; restore(); } };
+    w.timer = setTimeout(giveUp, SEEK_WAIT); clearTimeout(holdTimer); holdFor = t.id;
+    V().holdBlob(t.vault).then(b => {
+      if (waiting !== w) return; endWait(w);
+      if (b && r === req() && cur()?.id === t.id && (streamed() || w.silent && onSilence())) swap(b, sk.at, w.ended); else if (swapSeek === sk) swapSeek = null;
+      holdAhead(t);
+    }, () => { holdFor = null; giveUp(); });
   }
+
+  // While a seek waits, the stream may be past the real end of the file (its position is a guess) and report that the song
+  // ended, which would skip to the next one. Caught before any other listener hears it; the song goes on from memory.
+  for (const e of ['pause', 'ended']) addEventListener(e, ev => { if (!waiting || ev.target !== a || !a.ended) return; ev.stopImmediatePropagation(); waiting.ended = true; }, true);
+  // Locked or left while a seek waits: a muted player lets iOS suspend the page, so wait on the silent clip instead.
+  function waitHidden() { const w = waiting; if (!w || w.silent || a.paused && !w.ended) return; w.silent = true; a.muted = w.muted; hush(true); }
 
   function nextGuess() {
     try {
@@ -249,15 +268,16 @@
 
   a.addEventListener('playing', () => { if (streamed()) holdCurrent(); else { const t = cur(); if (t?.vault) setTimeout(() => holdAhead(t), 3000); } if (document.hidden) toBlob(); });
   a.addEventListener('loadstart', () => {
-    if (swapSeek && (a.currentSrc || a.src) !== myURL) swapSeek = null;
+    if (waiting && !(waiting.silent && onSilence())) endWait(waiting);
+    if (swapSeek && !waiting && (a.currentSrc || a.src) !== myURL) swapSeek = null;
     if (pending && cur() && pending.req !== req()) pending = null; // the song changed some other way (it ended, or a tap in the app)
     if (!pending && cur() && !onSilence()) hush(false);
     nextHeld = null;
     if (myURL && (a.currentSrc || a.src) !== myURL) { URL.revokeObjectURL(myURL); myURL = null; }
   });
   a.addEventListener('timeupdate', holdNext);
-  a.addEventListener('seeking', seekFromMemory);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { toBlob(); holdNext(); } });
+  a.addEventListener('seeking', exactSeek);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { waitHidden(); toBlob(); holdNext(); } });
   addEventListener('pagehide', toBlob);
-  window.AfterhoursBackground = Object.freeze({ toBlob, keepAlive, release: () => hush(false), state: () => ({ streamed: streamed(), held: !!myURL, nextHeld, silent: onSilence() }) });
+  window.AfterhoursBackground = Object.freeze({ toBlob, keepAlive, release: () => hush(false), state: () => ({ streamed: streamed(), held: !!myURL, nextHeld, silent: onSilence(), waiting: !!waiting }) });
 })();

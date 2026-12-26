@@ -201,15 +201,18 @@
       holdT = setTimeout(() => {
         const a = aud(); if (!a || !Number.isFinite(a.duration)) return;
         scratching = true; ensure(); art.classList.add('pk-scratching'); haptic(30);
-        wasPlaying = !a.paused; startT = a.currentTime; spin = 0; prevAng = ang(e);
+        wasPlaying = !a.paused; startT = null; spin = 0; prevAng = ang(e);
         try { art.setPointerCapture(pid); } catch {}
-        bubble.textContent = '⟳ spin to scratch · ' + fmt(startT);
+        bubble.textContent = '⟳ spin to scratch · ' + fmt(a.currentTime);
       }, 380);
     });
     art.addEventListener('pointermove', e => {
       if (e.pointerId !== pid) return;
       if (!scratching) { if (Math.hypot(e.clientX - sx, e.clientY - sy) > 10) { moved = true; clearTimeout(holdT); } return; }
       const a = aud(), an = ang(e); let d = an - prevAng; if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; prevAng = an; spin += d;
+      // A finger resting on the cover always trembles a little. Only a real turn moves the song, counted from where the song
+      // is at that moment: counting from where the hold began made a resting thumb replay the last few seconds.
+      if (startT === null) { if (Math.abs(spin) < .2) return; spin = 0; startT = a.currentTime; }
       const t = Math.max(0, Math.min(a.duration - 0.5, startT + spin / (2 * Math.PI) * 12)); // one turn = 12 s
       a.currentTime = t;
       const deg = spin * 180 / Math.PI; art.firstElementChild && (art.firstElementChild.style.transform = `rotate(${deg}deg)`); vinyl.style.transform = `rotate(${deg}deg)`;

@@ -1,5 +1,6 @@
 'use strict';
 (() => {
+const IOS=typeof navigator!=='undefined'&&(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1));
 const from64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)), enc=new TextEncoder(), dec=new TextDecoder();
 let key=null, ctrKey=null, catalogue=[], base=null, privateToken=null, vaultSalt=null, playlists=[], requests=[], statsSync=null, catalogueRepo='afterhours-media';
 const allowedRepos=new Set(['afterhours-media','afterhours-stream','afterhours-stream-2','afterhours-media-2']);
@@ -198,8 +199,13 @@ function readPart(t,i){
  if(!t||!Array.isArray(t.parts)||!Number.isSafeInteger(i)||i<0||i>=t.parts.length)return Promise.reject(Error('Invalid vault segment.'));
  return readChunk(t,i);
 }
+// Apple's player guesses positions inside a plain FLAC, so what you hear can be many seconds away from the clock after any
+// seek or reload. flac-index.js adds an exact index (same audio bytes, nothing re-encoded); other browsers don't need it.
 async function buildBlob(t,signal){
- const parts=[];for(const i of t.parts.keys())parts.push(await readChunk(t,i,signal));return new Blob(parts,{type:t.mime||'application/octet-stream'});
+ const parts=[],F=window.AfterhoursFlac,scan=IOS&&F?.isFlac(t.mime)?F.scanner():null;
+ for(const i of t.parts.keys()){const d=await readChunk(t,i,signal);parts.push(d);scan?.push(new Uint8Array(d))}
+ let exact=null;if(scan)try{exact=F.wrap(parts,scan.done())}catch{}
+ return exact||new Blob(parts,{type:t.mime||'application/octet-stream'});
 }
 // iPhone background playback: the streaming path needs the service worker, which iOS suspends once the app is in the
 // background or the screen is locked. Whole decrypted tracks are held in memory (current + next only) so the player can
@@ -230,7 +236,6 @@ async function audioBlob(t,signal){
  return buildBlob(t,signal);
 }
 let stream=null,workerReady=null;
-const IOS=typeof navigator!=='undefined'&&(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1));
 function prepareStreaming(){
  if(!('serviceWorker' in navigator))return Promise.resolve(false);
  if(!workerReady)workerReady=(async()=>{try{
@@ -243,6 +248,8 @@ function prepareStreaming(){
 }
 if(typeof navigator!=='undefined'&&'serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',async e=>{
  const d=e.data||{},port=e.ports[0],s=stream;
+ // Browsers restart the service worker whenever they like, and it then forgets this stream: tell it again.
+ if(d.type==='vault-stream-lost'&&port){port.postMessage(s&&s.id===d.id&&e.source===navigator.serviceWorker.controller?{ok:true,...streamInfo(s.track)}:{ok:false});return}
  if(d.type!=='vault-stream-chunk'||!port)return;
  if(!s||s.id!==d.id||!Number.isInteger(d.index)||d.index<0||d.index>=s.track.parts.length||e.source!==navigator.serviceWorker.controller){port.postMessage({ok:false});return}
  try{
@@ -256,6 +263,7 @@ if(typeof navigator!=='undefined'&&'serviceWorker' in navigator)navigator.servic
   const copy=buf.slice(0);port.postMessage({ok:true,buffer:copy},[copy]);
  }catch{port.postMessage({ok:false})}
 });
+const streamInfo=t=>({bytes:t.bytes,parts:t.parts.map(p=>p.bytes),mime:t.mime});
 function closeStream(){
  if(!stream)return;
  stream.abort.abort();stream.cache.clear();
@@ -267,7 +275,7 @@ async function openStream(t){
  if(!await prepareStreaming())return null;closeStream();
  const controller=navigator.serviceWorker.controller;if(!controller)return null;
  const id=crypto.randomUUID(),s={id,track:t,abort:new AbortController(),cache:new Map()};stream=s;
- const acknowledged=await new Promise(resolve=>{const channel=new MessageChannel(),timer=setTimeout(()=>{channel.port1.close();resolve(false)},1500);channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();resolve(e.data?.ok===true)};controller.postMessage({type:'vault-stream-open',id,bytes:t.bytes,parts:t.parts.map(p=>p.bytes),mime:t.mime},[channel.port2])});
+ const acknowledged=await new Promise(resolve=>{const channel=new MessageChannel(),timer=setTimeout(()=>{channel.port1.close();resolve(false)},1500);channel.port1.onmessage=e=>{clearTimeout(timer);channel.port1.close();resolve(e.data?.ok===true)};controller.postMessage({type:'vault-stream-open',id,...streamInfo(t)},[channel.port2])});
  if(!acknowledged||stream!==s){if(stream===s)closeStream();return null}
  return new URL('__vault_audio__/'+id,location.href).href;
 }

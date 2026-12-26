@@ -2,15 +2,17 @@
 const assert = require('assert'), fs = require('fs'), vm = require('vm');
 const src = fs.readFileSync(__dirname + '/../background.js', 'utf8');
 function env() {
-  const L = {}, on = (k, f) => (L[k] = L[k] || []).push(f), fire = k => (L[k] || []).slice().forEach(f => f());
+  const L = {}, on = (k, f) => (L[k] = L[k] || []).push(f), fire = (k, e) => (L[k] || []).slice().forEach(f => f(e));
   const audio = { src: 'https://x/__vault_audio__/abc', currentSrc: '', currentTime: 42, paused: false, ended: false, playbackRate: 1, duration: 200, played: 0,
     addEventListener: (k, f) => on('a:' + k, f), removeEventListener: (k, f) => { L['a:' + k] = (L['a:' + k] || []).filter(x => x !== f); },
-    load() { this.currentTime = 0; }, play() { this.played++; return Promise.resolve(); } };
+    load() { this._t = 0; }, play() { this.played++; return Promise.resolve(); } };
+  class HTMLMediaElement { get currentTime() { return this._t; } set currentTime(v) { this._t = v; } }
+  { const t0 = audio.currentTime; delete audio.currentTime; Object.setPrototypeOf(audio, HTMLMediaElement.prototype); audio.currentTime = t0; }
   const doc = { hidden: false, getElementById: () => audio, addEventListener: (k, f) => on('d:' + k, f) };
   const held = [];
   const t = { id: 't1', vault: { id: 't1', parts: [] } };
-  const ctx = { document: doc, navigator: { userAgent: 'iPhone', platform: 'iPhone', maxTouchPoints: 5, audioSession: { type: 'auto' } },
-    URL: { createObjectURL: () => 'blob:1', revokeObjectURL() {} }, setTimeout: (f, n) => { if (n !== 30000) f(); }, clearTimeout() {}, addEventListener() {},
+  const ctx = { HTMLMediaElement, document: doc, navigator: { userAgent: 'iPhone', platform: 'iPhone', maxTouchPoints: 5, audioSession: { type: 'auto' } },
+    URL: { createObjectURL: () => 'blob:1', revokeObjectURL() {} }, setTimeout: (f, n) => { if (n !== 30000) f(); }, clearTimeout() {}, addEventListener: (k, f) => on('w:' + k, f),
     current: t, playRequest: 1, queue: [], settings: {}, tracks: [], list: () => [], playable: () => true, trackBy: () => null,
     AfterhoursVault: { holdBlob: v => { held.push(v.id); return Promise.resolve({ size: 1 }); }, closeStream() { ctx.closed = true; } } };
   ctx.window = ctx; vm.createContext(ctx); vm.runInContext(src, ctx);
@@ -27,5 +29,16 @@ function env() {
   assert.strictEqual(audio.currentTime, 42, 'same position');
   assert.strictEqual(audio.played, 1, 'kept playing');
   assert.ok(ctx.closed, 'stream closed');
+  // A seek on a streamed song that isn't in memory yet waits, silently, and then lands on the second that was asked for.
+  const mk = () => { const e = env(); e.doc.documentElement = { classList: { add() {}, remove() {} } }; let done; e.ctx.AfterhoursVault.holdBlob = () => new Promise((r, x) => { done = r; e.fail = x; }); e.ready = () => { done({ size: 1 }); return new Promise(r => setImmediate(r)); }; e.audio.muted = false; e.ctx.setTimeout = () => 0; return e; };
+  { const e = mk(); e.audio.currentTime = 80; e.fire('a:seeking'); assert.ok(e.audio.muted, 'the wrong part of the song is never heard'); assert.strictEqual(e.audio.currentTime, 80);
+    e.audio.currentTime = 95; e.fire('a:seeking'); assert.ok(e.ctx.AfterhoursBackground.state().waiting); await e.ready(); assert.strictEqual(e.audio.src, 'blob:1'); assert.strictEqual(e.audio.muted, false); e.fire('a:loadedmetadata'); assert.strictEqual(e.audio.currentTime, 95, 'the latest seek wins'); }
+  { const e = mk(); e.audio.muted = true; e.audio.currentTime = 80; e.fire('a:seeking'); await e.ready(); assert.strictEqual(e.audio.muted, true, 'your own mute stays'); }
+  { const e = mk(); e.audio.currentTime = 80; e.fire('a:seeking'); e.fail(Error('offline')); await new Promise(r => setImmediate(r)); assert.strictEqual(e.audio.muted, false, 'a failed download does not leave the player muted'); assert.ok(!e.ctx.AfterhoursBackground.state().waiting); }
+  { const e = mk(); e.audio.currentTime = 0; e.fire('a:seeking'); assert.ok(!e.ctx.AfterhoursBackground.state().waiting, 'restarting a song needs no wait'); }
+  { const e = mk(); e.audio.currentTime = 80; e.fire('a:seeking'); e.audio.src = 'blob:other'; e.fire('a:loadstart'); assert.strictEqual(e.audio.muted, false, 'another song ends the wait'); await e.ready(); assert.strictEqual(e.audio.src, 'blob:other'); }
+  { const e = mk(); e.audio.currentTime = 80; e.fire('a:seeking'); let stopped = 0; e.audio.ended = e.audio.paused = true; const ev = { target: e.audio, stopImmediatePropagation() { stopped++; } }; e.fire('w:pause', ev); e.fire('w:ended', ev);
+    assert.strictEqual(stopped, 2, 'a guessed position past the end does not end the song'); e.audio.ended = false; await e.ready(); e.fire('a:loadedmetadata'); assert.strictEqual(e.audio.played, 1, 'and it plays on'); assert.strictEqual(e.audio.currentTime, 80);
+    e.audio.ended = true; e.fire('w:ended', ev); assert.strictEqual(stopped, 2, 'a real ending is left alone'); }
   console.log('background.test ok');
 })().catch(e => { console.error(e); process.exit(1); });

@@ -59,6 +59,17 @@ const tests={
  async 'two tabs: only one plays, and both keep their cache records'(p,rig,b){
   await play(p,L(11));const q=await open(b.ctx,rig,{unlock:false});await play(q,L(12));await sleep(400);assert(await p.evaluate(()=>audio.paused));assert(await moving(q));await sleep(900);
   const n=await q.evaluate(()=>Object.keys(JSON.parse(localStorage.getItem('afterhours:cipher-lru-v1'))));assert(n.includes(vault.tracks[11].parts[0].file)&&n.includes(vault.tracks[12].parts[0].file));},
+ async 'the browser restarting the service worker mid-song is not noticed'(p,rig,b){
+  await play(p,L(13));await sleep(300);const id=await p.evaluate(()=>audio.currentSrc),c=await b.ctx.newCDPSession(p);await c.send('ServiceWorker.enable');await c.send('ServiceWorker.stopAllWorkers');await sleep(300);
+  // A new byte range from the restarted worker, as the player asks for when it needs more of the song.
+  const r=await p.evaluate(async u=>{const x=await fetch(u,{headers:{Range:'bytes=1000-1999'}});return [x.status,(await x.arrayBuffer()).byteLength]},id);assert.deepEqual(r,[206,1000]);
+  await p.evaluate(()=>{audio.currentTime=45});await sleep(1500);assert(await moving(p));assert.equal(await p.evaluate(()=>audio.currentSrc),id,'same player source, no reload');},
+ async 'a thumb resting on the cover does not replay the song'(p){
+  await play(p,L(0));await p.evaluate(()=>{audio.currentTime=20});await sleep(400);
+  const r=await p.evaluate(async()=>{const c=nowArt,q=c.getBoundingClientRect(),x=q.left+q.width*.8,y=q.top+q.height/2,ev=(t,dx,dy)=>c.dispatchEvent(new PointerEvent(t,{bubbles:true,pointerId:7,pointerType:'touch',clientX:x+dx,clientY:y+dy}));let last=audio.currentTime,back=0;const from=last,iv=setInterval(()=>{back=Math.max(back,last-audio.currentTime);last=audio.currentTime},10);
+   ev('pointerdown',0,0);for(let i=0;i<30;i++){await new Promise(r=>setTimeout(r,100));ev('pointermove',i%2,(i>>1)%2)}ev('pointerup',0,0);const held=audio.currentTime-from;
+   ev('pointerdown',0,0);await new Promise(r=>setTimeout(r,500));const t0=audio.currentTime;for(let k=1;k<=12;k++){const g=k*Math.PI/12,R=q.width*.3;c.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,pointerId:7,pointerType:'touch',clientX:q.left+q.width/2+R*Math.cos(g),clientY:y+R*Math.sin(g)}));await new Promise(r=>setTimeout(r,20))}const spun=audio.currentTime-t0;clearInterval(iv);ev('pointerup',0,0);return {back,held,spun}});
+  assert(r.back<.3,'jumped back '+r.back.toFixed(2)+' s');assert(r.held>2.5,'played on while held');assert(r.spun>4,'spinning still scratches: '+r.spun);},
  async 'large library of 12,000 songs opens and plays'(p){assert.equal(await p.evaluate(()=>tracks.filter(t=>t.vault).length),12003);const ms=await p.evaluate(()=>{const t=performance.now();for(let i=0;i<20;i++)upcoming(3);return (performance.now()-t)/20});assert(ms<50,'queue planning '+ms);await play(p,L(1));assert(await moving(p));},
  async 'diagnostics, crossfade setting and Keep offline are usable'(p){
   await play(p,L(0));await p.evaluate(()=>{const x=T.byTitle('Long 01');chosen=x;trackDialog.showModal()});await p.waitForSelector('[data-dg-off]');assert.match(await p.textContent('[data-dg-off]'),/Keep offline/);await p.click('[data-dg-off]');await p.evaluate(()=>T.until(()=>AfterhoursPrefetch.offlineState(T.byTitle('Long 01'))==='saved'));assert.match(await p.textContent('[data-dg-off]'),/Offline/);await p.evaluate(()=>trackDialog.close());
@@ -67,6 +78,6 @@ const tests={
   await p.evaluate(()=>{diagDialog.close();document.getElementById('settings').showModal();dgSettings.scrollIntoView()});await sleep(200);if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/settings.png'});},
 };
 const todo=Object.entries(tests).filter(([n])=>!process.argv[2]||n.includes(process.argv[2]));let bad=0;const total=todo.length;
-const lane=async()=>{while(todo.length){const [name,fn]=todo.shift(),rig=await startRig({vault:name.startsWith('large')?big:vault,net:{ttfb:250,mbps:80}}),b=await launch(rig);
+const lane=async()=>{while(todo.length){const [name,fn]=todo.shift(),rig=await startRig({root:process.env.APP||undefined,vault:name.startsWith('large')?big:vault,net:{ttfb:250,mbps:80}}),b=await launch(rig);
  try{const p=await open(b.ctx,rig);await Promise.race([fn(p,rig,b),sleep(60000).then(()=>{throw Error('test took over 60 s')})]);assert.deepEqual(p.errors,[],'page errors');console.log('ok   '+name);}catch(e){bad++;console.log('FAIL '+name+'\n     '+String(e.message).slice(0,2500));}finally{await b.close().catch(()=>{});rig.stop();}}};
 await Promise.all([lane(),lane(),lane(),lane()]);console.log(bad?bad+' failed':total+' end-to-end checks passed');process.exit(bad?1:0);

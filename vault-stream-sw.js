@@ -3,10 +3,21 @@
 const sessions=new Map();
 self.addEventListener('install',e=>e.waitUntil(self.skipWaiting()));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
+const valid=d=>/^[a-f0-9-]{36}$/.test(d.id)&&Number.isSafeInteger(d.bytes)&&d.bytes>0&&Array.isArray(d.parts)&&d.parts.every(n=>Number.isSafeInteger(n)&&n>0)&&d.parts.reduce((a,b)=>a+b,0)===d.bytes;
+const remember=(d,client)=>{const s={client,bytes:d.bytes,parts:d.parts,mime:d.mime||'application/octet-stream'};sessions.set(d.id,s);return s};
+// The browser stops and restarts this worker at will, which empties `sessions` while a song is still playing. Ask the page
+// that is playing for the stream's details again, instead of answering 404 and making the player reload the song.
+async function recover(id,clientId){
+ if(!/^[a-f0-9-]{36}$/.test(id))return null;
+ const known=clientId&&await self.clients.get(clientId),pages=known?[known]:await self.clients.matchAll({type:'window'});
+ const ask=client=>new Promise(resolve=>{const c=new MessageChannel(),end=v=>{clearTimeout(timer);c.port1.close();resolve(v)},timer=setTimeout(()=>end(null),3000);
+  c.port1.onmessage=e=>{const d={...e.data,id};end(d.ok&&valid(d)?remember(d,client.id):null)};client.postMessage({type:'vault-stream-lost',id},[c.port2])});
+ return (await Promise.all(pages.map(ask))).find(Boolean)||null;
+}
 self.addEventListener('message',e=>{
  const d=e.data||{};
- if(d.type==='vault-stream-open'&&e.source?.id&&/^[a-f0-9-]{36}$/.test(d.id)&&Number.isSafeInteger(d.bytes)&&d.bytes>0&&Array.isArray(d.parts)&&d.parts.every(n=>Number.isSafeInteger(n)&&n>0)&&d.parts.reduce((a,b)=>a+b,0)===d.bytes){
-  sessions.set(d.id,{client:e.source.id,bytes:d.bytes,parts:d.parts,mime:d.mime||'application/octet-stream'});e.ports[0]?.postMessage({ok:true});
+ if(d.type==='vault-stream-open'&&e.source?.id&&valid(d)){
+  remember(d,e.source.id);e.ports[0]?.postMessage({ok:true});
  }else if(d.type==='vault-stream-close'&&sessions.get(d.id)?.client===e.source?.id)sessions.delete(d.id);
 });
 function getRange(header,size){
@@ -61,8 +72,9 @@ self.addEventListener('fetch',e=>{
   if(own&&(e.request.mode==='navigate'?rel===''||rel==='index.html':ASSET.test(rel))&&(e.request.method==='GET'||e.request.method==='HEAD'))e.respondWith(shell(e.request,url));
   return}
  e.respondWith((async()=>{
-  const id=url.pathname.slice(prefix.length),s=sessions.get(id);if(!s)return new Response('Vault stream expired',{status:404});
+  const id=url.pathname.slice(prefix.length),known=sessions.get(id),s=known||await recover(id,e.clientId);if(!s)return new Response('Vault stream expired',{status:404});
   const r=getRange(e.request.headers.get('Range'),s.bytes);
+  self.clients.get(s.client).then(c=>c?.postMessage({type:'vault-stream-log',id,range:r?r.start+'-'+r.end+'/'+s.bytes:'invalid',status:r?r.partial?206:200:416,recovered:!known}),()=>{}); // for the on-device playback log
   if(!r)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+s.bytes}});
   const headers={'Content-Type':s.mime,'Content-Length':String(r.end-r.start+1),'Accept-Ranges':'bytes','Cache-Control':'no-store, private'};
   if(r.partial)headers['Content-Range']='bytes '+r.start+'-'+r.end+'/'+s.bytes;
