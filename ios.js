@@ -56,11 +56,11 @@
 
   let closing = false;
   function close(fromY = 0) {
-    if (closing || !sheet) return; closing = true;
+    if (closing || !sheet) return; closing = true; let t = 0;
     const done = () => { sheet.removeEventListener('animationend', done); clearTimeout(t); closing = false; sheet.style.transform = ''; sheet.classList.remove('ah-dragging'); bypass = true; try { $('closeRight')?.click(); } finally { bypass = false; } sheet.classList.remove('ah-closing'); };
     if (still.matches) return done();
     sheet.style.setProperty('--ah-dy', fromY + 'px'); sheet.style.transform = ''; sheet.classList.remove('ah-dragging'); sheet.classList.add('ah-closing');
-    sheet.addEventListener('animationend', done); const t = setTimeout(done, 420);
+    sheet.addEventListener('animationend', done); t = setTimeout(done, 420);
   }
   let bypass = false;
   // The chevron closes with the same slide (mobile.js would hide the sheet at once).

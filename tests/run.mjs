@@ -1,0 +1,15 @@
+// One command for every automatic check: node tests/run.mjs [syntax|unit|e2e|ui ...]   (no argument = all)
+// Syntax and unit suites run side by side; the browser suites run after them, one at a time, because they time real playback.
+import {spawn} from 'node:child_process';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {fileURLToPath} from 'node:url';
+const HERE=path.dirname(fileURLToPath(import.meta.url)),ROOT=path.dirname(HERE),want=process.argv.slice(2),on=n=>!want.length||want.includes(n);
+const run=(name,args)=>new Promise(r=>{const t=Date.now(),p=spawn(process.execPath,args,{cwd:ROOT});let out='';p.stdout.on('data',d=>out+=d);p.stderr.on('data',d=>out+=d);p.on('close',code=>r({name,ok:code===0,out,s:((Date.now()-t)/1000).toFixed(1)}))});
+const failed=[];const show=(r,quiet)=>{if(!r.ok)failed.push(r.name);if(!r.ok||!quiet)console.log((r.ok?'ok   ':'FAIL ')+r.name+' ('+r.s+' s)');if(!r.ok)console.log(r.out.split('\n').slice(-40).map(l=>'     '+l).join('\n'))};
+const pool=async(jobs,n)=>{const q=[...jobs];await Promise.all(Array.from({length:n},async()=>{while(q.length)show(await run(...q.shift()),true)}));return jobs.length};
+const cpus=Math.max(2,Math.min(6,os.cpus().length>>1));
+if(on('syntax')){const n=await pool(fs.readdirSync(ROOT).filter(f=>f.endsWith('.js')).map(f=>['syntax '+f,['--check',f]]),cpus);
+ // every script and style named by index.html must exist and carry a version, or phones keep the old copy
+ const html=fs.readFileSync(path.join(ROOT,'index.html'),'utf8'),refs=[...html.matchAll(/(?:src|href)="([^":]+\.(?:js|css))(\?v=[^"]+)?"/g)],bad=refs.filter(m=>!fs.existsSync(path.join(ROOT,m[1]))||!m[2]).map(m=>m[1]);show({name:'index.html references'+(bad.length?': '+bad.join(', '):''),ok:!bad.length,out:'',s:0},true);console.log(n+' scripts checked, '+refs.length+' references')}
+if(on('unit')){const n=await pool(fs.readdirSync(HERE).filter(f=>/\.test\.[cm]js$/.test(f)).sort().map(f=>[f,[path.join('tests',f)]]),cpus);console.log(n+' unit suites run')}
+if(on('e2e')){const r=await run('browser playback checks',['tests/e2e/playback.e2e.mjs']);show(r);if(r.ok)console.log('     '+r.out.trim().split('\n').pop())}
+if(on('ui'))show(await run('screen audit, 15 screens on 5 sizes',['tests/e2e/ui-audit.mjs']));
+console.log(failed.length?failed.length+' failed: '+failed.join(', '):'all checks passed');process.exit(failed.length?1:0);

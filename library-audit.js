@@ -187,7 +187,8 @@
   let dialog, cache = null, cacheSig = '', chips = [];
   const sigNow = () => (typeof requestedRows !== 'undefined' ? requestedRows.length : 0) + ':' + (typeof tracks !== 'undefined' ? tracks.length : 0) + ':' + (() => { try { const j = adapter()?.journal?.(); let n = 0; for (const r of Object.values(j?.tracks || {})) n += (r.count || 0) + Math.round((r.listenedSeconds || 0) / 60); return n + ':' + Object.keys(j?.smartRules || {}).length + ':' + (typeof favorites !== 'undefined' ? favorites.size : 0); } catch (e) { return ''; } })();
   function current() { const s = sigNow(); if (!cache || s !== cacheSig) { cache = audit(); cacheSig = s; } return cache; }
-  const chipText = a => a.counts.entries ? a.counts.duplicates + ' duplicates · ' + a.counts.versionIssues + ' version issues · ' + a.counts.upgradeSuggestions + ' upgrade suggestions' : 'Library health';
+  const chipText = a => { const c = a.counts, n = (x, one, many) => x ? [x + ' ' + (x === 1 ? one : many)] : []; // only what needs attention; nothing to fix is just "Library health"
+  return [...n(c.duplicates, 'duplicate', 'duplicates'), ...n(c.versionIssues, 'version issue', 'version issues'), ...n(c.upgradeSuggestions, 'upgrade suggestion', 'upgrade suggestions')].join(' · ') || 'Library health'; };
 
   const css = '.audit-chip-wrap{margin:8px 0 6px}.audit-chip{display:inline-flex;align-items:center;gap:8px;min-height:40px;border:1px solid #39393f;border-radius:999px;background:#1b1b20;color:var(--text,#f3f1f4);padding:8px 14px;font-size:13px;max-width:100%;text-align:left}.audit-chip:hover{border-color:var(--accent,#c3ef87)}.audit-chip i{font-style:normal;color:var(--accent,#c3ef87)}'
     + '.audit-dialog{width:min(760px,calc(100% - 20px));max-height:calc(100dvh - 24px);overflow:auto;border:1px solid var(--line,#282830);border-radius:16px;background:var(--panel,#17171c);color:var(--text,#f3f1f4);padding:0}.audit-dialog::backdrop{background:rgba(5,5,8,.7)}'

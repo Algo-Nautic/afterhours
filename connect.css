@@ -346,5 +346,5 @@ body.cx-selecting #rows tr{cursor:pointer;user-select:none;-webkit-user-select:n
 @media (max-width:860px){.in-grid{grid-template-columns:1fr}.in-bars>div{grid-template-columns:96px 1fr 40px}}
 
 /* phone menu button (opens library drawer) */
-.cx-menu{display:none}
+.main>.top .cx-menu{display:none}
 @media(max-width:720px){.main>.top .cx-menu{display:flex}.cx-menu svg{width:17px;height:17px;flex:0 0 auto}}

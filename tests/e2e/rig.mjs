@@ -70,7 +70,7 @@ export async function launch(rig,{profile}={}){
  return {ctx,dir,async close(){await ctx.close();if(!profile)fs.rmSync(dir,{recursive:true,force:true});}};
 }
 export async function open(ctx,rig,{unlock=true}={}){
- const page=ctx.pages()[0]?.url()==='about:blank'?ctx.pages()[0]:await ctx.newPage();page.errors=[];page.on('pageerror',e=>page.errors.push(String(e)));
+ const page=ctx.pages()[0]?.url()==='about:blank'?ctx.pages()[0]:await ctx.newPage();page.errors=[];page.on('pageerror',e=>page.errors.push(String(e.stack||e).split('\n').slice(0,3).join(' ')));
  const t0=Date.now();await page.goto(rig.url,{waitUntil:'load'});
  if(unlock){await page.waitForSelector('#vaultDialog[open]');await page.evaluate(([p,t])=>{vaultPassword.value=p;vaultGitHubToken.value=t;vaultForm.requestSubmit()},[PASS,TOKEN]);}
  await page.waitForFunction(()=>tracks.some(t=>t.vault),null,{timeout:30000});page.libraryMs=Date.now()-t0;

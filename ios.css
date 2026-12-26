@@ -118,3 +118,51 @@ html #expandedShuffle[aria-pressed="true"]::after,html #expandedRepeat[aria-pres
 }
 @media (max-width:720px){#right .expanded-actions>#expandedFavorite,#right .expanded-actions>#expandedSource{display:none!important}
  #right .expanded-actions>button .ah-lb{color:#e9e6f5}}
+
+/* The hidden glyph text takes a grid row of its own and pushed every icon about 5 px up: pack the rows to the middle. */
+html :is(#prev,#next,#play,#expandedPrev,#expandedNext,#expandedPlay,#expandedShuffle,#expandedRepeat,#closeRight){align-content:center;justify-content:center}
+html :is(#play,#expandedPlay){color:#17221a}
+@media (max-width:720px){
+ /* one page margin, and a top bar that uses exactly that margin (it was 8 px wider than the page, so every page slid sideways) */
+ .main{padding-left:var(--ah-pad,14px)!important;padding-right:var(--ah-pad,14px)!important}
+ .top{margin-left:calc(-1*var(--ah-pad,14px))!important;margin-right:calc(-1*var(--ah-pad,14px))!important;padding-left:var(--ah-pad,14px)!important;padding-right:var(--ah-pad,14px)!important}
+ .top .ah-chips{margin-left:calc(-1*var(--ah-pad,14px));margin-right:calc(-1*var(--ah-pad,14px));padding:2px var(--ah-pad,14px)}
+ .main>.top .cx-menu{order:-1;flex:0 0 44px;width:44px!important;min-width:44px!important;height:44px!important;padding:0!important;margin:0!important;align-items:center;justify-content:center;border-radius:14px;background:rgba(255,255,255,.06)}
+ .main>.top .cx-menu span{display:none}
+ .main>.top .cx-menu svg{width:20px;height:20px}
+ .main>.top>.search,.main>.top>:has(>#search){flex:1 1 0!important;width:auto!important;min-width:0!important}
+ /* bigger touch areas without moving anything */
+ .player :is(#prev,#next,#cxMiniAdd),.right .vd-open,.right #nowQuality{position:relative}
+ .player :is(#prev,#next)::after{content:'';position:absolute;inset:-2px -5px;width:44px;height:47px}
+ .player #cxMiniAdd::after{content:'';position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%)}
+ #right .expanded-actions>button .ah-lb,#right .pk-row>button .ah-lb{font-size:11px;letter-spacing:0}
+ /* the header of Now Playing on narrow phones: title on one line, nothing cut off at the edge */
+ #right .right-title{gap:8px;min-width:0}
+ #right .right-title :is(#cxHeadFrom,.cx-head-from){flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #right .right-title :is(#cxHeadFrom,.cx-head-from) *{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #right .right-title #nowQuality{flex:0 0 auto}
+}
+/* Settings: the switch sits at the end of its row, like iOS, instead of a giant tick box above the words */
+dialog.modal label:has(>input[type=checkbox]){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:16px;row-gap:2px;min-height:48px;padding:4px 0;cursor:pointer;font-size:15px;line-height:1.35}
+dialog.modal label:has(>input[type=checkbox])>:not(input){grid-column:1;font-size:12px;line-height:1.4;opacity:.8}
+dialog.modal label>input[type=checkbox]{-webkit-appearance:none;appearance:none;grid-column:2;grid-row:1/span 3;order:2;box-sizing:border-box;width:51px!important;height:31px!important;min-width:51px!important;min-height:31px!important;margin:0!important;padding:0!important;border:0!important;border-radius:16px!important;background:rgba(120,120,128,.36)!important;position:relative;cursor:pointer;transition:background-color .2s}
+dialog.modal label>input[type=checkbox]::after{content:'';position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.3);transition:transform .22s cubic-bezier(.22,.9,.24,1)}
+dialog.modal label>input[type=checkbox]:checked{background:var(--accent,#c3ef87)!important}
+dialog.modal label>input[type=checkbox]:checked::after{transform:translateX(20px)}
+dialog.modal label>input[type=checkbox]:focus-visible{outline:2px solid var(--accent,#c3ef87);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){dialog.modal label>input[type=checkbox],dialog.modal label>input[type=checkbox]::after{transition:none}}
+
+/* song rows: the artist line is plain text on phones, so it needs no button height (44 px pushed it away from the title) */
+@media (max-width:860px){ #rows .sub .cx-link{min-height:0!important;height:auto!important;display:inline!important;line-height:inherit!important} #rows .sub{line-height:1.35}
+ #rows .track{align-items:center}}
+/* a phone on its side: Now Playing ends above the player bar, and the page keeps no orphan phone buttons */
+@media (min-width:721px) and (max-height:480px){
+ #right.mobile-open{bottom:106px!important;height:auto!important;padding-bottom:16px!important}
+ #right.mobile-open .now-title{font-family:'Space Grotesk',system-ui,sans-serif!important}
+ #right.mobile-open #closeRight{width:44px;height:44px}
+ .main>.top #mobileNow{display:none}
+}
+@media (min-width:721px) and (max-height:480px){
+ #right.mobile-open>#nowArt{width:min(100%,30vh);margin:0 auto 8px}
+ #right.mobile-open .cx-headfrom small{white-space:nowrap;letter-spacing:.08em}
+}
