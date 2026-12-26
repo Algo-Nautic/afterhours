@@ -53,6 +53,7 @@
   'afterhours:queue': ['exclude', null, 'Transient playback queue'],
   'afterhours:last': ['exclude', null, 'Transient last-track/position state'],
   'afterhours:sleep-v1': ['exclude', null, 'Transient sleep-timer state'],
+  'afterhours:habit-v1': ['exclude', null, 'Which songs this device keeps because you play them'],
   'afterhours:dj-settings': ['exclude', null, 'Transient DJ session state (end time)'],
   'afterhours:manifest': ['exclude', null, 'Media-server URL cache; may embed access tokens in the URL'],
   'afterhours:remote': ['exclude', null, 'Cached remote library; may reference access-tokened URLs'],

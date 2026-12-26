@@ -66,6 +66,8 @@ async function ccDrop(file){delete lru()[file];gone.add(file);lruSave();try{(awa
 // Offline downloads: files listed here stay until they are removed by hand.
 const pins=new Set();
 function pinFiles(files,on){for(const f of files){on?pins.add(f):pins.delete(f);const e=lru()[f];if(e){if(on)e.pin=1;else delete e.pin}}lruSave()}
+// Give space back for these files. Kept (pinned) files and the playing and next songs stay.
+async function drop(files){let n=0;const l=lru();for(const f of files.flatMap(f=>[f,f+'.h'])){const e=l[f];if(!e||e.pin||shield.has(f.replace(/\.h$/,'')))continue;n+=e.bytes||0;await ccDrop(f)}return n}
 function protect(list){shield.clear();for(const t of list)for(const p of t?.parts||[])shield.add(p.file)}
 // Startup check: forget records whose data the browser removed, and delete data no record points to.
 async function reconcile(){try{const c=await cc();if(!c)return;const have=new Set((await c.keys()).map(r=>r.url.split('/__cipher__/')[1])),l=lru();let n=0;
@@ -287,5 +289,5 @@ function getCatalogueRepo(){return catalogueRepo}
 function getStatsSync(){return statsSync}
 function isStale(){return fromCache}
 if(typeof document!=='undefined')setTimeout(reconcile,8000);
-window.AfterhoursVault=Object.freeze({unlock,audioBlob,holdBlob,focus,heldNow,openStream,closeStream,prepareStreaming,lock,refresh,getPlaylists,getRequests,getCatalogueRepo,getStatsSync,readPart,prefetch,warm,warmHead,hasHead,isCached,clearCache,cached,stats,protect,pinFiles,cancelPrefetch,forgetIndex,isStale,reconcile});
+window.AfterhoursVault=Object.freeze({unlock,drop,audioBlob,holdBlob,focus,heldNow,openStream,closeStream,prepareStreaming,lock,refresh,getPlaylists,getRequests,getCatalogueRepo,getStatsSync,readPart,prefetch,warm,warmHead,hasHead,isCached,clearCache,cached,stats,protect,pinFiles,cancelPrefetch,forgetIndex,isStale,reconcile});
 })();

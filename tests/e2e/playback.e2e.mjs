@@ -7,6 +7,10 @@ const play=(p,t)=>p.evaluate(t=>{const x=T.byTitle(t);return T.start(x.id,()=>pl
 const full=(p,t)=>p.evaluate(t=>T.until(()=>AfterhoursVault.cached(T.byTitle(t).vault).full),t);
 const lib=p=>p.evaluate(()=>{view='all';render()}),cachedAll=async(p,...ts)=>{for(const t of ts)await p.evaluate(async t=>{const v=T.byTitle(t).vault;for(let i=0;i<v.parts.length;i++)await AfterhoursVault.prefetch(v,i)},t)};
 const moving=p=>p.evaluate(async()=>{const x=audio.currentTime;await new Promise(r=>setTimeout(r,500));return !audio.paused&&audio.currentTime>x+.2});
+const heavy=(p,o)=>p.evaluate(o=>{const A=AfterhoursTasteAdapter,read=A.journal,extra={};for(const [n,count] of Object.entries(o))extra[A.key(T.byTitle(n))]={count,last:Date.now()};
+ A.journal=()=>{const j=read();return {...j,tracks:{...j.tracks,...extra}}};view='all';render();AfterhoursQueue.set(['Long 01','Long 02','Long 03'].map(n=>T.byTitle(n).id))},o); // a listening history, and known next songs
+const asked=(rig,v,i)=>rig.log.filter(r=>v.tracks[i].parts.slice(1).some(x=>x.file===r.file)).length; // past the opening, which loading ahead may take anyway
+const openSettings=p=>p.evaluate(async()=>{document.getElementById('settings').showModal();await new Promise(r=>setTimeout(r,200));document.getElementById('hbBox').scrollIntoView()});
 const tests={
  async 'rapid skipping 20 songs plays the last one and drops the rest'(p,rig){
   await lib(p);await play(p,L(0));rig.log.length=0;const id=await p.evaluate(async()=>{for(let i=0;i<20;i++){next();await new Promise(r=>setTimeout(r,50))}const id=anchorId();await T.until(()=>current?.id===id&&!audio.paused&&audio.currentTime>0);return id});
@@ -264,6 +268,31 @@ const tests={
   await p.evaluate(()=>AfterhoursDiag.open());const t=await p.textContent('#diagBody');assert.match(t,/Long 00/);assert.match(t,/Time to first audio/);assert(!/undefined|NaN/.test(t),t);
   for(const [w,h,n] of [[1280,860,'desktop'],[375,812,'phone']]){await p.setViewportSize({width:w,height:h});await sleep(200);const o=await p.evaluate(()=>[diagDialog.scrollWidth,diagDialog.clientWidth]);assert(o[0]<=o[1]+1,'sideways scroll '+o);if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/diag-'+n+'.png'});}
   await p.evaluate(()=>{diagDialog.close();document.getElementById('settings').showModal();dgSettings.scrollIntoView()});await sleep(200);if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/settings.png'});},
+ async 'habit: off by default, so nothing extra is fetched'(p,rig){
+  await heavy(p,{'Long 15':30,'Long 17':20});await play(p,L(0));await full(p,L(3));await sleep(2500);
+  assert.equal(asked(rig,vault,15)+asked(rig,vault,17),0);
+  assert.deepEqual(await p.evaluate(()=>{const s=AfterhoursHabit.status();return [s.size,s.chosen,s.bytes,AfterhoursHabit.want().length,AfterhoursPrefetch.state().waiting.filter(x=>x.priority==='Habit').length,localStorage.getItem('afterhours:habit-v1')]}),[0,0,0,0,0,null]);
+  await openSettings(p);assert.equal(await p.getAttribute('[data-hb="0"]','aria-checked'),'true');assert.match(await p.textContent('#hbState'),/Off/);assert(!(await p.isVisible('#hbFree'))&&!(await p.isVisible('#hbPauseRow')))},
+ async 'habit: on, the most played songs are fully kept after the next songs'(p,rig){
+  await heavy(p,{'Long 15':30,'Long 17':20});await play(p,L(0));await openSettings(p);await p.click('[data-hb="1"]');await p.evaluate(()=>document.getElementById('settings').close());
+  await full(p,L(15));await full(p,L(17));const at=(i,n)=>rig.log.findIndex(r=>r.file===vault.tracks[i].parts[n].file);assert(at(1,1)>=0&&at(1,1)<at(15,1),'the next song came first: '+at(1,1)+' '+at(15,1));
+  await openSettings(p);await p.waitForFunction(()=>/[2-9] songs on this device/.test(document.getElementById('hbState').textContent),null,{timeout:8000});assert(await moving(p));
+  // "Clear cache" keeps them, and they are still there after a reload
+  await p.click('#dgClear');await sleep(500);assert(await p.evaluate(()=>AfterhoursVault.cached(T.byTitle('Long 15').vault).full));
+  // taken out by hand in the song sheet: gone, and it stays out
+  await p.evaluate(()=>{document.getElementById('settings').close();chosen=T.byTitle('Long 17');trackDialog.showModal()});await p.click('[data-habit]');await p.waitForFunction(()=>!AfterhoursVault.isCached(T.byTitle('Long 17').vault,1));
+  assert.deepEqual(await p.evaluate(()=>{AfterhoursHabit.refresh();return ['Long 15','Long 17'].map(n=>AfterhoursHabit.has(T.byTitle(n).id))}),[true,false])},
+ async 'habit: pausing stops the downloads, and data saver does too'(p,rig){
+  await heavy(p,{'Long 15':30,'Long 17':20,'Long 19':10});rig.cond.mbps=8;await p.evaluate(()=>AfterhoursHabit.set(1));
+  const t=Date.now();while(!asked(rig,vault,15)){if(Date.now()-t>20000)throw Error('no habit download');await sleep(50)}
+  const kept=()=>asked(rig,vault,15)+asked(rig,vault,17)+asked(rig,vault,19);await openSettings(p);await p.check('#hbPause');await sleep(900);let n=kept();await sleep(2500);assert.equal(kept(),n,'still asking while paused');assert.match(await p.textContent('#hbWhy'),/Paused by you/);assert.equal(await p.evaluate(()=>{const mine=['Long 15','Long 17','Long 19'].flatMap(n=>T.byTitle(n).vault.parts.map(x=>x.file));return AfterhoursVault.stats().active.filter(a=>mine.includes(a.file)).length}),0,'a kept song is still downloading');
+  await p.check('input[name=dgMode][value=saver]');await p.uncheck('#hbPause');await sleep(900);n=kept();await sleep(1500);assert.equal(kept(),n);assert.match(await p.textContent('#hbWhy'),/save data/);
+  rig.cond.mbps=80;await p.check('input[name=dgMode][value=auto]');await full(p,L(15))},
+ async 'habit: freeing the space keeps the songs you chose to keep offline'(p){
+  await heavy(p,{'Long 15':30});await p.evaluate(async()=>{await AfterhoursPrefetch.saveOffline([T.byTitle('Long 16').id],true);AfterhoursHabit.set(1)});await full(p,L(16));await full(p,L(15));
+  p.once('dialog',d=>d.dismiss());await openSettings(p);await p.click('#hbFree');assert(await p.evaluate(()=>AfterhoursVault.cached(T.byTitle('Long 15').vault).full),'freed without a yes');
+  p.once('dialog',d=>d.accept());await p.click('#hbFree');await p.waitForFunction(()=>AfterhoursVault.cached(T.byTitle('Long 15').vault).parts===0,null,{timeout:8000});await sleep(600);
+  assert.deepEqual(await p.evaluate(()=>[AfterhoursVault.cached(T.byTitle('Long 16').vault).full,AfterhoursPrefetch.offline().length,AfterhoursHabit.status().size,AfterhoursHabit.status().chosen,AfterhoursVault.cached(T.byTitle('Long 15').vault).parts]),[true,1,0,0,0])},
 };
 const todo=Object.entries(tests).filter(([n])=>!process.argv[2]||n.includes(process.argv[2]));let bad=0;const total=todo.length;
 const lane=async()=>{while(todo.length){const [name,fn]=todo.shift(),rig=await startRig({root:process.env.APP||undefined,vault:name.startsWith('large')?big:name.startsWith('synced')?linked:vault,net:{ttfb:250,mbps:80}}),b=await launch(rig);
