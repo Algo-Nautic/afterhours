@@ -86,7 +86,7 @@
   const ok = list.filter(playable); if (!ok.length) return notify('Nothing playable here yet');
   setContext(v, list.map(t => t.id));
   if (shuffle !== null) { settings.shuffle = !!shuffle; persist() }
-  playTrack(startAt || (shuffle ? ok[Math.floor(Math.random() * ok.length)] : ok[0]));
+  const awake = ok.filter(t => !window.AfterhoursRest?.resting(t.id)), pool = awake.length ? awake : ok; playTrack(startAt || (shuffle ? pool[Math.floor(Math.random() * pool.length)] : ok[0]));
  }
 
  // ---------- toast with action ----------
@@ -197,7 +197,7 @@
    if (view !== lastView) { if (lastView && !goingBack) { back.push(here?.v === lastView ? here : { v: lastView, q: '' }); if (back.length > 20) back.shift() } goingBack = false; lastView = view; here = null; if (selecting && selView !== view) stopSelect(true) }
    if (['home', 'studio'].includes(view)) back.length = 0;
    document.body.dataset.cxView = query() ? 'search' : kind(view);
-   decorateRows(); header(); pivots(); emptyState(); sidebar(); shelf(); mobileNav(); selBar(); for (const m of ['Pins']) window['Afterhours' + m]?.paint();
+   decorateRows(); header(); pivots(); emptyState(); sidebar(); shelf(); mobileNav(); selBar(); for (const m of ['Pins', 'Rest']) window['Afterhours' + m]?.paint();
   } catch (e) { console.warn('connect render', e) }
  }
 
@@ -312,7 +312,7 @@
   $c('trackDialog').querySelector('.cx-sheet-art').innerHTML = art(t);
   $c('cxSheetHead').innerHTML = '<span>' + artistLinks(t.artist) + '</span>' + (t.album ? '<span class="cx-sep"> · </span>' + albumLink(t.album) : '');
   const isFav = favorites.has(t.id);
-  $c('cxSheetActions').innerHTML = '<button type="button" class="green" data-s="play"' + (ok ? '' : ' disabled') + '>▶ Play</button><button type="button" data-s="next"' + (ok ? '' : ' disabled') + '>⤒ Play next</button><button type="button" data-s="queue"' + (ok ? '' : ' disabled') + '>＋ Add to queue</button><button type="button" data-s="fav" aria-pressed="' + isFav + '">' + (isFav ? '♥︎ Favorited' : '♡ Favorite') + '</button>' + ($c('rows').querySelector('tr[data-id="' + CSS.escape(t.id) + '"]') ? '<button type="button" data-s="select">☑ Select songs</button>' : '') + (pl && pl.ids.includes(t.id) ? '<button type="button" data-s="remove" class="cx-danger">− Remove from ' + esc(pl.name) + '</button>' : '');
+  $c('cxSheetActions').innerHTML = '<button type="button" class="green" data-s="play"' + (ok ? '' : ' disabled') + '>▶ Play</button><button type="button" data-s="next"' + (ok ? '' : ' disabled') + '>⤒ Play next</button><button type="button" data-s="queue"' + (ok ? '' : ' disabled') + '>＋ Add to queue</button>' + (ok && window.AfterhoursRest?.button(t.id) || '') + '<button type="button" data-s="fav" aria-pressed="' + isFav + '">' + (isFav ? '♥︎ Favorited' : '♡ Favorite') + '</button>' + ($c('rows').querySelector('tr[data-id="' + CSS.escape(t.id) + '"]') ? '<button type="button" data-s="select">☑ Select songs</button>' : '') + (pl && pl.ids.includes(t.id) ? '<button type="button" data-s="remove" class="cx-danger">− Remove from ' + esc(pl.name) + '</button>' : '');
   $c('trackActions').innerHTML = '<div class="cx-sheet-label">Add to playlist</div><div class="cx-pl-list">' + playlists.filter(p => !p.autoSync).map(p => { const has = p.ids.includes(t.id); return '<button type="button" class="cx-pl' + (has ? ' on' : '') + '" data-pl="' + esc(p.id) + '" aria-pressed="' + has + '"><span class="cx-check">' + (has ? '✓' : '＋') + '</span><span>' + esc(p.name) + '</span><small>' + songs(p.ids.length) + '</small></button>' }).join('') + '</div><div class="cx-new"><input id="cxNewName" maxlength="60" placeholder="' + (playlists.length ? 'New playlist name' : 'Name your first playlist') + '" aria-label="New playlist name"><button type="button" data-s="create">Create &amp; add</button></div>';
   let rm = $c('cxSheetRemove'); if (!rm) { rm = el('div', 'cx-sheet-remove'); rm.id = 'cxSheetRemove'; $c('trackDialog').append(rm) }
   rm.innerHTML = '<button type="button" data-s="remove-app">Remove from Afterhours</button><small>Hides it on all your devices. Your private vault copy is kept and you can restore it in Settings.</small>';

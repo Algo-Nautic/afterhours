@@ -277,6 +277,16 @@ const tests={
   await p.evaluate(()=>{window.T={byTitle:s=>tracks.find(t=>t.title===s)};settings.shuffle=false;settings.autoNext=true;view='home';render()});await p.click('[data-pin-play="pl:pn1"]');await p.waitForFunction(()=>current?.title==='Long 03'&&audio.currentTime>.3,null,{timeout:9000});await p.evaluate(()=>next());await p.waitForFunction(()=>current?.title==='Long 05',null,{timeout:9000});
   await p.setViewportSize({width:320,height:700});await p.evaluate(()=>{view='home';render();scrollTo(0,0)});assert(await p.evaluate(()=>document.documentElement.scrollWidth<=321),'no sideways scroll at 320 px');if(process.env.SHOTS){await sleep(300);await p.screenshot({path:process.env.SHOTS+'/pins-320.png'})}
   await p.evaluate(()=>{playlists.splice(playlists.findIndex(x=>x.id==='pn1'),1);persist();render()});assert.deepEqual(await names(),['Artist 2','Album 1'],'a deleted playlist vanishes')},
+ async 'rest: a resting song is never picked for you, still plays by hand, and wakes'(p){
+  await p.setViewportSize({width:390,height:780});await p.evaluate(()=>{view='all';render();settings.shuffle=true;settings.autoNext=true});
+  await p.evaluate(()=>{chosen=T.byTitle('Long 02');trackDialog.showModal()});await p.waitForSelector('#trackDialog [data-rest]');if(process.env.SHOTS){await sleep(300);await p.screenshot({path:process.env.SHOTS+'/rest-menu.png'})}
+  await p.click('#trackDialog [data-rest]');assert.equal(await p.evaluate(()=>AfterhoursRest.resting(T.byTitle('Long 02').id)),true);
+  const picked=await p.evaluate(async()=>{const ids=['Long 01','Long 02','Long 03'].map(n=>T.byTitle(n).id);playlists.push({id:'rs1',name:'Three',ids});view='pl:rs1';render();AfterhoursConnect.setContext('pl:rs1',ids);await playTrack(T.byTitle('Long 01'));await T.until(()=>current?.title==='Long 01');const seen=new Set();for(let i=0;i<25;i++){recent.length=0;queue.length&&AfterhoursQueue.set([]);for(const t of upcoming(3))seen.add(t.title);next();seen.add(trackBy(anchorId()).title);await new Promise(r=>setTimeout(r,30))}return [...seen]});
+  assert(!picked.includes('Long 02'),'shuffle picked '+picked);
+  await p.evaluate(()=>{settings.shuffle=false;AfterhoursQueue.set([])});await play(p,'Long 01');await p.evaluate(()=>next());await p.waitForFunction(()=>current?.title==='Long 02',null,{timeout:9000}); // a playlist played in order
+  await play(p,'Long 02');await p.evaluate(()=>{view='home';render();scrollTo(0,0)});assert.match(await p.textContent('.rest-link'),/Resting · 1 song/);await p.click('.rest-link');assert.match(await p.textContent('#restDialog'),/Long 02.*back/s);
+  if(process.env.SHOTS){await sleep(300);await p.screenshot({path:process.env.SHOTS+'/resting.png'})}
+  await p.click('#restDialog [data-rest]');assert.match(await p.textContent('#restDialog'),/Nothing is resting/);assert.equal(await p.evaluate(()=>AfterhoursRest.resting(T.byTitle('Long 02').id)),false)},
 };
 const todo=Object.entries(tests).filter(([n])=>!process.argv[2]||n.includes(process.argv[2]));let bad=0;const total=todo.length;
 const lane=async()=>{while(todo.length){const [name,fn]=todo.shift(),rig=await startRig({root:process.env.APP||undefined,vault:name.startsWith('large')?big:name.startsWith('synced')?linked:vault,net:{ttfb:250,mbps:80}}),b=await launch(rig);

@@ -63,7 +63,7 @@
   const inQ = new Set(queue), cid = anchor(), recentIds = new Set((recent || []).slice(0, 12));
   const exclArt = new Set(p.exclude || []), incArt = new Set(p.include || []), avoid = new Set(S.steer.avoid);
   const fb = j.tasteFeedback || {};
-  let pool = all.filter(t => !inQ.has(t.id) && t.id !== cid && !S.rejected.has(t.id) && !exclArt.has(t.artist) && !avoid.has(t.artist) && fb[keyOf(t)]?.value !== 'hide' && !sk.tracks.has(keyOf(t)));
+  let pool = all.filter(t => !inQ.has(t.id) && t.id !== cid && !S.rejected.has(t.id) && !exclArt.has(t.artist) && !avoid.has(t.artist) && fb[keyOf(t)]?.value !== 'hide' && !sk.tracks.has(keyOf(t)) && !W.AfterhoursRest?.resting(t.id));
   const fresh = pool.filter(t => !recentIds.has(t.id)); if (fresh.length >= n) pool = fresh;
   if (incArt.size) { const r = pool.filter(t => incArt.has(t.artist)); if (r.length) pool = r; }
   if (p.brainTracks?.length) { const bt = new Map(p.brainTracks.map((id, i) => [id, i])), r = pool.filter(t => bt.has(t.id)).sort((a, b) => bt.get(a.id) - bt.get(b.id)); if (r.length) pool = r; }

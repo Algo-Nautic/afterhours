@@ -238,7 +238,7 @@
  function compute() {
   const cur = g('current'); if (!cur) { lastDoors = []; lastPlan = []; return; }
   const j = journal(), lib = library(), ctx = context(j, lib), c = profile(cur, j);
-  const qset = new Set((g('queue') || []).filter(id => id !== flowPick)), pool = lib.filter(t => !qset.has(t.id)).map(t => profile(t, j));
+  const qset = new Set((g('queue') || []).filter(id => id !== flowPick)), pool = lib.filter(t => !qset.has(t.id) && !W.AfterhoursRest?.resting(t.id)).map(t => profile(t, j));
   lastDoors = doors(c, pool, ctx); lastPlan = plan(c, pool, ctx, 5); forId = cur.id; dirty = false;
   return { c, pool, ctx };
  }
