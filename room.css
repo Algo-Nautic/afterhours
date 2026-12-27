@@ -280,6 +280,7 @@
  .rm #right :is(.expanded-actions,.pk-row)>button:is([aria-pressed=true],[aria-expanded=true],.on) :is(.ah-ic,.ah-lb){color:var(--lamp)}
  .rm #right .expanded-actions>#lkMore[aria-expanded=true]{background:none!important}
  .rm #right.lk-more .expanded-actions>#experienceNowVisual{height:52px!important;gap:10px}
+ .rm #right.lk-more .expanded-actions{grid-template-columns:repeat(10,1fr)!important}.rm #right.lk-more .expanded-actions>button{grid-column:span 2}.rm #right.lk-more .expanded-actions>:is(#experienceNowVisual,[data-karaoke]){grid-column:span 5!important;order:9;flex-direction:row!important;gap:10px}
  .rm .experience-ready #right .tabs{display:flex;gap:26px;background:none!important;padding:0;margin:26px 0 8px;border:0!important}
  .rm .experience-ready #right .tabs button{flex:none;padding:0;min-height:48px;font:500 24px var(--display);letter-spacing:-.8px;color:var(--ink-2)}.rm .experience-ready #right .tabs button.active{background:none!important;color:var(--ink)!important}
  .rm #right.mobile-open>.cx-about{font:500 24px var(--display);letter-spacing:-.8px;text-transform:none;color:var(--ink)}

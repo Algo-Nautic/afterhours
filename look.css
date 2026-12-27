@@ -42,7 +42,7 @@ html{background:#111713!important}
  #right .expanded-actions{margin-top:var(--s2)}
  #right .expanded-actions>button,#right .pk-row>button{background:var(--surface-1)!important;border:1px solid transparent!important;border-radius:var(--r2)!important}
  #right .expanded-actions>button:active,#right .pk-row>button:active{background:var(--surface-2)!important}
- #right:not(.lk-more) :is(.pk-row,.expanded-actions>#experienceNowVisual){display:none!important}
+ #right:not(.lk-more) :is(.pk-row,.expanded-actions>#experienceNowVisual,.expanded-actions>[data-karaoke]){display:none!important}
  #right.lk-more .expanded-actions>#experienceNowVisual{display:flex!important;color:inherit;grid-column:1/-1;order:9;flex-direction:row!important;height:44px!important;min-height:44px!important}
  #right .expanded-actions>#lkMore[aria-expanded=true]{background:var(--surface-2)!important}
  /* the load timer says its piece, then leaves */

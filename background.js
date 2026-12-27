@@ -316,5 +316,8 @@
   a.addEventListener('seeking', exactSeek);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { waitHidden(); toBlob(); holdNext(); } });
   addEventListener('pagehide', toBlob);
-  window.AfterhoursBackground = Object.freeze({ toBlob, keepAlive, release: () => hush(false), state: () => ({ streamed: streamed(), held: !!myURL, nextHeld, silent: onSilence(), waiting: !!waiting }) });
+  // Play another copy of the current song from here on (karaoke.js). Returns its address.
+  // A seek still waiting for the song is answered by this copy: it ends the silence and starts at the place you asked for.
+  const use = blob => { const at = a.currentTime, w = waiting; if (w) endWait(w); swap(blob, at, w?.ended); return myURL; };
+  window.AfterhoursBackground = Object.freeze({ toBlob, keepAlive, use, release: () => hush(false), state: () => ({ streamed: streamed(), held: !!myURL, nextHeld, silent: onSilence(), waiting: !!waiting }) });
 })();
