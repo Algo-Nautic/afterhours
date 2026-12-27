@@ -10,7 +10,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {buildVault,REPO,PASS,TOKEN} from './rig.mjs';
 const ROOT=path.resolve(process.argv[2]||REPO),HERE=path.dirname(fileURLToPath(import.meta.url)),PORT=+process.env.PORT||8861,MBPS=+process.env.MBPS||30;
-const cmds=[],vault=buildVault({long:0,short:0,coded:6});
+const cmds=[],ran=[],vault=buildVault({long:0,short:0,coded:6});
 const checks=()=>{const H=Heard,{sleep,until,say}=H,T=i=>tracks.find(t=>t.title==='Coded '+i),A=()=>audio;
  let hid=false;Object.defineProperty(document,'hidden',{configurable:true,get:()=>hid});Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>hid?'hidden':'visible'});
  const hide=on=>{hid=on;document.dispatchEvent(new Event('visibilitychange'))},streamed=()=>/__vault_audio__/.test(audio.currentSrc);
@@ -31,7 +31,7 @@ const checks=()=>{const H=Heard,{sleep,until,say}=H,T=i=>tracks.find(t=>t.title=
   'stream lost: recovery keeps the place':async()=>{await go(4);await sleep(1200);const t=audio.currentTime;const id=audio.currentSrc.split('/').pop();navigator.serviceWorker.controller.postMessage({type:'vault-stream-close',id});audio.currentTime=t+45;const e=await exact();if(Math.abs(audio.currentTime-t-46.5)>4)throw Error('clock at '+audio.currentTime);return e}};
  addEventListener('load',async()=>{const b=document.createElement('button');b.textContent='Start checks';b.style.cssText='position:fixed;inset:20% 10%;z-index:2147483647;font-size:32px;background:#c3ef87;color:#111';
   await until(()=>vaultDialog.open||tracks.some(t=>t.vault));if(vaultDialog.open){vaultPassword.value='%PASS%';vaultGitHubToken.value='%TOKEN%';vaultForm.requestSubmit()}await until(()=>tracks.some(t=>t.vault));if(!'%LOOK%')document.body.append(b);say('ready');
-  b.onclick=async()=>{b.remove();H.attach(audio);settings.autoNext=false;let bad=0;if('%REPL%'){say('repl');Object.assign(window,{T,go,hide,streamed,exact,whole,until,sleep});for(;;){const c=await (await fetch('/__cmd')).text();if(c)try{const v=await (0,eval)('(async()=>{'+c+'})()');await say('» '+(typeof v==='string'?v:JSON.stringify(v)))}catch(e){await say('» ERR '+e.message)}else await sleep(300)}}
+  b.onclick=async()=>{b.remove();H.attach(audio);settings.autoNext=false;let bad=0;if('%REPL%'){say('repl');Object.assign(window,{T,go,hide,streamed,exact,whole,until,sleep});for(;;){const c=await (await fetch('/__cmd')).text();if(c)try{const v=await new Promise((ok,no)=>{const n=document.createElement('script');n.src='/__cmd.js?'+c;/* a file: the page's security policy forbids eval */n.onload=()=>window.__run().then(ok,no);n.onerror=()=>no(Error('did not load'));document.head.append(n)});await say('» '+(typeof v==='string'?v:JSON.stringify(v)))}catch(e){await say('» ERR '+e.message)}else await sleep(300)}}
   const SOAK=+'%SOAK%'||0;if(SOAK){ // long listening: first half untouched, then with interruptions
    settings.autoNext=true;settings.hideDemo=true;rebuild();/* sample songs carry no time code */view='all';render();const t0=performance.now(),end=t0+SOAK*6e4,c={checks:0,repeats:0,off:0,stuck:0,gapMax:0,songs:0};let song=null,rep=t0,did='start';await go(0);
    while(performance.now()<end){const calm=performance.now()<t0+SOAK*6e4*(+'%CALM%'||0),id=current?.id;if(id!==song){song=id;c.songs++}
@@ -47,7 +47,8 @@ const shim=`{const f=window.fetch;window.fetch=(u,o)=>{const s=String(u?.url||u)
 const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.wav':'audio/wav','.png':'image/png','.webmanifest':'application/manifest+json'};
 let blocked=0;http.createServer((q,r)=>{const p=new URL(q.url,'http://x').pathname;
  if(p==='/__log'){let b='';q.on('data',d=>b+=d).on('end',()=>{console.log(b);r.end();if(/^\d+ failed|^all iPhone/.test(b))setTimeout(()=>process.exit(/^all/.test(b)?0:1),200)});return}
- if(p==='/__cmd'){if(q.method==='POST'){let b='';q.on('data',d=>b+=d).on('end',()=>{cmds.push(b);r.end()});return}return r.end(cmds.shift()||'')} // REPL=1: curl --data-binary 'return audio.currentTime' …/__cmd
+ if(p==='/__cmd'){if(q.method==='POST'){let b='';q.on('data',d=>b+=d).on('end',()=>{cmds.push(b);r.end()});return}return r.end(cmds.length?String(ran.push(cmds.shift())):'')}
+ if(p==='/__cmd.js'){r.writeHead(200,{'Content-Type':'text/javascript','Cache-Control':'no-store'});return r.end('window.__run=async()=>{'+ran[+q.url.split('?')[1]-1]+'}')} // REPL=1: curl --data-binary 'return audio.currentTime' …/__cmd
  if(p==='/__block'){blocked=Date.now()+ +(new URL(q.url,'http://x').searchParams.get('ms'));return r.end()} // every piece but the first fails for a while
  if(p.startsWith('/__api/')){if(Date.now()<blocked&&/-[1-9]\d*\.bin$/.test(p)){r.writeHead(502);return r.end()}const b=p.includes('/afterhours-stream/')&&vault.files.get(p.split('/').pop());return setTimeout(async()=>{if(!b){r.writeHead(404);return r.end()}r.writeHead(200,{'Content-Length':b.length});for(let o=0;o<b.length&&!r.destroyed;o+=65536){r.write(b.subarray(o,o+65536));await new Promise(x=>setTimeout(x,65536*8/MBPS/1000))}r.end()},300)}
  if(p==='/__shim.js'||p==='/__checks.js'){r.writeHead(200,{'Content-Type':'text/javascript','Cache-Control':'no-store'});return r.end(p==='/__shim.js'?shim:'('+String(checks).replace('%PASS%',PASS).replace('%TOKEN%',TOKEN).replace('%LOOK%',process.env.LOOK||'').replace('%ONLY%',process.env.ONLY||'').replace('%SOAK%',process.env.SOAK||'').replace('%CALM%',process.env.CALM??'.5').replace('%REPL%',process.env.REPL||'')+')()')}

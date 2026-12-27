@@ -120,6 +120,9 @@
   // Lifting the finger after a long-press presses nothing: not the song, and not the button of the sheet that opened under the finger.
   D.addEventListener('touchstart', () => { swallow = false; }, { capture: true, passive: true });
   D.addEventListener('touchend', () => { if (swallow) setTimeout(() => { swallow = false; }, 400); }, { passive: true }); // iOS often sends no click: do not eat a later one from VoiceOver or a keyboard
+  // The song's options take the focus as a whole; browsers would mark the close button, which you did not touch.
+  const options = D.getElementById('trackDialog'); if (options) new MutationObserver(() => { if (options.open && D.activeElement?.matches('#trackDialog .close')) options.focus({ preventScroll: true }); }).observe(options, { attributes: true, attributeFilter: ['open'] });
+  D.addEventListener('mousedown', e => { if (swallow && e.isTrusted) e.preventDefault(); }, true); // nor may it move the focus
   D.addEventListener('click', e => { if (swallow && e.isTrusted) { swallow = false; e.preventDefault(); e.stopPropagation(); } }, true);
   // iOS would lift a draggable row on long-press; on the phone, reordering uses Select → Up/Down instead
   D.addEventListener('dragstart', e => { if (small.matches && e.target.closest?.('#rows tr')) e.preventDefault(); }, true);

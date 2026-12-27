@@ -217,6 +217,7 @@ const tests={
   assert.deepEqual([(await now()).cur,(await now()).load],[was.cur,null],'the hold started a song');
   for(const y of [300,420,540,640]){await p.evaluate(()=>document.getElementById('trackDialog').close());const at=await p.evaluate(y=>{const r=[...document.querySelectorAll('#rows tr[data-id]')].find(r=>r.getBoundingClientRect().bottom>y).getBoundingClientRect();return {x:r.left+r.width*.35,y:r.top+r.height/2}},y);
    await touch('touchStart',at.x,at.y);await sleep(900);await touch('touchEnd');await sleep(200);const s=await now();assert.deepEqual([await p.evaluate(()=>document.getElementById('trackDialog').open),s.cur,s.load,s.fav],[true,was.cur,null,was.fav],'held at '+y)}
+  assert.equal(await p.evaluate(()=>document.activeElement.id),'trackDialog','no button is marked before you touch one');
   await p.click('#cxSheetActions [data-s=select]');assert.equal(await p.textContent('#cxSelBar b'),'1 selected')},
  async 'the player takes the colour of the cover, keeps one row of tools, and Home names what it will play'(p){
   await p.setViewportSize({width:390,height:844});await play(p,L(0));await p.evaluate(()=>{view='home';render()});await sleep(400);

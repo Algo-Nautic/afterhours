@@ -87,3 +87,5 @@ html{background:#111713!important}
 .searching #cxPivots::-webkit-scrollbar{display:none}.searching #cxPivots button{flex:none;min-height:44px;max-width:78vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .searching #cxPivots:empty::before{content:'Songs, artists, albums, a mood or a question';color:var(--ink-2);font-size:14px}
 .searching #oneBox:not([hidden]){margin:0 0 14px}.searching #oneBox:not([hidden])~#cxPivots.cx-pivots{display:none!important}
+/* a song's options take the focus as a whole: no ring around the close button you did not touch */
+#trackDialog:focus{outline:none}
