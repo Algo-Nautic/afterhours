@@ -181,6 +181,16 @@ const tests={
   // and one that is not overtaken arrives
   assert(Math.abs(await p.evaluate(async()=>{const a=T.byTitle('Long 03');playTrack(a);await T.until(()=>current?.id===a.id);AfterhoursPlayer.seek(25,{only:a.id});await T.until(()=>audio.readyState>=3&&!audio.seeking&&audio.currentTime>20);return audio.currentTime})-25)<2);
   const seen=await p.evaluate(async()=>{const l=[];addEventListener('afterhours:player',e=>l.push(e.detail.phase));AfterhoursPlayer.pause();await new Promise(r=>setTimeout(r,150));AfterhoursPlayer.resume();await new Promise(r=>setTimeout(r,300));return l});assert.equal(seen[0],'paused');assert.equal(seen.at(-1),'playing');assert(id)},
+ async 'Now Playing follows the finger both ways, can be caught in mid-air, and never touches the song'(p){
+  await p.setViewportSize({width:390,height:780});const c=await p.context().newCDPSession(p);await c.send('Emulation.setTouchEmulationEnabled',{enabled:true});await play(p,L(0));await sleep(500);
+  const touch=(type,y)=>c.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x:150,y}]}),drag=async(a,b)=>{await touch('touchStart',a);for(let i=1;i<=10;i++){await touch('touchMove',a+(b-a)*i/10);await sleep(16)}await sleep(200)},at=()=>p.evaluate(()=>AfterhoursRoom.state()),t0=await p.evaluate(()=>audio.currentTime);
+  await drag(690,250);let s=await at();assert(s.p>.5&&s.p<.8,'half way, under the finger: '+JSON.stringify(s));await touch('touchEnd');await sleep(700);assert.deepEqual(await at(),{p:1,moving:false,open:true});
+  await drag(200,620);s=await at();assert(s.p>.2&&s.p<.5,JSON.stringify(s));await touch('touchEnd');await sleep(700);assert.deepEqual(await at(),{p:0,moving:false,open:false});
+  await drag(690,560);await touch('touchEnd');await sleep(700);assert.equal((await at()).open,false,'a small pull goes back');
+  await p.evaluate(()=>mobileMiniOpen.click());await sleep(80);await touch('touchStart',600);s=await at();assert(s.p>0&&s.p<1&&!s.moving,'caught: '+JSON.stringify(s));await sleep(200);assert.equal((await at()).p,s.p,'it waits for the finger');await touch('touchEnd');await sleep(700);assert.equal((await at()).moving,false);
+  assert.equal(await p.evaluate(()=>right.style.transform+nowArt.style.transform+document.querySelector('.player').style.opacity),'','nothing is left behind');assert(await p.evaluate(()=>!audio.paused&&audio.currentTime)>t0+1);
+  // turning the phone or widening the window moves the tools once, not for ever
+  await p.setViewportSize({width:1280,height:860});await sleep(300);assert(await p.evaluate(()=>!!document.querySelector('.top>.ah-chips')));await p.setViewportSize({width:390,height:780});await sleep(300);assert(await p.evaluate(()=>!!document.querySelector('#home .rm-tools .ah-chips')))},
  async 'swiping a song: right plays it next, left likes it, scrolling and tapping stay as they were'(p){
   await p.setViewportSize({width:390,height:780});const c=await p.context().newCDPSession(p);await c.send('Emulation.setTouchEmulationEnabled',{enabled:true});await c.send('Emulation.setEmitTouchEventsForMouse',{enabled:false});
   await p.evaluate(()=>{view='all';render();scrollTo(0,0)});await sleep(700);

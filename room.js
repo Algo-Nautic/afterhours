@@ -96,7 +96,7 @@
  let more = null;
  function shelve() {
   const chips = D.querySelector('.ah-chips'), top = D.querySelector('.top'), lib = $('experienceLibraryTools'); if (!chips) return;
-  if (!small.matches) { if (chips.parentNode !== top) top.append(chips); if (more && lib) more.after(lib); tools.remove(); return; }
+  if (!small.matches) { if (chips.parentNode !== top) top.append(chips); if (more && lib && more.nextSibling !== lib) more.after(lib); if (tools.parentNode) tools.remove(); return; }
   if (!more && lib) { more = D.createComment('library tools'); lib.before(more); }
   const open = drawer?.classList.contains('drawer-open'); if (chips.parentNode !== tools) tools.append(chips);
   if (lib) open ? tools.append(lib) : lib.parentNode === tools && more.after(lib);
@@ -111,7 +111,7 @@
   $('nowArt').after(big); const show = () => { const a = $('audio'); if (Number.isFinite(a.duration)) big.textContent = fmt(+seek.value / 1000 * a.duration); }, hold = on => { if (on) show(); sheet.classList.toggle('rm-scrub', on); };
   seek.addEventListener('input', show); seek.addEventListener('pointerdown', () => hold(true)); for (const n of ['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'blur']) seek.addEventListener(n, () => hold(false));
   // The line behind the thumb: moved with the value, a few times a second.
-  const line = () => seek.style.setProperty('--at', (+seek.value / 10).toFixed(1) + '%'); seek.addEventListener('input', line); $('audio').addEventListener('timeupdate', () => { if (!D.hidden && sheet.classList.contains('mobile-open')) line(); }); new MutationObserver(() => { if (sheet.classList.contains('mobile-open')) line(); }).observe(sheet, { attributes: true, attributeFilter: ['class'] });
+  const line = () => seek.style.setProperty('--at', (+seek.value / 1000).toFixed(3)); seek.addEventListener('input', line); $('audio').addEventListener('timeupdate', () => { if (!D.hidden && sheet.classList.contains('mobile-open')) line(); }); new MutationObserver(() => { if (sheet.classList.contains('mobile-open')) line(); }).observe(sheet, { attributes: true, attributeFilter: ['class'] });
  }
 
  // ---------- one sheet: small player to Now Playing and back ----------
