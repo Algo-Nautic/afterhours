@@ -3,7 +3,8 @@
 const IOS=typeof navigator!=='undefined'&&(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1));
 const from64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)), enc=new TextEncoder(), dec=new TextDecoder();
 let key=null, ctrKey=null, catalogue=[], base=null, privateToken=null, vaultSalt=null, playlists=[], requests=[], statsSync=null, catalogueRepo='afterhours-media';
-const allowedRepos=new Set(['afterhours-media','afterhours-stream','afterhours-stream-2','afterhours-media-2']);
+// The 50 private song repos: afterhours-stream, afterhours-stream-2 to -48, afterhours-media and afterhours-media-2.
+const allowedRepos=new Set(['afterhours-media','afterhours-media-2','afterhours-stream',...Array.from({length:47},(_,i)=>'afterhours-stream-'+(i+2))]);
 async function privateFetch(file,token,signal,repo='afterhours-media',extra=null){if(!allowedRepos.has(repo))throw Error('Unapproved private repository.');const mediaApi='https://api.github.com/repos/Algo-Nautic/'+repo+'/contents/';if(!/^(vault-index\.json|[a-f0-9]{32}-\d+\.bin)$/.test(file))throw Error('Invalid private media path.');return fetch(mediaApi+encodeURIComponent(file)+'?ref=main',{headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github.raw+json',...(extra?.etag?{'If-None-Match':extra.etag}:{})},cache:'no-store',signal,...(extra?.low?{priority:'low'}:{})});}
 async function decrypt(k,iv,bytes,aad){return crypto.subtle.decrypt({name:'AES-GCM',iv:from64(iv),additionalData:enc.encode(aad)},k,bytes)}
 function trusted(u){return u.origin===location.origin || (u.origin==='https://raw.githubusercontent.com'&& u.pathname.startsWith('/Algo-Nautic/afterhours-media/'));}

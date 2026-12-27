@@ -51,6 +51,10 @@ export async function readWorkerProgress(api,remote){
  for(const [number,row] of Object.entries(progress.tracks)){if(published.has(Number(number))||!requested.has(Number(number)))continue;const name=typeof row.status==='string'&&/^[a-z_]{1,60}$/.test(row.status)?row.status:'unknown';counts[name]=(counts[name]||0)+1;}
  return {updatedAt:typeof progress.updatedAt==='string'&&Number.isFinite(Date.parse(progress.updatedAt))?progress.updatedAt:null,counts,pending:Math.max(0,[...requested].filter(n=>!published.has(n)).length)};
 }
+// The 48 overflow vaults, in the order they fill up. With afterhours-stream and afterhours-media that makes 50 private repos.
+export const OVERFLOW=Object.freeze(['afterhours-stream-2','afterhours-media-2',...Array.from({length:46},(_,i)=>'afterhours-stream-'+(i+3))]);
+// A vault with less than this free counts as full when looking for the next one. Larger than any single import (200 MiB).
+const ROOM=256*MiB;
 // Overflow vaults (e.g. afterhours-stream-2, afterhours-media-2) hold encrypted parts only once the stream vault
 // is full. The catalogue (vault-index.json) always stays in the stream vault. An overflow vault the token cannot
 // reach is skipped, so a missing grant never blocks imports while the stream vault still has room.
@@ -58,8 +62,10 @@ const binBytes=tree=>[...tree.entries()].filter(([name])=>name.endsWith('.bin'))
 async function loadOverflow(api,repo,write){await api.private(repo,write);const head=await api.head(repo),info=await api.commitInfo(repo,head),tree=await api.tree(repo,info.tree.sha);return {repo,head,baseTree:info.tree.sha,tree,used:binBytes(tree)};}
 export async function loadRemote(api,{stream,media,overflow=[],pass,write=false}){
  requireCheck(stream!==media,'Expected independent private repositories');requireCheck(new Set([stream,media,...overflow]).size===overflow.length+2,'Expected independent private repositories');await api.private(stream,write);await api.private(media,false);const streams=await api.head(stream),mediaHead=await api.head(media),streamInfo=await api.commitInfo(stream,streams),mediaInfo=await api.commitInfo(media,mediaHead),trees={[stream]:await api.tree(stream,streamInfo.tree.sha),[media]:await api.tree(media,mediaInfo.tree.sha)},vaults=[],overflowErrors={};
- for(const repo of overflow){try{const o=await loadOverflow(api,repo,write);trees[repo]=o.tree;vaults.push({repo,head:o.head,baseTree:o.baseTree,used:o.used});}catch(e){overflowErrors[repo]=String(e?.message||e).slice(0,200);}}
  const indexEntry=trees[stream].get('vault-index.json');requireCheck(indexEntry?.sha,'Remote index missing');const raw=await api.readBlob(stream,indexEntry.sha),opened=openManifest(raw,pass);
+ // Open only the overflow vaults that hold songs, plus the first one with room. The rest stay untouched until needed.
+ const holds=new Set(opened.manifest.tracks.flatMap(t=>Array.isArray(t.parts)?t.parts.map(p=>p.repo):[]));let room=false;
+ for(const repo of overflow){if(room&&!holds.has(repo))continue;try{const o=await loadOverflow(api,repo,write);trees[repo]=o.tree;vaults.push({repo,head:o.head,baseTree:o.baseTree,used:o.used});if(o.used+ROOM<=CAP)room=true;}catch(e){overflowErrors[repo]=String(e?.message||e).slice(0,200);}}
  const ids=new Set(),numbers=new Set();for(const t of opened.manifest.tracks){requireCheck(typeof t.id==='string'&&!ids.has(t.id),'Duplicate track identifier');ids.add(t.id);if(t.requestNumber!==undefined){requireCheck(!numbers.has(Number(t.requestNumber)),'Duplicate request linkage');numbers.add(Number(t.requestNumber));}requireCheck(Array.isArray(t.parts)&&t.parts.length>0&&t.parts.reduce((n,p)=>n+Number(p.bytes),0)===t.bytes,'Invalid media range table');for(const p of t.parts){const r=trees[p.repo||media]?.get(p.file);requireCheck(r?.size===p.bytes+16&&r.sha,'Remote encrypted chunk missing or wrong size');}}
  const used=binBytes(trees[stream]);
  return {...opened,raw,trees,stream,media,head:streams,mediaHead,baseTree:streamInfo.tree.sha,used,overflow:vaults,overflowErrors};

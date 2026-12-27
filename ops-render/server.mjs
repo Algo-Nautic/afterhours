@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {ScopedVaultGitHub,loadRemote,publishTrack,publishCatalogue,encrypt,readWorkerProgress,vaultUsage} from '../ops-lite/publisher.mjs';
+import {ScopedVaultGitHub,loadRemote,publishTrack,publishCatalogue,encrypt,readWorkerProgress,vaultUsage,OVERFLOW} from '../ops-lite/publisher.mjs';
 import {registerDiscovery} from './requests.mjs';
 import {runSoulseekPilot,warmSoulseek} from './pilot.mjs';
 import {safeEqual,validateRequest,downloadExact,receiveExact,testSoulseekServer,validateAudio,limits} from './core.mjs';
@@ -24,7 +24,7 @@ const config=()=>({
  owner:process.env.GITHUB_OWNER||'',
  stream:process.env.GITHUB_STREAM_REPO||'afterhours-stream',
  media:process.env.GITHUB_MEDIA_REPO||'afterhours-media',
- overflow:(process.env.GITHUB_OVERFLOW_REPOS??'afterhours-stream-2,afterhours-media-2').split(',').map(x=>x.trim()).filter(Boolean),
+ overflow:(process.env.GITHUB_OVERFLOW_REPOS??OVERFLOW.join(',')).split(',').map(x=>x.trim()).filter(Boolean),
  token:process.env.GITHUB_PUBLISH_TOKEN||'',
  readToken:process.env.GITHUB_READ_TOKEN||'',
  pass:process.env.VAULT_PASSPHRASE||'',

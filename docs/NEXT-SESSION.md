@@ -9,6 +9,10 @@ Updated 26 December 2026. Branches `agent/claude/reliability` (playback fixes) a
 - Pushing is approved only if the two-hour soak is clean, and only as a pull request. No merge, no deployment.
 
 - Branch `agent/claude/new-music`, on top of `387b369`: Trending, podcasts, albums as folder or zip (`outside.js`, `trending.js`, `podcasts.js`). Automated-tested; on an iPhone: physical device required.
+- Branch `agent/claude/fifty-repos`, on top of it: the app and importer know 50 private song repos (`OVERFLOW` in `ops-lite/publisher.mjs`, `allowedRepos` in `vault.js`; a test keeps them equal). The importer opens only the repos that hold songs plus the next with room.
+- **14 of the 50 repos exist** (`afterhours-stream-3` to `-12` were made on 27 December 2026). GitHub then blocked repo creation for a while. Make `-13` to `-48` a few at a time, private, with a README so `main` exists. The code works without them.
+- Before songs go past `afterhours-stream-2`: release the app first, then the importer, and give both GitHub tokens access to the new repos. If `GITHUB_OVERFLOW_REPOS` is set on Render, remove it.
+- `node scripts/vault-backup.mjs` copies every encrypted file to `~/Afterhours-Vault-Backup`; `--check` re-reads them all. R2 was considered and turned down by the owner: storage must stay free.
 
 ## Next
 
