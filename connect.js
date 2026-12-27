@@ -51,10 +51,15 @@
  function note(e) {
   if (!ready) return; const q = query(), row = e.target.closest?.('#rows tr[data-id]');
   if (!row && here && here.v === view && here.q === q && e.target.closest?.('dialog,.cx-sheet')) return; // a menu opened from that row
-  here = { v: view, q, y: scrollY, i: row ? [...row.parentElement.children].indexOf(row) : -1, id: row?.dataset.id, off: row?.getBoundingClientRect().top };
+  const rows = row ? [...row.parentElement.children] : [], i = rows.indexOf(row);
+  // near: the rows that can stand in if this song leaves the list. A following one moves up into its place; a preceding one stays put. In Recently played the song only moves to the top, so there a following one stays put too.
+  const near = row ? [...rows.slice(i + 1, i + 4).map(r => [r.dataset.id, r.getBoundingClientRect().top, true]), ...rows.slice(Math.max(0, i - 3), i).reverse().map(r => [r.dataset.id, r.getBoundingClientRect().top])] : [];
+  here = { v: view, q, y: scrollY, i, id: row?.dataset.id, off: row?.getBoundingClientRect().top, near };
  }
  function putBack(p) {
-  if (p.v === 'recent' || !list().some(t => t.id === p.id)) p = { ...p, id: null }; // it moved up or left the list: the height on the page still stands
+  const ids = new Set(list().map(t => t.id));
+  // It moved up or left the list: hold a neighbour instead. A height in pixels would not do, as rows not yet drawn are only guessed at.
+  if (p.v === 'recent' || !ids.has(p.id)) { const n = p.near?.find(([id]) => ids.has(id)); p = n ? { ...p, id: n[0], off: n[2] && p.v !== 'recent' ? p.off : n[1] } : { ...p, id: null } }
   const at = () => {
    const r = p.id && document.querySelector('#rows tr[data-id="' + CSS.escape(p.id) + '"]'), m = document.querySelector('.main');
    if (!r) return window.scrollTo({ top: p.y || 0, behavior: 'instant' });
