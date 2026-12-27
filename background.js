@@ -259,5 +259,7 @@
   a.addEventListener('seeking', seekFromMemory);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { toBlob(); holdNext(); } });
   addEventListener('pagehide', toBlob);
-  window.AfterhoursBackground = Object.freeze({ toBlob, keepAlive, release: () => hush(false), state: () => ({ streamed: streamed(), held: !!myURL, nextHeld, silent: onSilence() }) });
+  // Play another copy of the current song from here on (karaoke.js). Returns its address.
+  const use = blob => { swap(blob); return myURL; };
+  window.AfterhoursBackground = Object.freeze({ toBlob, keepAlive, use, release: () => hush(false), state: () => ({ streamed: streamed(), held: !!myURL, nextHeld, silent: onSilence() }) });
 })();

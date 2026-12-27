@@ -13,7 +13,7 @@ export const REPO=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../
 const MiB=1048576,sleep=ms=>new Promise(r=>setTimeout(r,ms));
 export const PASS='synthetic-test-passphrase',TOKEN='github_pat_synthetic_test_only';
 
-export function buildVault({long=14,short=6,longSeconds=60,shortSeconds=8,filler=0}={}){
+export function buildVault({long=14,short=6,longSeconds=60,shortSeconds=8,filler=0,sung=0}={}){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ah-rig-')),files=new Map(),tracks=[];
  const header={version:1,kdf:'PBKDF2-SHA256',iterations:600000,salt:randomBytes(16).toString('base64')},key=vaultKey(PASS,header);
  const add=(title,seconds,i)=>{
@@ -24,6 +24,9 @@ export function buildVault({long=14,short=6,longSeconds=60,shortSeconds=8,filler
  };
  for(let i=0;i<long;i++)add('Long '+String(i).padStart(2,'0'),longSeconds,i);
  for(let i=0;i<short;i++)add('Short '+String(i).padStart(2,'0'),shortSeconds,long+i);
+ // Sung songs: a "voice" of 440 Hz in the middle, 620 Hz on the left, 930 Hz on the right.
+ for(let i=0;i<sung;i++){const f=path.join(dir,'s'+i+'.flac');execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','aevalsrc=.25*sin(2*PI*440*t)+.2*sin(2*PI*620*t)|.25*sin(2*PI*440*t)+.2*sin(2*PI*930*t):d=30:s=44100','-sample_fmt','s16',f]);
+  const b=fs.readFileSync(f),id=randomBytes(16).toString('hex'),{iv,data}=encrypt(key,b,id+':0'),file=id+'-0.bin';files.set(file,data);tracks.push({id,title:'Sung '+i,artist:'Singer',album:'Sung',duration:30,quality:'FLAC',mime:'audio/flac',bytes:b.length,parts:[{file,iv,bytes:b.length,repo:'afterhours-stream'}]});}
  for(let i=0;i<filler;i++){const id=randomBytes(16).toString('hex');tracks.push({id,title:'Filler '+i,artist:'Artist '+(i%400),album:'Album '+(i%900),duration:200,quality:'FLAC',mime:'audio/flac',bytes:100,parts:[{file:id+'-0.bin',iv:'AAAAAAAAAAAAAAAA',bytes:100,repo:'afterhours-stream'}]});}
  files.set('vault-index.json',sealManifest(header,key,{tracks,requests:[],playlists:[]}));fs.rmSync(dir,{recursive:true});
  return {files,tracks};
@@ -55,14 +58,14 @@ export async function startRig({root=REPO,vault,net={}}){
  fs.rmSync(tmp,{recursive:true});
  return {cond,log,url:'http://localhost:'+site.address().port+'/',apiPort:api.address().port,stop(){api.closeAllConnections();site.closeAllConnections();api.close();site.close();}};
 }
-export async function launch(rig,{profile}={}){
+export async function launch(rig,{profile,context}={}){
  const {chromium}=await import('playwright');
  const args=['--host-resolver-rules=MAP api.github.com 127.0.0.1:'+rig.apiPort+', MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1','--ignore-certificate-errors','--autoplay-policy=no-user-gesture-required','--mute-audio'];
  // Use Playwright's own Chromium, or the newest one already installed.
  let executablePath=chromium.executablePath();
  if(!fs.existsSync(executablePath)){const base=path.resolve(executablePath.split(/chromium-\d+/)[0]),tail=executablePath.split(/chromium-\d+\//)[1];executablePath=fs.readdirSync(base).filter(d=>/^chromium-\d+$/.test(d)).sort((a,b)=>b.slice(9)-a.slice(9)).map(d=>path.join(base,d,tail)).find(f=>fs.existsSync(f));if(!executablePath)throw Error('Run: npx playwright install chromium');}
  const dir=profile||fs.mkdtempSync(path.join(os.tmpdir(),'ah-prof-'));
- const ctx=await chromium.launchPersistentContext(dir,{headless:true,executablePath,args,ignoreHTTPSErrors:true,viewport:{width:1280,height:860}});
+ const ctx=await chromium.launchPersistentContext(dir,{headless:true,executablePath,args,ignoreHTTPSErrors:true,viewport:{width:1280,height:860},...context});
  return {ctx,dir,async close(){await ctx.close();if(!profile)fs.rmSync(dir,{recursive:true,force:true});}};
 }
 export async function open(ctx,rig,{unlock=true}={}){
