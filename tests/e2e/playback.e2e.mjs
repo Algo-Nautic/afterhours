@@ -62,8 +62,20 @@ const tests={
  async 'the browser restarting the service worker mid-song is not noticed'(p,rig,b){
   await play(p,L(13));await sleep(300);const id=await p.evaluate(()=>audio.currentSrc),c=await b.ctx.newCDPSession(p);await c.send('ServiceWorker.enable');await c.send('ServiceWorker.stopAllWorkers');await sleep(300);
   // A new byte range from the restarted worker, as the player asks for when it needs more of the song.
-  const r=await p.evaluate(async u=>{const x=await fetch(u,{headers:{Range:'bytes=1000-1999'}});return [x.status,(await x.arrayBuffer()).byteLength]},id);assert.deepEqual(r,[206,1000]);
-  await p.evaluate(()=>{audio.currentTime=45});await sleep(1500);assert(await moving(p));assert.equal(await p.evaluate(()=>audio.currentSrc),id,'same player source, no reload');},
+  const r=await p.evaluate(async u=>{const x=await fetch(u,{headers:{Range:'bytes=1000-1999'}}),n=(await x.arrayBuffer()).byteLength;return audio.currentSrc===u&&!loadingTrack?[x.status,n]:'moved on'},id);if(r!=='moved on')assert.deepEqual(r,[206,1000]); // Chromium 1260 may already have broken the stream; then the player has replaced it
+  // Chromium 1248 keeps the player's connection when the worker stops, 1260 (installed 26 December 2026) breaks it. So this measures
+  // what the listener gets, in both: the place asked for, at once, and never an earlier one.
+  const g=await p.evaluate(async()=>{const t=performance.now();let low=99;audio.currentTime=45;await T.until(()=>{if(performance.now()-t>1&&!audio.paused&&audio.currentTime>1)low=Math.min(low,audio.currentTime);return !audio.paused&&audio.currentTime>45.1},5000);return {gap:performance.now()-t-100,low}});
+  assert(g.gap<600&&g.low>=44.9,JSON.stringify(g));await sleep(1200);assert(await moving(p));},
+ async 'a stream that breaks in the middle of a song comes back playing, or paused if you had paused'(p){
+  for(const paused of [false,true]){await play(p,L(paused?14:15));await sleep(300);
+   const r=await p.evaluate(async paused=>{if(paused){audio.pause();await new Promise(r=>setTimeout(r,100))}
+    // what Chromium does: paused is already true when the error is reported, and no pause event has been sent
+    const src=audio.currentSrc;let first=1;Object.defineProperty(audio,'paused',{configurable:true,get(){return true}});audio.onerror();delete audio.paused;
+    await T.until(()=>audio.currentSrc!==src&&!loadingTrack&&audio.readyState>=3);await new Promise(r=>setTimeout(r,900));return {paused:audio.paused,at:audio.currentTime}},paused);assert.equal(r.paused,paused,JSON.stringify(r));assert(paused||r.at>.8)}},
+ async 'the service worker stopped during a download: the music goes on'(p,rig,b){
+  await play(p,L(13));await sleep(300);const c=await b.ctx.newCDPSession(p);await c.send('ServiceWorker.enable');await c.send('ServiceWorker.stopAllWorkers');await sleep(300);
+  await p.evaluate(()=>{audio.currentTime=45});await p.waitForFunction(()=>current?.title==='Long 13'&&!audio.paused&&audio.currentTime>45.5,null,{timeout:9000});assert(await moving(p))},
  async 'a thumb resting on the cover does not replay the song'(p){
   await play(p,L(0));await p.evaluate(()=>{audio.currentTime=20});await sleep(400);
   const r=await p.evaluate(async()=>{const c=nowArt,q=c.getBoundingClientRect(),x=q.left+q.width*.8,y=q.top+q.height/2,ev=(t,dx,dy)=>c.dispatchEvent(new PointerEvent(t,{bubbles:true,pointerId:7,pointerType:'touch',clientX:x+dx,clientY:y+dy}));let last=audio.currentTime,back=0;const from=last,iv=setInterval(()=>{back=Math.max(back,last-audio.currentTime);last=audio.currentTime},10);
