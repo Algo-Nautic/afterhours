@@ -133,6 +133,7 @@
  .rm .experience-ready .table .row:is(.playing,.active,.current){background:none!important;box-shadow:none}
  .rm .experience-ready .table .row.active b{color:var(--lamp)}
  .rm .experience-ready .table .row>td:nth-child(2){width:auto!important;max-width:none!important;min-width:0}.rm .table .track>div:last-child{min-width:0;flex:1}.rm .table .sub .cx-link{max-width:calc(100% - 22px);overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+ .rm #rows>.rw-gap{background:none} /* rows.js: the space of songs not drawn yet */
  .rm .table .track{gap:14px}.rm .table .track .art{width:52px;min-width:52px;height:52px}
  .rm .table .track b{font-size:16px;font-weight:500;letter-spacing:-.1px}.rm .table .track .sub{font-size:13px;margin-top:2px;color:var(--ink-2)}
  .rm .table .row td button{color:var(--ink-2)}
@@ -167,7 +168,7 @@
  .rm .cx-header:not(.cx-header-page) .cx-actions button.green{padding:0 28px 0 22px;background:var(--lamp);color:var(--on-lamp);font-weight:600}
  .rm .cx-header .cx-actions-2{gap:28px!important;margin:12px calc(-1*var(--ah-pad)) 0;padding:0 var(--ah-pad);max-width:none}
  .rm .cx-header:not(.cx-header-page) .cx-actions-2 button{font-size:14px;min-height:44px;color:#d9d5cc}.rm .cx-actions-2 button[aria-pressed=true]{color:var(--lamp)!important}
- .rm .cx-header .cx-back{left:12px;top:calc(env(safe-area-inset-top,0px) + 8px);width:44px;height:44px;border:0!important;background:#0b0a0c99;z-index:2;font-size:0!important}
+ .rm .cx-header .cx-back{left:12px;top:calc(env(safe-area-inset-top,0px) + 8px);width:44px;height:44px;border:0!important;background:#0b0a0c99;z-index:2;font-size:0!important;display:flex;align-items:center;justify-content:center;padding:0!important;line-height:0}
  .rm .cx-back::before{content:'';width:22px;height:22px;background:#fff;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat;--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.5 5 7.5 12l7 7'/%3E%3C/svg%3E")}
  /* while it scrolls away the cover sinks behind the title, where the browser can do it by itself */
  @supports (animation-timeline:scroll()){.rm .cx-header:not(.cx-header-page) .cx-mosaic{animation:rm-sink linear both;animation-timeline:scroll(root);animation-range:0 90vw}}
@@ -279,7 +280,7 @@
  .rm .experience-ready #right .tabs button{flex:none;padding:0;min-height:48px;font:500 24px var(--display);letter-spacing:-.8px;color:var(--ink-2)}.rm .experience-ready #right .tabs button.active{background:none!important;color:var(--ink)!important}
  .rm #right.mobile-open>.cx-about{font:500 24px var(--display);letter-spacing:-.8px;text-transform:none;color:var(--ink)}
  .rm .right .line{font:500 24px/1.25 var(--display);letter-spacing:-.6px;color:#ffffff8f}.rm .right .line.current{font-size:24px;color:var(--ink)}
- .rm .experience-now{border:0}
+ .rm .experience-now{border:0}.rm #right .lyrics .sub,.rm #right .lyric-scroll .sub{color:#d4d0c7;opacity:1}
  /* Up next */
  .rm .cx-qh{font:500 14px 'DM Sans',sans-serif;letter-spacing:0;text-transform:none;color:var(--ink-2);margin:20px 0 4px}.rm .cx-qh button{font-size:14px!important;min-height:44px}
  .rm .cx-qrow{padding:6px 0;gap:14px}.rm .cx-qrow .art{width:50px!important;height:50px!important}.rm .cx-qtext b{font-size:16px;font-weight:500}.rm .cx-qtext small{font-size:13px;color:var(--ink-2)}
@@ -298,3 +299,19 @@
  .rm .sidebar{width:94%;padding-left:18px;padding-right:18px}.rm .experience-ready .rm-tools button,.rm .experience-ready .rm-tools button span{font-size:14px;gap:8px}.rm .rm-tools .ah-chips,.rm .rm-tools .experience-library-tools{gap:0 8px}
 }
 @media (max-width:720px) and (max-height:700px){.rm #home .hero-fan{height:42vw}.rm #home .hero-fan>.art{width:42vw!important;height:42vw!important}.rm #home .hero-fan>.art:nth-child(2){left:36vw;width:36vw!important;height:36vw!important}.rm #home .hero-fan>.art:nth-child(3){left:64vw;width:30vw!important;height:30vw!important}}
+@media (max-width:720px){
+ /* what this phone has learnt about the song: words and numbers, no boxes */
+ .rm .experience-ready .experience-now :is(.experience-feedback,.experience-now-tools) button,.rm .experience-ready .experience-now .taste-history-open{min-height:44px;padding:0 14px 0 0;border:0;border-radius:0;background:none!important;color:#d4d0c7!important;font-size:14px;font-weight:500}
+ .rm .experience-ready .experience-now .experience-feedback button[aria-pressed=true]{color:var(--lamp)!important}
+}
+@media (max-width:720px){
+ /* small things that float: the DJ question and "What's next?" */
+ .rm .dj-pop{padding:18px;border:0;border-radius:24px;background:var(--piece);box-shadow:0 18px 50px #000a}.rm .dj-pop p{font-size:14px;color:var(--ink-2)}.rm .dj-pop input{border:0;border-radius:99px;min-height:48px;padding:0 16px;background:#0004;color:var(--ink)}
+ .rm .dj-pop .row button{min-height:44px;padding:0 18px;border:0;border-radius:99px;background:none;color:var(--ink);font-size:14px}.rm .dj-pop .row button:first-child{background:var(--lamp);color:var(--on-lamp)}
+ .rm .dj-bar{border:0;border-radius:20px;background:var(--surface-1)}
+}
+@media (max-width:720px){
+ .rm .experience-ready .fl-ask,.rm .fl-ask{left:10px;right:10px;padding:16px;border:0;border-radius:26px;background:var(--piece);box-shadow:0 18px 50px #000a;-webkit-backdrop-filter:none;backdrop-filter:none}
+ .rm .fl-ask-h b{font:500 20px var(--display);letter-spacing:-.4px}.rm .fl-ask-h button{width:44px;height:44px;margin:-10px -10px -10px auto}
+ .rm .fl-mini{border:0;border-radius:14px;background:var(--surface-1)}.rm .fl-mini.fl-on{background:var(--surface-2);box-shadow:none}.rm .fl-mini.fl-on b{color:var(--lamp)}.rm .fl-mini small{text-transform:none;letter-spacing:0;font-size:12px;color:var(--ink-2)}.rm .fl-mini kbd{display:none}
+}

@@ -129,7 +129,7 @@
   player.style.opacity = nav.style.opacity = clamp(1 - p * 3).toFixed(3);
  }
  function clean() { cancelAnimationFrame(frame); frame = 0; if (!geo) return; const g = geo; geo = null; for (const e of [sheet, g.cover, player, nav, ...g.parts]) { e.style.transform = ''; e.style.opacity = ''; } sheet.classList.remove('rm-moving'); }
- const shut = () => { passing = true; try { $('closeRight').click(); } finally { passing = false; } };
+ const shut = () => { passing = true; try { $('closeRight').click(); if (isOpen()) $('closeRight').onclick(); } finally { passing = false; } }; // pocket.js drops clicks for a moment after a swipe
  function step(now) { frame = 0; const dt = Math.min(.034, (now - then) / 1000 || .016); then = now; ({ p, v } = spring({ p, v }, to, dt)); if (Math.abs(p - to) < .002 && Math.abs(v) < .05) { p = to; v = 0; if (!to) shut(); clean(); return; } put(); frame = requestAnimationFrame(step); }
  function run(target) { to = target; if (still.matches) return fade(target); measure(); if (!frame) { then = performance.now(); frame = requestAnimationFrame(step); } put(); }
  // Reduce Motion: nothing travels, it only fades.
@@ -137,7 +137,8 @@
  function fade(target) { clean(); fading?.cancel(); fading = sheet.animate([{ opacity: target ? 0 : 1 }, { opacity: target ? 1 : 0 }], { duration: 180, easing: 'ease' }); p = target; if (!target) fading.onfinish = () => { shut(); fading = null; }; }
  let was = false;
  if (sheet) new MutationObserver(() => { const now = isOpen() && small.matches; if (now === was) return; was = now; if (now) { if (!hand) { p = 0; v = 0; run(1); } } else { p = 0; v = 0; hand = null; clean(); } }).observe(sheet, { attributes: true, attributeFilter: ['class'] });
- D.addEventListener('click', e => { if (!passing && small.matches && isOpen() && e.target.closest?.('#closeRight')) { e.preventDefault(); e.stopPropagation(); G.AfterhoursIOS?.haptic(); run(0); } }, true);
+ // Your tap closes it with the movement; another module that clicks the button wants it gone at once.
+ D.addEventListener('click', e => { if (e.isTrusted && !passing && small.matches && isOpen() && e.target.closest?.('#closeRight')) { e.preventDefault(); e.stopPropagation(); G.AfterhoursIOS?.haptic(); run(0); } }, true);
 
  let hand = null; // the finger: {y0, x0, p0, on, up, last, at}
  const busy = el => el.closest?.('input,textarea,select,.lyric-scroll,[data-no-sheet-drag],.pk-scratch,.pk-scratching,.cx-grip,canvas');
@@ -152,7 +153,7 @@
   if (!hand) return; const t = e.touches[0], ny = t.clientY - hand.y0, nx = t.clientX - hand.x0;
   if (!hand.on) {
    if (Math.hypot(nx, ny) < 8) return; const wanted = hand.from === 'mini' ? ny < 0 : ny > 0 && sheet.scrollTop <= 0; if (!wanted || Math.abs(ny) < Math.abs(nx) * 1.3 || $('nowArt').classList.contains('pk-scratching')) { hand = null; return; }
-   hand.on = true; hand.y0 = t.clientY; if (hand.from === 'mini' && !isOpen()) { p = hand.p0 = 0; $('mobileMiniOpen').click(); if (!isOpen()) { hand = null; return; } } else { p = hand.p0 = 1; }
+   hand.on = true; hand.y0 = t.clientY; if (hand.from === 'mini' && !isOpen()) { p = hand.p0 = 0; $('mobileMiniOpen').click(); if (!isOpen()) $('mobileMiniOpen').onclick(); if (!isOpen()) { hand = null; return; } } else { p = hand.p0 = 1; }
   }
   if (e.cancelable) e.preventDefault(); measure(); const dt = Math.max(1, e.timeStamp - hand.at); hand.speed = mix(hand.speed, (hand.last - t.clientY) / dt * 1000 / geo.y, .6); hand.last = t.clientY; hand.at = e.timeStamp;
   p = clamp(hand.p0 + (hand.y0 - t.clientY) / geo.y); if (!frame) frame = requestAnimationFrame(() => { frame = 0; if (geo) put(); });
