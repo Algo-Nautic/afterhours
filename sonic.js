@@ -408,8 +408,8 @@
       return tracks.some(t => { try { const u = new URL(t.src, location.href); return /^https?:$/.test(u.protocol) && u.origin !== location.origin; } catch { return false; } });
     } catch { return false; }
   }
-  function ensureTap() {
-    if (tapped || !liveWanted || isIOS) return; // on iPhone, Web Audio routing silences music when the phone locks
+  function ensureTap(force) {
+    if (tapped || !(liveWanted || force) || isIOS) return; // on iPhone, Web Audio routing silences music when the phone locks
     const a = audioEl(); if (!a || foreignMedia()) return;
     try {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
@@ -655,17 +655,29 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 
   // Shared audio graph for effect modules (fx.js). Returns null until the live tap exists.
-  // Chain: media source -> analyser -> [effect insert] -> destination. Only one insert at a time.
-  let insertNodes = null;
-  function graph() { ensureTap(); return tapped ? { ctx, source: srcNode, analyser } : null; }
+  // Chain: media source -> analyser -> [vocal remover, karaoke.js] -> [effect insert] -> destination. Only one insert at a time.
+  // graph(true) builds it even when live analysis is off in Settings.
+  let insertNodes = null, vocalNode = null;
+  function graph(force) { ensureTap(force); return tapped ? { ctx, source: srcNode, analyser } : null; }
   function setInsert(input, output) {
     if (!tapped) return false;
-    try { analyser.disconnect(); } catch {}
     if (insertNodes) { try { insertNodes.output.disconnect(); } catch {} }
     insertNodes = input && output ? { input, output } : null;
-    if (insertNodes) { analyser.connect(input); output.connect(ctx.destination); } else analyser.connect(ctx.destination);
+    return rewire();
+  }
+  function setVocal(node) {
+    if (!tapped) return false;
+    if (vocalNode) { try { vocalNode.disconnect(); } catch {} }
+    vocalNode = node || null;
+    return rewire();
+  }
+  function rewire() {
+    let end = analyser; try { analyser.disconnect(); } catch {}
+    if (vocalNode) { try { vocalNode.disconnect(); } catch {} end.connect(vocalNode); end = vocalNode; }
+    if (insertNodes) { end.connect(insertNodes.input); end = insertNodes.output; }
+    end.connect(ctx.destination);
     if (ctx.state === 'suspended') ctx.resume().catch(() => {});
     return true;
   }
-  window.AfterhoursSonic = { exportFeatures, importFeatures, setLibrary, isReal, live, setLive, frame, features, analyzed, all, hue, compat, on, sonicKey, analyze, progress, graph, setInsert, inserted: () => !!insertNodes };
+  window.AfterhoursSonic = { exportFeatures, importFeatures, setLibrary, isReal, live, setLive, frame, features, analyzed, all, hue, compat, on, sonicKey, analyze, progress, graph, setInsert, setVocal, inserted: () => !!(insertNodes || vocalNode) };
 })();
