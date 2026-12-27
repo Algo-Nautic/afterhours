@@ -51,7 +51,7 @@
  function note(e) {
   if (!ready) return; const q = query(), row = e.target.closest?.('#rows tr[data-id]');
   if (!row && here && here.v === view && here.q === q && e.target.closest?.('dialog,.cx-sheet')) return; // a menu opened from that row
-  here = { v: view, q, y: scrollY, i: row ? [...row.parentElement.children].indexOf(row) : -1, id: row?.dataset.id, off: row?.getBoundingClientRect().top };
+  here = { v: view, q, y: scrollY, i: row ? AfterhoursRows.indexOf(row) : -1, id: row?.dataset.id, off: row?.getBoundingClientRect().top };
  }
  function putBack(p) {
   if (p.v === 'recent' || !list().some(t => t.id === p.id)) p = { ...p, id: null }; // it moved up or left the list: the height on the page still stands
@@ -129,6 +129,7 @@
  function decorateRows(from = 0) {
   const pl = editable(view);
   const all = $c('rows').children;
+  $c('rows').closest('table').classList.toggle('cx-edit', !!pl); // rows.js keeps room for the remove button
   for (let i = from; i < all.length; i++) { const tr = all[i]; if (!tr.dataset.id) continue;
    const t = trackBy(tr.dataset.id); if (!t) continue;
    if (tr.draggable === selecting) tr.draggable = !selecting;
@@ -255,7 +256,8 @@
   rows.addEventListener('dragover', e => { if (!dragId || !editable(view)) return; const tr = e.target.closest('tr[data-id]'); if (!tr) return; e.preventDefault(); document.querySelectorAll('#rows .cx-drop').forEach(n => n.classList.remove('cx-drop')); tr.classList.add('cx-drop') });
   rows.addEventListener('drop', e => {
    const p = editable(view), tr = e.target.closest('tr[data-id]'); if (!dragId || !p || !tr) return; e.preventDefault();
-   const from = p.ids.indexOf(dragId), to = p.ids.indexOf(tr.dataset.id); if (from < 0 || to < 0 || from === to) return;
+   const from = p.ids.indexOf(dragId), to = p.ids.indexOf(tr.dataset.id); dragId = null; document.body.classList.remove('cx-dragging'); // the redraw removes the dragged row, and then `dragend` never comes
+   if (from < 0 || to < 0 || from === to) return;
    p.ids.splice(to, 0, ...p.ids.splice(from, 1)); persist(); render();
   });
   const nav = $c('playlistNav');

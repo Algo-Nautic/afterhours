@@ -117,8 +117,9 @@
   D.addEventListener('touchmove', e => { if (heldRow && Math.hypot(e.touches[0].clientX - hx, e.touches[0].clientY - hy) > 10) unhold(); }, { passive: true });
   D.addEventListener('touchend', () => { clearTimeout(holdT); heldRow = null; }, { passive: true });
   D.addEventListener('touchcancel', unhold, { passive: true });
-  // the tap that ends a long-press must not also play the song
-  D.addEventListener('click', e => { if (swallow && e.isTrusted) { swallow = false; if (e.target.closest?.('#rows tr.row')) { e.preventDefault(); e.stopPropagation(); } } }, true);
+  // Lifting the finger after a long-press presses nothing: not the song, and not the button of the sheet that opened under the finger.
+  D.addEventListener('touchstart', () => { swallow = false; }, { capture: true, passive: true });
+  D.addEventListener('click', e => { if (swallow && e.isTrusted) { swallow = false; e.preventDefault(); e.stopPropagation(); } }, true);
   // iOS would lift a draggable row on long-press; on the phone, reordering uses Select → Up/Down instead
   D.addEventListener('dragstart', e => { if (small.matches && e.target.closest?.('#rows tr')) e.preventDefault(); }, true);
 
