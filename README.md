@@ -171,3 +171,15 @@ The [Lite worker](ops-lite/README.md) provides a clone-free encrypted GitHub pub
 ## Render on-demand import experiment
 
 [The Render HTTPS importer](ops-render/README.md) is a low-resource, one-request-at-a-time web service for owner-authorized direct HTTPS audio files. It is not a Soulseek replacement. It verifies file checksum, exact metadata and full audio decode, and can publish encrypted chunks without Git clones. It defaults to validation-only and cannot publish until a separate single-writer cutover is enabled. Render's free allowance is limited and not a lifetime guarantee.
+
+## Music DNA
+
+Use **Music DNA** to see play time, listening hours, top songs and artists, repeats, finish rates and a poster for the selected period. Time windows compare with the preceding window. A short or partial history can skew comparisons. The music estimates come from signal processing and can be wrong, especially tempo multiples and key. They do not measure your emotions.
+
+- **Replay** lists days and plays recorded in this site's history. Photos and notes attached to the selected song stay in local browser storage. They are not encrypted by these controls.
+- **Map** plots up to 1,200 tracks. Drag to rotate or tap a dot. **Worlds** offers ten interactive scenes with a motion toggle. **DJ** orders up to 40 analyzed tracks by tempo, energy and key. Tap a cadence for workouts.
+- **Studio** applies local audio effects to demo or imported audio up to 40 MB and six minutes. This is a temporary stereo remix, not isolated stems. Pitch practice scores closeness to a chosen pitch class. Microphone processing stays local. Word timing interpolates synced lines.
+- **Sessions** has focus and reading timers, large playback targets and optional voice recognition. The browser's voice service may process speech remotely.
+- **Connect** pairs one trusted guest directly on a local network. Share the offer, return the answer and apply it on the host. Codes contain network information. The guest can control playback and queue tracks. Matching titles and artists allow approximate sync, subject to network and browser restrictions. Blend sends selected favorite metadata only when you press Share favorites. No private audio, history or credentials are transmitted by pairing. Disconnect when done.
+
+Music DNA reads available journal events, merging device and synced entries by event ID, without writing a duplicate history. The local chart can cover a shorter period than the lifetime totals. The native encrypted streaming, storage and crossfade controls remain authoritative. Listening Room includes vinyl playback, synchronized lyrics, browser-local timestamp marks, A–B loop, playback speed and sleep cutoff. The waveform is available for supported local audio, with a timeline for streams. Mix Lab alternates favorites and tracks absent from recent history.
