@@ -4,9 +4,9 @@
  --ink:var(--text,#f3f5ec);--ink-2:#b3bdb2;--surface-1:#ffffff0a;--surface-2:#ffffff14;--edge:#ffffff17;--solid:#1b241d;
  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--r1:10px;--r2:14px;--r3:20px;
  --t-s:12px;--t-m:14px;--t-l:17px;--t-xl:24px;--fast:.16s;--slow:.42s;--ease:cubic-bezier(.22,.9,.24,1);
- --tint-h:128;--tint-s:14%}
-@property --tint-h{syntax:'<number>';inherits:true;initial-value:128}
-@property --tint-s{syntax:'<percentage>';inherits:true;initial-value:14%}
+ --tint-h:38;--tint-s:16%}
+@property --tint-h{syntax:'<number>';inherits:true;initial-value:38}
+@property --tint-s{syntax:'<percentage>';inherits:true;initial-value:16%}
 
 /* one palette on every size: sheets, builders and cards share the surfaces above */
 html{background:#111713!important}

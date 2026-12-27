@@ -40,7 +40,7 @@
  const resume = home.querySelector('.jb'); resume ? resume.after(box) : home.prepend(box);
  function cover(v, songs) {
   if (v.startsWith('pl:')) { const seen = new Set(), pick = songs.filter(t => { const k = norm(t.album) || t.id; return !seen.has(k) && seen.add(k) }).slice(0, 4); return pick.length > 1 ? '<div class="cx-mosaic n' + pick.length + '">' + pick.map(art).join('') + '</div>' : pick.length ? art(pick[0]) : art({ title: nameOf(v) }) }
-  return art(v.startsWith('artist:') ? { title: nameOf(v), art: songs[0]?.art } : songs[0]);
+  return art(songs[0]);
  }
  function paint() {
   if (view !== 'home') { arranging = false; return }

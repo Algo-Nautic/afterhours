@@ -1,7 +1,7 @@
 'use strict';
 // Afterhours iPhone layer (Claude-owned). Behaviour that makes the web app feel like a native iPhone player:
 //  - real play/pause state for the SVG icons in ios.css, and a progress line on the mini player;
-//  - Now Playing is a sheet: it follows your finger down and closes past a threshold, the page behind is inert;
+//  - while Now Playing is open the page behind is inert (the sheet itself moves in room.js);
 //  - search stays pinned under a glass status bar; the shortcut chips scroll sideways in one row;
 //  - each tab remembers where you were; tapping the selected tab scrolls to the top (like iOS);
 //  - a haptic tick on transport buttons, likes and tab changes (iOS 18+, via AfterhoursPocket.haptic).
@@ -37,7 +37,7 @@
     if (!top || !small.matches) return;
     if (!chips) { chips = D.createElement('div'); chips.className = 'ah-chips'; chips.setAttribute('role', 'toolbar'); chips.setAttribute('aria-label', 'Shortcuts'); }
     for (const el of [...top.children]) if (el !== chips && el.tagName === 'BUTTON' && !keep.has(el.id)) chips.appendChild(el);
-    if (chips.children.length && chips.parentNode !== top) top.appendChild(chips);
+    if (chips.children.length && !chips.parentNode) top.appendChild(chips); // room.js finds them their place
   }
   gatherChips();
   if (top) new MutationObserver(() => { if ([...top.children].some(el => el !== chips && el.tagName === 'BUTTON' && !keep.has(el.id))) gatherChips(); }).observe(top, { childList: true });
@@ -46,49 +46,14 @@
   const others = () => [D.querySelector('main.main'), nav, player, $('mobileLibraryDrawer')].filter(Boolean);
   let open = false;
   function sync() {
-    const now = !!sheet?.classList.contains('mobile-open') && small.matches;
+    const now = !!sheet?.classList.contains('mobile-open') && !sheet.classList.contains('rm-moving') && small.matches; // not while it moves: the finger may still be on the small player
     if (now === open) return; open = now;
     for (const el of others()) { if (now) el.setAttribute('inert', ''); else el.removeAttribute('inert'); }
     if (now && sheet && !sheet.querySelector(':scope > .ah-grabber')) { const g = D.createElement('div'); g.className = 'ah-grabber'; g.setAttribute('aria-hidden', 'true'); sheet.prepend(g); }
-    if (!now) sheet?.classList.remove('ah-closing', 'ah-dragging');
   }
   if (sheet) new MutationObserver(sync).observe(sheet, { attributes: true, attributeFilter: ['class'] });
 
-  let closing = false;
-  function close(fromY = 0) {
-    if (closing || !sheet) return; closing = true; let t = 0;
-    const done = () => { sheet.removeEventListener('animationend', done); clearTimeout(t); closing = false; sheet.style.transform = ''; sheet.classList.remove('ah-dragging'); bypass = true; try { $('closeRight')?.click(); } finally { bypass = false; } sheet.classList.remove('ah-closing'); };
-    if (still.matches) return done();
-    sheet.style.setProperty('--ah-dy', fromY + 'px'); sheet.style.transform = ''; sheet.classList.remove('ah-dragging'); sheet.classList.add('ah-closing');
-    sheet.addEventListener('animationend', done); t = setTimeout(done, 420);
-  }
-  let bypass = false;
-  // The chevron closes with the same slide (mobile.js would hide the sheet at once).
-  D.addEventListener('click', e => { if (!bypass && small.matches && e.target.closest?.('#closeRight') && open) { e.preventDefault(); e.stopPropagation(); tick(); close(0); } }, true);
-
-  // Drag down from the top of the sheet (or anywhere when it is scrolled to the top) to close it.
-  let y0 = 0, x0 = 0, t0 = 0, dy = 0, drag = false, armed = false, crossed = false;
-  const noDrag = el => el.closest?.('input,textarea,select,.lyric-scroll,[data-no-sheet-drag],.pk-scratch,canvas');
-  sheet?.addEventListener('touchstart', e => {
-    if (!open || e.touches.length !== 1 || noDrag(e.target)) { armed = false; return; }
-    armed = sheet.scrollTop <= 0; drag = false; crossed = false; dy = 0;
-    y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; t0 = performance.now();
-  }, { passive: true });
-  sheet?.addEventListener('touchmove', e => {
-    if (!armed) return;
-    const t = e.touches[0], ddy = t.clientY - y0, ddx = t.clientX - x0;
-    if (!drag) { if (Math.abs(ddy) < 8 || Math.abs(ddy) < Math.abs(ddx) * 1.3 || ddy < 0 || sheet.scrollTop > 0) { if (Math.abs(ddx) > 12 || ddy < -8) armed = false; return; } drag = true; sheet.classList.add('ah-dragging'); }
-    e.preventDefault();
-    dy = Math.max(0, ddy); sheet.style.transform = `translateY(${dy}px)`;
-    const over = dy > 120; if (over !== crossed) { crossed = over; if (over) tick(); }
-  }, { passive: false });
-  const end = () => {
-    if (!drag) { armed = false; return; }
-    const v = dy / Math.max(1, performance.now() - t0); drag = false; armed = false;
-    if (dy > 120 || v > .7) close(dy);
-    else { sheet.classList.remove('ah-dragging'); sheet.style.transition = 'transform .35s cubic-bezier(.22,.9,.24,1)'; sheet.style.transform = ''; setTimeout(() => { sheet.style.transition = ''; }, 360); }
-  };
-  sheet?.addEventListener('touchend', end); sheet?.addEventListener('touchcancel', end);
+  // How the sheet moves (follows the finger, opens, closes) is in room.js.
 
   /* ---------- tabs: remember scroll per tab; tap the selected tab to go to the top ---------- */
   const scrollOf = {};
@@ -118,12 +83,13 @@
   D.addEventListener('touchend', () => { clearTimeout(holdT); heldRow = null; }, { passive: true });
   D.addEventListener('touchcancel', unhold, { passive: true });
   // Lifting the finger after a long-press presses nothing: not the song, and not the button of the sheet that opened under the finger.
+  // On the window, so it comes before every other listener (connect.js opens artist links from the document).
   D.addEventListener('touchstart', () => { swallow = false; }, { capture: true, passive: true });
   D.addEventListener('touchend', () => { if (swallow) setTimeout(() => { swallow = false; }, 400); }, { passive: true }); // iOS often sends no click: do not eat a later one from VoiceOver or a keyboard
   // The song's options take the focus as a whole; browsers would mark the close button, which you did not touch.
   const options = D.getElementById('trackDialog'); if (options) new MutationObserver(() => { if (options.open && D.activeElement?.matches('#trackDialog .close')) options.focus({ preventScroll: true }); }).observe(options, { attributes: true, attributeFilter: ['open'] });
-  D.addEventListener('mousedown', e => { if (swallow && e.isTrusted) e.preventDefault(); }, true); // nor may it move the focus
-  D.addEventListener('click', e => { if (swallow && e.isTrusted) { swallow = false; e.preventDefault(); e.stopPropagation(); } }, true);
+  W.addEventListener('mousedown', e => { if (swallow && e.isTrusted) e.preventDefault(); }, true); // nor may it move the focus
+  W.addEventListener('click', e => { if (swallow && e.isTrusted) { swallow = false; e.preventDefault(); e.stopPropagation(); } }, true);
   // iOS would lift a draggable row on long-press; on the phone, reordering uses Select → Up/Down instead
   D.addEventListener('dragstart', e => { if (small.matches && e.target.closest?.('#rows tr')) e.preventDefault(); }, true);
 
@@ -181,5 +147,5 @@
   if (sheet) { npChips(); new MutationObserver(() => npChips()).observe(sheet, { childList: true, subtree: true, characterData: true }); }
 
   small.addEventListener('change', () => { gatherChips(); sync(); segment(); npChips(); });
-  W.AfterhoursIOS = Object.freeze({ close: () => close(0), haptic: tick });
+  W.AfterhoursIOS = Object.freeze({ close: () => W.AfterhoursRoom?.close(), haptic: tick });
 })();
