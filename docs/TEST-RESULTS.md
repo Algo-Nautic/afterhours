@@ -23,8 +23,9 @@ Each test song carries its own time in its sound, so the check compares what is 
 | First soak, `05ad208` | 21 minutes clean, then one 2.3 s stall while the Mac was overloaded (AH-B14) |
 | Second soak, `a245f10` | 16 minutes clean, stopped to test the newer version |
 | Two-hour soak, `a0e69b0` | First 60 minutes untouched: clean. Then, with scripted interruptions, sound about 1.07 s behind the clock in 4 readings (AH-B14). Stopped at 69 minutes, **not passed** |
-| Two-hour soak, `01a3675` | **running, no result yet** |
-| The same with a bare page, no Afterhours code | **running, no result yet**; shows whether that second comes from the app or from the simulator |
+| Two-hour soak, `01a3675` | 88 minutes clean, half of them with interruptions. Then 7 short repeats and 1 late reading while the Mac was overloaded (load over 50). Stopped at about 100 minutes, **not passed** |
+| Bare page, no Afterhours code, calmer Mac | exact for over an hour, then through 560 readings after seeks and pauses |
+| Bare page, same check for repeats, overloaded Mac | short repeats of 0.45, 1.05 and 2.17 s in 10 minutes, so overload alone is enough to cause them |
 
 The measuring tool was corrected on 26 December: it took the click of a starting player for a repeat. `tests/heard.test.cjs` proves that it still catches real repeats from 0.3 s, and the original app still fails.
 

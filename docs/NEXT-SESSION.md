@@ -1,18 +1,21 @@
 # Next session
 
-Updated 26 December 2026. Branches `agent/claude/reliability` (playback fixes) and on top of it `agent/claude/player-core` (one owner for the player and the queue, redesign, gestures). **Nothing is pushed or deployed**, so the live app still has the old faults.
+Updated 27 December 2026. Branches `agent/claude/reliability` (playback fixes) and on top of it `agent/claude/player-core` (everything else), worked on in the folder `afterhours-core`. **Nothing is pushed or deployed**, so the live app still has the old faults. The folder `afterhours-reliability` now belongs to another session (`agent/claude/new-music`: podcasts and charts).
 
 ## State
 
-- Every P0 and P1 fault found is fixed and tested in the simulator or Chromium. AH-B14 (P2, a second of delay after an hour or more) is open.
-- The last iPhone simulator run covers `01a3675`. Everything after it has only been tested in Chromium.
-- Pushing is approved only if the two-hour soak is clean, and only as a pull request. No merge, no deployment.
+- Every P0 and P1 fault found is fixed and tested in the simulator or Chromium. AH-B14 (P2) is open; an overloaded simulator is the likely cause.
+- New since the last iPhone run (`01a3675`), tested in Chromium only: lists that draw only visible rows, lyric timing, pins, resting songs, top songs, On this day, offline by habit, find in a list, sleep at end of album.
+- A bolder look is being built on `agent/claude/wip-design` (room.css, room.js).
+- Pushing is approved only if a two-hour soak is clean, only for the playback fixes, and only as a pull request. No merge, no deployment.
 
 ## Next
 
-1. Read both long runs, settle AH-B14.
-2. On the iPhone simulator: the 12 checks, then swipe, hold, moving songs by the grip, Back, filters, Jump back in.
-3. The best open ideas in [IDEAS.md](IDEAS.md); AH-R09 smaller, faster start.
+1. Review and merge the redesign.
+2. All checks on a quiet Mac, also “large: only rows near the screen”, whose 200 ms limit fails under load.
+3. On the iPhone simulator: the 12 checks, then everything listed above.
+4. A new two-hour soak with nothing else running.
+5. The best open ideas in [IDEAS.md](IDEAS.md); AH-R09 smaller, faster start.
 
 ## Waiting for the owner
 

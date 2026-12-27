@@ -332,7 +332,7 @@
    "id": "AH-B14",
    "type": "bug",
    "title": "Clock can run ahead when the sound stalls",
-   "description": "Two sightings. In a 22 min run the clock ran 2.6 s ahead while the sound stood still. In the soak of 26 December the first hour was clean; once the script began to seek and pause, the measured sound was 1.07 s behind the clock four times",
+   "description": "Two sightings. In a 22 min run the clock ran 2.6 s ahead while the sound stood still. In the soak of 26 December the first hour was clean; once the script began to seek and pause, the measured sound was 1.07 s behind the clock four times. In the second soak (01a3675) 88 minutes were clean; when the Mac became overloaded (load over 50) there were repeats of 0.4 to 1.5 s and one reading 1.17 s late, without any seek, reload or play by the app at those moments",
    "priority": "P2",
    "component": "iOS media player",
    "status": "open",
@@ -340,15 +340,15 @@
    "reproduction": "Overload the Mac while the simulator plays",
    "expected": "Clock and sound stop together",
    "actual": "Once in 22 min: sound stopped at 47.3 s, clock ran to 49.9 s, then returned. Heard as a gap, not a repeat",
-   "rootCause": "Not established. The same tool on a page without Afterhours stayed exact through 78 seeks and pauses, so the tool is not cleared as the cause and neither is the app",
-   "implementation": "None yet. CALM=0 SOAK=14 repeats the interruptions with details",
+   "rootCause": "Overload of the simulator is the likely cause, not proven. A page without any Afterhours code gave the same short repeats (0.45, 1.05 and 2.17 s in 10 minutes) under the same load. On a calmer Mac that page stayed exact for over an hour and then through 560 seeks, pauses and plain readings",
+   "implementation": "None. A new two-hour soak on a quiet Mac decides it; REPEATS=10 bare.ios.mjs is the control",
    "acceptanceCriteria": [
     "Clock and sound stop together"
    ],
    "testingRequirements": [
     "continuity.ios.mjs (SOAK)"
    ],
-   "evidence": "soak 26 December, tests/e2e/bare.ios.mjs",
+   "evidence": "soaks of 26 December, tests/e2e/bare.ios.mjs with QUIET and with REPEATS",
    "verification": "open",
    "commitReference": "",
    "blockers": []
@@ -576,6 +576,56 @@
     "playback.e2e.mjs"
    ],
    "evidence": "The live version fails the new check",
+   "verification": "automated-tested",
+   "commitReference": "this commit",
+   "blockers": []
+  },
+  {
+   "id": "AH-B24",
+   "type": "bug",
+   "title": "Letting go after holding a song could start it",
+   "description": "Holding a song opens its options under the finger; lifting the finger pressed the button there",
+   "priority": "P1",
+   "component": "ios.js",
+   "status": "done",
+   "dependencies": [],
+   "reproduction": "On a phone hold a song in the middle of the screen, then let go",
+   "expected": "The options stay open, nothing else happens",
+   "actual": "The options closed again, and with Play under the finger the song started",
+   "rootCause": "Only a lift over a song row was ignored, not one over the sheet that had just opened",
+   "implementation": "The lift that ends a hold presses nothing; the next touch works as usual",
+   "acceptanceCriteria": [
+    "Holding at any height leaves the options open and starts nothing"
+   ],
+   "testingRequirements": [
+    "playback.e2e.mjs"
+   ],
+   "evidence": "The check fails on e027dc4 and passes now",
+   "verification": "automated-tested",
+   "commitReference": "this commit",
+   "blockers": []
+  },
+  {
+   "id": "AH-B25",
+   "type": "bug",
+   "title": "Flow took a song you queued out again",
+   "description": "A list you queued lost the one song that Flow had already lined up",
+   "priority": "P2",
+   "component": "flow.js, queue.js",
+   "status": "done",
+   "dependencies": [],
+   "reproduction": "Let Flow pick the next song, then queue a list that contains it",
+   "expected": "The whole list stays",
+   "actual": "That song disappeared from the list",
+   "rootCause": "Flow recognised its pick only by its id, so your copy looked like its own",
+   "implementation": "queue.js remembers which songs came from a list you set; Flow leaves those alone",
+   "acceptanceCriteria": [
+    "A list you queue stays complete"
+   ],
+   "testingRequirements": [
+    "playback.e2e.mjs"
+   ],
+   "evidence": "The check fails with the old flow.js",
    "verification": "automated-tested",
    "commitReference": "this commit",
    "blockers": []
@@ -1133,7 +1183,7 @@
    "milestone": "M3 Personalization (7–9)",
    "epic": "Offline",
    "priority": "P2",
-   "status": "todo",
+   "status": "done",
    "userProblem": "You must choose songs to keep offline",
    "solution": "Opt-in: keep heavy rotation and next up within a size limit, on Wi-Fi",
    "impact": 4,
@@ -1158,8 +1208,8 @@
     "Limit",
     "Checks"
    ],
-   "evidence": "",
-   "commitReference": "",
+   "evidence": "habit.test, four habit checks in playback.e2e",
+   "commitReference": "this commit",
    "blockers": []
   },
   {

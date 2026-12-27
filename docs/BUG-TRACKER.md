@@ -1,7 +1,7 @@
 <!-- Generated from backlog.json by scripts/docs.mjs. Do not edit here. -->
 # Bug tracker
 
-Updated 2026-12-26. 22 fixed, 1 open. “Fixed” means fixed on this branch; nothing is deployed until it is pushed.
+Updated 2026-12-26. 24 fixed, 1 open. “Fixed” means fixed on this branch; nothing is deployed until it is pushed.
 
 | ID | Priority | Status | Problem | Commit |
 |---|---|---|---|---|
@@ -28,6 +28,8 @@ Updated 2026-12-26. 22 fixed, 1 open. “Fixed” means fixed on this branch; no
 | AH-B21 | P2 | done | Very long lists took more than half a minute to draw | this commit |
 | AH-B22 | P2 | done | A second quick Next sometimes waited for the network | this commit |
 | AH-B23 | P1 | done | Search jumped while typing on a phone | this commit |
+| AH-B24 | P1 | done | Letting go after holding a song could start it | this commit |
+| AH-B25 | P2 | done | Flow took a song you queued out again | this commit |
 
 ## AH-B01 Songs jump back or forward and repeat
 
@@ -191,9 +193,9 @@ Updated 2026-12-26. 22 fixed, 1 open. “Fixed” means fixed on this branch; no
 - **Reproduce:** Overload the Mac while the simulator plays
 - **Expected:** Clock and sound stop together
 - **Actual:** Once in 22 min: sound stopped at 47.3 s, clock ran to 49.9 s, then returned. Heard as a gap, not a repeat
-- **Root cause:** Not established. The same tool on a page without Afterhours stayed exact through 78 seeks and pauses, so the tool is not cleared as the cause and neither is the app
-- **Evidence:** soak 26 December, tests/e2e/bare.ios.mjs
-- **Fix:** None yet. CALM=0 SOAK=14 repeats the interruptions with details
+- **Root cause:** Overload of the simulator is the likely cause, not proven. A page without any Afterhours code gave the same short repeats (0.45, 1.05 and 2.17 s in 10 minutes) under the same load. On a calmer Mac that page stayed exact for over an hour and then through 560 seeks, pauses and plain readings
+- **Evidence:** soaks of 26 December, tests/e2e/bare.ios.mjs with QUIET and with REPEATS
+- **Fix:** None. A new two-hour soak on a quiet Mac decides it; REPEATS=10 bare.ios.mjs is the control
 - **Regression test:** continuity.ios.mjs (SOAK)
 - **Verified:** open
 
@@ -302,5 +304,29 @@ Updated 2026-12-26. 22 fixed, 1 open. “Fixed” means fixed on this branch; no
 - **Root cause:** The search page only opened once there was text, and the chips and filters above the list had no fixed place
 - **Evidence:** The live version fails the new check
 - **Fix:** The page opens at the tap; the space above the results keeps its height; closing the keyboard moves nothing
+- **Regression test:** playback.e2e.mjs
+- **Verified:** automated-tested
+
+## AH-B24 Letting go after holding a song could start it
+
+- **Severity:** P1 · **Component:** ios.js · **Status:** done
+- **Reproduce:** On a phone hold a song in the middle of the screen, then let go
+- **Expected:** The options stay open, nothing else happens
+- **Actual:** The options closed again, and with Play under the finger the song started
+- **Root cause:** Only a lift over a song row was ignored, not one over the sheet that had just opened
+- **Evidence:** The check fails on e027dc4 and passes now
+- **Fix:** The lift that ends a hold presses nothing; the next touch works as usual
+- **Regression test:** playback.e2e.mjs
+- **Verified:** automated-tested
+
+## AH-B25 Flow took a song you queued out again
+
+- **Severity:** P2 · **Component:** flow.js, queue.js · **Status:** done
+- **Reproduce:** Let Flow pick the next song, then queue a list that contains it
+- **Expected:** The whole list stays
+- **Actual:** That song disappeared from the list
+- **Root cause:** Flow recognised its pick only by its id, so your copy looked like its own
+- **Evidence:** The check fails with the old flow.js
+- **Fix:** queue.js remembers which songs came from a list you set; Flow leaves those alone
 - **Regression test:** playback.e2e.mjs
 - **Verified:** automated-tested

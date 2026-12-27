@@ -18,21 +18,21 @@
 | 18 | Undo for every queue change, in one place | 4 | 4 | 3 | 1 | 2 | done |
 | 18 | Sleep timer: end of album | 3 | 3 | 2 | 0 | 0.5 | done |
 | 18 | Type to filter inside a playlist or album | 4 | 4 | 1 | 0 | 1 | done |
-| 18 | Rest list: hide songs you are tired of for a month | 4 | 2 | 5 | 0 | 1 |  |
+| 18 | Rest list: hide songs you are tired of for a month | 4 | 2 | 5 | 0 | 1 | done |
 | 18 | Quick filter chips in Library: loved, offline, not heard | 4 | 4 | 1 | 0 | 1 | done |
-| 18 | Pin favourites to the top of Home | 4 | 4 | 1 | 0 | 1 |  |
+| 18 | Pin favourites to the top of Home | 4 | 4 | 1 | 0 | 1 | done |
 | 14 | Screenshot comparison in the checks (AH-R32) | 2 | 5 | 1 | 2 | 2 | done |
 | 14 | One search box for songs and commands | 4 | 5 | 4 | 0 | 4 | done |
 | 14 | Seek at once in a song that is still downloading (AH-R05) | 5 | 4 | 3 | 2 | 6 |  |
 | 13 | Full-storage and killed-app tests | 3 | 3 | 1 | 2 | 2 | done |
 | 13 | Sleep timer that fades out on computers | 3 | 3 | 2 | 0 | 1 |  |
-| 13 | Auto-keep the songs you play most (AH-R16) | 4 | 4 | 3 | 1 | 4 |  |
-| 13 | Artist page: your top songs first | 3 | 3 | 2 | 0 | 1 |  |
-| 13 | Lyrics sync nudge, saved per song and synced | 4 | 3 | 3 | 0 | 2 |  |
-| 13 | Data saver on mobile connections | 3 | 4 | 1 | 1 | 2 |  |
+| 13 | Auto-keep the songs you play most (AH-R16) | 4 | 4 | 3 | 1 | 4 | done |
+| 13 | Artist page: your top songs first | 3 | 3 | 2 | 0 | 1 | done |
+| 13 | Lyrics sync nudge, saved per song and synced | 4 | 3 | 3 | 0 | 2 | done |
+| 13 | Data saver on mobile connections | 3 | 4 | 1 | 1 | 2 | done |
 | 13 | Smart playlists that stay current | 4 | 4 | 3 | 0 | 3 | done |
 | 12 | Show why a song was picked, and correct it | 3 | 3 | 4 | 0 | 2 | partly there |
-| 12 | On this day: what you played a year ago | 3 | 3 | 4 | 0 | 2 |  |
+| 12 | On this day: what you played a year ago | 3 | 3 | 4 | 0 | 2 | done |
 | 12 | Types checked in the player | 2 | 5 | 1 | 2 | 3 |  |
 | 12 | Hand a song from Mac to phone at the same second | 4 | 3 | 4 | 0 | 3 |  |
 | 11 | Queue in one tested module | 3 | 5 | 1 | 2 | 5 |  |

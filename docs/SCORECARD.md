@@ -2,12 +2,12 @@
 
 # Scorecard
 
-Updated 26 December 2026. **19 before, 70 now, out of 100.** Each score is the share of its criteria that are shown to be true, so it can only rise when something is proven. Not proven counts as no. It measures this list, not taste. The target is 100 everywhere except where a browser cannot do it.
+Updated 27 December 2026. **19 before, 70 now, out of 100.** Each score is the share of its criteria that are shown to be true, so it can only rise when something is proven. Not proven counts as no. It measures this list, not taste. The target is 100 everywhere except where a browser cannot do it.
 
 | Area | Before | Now | Missing |
 |---|---|---|---|
-| Playback reliability | 0 | **67** | Two hours without a repeat, stall or stop (first hour clean, faults once interrupted, AH-B14); Confirmed on a real iPhone (owner, AH-R02) |
-| Startup | 25 | **50** | No start task over 200 ms on a slow processor (1014 to 393 ms); Under 40 scripts at start (about 70, AH-R09) |
+| Playback reliability | 0 | **67** | Two hours without a repeat, stall or stop (88 clean minutes, then faults on an overloaded Mac, AH-B14); Confirmed on a real iPhone (owner, AH-R02) |
+| Startup | 25 | **50** | No start task over 200 ms on a slow processor (1014 to 393 ms); Under 40 scripts at start (about 80, AH-R09) |
 | Streaming | 75 | **75** | Seek at once in a song still downloading (AH-R05) |
 | Audio continuity | 50 | **50** | Gapless albums on iPhone (AH-R11); Even loudness on iPhone (AH-R10) |
 | Responsiveness | 0 | **60** | Search under 100 ms with 100,000 songs (109 ms); 60 frames per second measured on a phone (Chromium only) |
@@ -30,7 +30,7 @@ Updated 26 December 2026. **19 before, 70 now, out of 100.** Each score is the s
 - Yes: A lost connection waits instead of skipping the song. playback.e2e, iPhone suite
 - Yes: Random use with failures breaks no rule. chaos.e2e; it cannot run on the original
 - Yes: Only the engine touches the player. player.test
-- No: Two hours without a repeat, stall or stop. first hour clean, faults once interrupted, AH-B14
+- No: Two hours without a repeat, stall or stop. 88 clean minutes, then faults on an overloaded Mac, AH-B14
 - No: Confirmed on a real iPhone. owner, AH-R02
 
 **Startup**
@@ -38,7 +38,7 @@ Updated 26 December 2026. **19 before, 70 now, out of 100.** Each score is the s
 - Yes: First paint under 0.5 s. 368 to 272 ms
 - Yes: Library shown under 1 s on a slow processor. 1327 to 727 ms
 - No: No start task over 200 ms on a slow processor. 1014 to 393 ms
-- No: Under 40 scripts at start. about 70, AH-R09
+- No: Under 40 scripts at start. about 80, AH-R09
 
 **Streaming**
 
@@ -100,8 +100,8 @@ Updated 26 December 2026. **19 before, 70 now, out of 100.** Each score is the s
 
 **Test coverage**
 
-- Yes: Pure logic covered by unit suites. 44 suites
-- Yes: Real browser playback covered. 49 checks
+- Yes: Pure logic covered by unit suites. 50 suites
+- Yes: Real browser playback covered. 71 checks
 - Yes: What is heard is measured on iPhone. continuity.ios
 - Yes: Random and failure testing. chaos.e2e
 - No: Checks run on GitHub for each change. written, never run

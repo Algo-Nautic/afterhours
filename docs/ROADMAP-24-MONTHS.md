@@ -27,7 +27,7 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 | 12 | AH-R06 | Favourites and playlists survive a lost device | P0 | 5 | 0.85 | 4 | 2 | 10.6 | done |
 | 13 | AH-R08 | Weekly health summary on the device | P2 | 2 | 0.7 | 2 | 1 | 9.9 | done |
 | 14 | AH-R20 | Key and token rotation in the app | P1 | 4 | 0.8 | 3 | 2 | 9.2 | in progress |
-| 15 | AH-R16 | Offline by habit | P2 | 4 | 0.7 | 3 | 2 | 8.1 | todo |
+| 15 | AH-R16 | Offline by habit | P2 | 4 | 0.7 | 3 | 2 | 8.1 | done |
 | 16 | AH-R12 | Search that is one box | P1 | 4 | 0.7 | 5 | 2 | 6.3 | in progress |
 | 17 | AH-R09 | Smaller, faster start | P2 | 3 | 0.8 | 4 | 2 | 6 | todo |
 | 18 | AH-R22 | Ask in words, answered from your library | P3 | 2 | 0.6 | 4 | 1 | 6 | todo |
@@ -301,7 +301,7 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 
 ## AH-R16 Offline by habit
 
-*Epic: Offline · P2 · todo*
+*Epic: Offline · P2 · done in this commit*
 
 - **Problem:** You must choose songs to keep offline
 - **Solution:** Opt-in: keep heavy rotation and next up within a size limit, on Wi-Fi
@@ -313,6 +313,7 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 - **Platform limits:** iOS does not tell Wi-Fi from mobile data
 - **Success:** Nine of ten starts need no network
 - **Tasks:** 1. Selector 2. Limit 3. Checks
+- **Evidence:** habit.test, four habit checks in playback.e2e
 
 # M4 Ecosystem (10–12)
 
