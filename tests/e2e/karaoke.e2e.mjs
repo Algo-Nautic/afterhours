@@ -40,7 +40,7 @@ const tests={
   await play(p,'Long 00');await reach(p,'mono');assert(await p.evaluate(()=>!audio.paused&&!AfterhoursKaraoke.state().copy));
   await p.evaluate(async()=>{for(const n of ['Sung 0','Sung 1','Sung 2']){playTrack(T.byTitle(n));await new Promise(r=>setTimeout(r,120))}});await p.waitForFunction(()=>current?.title==='Sung 2'&&AfterhoursKaraoke.state().copy&&audio.currentTime>.2,null,{timeout:15000});gone(await file(p),'after skipping');},
  async 'iphone: the Now Playing button starts it'(p){
-  await play(p,'Sung 0');await p.evaluate(()=>document.getElementById('mobileNow')?.click());await sleep(600);await p.locator('.expanded-actions [data-karaoke]').scrollIntoViewIfNeeded();await shot(p,'phone-now');await p.click('.expanded-actions [data-karaoke]');await reach(p,'on');assert(await p.evaluate(()=>document.getElementById('lyricsPage').classList.contains('open')));}
+  await play(p,'Sung 0');await p.evaluate(()=>document.getElementById('mobileNow')?.click());await sleep(600);await p.click('#lkMore');await p.locator('.expanded-actions [data-karaoke]').scrollIntoViewIfNeeded();await shot(p,'phone-now');await p.click('.expanded-actions [data-karaoke]');await reach(p,'on');assert(await p.evaluate(()=>document.getElementById('lyricsPage').classList.contains('open')));}
 };
 const todo=Object.entries(tests).filter(([n])=>!process.argv[2]||n.includes(process.argv[2])),total=todo.length;let bad=0;
 const lane=async()=>{while(todo.length){const [name,fn]=todo.shift(),rig=await startRig({vault,net:{ttfb:100,mbps:80}}),b=await launch(rig,{context:name.startsWith('iphone')?IPHONE:undefined});
