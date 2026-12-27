@@ -51,7 +51,7 @@
  // Only signs that belong to a control are drawn: a song or a playlist may be called "▶" and keeps its name.
  function draw(box) {
   if (!box?.isConnected) return; const w = D.createTreeWalker(box, NodeFilter.SHOW_TEXT), all = [];
-  while (w.nextNode()) { const p = w.currentNode.parentNode; if (!p.matches?.('.rm-g,#cxNowFav') && p.matches?.('button,button>i,button>i>*,.ah-ic,button>span[aria-hidden],button>span:first-child:not(:last-child),.cx-check,.experience-pick-play,.rest-link')) all.push(w.currentNode); }
+  while (w.nextNode()) { const p = w.currentNode.parentNode; if (!p.matches?.('.rm-g,#cxNowFav,.cx-link') && p.matches?.('button,button>i,button>i>*,.ah-ic,button>span[aria-hidden],button>span:first-child:not(:last-child),.cx-check,.experience-pick-play,.rest-link')) all.push(w.currentNode); }
   for (const t of all) { const r = read(t.data); if (!r) continue; const p = t.parentNode; const g = D.createElement('rm-sign'); g.className = 'rm-g'; g.setAttribute('aria-hidden', 'true'); g.textContent = r[1]; t.replaceWith(node(r[0]), g, r[2]); } // the sign stays, unseen: others compare these words with what they last wrote
   for (const b of box.querySelectorAll('[data-h=delete],[data-s=remove-app]')) if (!b.querySelector('svg')) b.prepend(node('bin'), ' ');
  }
@@ -140,30 +140,40 @@
  // Your tap closes it with the movement; another module that clicks the button wants it gone at once.
  D.addEventListener('click', e => { if (e.isTrusted && !passing && small.matches && isOpen() && e.target.closest?.('#closeRight')) { e.preventDefault(); e.stopPropagation(); G.AfterhoursIOS?.haptic(); run(0); } }, true);
 
- let hand = null; // the finger: {y0, x0, p0, on, up, last, at}
- const busy = el => el.closest?.('input,textarea,select,.lyric-scroll,[data-no-sheet-drag],.pk-scratch,.pk-scratching,.cx-grip,canvas');
+ let hand = null; // the finger: {id, y0, x0, p0, on, last, at, caught, far}
+ const busy = el => el.closest?.('#lyricPanel,#queuePanel')?.scrollTop > 0 || el.closest?.('input,textarea,select,.lyric-scroll,[data-no-sheet-drag],.pk-scratch,.pk-scratching,.cx-grip,canvas');
  function press(e, from) {
   if (hand?.on) return; // a second finger changes nothing
-  if (!small.matches || still.matches || e.touches.length !== 1 || busy(e.target)) { hand = null; return; } const t = e.touches[0];
-  hand = { x0: t.clientX, y0: t.clientY, p0: p, on: false, from, last: t.clientY, at: e.timeStamp, speed: 0 };
-  if (frame) { cancelAnimationFrame(frame); frame = 0; hand.on = true; hand.p0 = p; } // caught in mid-air
+  if (!small.matches || e.touches.length !== 1 || busy(e.target)) { hand = null; return; } const t = e.touches[0];
+  hand = { id: t.identifier, x0: t.clientX, y0: t.clientY, p0: p, on: false, from, last: t.clientY, at: e.timeStamp, speed: 0 };
+  if (frame) { cancelAnimationFrame(frame); frame = 0; hand.on = hand.caught = true; hand.p0 = p; } // caught in mid-air
   else if (from === 'sheet' && sheet.scrollTop > 0) hand = null;
+  // The song may change under the finger. What you touched then leaves the page, and only it still hears the finger.
+  const el = e.target, home = e.currentTarget, orphan = f => x => { if (!home.contains(el)) f(x); }, mv = orphan(pull), up = orphan(release), all = [['touchmove', mv], ['touchend', up], ['touchcancel', up]];
+  for (const [n, f] of all) el.addEventListener(n, f, { passive: false });
+  const off = x => { if (x.touches.length) return; for (const [n, f] of all) el.removeEventListener(n, f); el.removeEventListener('touchend', off); el.removeEventListener('touchcancel', off); }; el.addEventListener('touchend', off); el.addEventListener('touchcancel', off);
  }
+ const mine = l => [...l].find(t => t.identifier === hand?.id);
  function pull(e) {
-  if (!hand) return; const t = e.touches[0], ny = t.clientY - hand.y0, nx = t.clientX - hand.x0;
+  const t = hand && mine(e.touches); if (!t) return; const ny = t.clientY - hand.y0, nx = t.clientX - hand.x0;
   if (!hand.on) {
    if (Math.hypot(nx, ny) < 8) return; const wanted = hand.from === 'mini' ? ny < 0 : ny > 0 && sheet.scrollTop <= 0; if (!wanted || Math.abs(ny) < Math.abs(nx) * 1.3 || $('nowArt').classList.contains('pk-scratching')) { hand = null; return; }
-   hand.on = true; hand.y0 = t.clientY; if (hand.from === 'mini' && !isOpen()) { p = hand.p0 = 0; $('mobileMiniOpen').click(); if (!isOpen()) $('mobileMiniOpen').onclick(); if (!isOpen()) { hand = null; return; } } else { p = hand.p0 = 1; }
+   hand.on = true; hand.y0 = t.clientY; if (still.matches) { hand.still = true; if (e.cancelable) e.preventDefault(); return; } if (hand.from === 'mini' && !isOpen()) { p = hand.p0 = 0; $('mobileMiniOpen').click(); if (!isOpen()) $('mobileMiniOpen').onclick(); if (!isOpen()) { hand = null; return; } } else { p = hand.p0 = 1; }
   }
-  if (e.cancelable) e.preventDefault(); measure(); const dt = Math.max(1, e.timeStamp - hand.at); hand.speed = mix(hand.speed, (hand.last - t.clientY) / dt * 1000 / geo.y, .6); hand.last = t.clientY; hand.at = e.timeStamp;
+  if (e.cancelable) e.preventDefault(); hand.far = Math.max(hand.far || 0, Math.abs(ny)); if (hand.still) { hand.gone = hand.y0 - t.clientY; return; } measure(); const dt = Math.max(1, e.timeStamp - hand.at); hand.speed = mix(hand.speed, (hand.last - t.clientY) / dt * 1000 / geo.y, .6); hand.last = t.clientY; hand.at = e.timeStamp;
   p = clamp(hand.p0 + (hand.y0 - t.clientY) / geo.y); if (!frame) frame = requestAnimationFrame(() => { frame = 0; if (geo) put(); });
  }
- function release(e) { const h = hand; hand = null; if (!h?.on || !geo) return; cancelAnimationFrame(frame); frame = 0; v = e.timeStamp - h.at > 90 ? 0 : clamp(h.speed, -6, 6); const target = settle(p, v); if (target !== Math.round(h.p0)) G.AfterhoursIOS?.haptic(); run(target); }
+ function release(e) {
+  if (hand && !mine(e.changedTouches)) return; const h = hand; hand = null; if (!h?.on) return;
+  if (h.still) { if (h.from === 'mini' && h.gone > 50) { $('mobileMiniOpen').click(); if (!isOpen()) $('mobileMiniOpen').onclick(); } else if (h.from === 'sheet' && h.gone < -50) run(0); return; } // Reduce Motion: it follows nothing, and fades when you let go
+  if (!geo) return; if (h.caught && !(h.far >= 8)) return run(to); // a tap while it moves changes nothing
+   cancelAnimationFrame(frame); frame = 0; v = e.timeStamp - h.at > 90 ? 0 : clamp(h.speed, -6, 6); const target = settle(p, v); if (target !== Math.round(h.p0)) G.AfterhoursIOS?.haptic(); run(target);
+ }
  for (const [el, from] of [[player, 'mini'], [sheet, 'sheet']]) if (el) { el.addEventListener('touchstart', e => press(e, from), { passive: true }); el.addEventListener('touchmove', pull, { passive: false }); el.addEventListener('touchend', release); el.addEventListener('touchcancel', release); }
 
  // ---------- start ----------
  function furnish() { attempt(shelve); attempt(watchPage); attempt(ink); }
- furnish(); small.addEventListener('change', () => { clean(); furnish(); }); addEventListener('load', furnish, { once: true });
+ furnish(); small.addEventListener('change', () => { hand = null; clean(); furnish(); }); addEventListener('load', furnish, { once: true });
  // other modules hang their buttons a little later
  const late = new MutationObserver(() => furnish()); late.observe(D.body, { childList: true }); if ($('libraryListing')) late.observe($('libraryListing'), { childList: true }); setTimeout(() => { furnish(); late.disconnect(); }, 12000);
  G.AfterhoursRoom = Object.freeze({ icon: svg, close: () => { if (isOpen()) run(0); }, state: () => ({ p, moving: !!frame, open: isOpen() }) });
