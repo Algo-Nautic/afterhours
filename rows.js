@@ -59,7 +59,7 @@
   if (!known.has(kind())) { const h = middle(at.map(a => a[1])), was = parseFloat(first.style.height) || 0; known.set(kind(), h); m = heights(m.n, h); for (const [i, x] of at) m.set(i, x); drift = from ? was - m.top(from) : 0; box.style.setProperty('--rw-h', h + 'px'); return 'first'; }
   for (const [i, h] of at) m.set(i, h); return true;
  }
- function held() { const out = []; for (const e of [D.activeElement, touch, drag]) { const tr = e && box.contains(e) && e.closest('tr[aria-rowindex]'); if (tr) out.push(tr.ariaRowIndex - 2); } return out.filter(i => drawn.has(i)); }
+ function held() { const out = []; for (const e of [D.activeElement, touch, drag]) { const tr = e && box.contains(e) && (e.closest ? e : e.parentElement).closest('tr[aria-rowindex]'); /* dragged text is not an element */ if (tr) out.push(tr.ariaRowIndex - 2); } return out.filter(i => drawn.has(i)); }
  function draw(a, b, y) {
   from = a; to = b; const ids = picked(a, b, held(), m.n), keep = new Set(ids), fresh = ids.filter(i => !drawn.has(i));
   for (const [i, tr] of drawn) if (!keep.has(i)) { tr.remove(); drawn.delete(i); }
@@ -71,7 +71,7 @@
   const k = Math.max(a, Math.min(b - 1, m.at(y))), was = m.top(k), ok = measure(); if (ok) { if (ok !== 'first') drift -= m.top(k) - was; size(); }
  }
  const scroller = () => { for (let e = table.parentElement; e && e !== D.body; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return e; return window; };
- function settle() { if (!L || touch || Math.abs(drift) < .5) return; const d = drift; drift = 0; size(); scroller().scrollBy({ top: -d, behavior: 'instant' }); }
+ function settle() { if (!L || touch || Math.abs(drift) < .5) return; const d = drift, s = scroller(), y = s === window ? scrollY : s.scrollTop; drift = 0; size(); s.scrollTo({ top: y - d, behavior: 'instant' }); } // from the old place: near the end the browser has already moved the page itself
  function update() {
   if (!L) return; const r = box.getBoundingClientRect(); if (!r.width) return; // the list is hidden
   if (innerWidth !== wide) return resized();
@@ -104,7 +104,7 @@
  box.addEventListener('focusin', () => { if (L) soon(); });
  box.addEventListener('dragstart', e => { drag = e.target; }); box.addEventListener('dragend', () => { drag = null; });
  // The row under a finger stays in the page, or the browser would stop telling us about the touch.
- box.addEventListener('touchstart', e => { const t = touch = e.target, end = () => { if (touch === t) touch = null; clearTimeout(idle); idle = setTimeout(settle, 160); }; for (const n of ['touchend', 'touchcancel']) t.addEventListener(n, end, { once: true, passive: true }); }, { passive: true });
+ box.addEventListener('touchstart', e => { if (touch && e.touches.length > 1) return; const t = touch = e.target, done = new AbortController(), end = ev => { if ([...ev.touches].some(x => x.target === t)) return; done.abort(); if (touch === t) touch = null; clearTimeout(idle); idle = setTimeout(settle, 160); }; for (const n of ['touchend', 'touchcancel']) t.addEventListener(n, end, { passive: true, signal: done.signal }); }, { passive: true });
  G.AfterhoursRows = Object.freeze({
   paint, on: () => !!L, swap(list, row) { if (L) Object.assign(L, { list, row }); }, // same songs, newer details
   indexOf: tr => L ? drawn.get(tr.ariaRowIndex - 2) === tr ? tr.ariaRowIndex - 2 : -1 : [...box.children].indexOf(tr),

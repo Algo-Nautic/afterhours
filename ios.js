@@ -119,6 +119,7 @@
   D.addEventListener('touchcancel', unhold, { passive: true });
   // Lifting the finger after a long-press presses nothing: not the song, and not the button of the sheet that opened under the finger.
   D.addEventListener('touchstart', () => { swallow = false; }, { capture: true, passive: true });
+  D.addEventListener('touchend', () => { if (swallow) setTimeout(() => { swallow = false; }, 400); }, { passive: true }); // iOS often sends no click: do not eat a later one from VoiceOver or a keyboard
   D.addEventListener('click', e => { if (swallow && e.isTrusted) { swallow = false; e.preventDefault(); e.stopPropagation(); } }, true);
   // iOS would lift a draggable row on long-press; on the phone, reordering uses Select → Up/Down instead
   D.addEventListener('dragstart', e => { if (small.matches && e.target.closest?.('#rows tr')) e.preventDefault(); }, true);
