@@ -28,10 +28,10 @@
  function viewList(v) {
   if (v.startsWith('artist:')) { const k = norm(v.slice(7)); return pool().filter(t => artistsOf(t.artist).some(a => norm(a) === k)).sort((a, b) => byPlayable(a, b) || String(a.album).localeCompare(String(b.album))) }
   if (v.startsWith('album:')) { const k = norm(v.slice(6)); return pool().filter(t => norm(t.album) === k).sort(byPlayable) }
-  if (v === 'playlists') return query() ? pool() : []; // [] is truthy, so list() never falls back
+  if (v === 'playlists' || window.AfterhoursOutside?.owns(v)) return query() ? pool() : []; // [] is truthy, so list() never falls back
   return null;
  }
- function title(v) { return v === 'playlists' ? 'Playlists' : v.startsWith('artist:') ? v.slice(7) : v.startsWith('album:') ? v.slice(6) : null }
+ function title(v) { return window.AfterhoursOutside?.owns(v) ? window.AfterhoursOutside.title(v) : v === 'playlists' ? 'Playlists' : v.startsWith('artist:') ? v.slice(7) : v.startsWith('album:') ? v.slice(6) : null }
  function label(v) { if (!v) return 'Your library'; if (v.startsWith('pl:')) return playlists.find(p => p.id === v.slice(3))?.name || 'Playlist'; return title(v) || LABELS[v] || 'Your library' }
  const kind = v => v.startsWith('pl:') ? 'pl' : v.startsWith('artist:') ? 'artist' : v.startsWith('album:') ? 'album' : v;
  const playlistOf = v => v?.startsWith('pl:') ? playlists.find(p => p.id === v.slice(3)) : null;
@@ -197,7 +197,7 @@
    if (view !== lastView) { if (lastView && !goingBack) { back.push(here?.v === lastView ? here : { v: lastView, q: '' }); if (back.length > 20) back.shift() } goingBack = false; lastView = view; here = null; if (selecting && selView !== view) stopSelect(true) }
    if (['home', 'studio'].includes(view)) back.length = 0;
    document.body.dataset.cxView = query() ? 'search' : kind(view);
-   decorateRows(); header(); pivots(); emptyState(); sidebar(); shelf(); mobileNav(); selBar(); for (const m of ['Pins', 'OnThisDay', 'TopSongs', 'Rest']) window['Afterhours' + m]?.paint();
+   decorateRows(); header(); pivots(); emptyState(); sidebar(); shelf(); mobileNav(); selBar(); for (const m of ['Pins', 'OnThisDay', 'TopSongs', 'Rest', 'Outside', 'Trending', 'Podcasts']) window['Afterhours' + m]?.paint();
   } catch (e) { console.warn('connect render', e) }
  }
 
@@ -520,6 +520,7 @@
  }
  function mobileNav() {
   const nav = $c('mobileNav'); if (!nav) return; const k = kind(view);
+  if (window.AfterhoursOutside?.owns(view) && !query()) nav.querySelectorAll('[data-mobile-nav]').forEach(b => { const on = b.dataset.mobileNav === 'home'; b.classList.toggle('active', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current') });
   if (k === 'playlists' || k === 'pl' || k === 'favorites' || k === 'recent') nav.querySelectorAll('[data-mobile-nav]').forEach(b => { const on = b.dataset.mobileNav === 'playlists'; b.classList.toggle('active', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current') });
  }
  function wirePlus() {

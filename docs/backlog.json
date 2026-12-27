@@ -1740,6 +1740,43 @@
    "evidence": "tests/e2e/looks.e2e.mjs: 7 screens, repeats at 0.0%, catches a moved row and a changed colour",
    "commitReference": "this commit",
    "blockers": []
+  },
+  {
+   "id": "AH-R33",
+   "type": "enhancement",
+   "title": "Trending, podcasts and whole albums",
+   "description": "New songs, podcasts and bought albums come in without effort",
+   "milestone": "M1 Reliability (months 1–3)",
+   "epic": "Quality gates",
+   "priority": "P2",
+   "status": "done",
+   "userProblem": "Nothing in the app showed what is new outside the library, and there were no podcasts",
+   "solution": "outside.js: a second audio element for sound from outside the library; trending.js: Apple's chart with previews and free songs from Audius; podcasts.js: search, follow, stream, go on, save; import.js: folders and zips",
+   "impact": 4,
+   "confidence": 0.7,
+   "effortDays": 2,
+   "risk": 1,
+   "complexity": "medium",
+   "dependencies": [],
+   "risks": "Apple or Audius may change or close their public feeds; the rows then stay hidden or show the last copy",
+   "acceptanceCriteria": [
+    "Only one of the two players sounds at a time",
+    "Previews and podcasts never enter the listening history or the queue"
+   ],
+   "testingRequirements": [
+    "tests/outside.test.cjs, tests/e2e/outside.e2e.mjs"
+   ],
+   "platformLimitations": "Lock screen and background play of podcasts on an iPhone: physical device required",
+   "successMetric": "New songs tried and podcast episodes finished each week",
+   "tasks": [
+    "Player",
+    "Trending",
+    "Podcasts",
+    "Albums"
+   ],
+   "evidence": "45 browser checks with stand-ins; real Apple, Audius and podcast hosts played once in Chromium",
+   "commitReference": "agent/claude/new-music",
+   "blockers": []
   }
  ]
 }

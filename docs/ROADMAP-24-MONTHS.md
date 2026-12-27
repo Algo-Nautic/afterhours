@@ -17,33 +17,34 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 | 2 | AH-R02 | Real iPhone acceptance run | P0 | 5 | 0.9 | 1 | 1 | 45 | todo |
 | 3 | AH-R01 | One command for every check, and CI | P1 | 4 | 0.95 | 1 | 1 | 38 | done |
 | 4 | AH-R28 | Version stamps by script | P2 | 3 | 0.85 | 1.5 | 1 | 20.8 | done |
-| 5 | AH-R15 | Honest measure of recommendations | P2 | 4 | 0.75 | 3 | 1 | 17.3 | done |
-| 6 | AH-R25 | Storage you can see and control | P2 | 3 | 0.8 | 2 | 1 | 17 | done |
-| 7 | AH-R26 | Keep a 12,000-song library quick | P2 | 3 | 0.85 | 3 | 1 | 14.7 | todo |
-| 8 | AH-R17 | Shortcuts and widget links | P3 | 3 | 0.6 | 2 | 1 | 12.7 | todo |
-| 9 | AH-R13 | Home that answers “what now?” | P2 | 3 | 0.7 | 3 | 1 | 12.1 | todo |
-| 10 | AH-R32 | Screenshot comparison | P3 | 2 | 0.7 | 1.5 | 1 | 11.4 | done |
-| 11 | AH-R03 | Exact seeking in Safari on Mac | P1 | 4 | 0.8 | 2 | 2 | 11.3 | blocked |
-| 12 | AH-R06 | Favourites and playlists survive a lost device | P0 | 5 | 0.85 | 4 | 2 | 10.6 | done |
-| 13 | AH-R08 | Weekly health summary on the device | P2 | 2 | 0.7 | 2 | 1 | 9.9 | done |
-| 14 | AH-R20 | Key and token rotation in the app | P1 | 4 | 0.8 | 3 | 2 | 9.2 | in progress |
-| 15 | AH-R16 | Offline by habit | P2 | 4 | 0.7 | 3 | 2 | 8.1 | todo |
-| 16 | AH-R12 | Search that is one box | P1 | 4 | 0.7 | 5 | 2 | 6.3 | in progress |
-| 17 | AH-R09 | Smaller, faster start | P2 | 3 | 0.8 | 4 | 2 | 6 | todo |
-| 18 | AH-R22 | Ask in words, answered from your library | P3 | 2 | 0.6 | 4 | 1 | 6 | todo |
-| 19 | AH-R30 | Large text and VoiceOver | P1 | 3 | 0.8 | 4 | 2 | 6 | in progress |
-| 20 | AH-R24 | Equalizer: computers only | P4 | 1 | 0.8 | 2 | 1 | 5.7 | todo |
-| 21 | AH-R14 | Smart playlists that keep themselves | P2 | 3 | 0.7 | 4 | 2 | 5.2 | done |
-| 22 | AH-R23 | Fix wrong titles and duplicates in place | P2 | 3 | 0.7 | 5 | 2 | 4.7 | todo |
-| 23 | AH-R04 | Exact seeking for variable-rate MP3 | P2 | 2 | 0.8 | 3 | 2 | 4.6 | todo |
-| 24 | AH-R29 | Remove what nobody uses | P2 | 3 | 0.6 | 6 | 2 | 3.7 | todo |
-| 25 | AH-R05 | Seek at once on a song that is still downloading | P1 | 4 | 0.6 | 6 | 3 | 3.3 | todo |
-| 26 | AH-R27 | Database growth limit | P3 | 2 | 0.7 | 4 | 3 | 2.3 | todo |
-| 27 | AH-R18 | Remote control between your devices | P3 | 2 | 0.5 | 6 | 2 | 2 | todo |
-| 28 | AH-R21 | Merge the intelligence engines | P2 | 3 | 0.6 | 10 | 3 | 1.9 | todo |
-| 29 | AH-R10 | Even loudness on iPhone | P2 | 3 | 0.4 | 5 | 3 | 1.8 | todo |
-| 30 | AH-R31 | Architecture: explicit modules | P3 | 3 | 0.6 | 15 | 3 | 1.5 | todo |
-| 31 | AH-R11 | Gapless albums on iPhone | P2 | 3 | 0.4 | 8 | 3 | 1.4 | todo |
+| 5 | AH-R33 | Trending, podcasts and whole albums | P2 | 4 | 0.7 | 2 | 1 | 19.8 | done |
+| 6 | AH-R15 | Honest measure of recommendations | P2 | 4 | 0.75 | 3 | 1 | 17.3 | done |
+| 7 | AH-R25 | Storage you can see and control | P2 | 3 | 0.8 | 2 | 1 | 17 | done |
+| 8 | AH-R26 | Keep a 12,000-song library quick | P2 | 3 | 0.85 | 3 | 1 | 14.7 | todo |
+| 9 | AH-R17 | Shortcuts and widget links | P3 | 3 | 0.6 | 2 | 1 | 12.7 | todo |
+| 10 | AH-R13 | Home that answers “what now?” | P2 | 3 | 0.7 | 3 | 1 | 12.1 | todo |
+| 11 | AH-R32 | Screenshot comparison | P3 | 2 | 0.7 | 1.5 | 1 | 11.4 | done |
+| 12 | AH-R03 | Exact seeking in Safari on Mac | P1 | 4 | 0.8 | 2 | 2 | 11.3 | blocked |
+| 13 | AH-R06 | Favourites and playlists survive a lost device | P0 | 5 | 0.85 | 4 | 2 | 10.6 | done |
+| 14 | AH-R08 | Weekly health summary on the device | P2 | 2 | 0.7 | 2 | 1 | 9.9 | done |
+| 15 | AH-R20 | Key and token rotation in the app | P1 | 4 | 0.8 | 3 | 2 | 9.2 | in progress |
+| 16 | AH-R16 | Offline by habit | P2 | 4 | 0.7 | 3 | 2 | 8.1 | todo |
+| 17 | AH-R12 | Search that is one box | P1 | 4 | 0.7 | 5 | 2 | 6.3 | in progress |
+| 18 | AH-R09 | Smaller, faster start | P2 | 3 | 0.8 | 4 | 2 | 6 | todo |
+| 19 | AH-R22 | Ask in words, answered from your library | P3 | 2 | 0.6 | 4 | 1 | 6 | todo |
+| 20 | AH-R30 | Large text and VoiceOver | P1 | 3 | 0.8 | 4 | 2 | 6 | in progress |
+| 21 | AH-R24 | Equalizer: computers only | P4 | 1 | 0.8 | 2 | 1 | 5.7 | todo |
+| 22 | AH-R14 | Smart playlists that keep themselves | P2 | 3 | 0.7 | 4 | 2 | 5.2 | done |
+| 23 | AH-R23 | Fix wrong titles and duplicates in place | P2 | 3 | 0.7 | 5 | 2 | 4.7 | todo |
+| 24 | AH-R04 | Exact seeking for variable-rate MP3 | P2 | 2 | 0.8 | 3 | 2 | 4.6 | todo |
+| 25 | AH-R29 | Remove what nobody uses | P2 | 3 | 0.6 | 6 | 2 | 3.7 | todo |
+| 26 | AH-R05 | Seek at once on a song that is still downloading | P1 | 4 | 0.6 | 6 | 3 | 3.3 | todo |
+| 27 | AH-R27 | Database growth limit | P3 | 2 | 0.7 | 4 | 3 | 2.3 | todo |
+| 28 | AH-R18 | Remote control between your devices | P3 | 2 | 0.5 | 6 | 2 | 2 | todo |
+| 29 | AH-R21 | Merge the intelligence engines | P2 | 3 | 0.6 | 10 | 3 | 1.9 | todo |
+| 30 | AH-R10 | Even loudness on iPhone | P2 | 3 | 0.4 | 5 | 3 | 1.8 | todo |
+| 31 | AH-R31 | Architecture: explicit modules | P3 | 3 | 0.6 | 15 | 3 | 1.5 | todo |
+| 32 | AH-R11 | Gapless albums on iPhone | P2 | 3 | 0.4 | 8 | 3 | 1.4 | todo |
 
 # M1 Reliability (months 1–3)
 
@@ -186,6 +187,22 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 - **Success:** Layout faults found before release
 - **Tasks:** 1. Mask art 2. Compare 3. Approve command
 - **Evidence:** tests/e2e/looks.e2e.mjs: 7 screens, repeats at 0.0%, catches a moved row and a changed colour
+
+## AH-R33 Trending, podcasts and whole albums
+
+*Epic: Quality gates · P2 · done in agent/claude/new-music*
+
+- **Problem:** Nothing in the app showed what is new outside the library, and there were no podcasts
+- **Solution:** outside.js: a second audio element for sound from outside the library; trending.js: Apple's chart with previews and free songs from Audius; podcasts.js: search, follow, stream, go on, save; import.js: folders and zips
+- **Impact:** 4/5 · **Complexity:** medium · **Effort:** 2 days · **Risk:** 1/3
+- **Depends on:** none
+- **Risks:** Apple or Audius may change or close their public feeds; the rows then stay hidden or show the last copy
+- **Accepted when:** Only one of the two players sounds at a time; Previews and podcasts never enter the listening history or the queue
+- **Tested by:** tests/outside.test.cjs, tests/e2e/outside.e2e.mjs
+- **Platform limits:** Lock screen and background play of podcasts on an iPhone: physical device required
+- **Success:** New songs tried and podcast episodes finished each week
+- **Tasks:** 1. Player 2. Trending 3. Podcasts 4. Albums
+- **Evidence:** 45 browser checks with stand-ins; real Apple, Audius and podcast hosts played once in Chromium
 
 # M2 Premium playback (4–6)
 

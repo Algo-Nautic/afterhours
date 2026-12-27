@@ -19,6 +19,9 @@ Included in backups ("Your year" / Settings > Backup) unless marked excluded. Th
 | taste-history-v1, taste-dismiss-v1, taste-quality-v1 | taste-rule change history, dismissed suggestions, quality preference | yes |
 | radar-feedback-v1, journey-pins, journey-shape, stage-mode, ambient, void-scene | preferences and feedback | yes |
 | galaxy-seen-v1, oracle-seen-v1, acquire-seen-v1, `radar-banner-v1` (no prefix) | "already seen" markers | yes |
+| podcasts-v1, podcast-rate, want-v1 | podcasts you follow and your place in episodes; podcast speed; songs you want to buy | yes |
+| trending-v1, podcast-episodes-v1, podcast-top-v1 | charts and episode lists, fetched again when old | no: rebuilt |
+| podcast-kept-v1 | which episodes are saved on this device (the sound is in Cache Storage, `afterhours-podcasts-v1`) | no: files stay here |
 | library-sync-v1 | what was last synced of your favourites and playlists (song ids, names, times) | no: rebuilt |
 | rewinds-v1 | times when playback jumped back by itself, for diagnosis | no |
 | stats-device-v1 | random UUID identifying this device for sync (not a secret) | no: identity must not move between devices |
@@ -103,3 +106,7 @@ Passphrase, GitHub token, remembered-device secret, derived AES keys, decrypted 
 6. Add to Home Screen (PWA), repeat steps 2-4 there; file download behaves differently in standalone mode.
 7. Optional destructive checks on a spare device or after a fresh backup: Delete local data, reload, confirm the library still unlocks with your passphrase and favourites are gone; Restore the backup and confirm they return. Delete cloud history only when you mean it.
 8. Record results (iOS version, Safari/PWA, pass/fail) in the roadmap.
+
+## Outside services for trends and podcasts
+
+`trending.js` and `podcasts.js` ask Apple (`itunes.apple.com`) for charts, podcast searches and episode lists, and Audius (`api.audius.co`) for free songs. Each request carries only the region, the words you searched for or the show's number: no cookies, account or listening history. Previews, covers and episodes load from the host that publishes them, which sees your IP address like any podcast app's host does. Followed shows and places in episodes sync encrypted, the same way as removed songs.

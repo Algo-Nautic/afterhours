@@ -8,6 +8,8 @@ Updated 26 December 2026. Branches `agent/claude/reliability` (playback fixes) a
 - The last iPhone simulator run covers `01a3675`. Everything after it has only been tested in Chromium.
 - Pushing is approved only if the two-hour soak is clean, and only as a pull request. No merge, no deployment.
 
+- Branch `agent/claude/new-music`, on top of `387b369`: Trending, podcasts, albums as folder or zip (`outside.js`, `trending.js`, `podcasts.js`). Automated-tested; on an iPhone: physical device required.
+
 ## Next
 
 1. Read both long runs, settle AH-B14.
