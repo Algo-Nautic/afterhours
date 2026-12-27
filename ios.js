@@ -117,8 +117,10 @@
   D.addEventListener('touchmove', e => { if (heldRow && Math.hypot(e.touches[0].clientX - hx, e.touches[0].clientY - hy) > 10) unhold(); }, { passive: true });
   D.addEventListener('touchend', () => { clearTimeout(holdT); heldRow = null; }, { passive: true });
   D.addEventListener('touchcancel', unhold, { passive: true });
-  // the tap that ends a long-press must not also play the song
-  D.addEventListener('click', e => { if (swallow && e.isTrusted) { swallow = false; if (e.target.closest?.('#rows tr.row')) { e.preventDefault(); e.stopPropagation(); } } }, true);
+  // The tap that ends a long-press must do nothing. By then the song's sheet is usually under the finger, so the click
+  // can land on its Play button rather than on the row: swallow it wherever it lands. A new press ends the wait.
+  D.addEventListener('pointerdown', () => { swallow = false; }, true);
+  D.addEventListener('click', e => { if (swallow && e.isTrusted) { swallow = false; e.preventDefault(); e.stopPropagation(); } }, true);
   // iOS would lift a draggable row on long-press; on the phone, reordering uses Select → Up/Down instead
   D.addEventListener('dragstart', e => { if (small.matches && e.target.closest?.('#rows tr')) e.preventDefault(); }, true);
 
