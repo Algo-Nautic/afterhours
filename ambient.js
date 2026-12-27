@@ -6,6 +6,7 @@
   const KEY = 'afterhours:ambient';
   const root = document.documentElement;
   const reduce = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  const phone = window.matchMedia ? matchMedia('(max-width:720px)') : { matches: false };
   const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
   const cur = () => { try { return typeof current !== 'undefined' ? current : null; } catch { return null; } };
@@ -69,8 +70,8 @@ html.sonic-on.sonic-calm #play{box-shadow:none}`;
     if (hr !== lastHueApplied) { set('--sonic-hue', hr); set('--accent', `hsl(${hr} 78% 72%)`); lastHueApplied = hr; accentOn = true; }
     const q = v => Math.round(v * 100) / 100;
     const e = q(calm ? f.energy * 0.5 : f.energy), b = calm ? 0 : q(f.beatPulse), s = calm ? 0 : q(f.bass);
-    paint(e, b, s);
-    const settled = a.paused && f.energy < 0.004 && f.beatPulse < 0.004 && hueNow === target;
+    if (!phone.matches) paint(e, b, s);
+    const settled = (phone.matches || a.paused && f.energy < 0.004 && f.beatPulse < 0.004) && hueNow === target; // room.css draws no beat on phones: once the colour is there, rest
     if (!settled) { running = true; requestAnimationFrame(tick); }
   }
   const wake = () => { if (on && !running && !document.hidden) { running = true; requestAnimationFrame(tick); } };

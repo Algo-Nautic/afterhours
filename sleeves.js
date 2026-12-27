@@ -6,6 +6,7 @@
   const SONIC = () => window.AfterhoursSonic;
   const CAP = 400, SLICE_MS = 6;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const phone = matchMedia('(max-width: 720px)'); // there the light behind the cover moves (stage.js), not the cover
   const saveData = () => !!navigator.connection?.saveData;
   const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
   const hash = s => { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
@@ -308,14 +309,14 @@
   let lastEl = null;
   function loop() {
     raf = 0;
-    if (!audio || audio.paused || document.hidden || reduced.matches || saveData()) { if (lastEl) { setBeat(lastEl, 0); lastEl = null; } return; }
+    if (!audio || audio.paused || document.hidden || reduced.matches || phone.matches || saveData()) { if (lastEl) { setBeat(lastEl, 0); lastEl = null; } return; }
     const el = target();
     if (lastEl && lastEl !== el) setBeat(lastEl, 0);
     lastEl = el;
     if (el) { let f; try { f = SONIC()?.frame(); } catch { } const pp = f ? f.beatPulse || 0 : 0; smooth += (pp - smooth) * 0.45; setBeat(el, smooth); }
     raf = requestAnimationFrame(loop);
   }
-  function kick() { if (!raf && !reduced.matches) raf = requestAnimationFrame(loop); }
+  function kick() { if (!raf && !reduced.matches && !phone.matches) raf = requestAnimationFrame(loop); }
   ['play', 'playing'].forEach(ev => audio?.addEventListener(ev, kick));
   document.addEventListener('visibilitychange', kick);
   reduced.addEventListener?.('change', () => { if (reduced.matches && lastEl) { setBeat(lastEl, 0); lastEl = null; } });

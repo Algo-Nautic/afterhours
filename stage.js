@@ -206,7 +206,7 @@ void main(){
    if (!document.hidden) { stop(); updateTarget(); resize(); draw(.016, false); }
   }
  }
- function updateTarget() { try { const t = typeof current !== 'undefined' ? current : null; const h = A()?.hue?.(t); if (typeof h === 'number') hueTarget = h; } catch {} }
+ function updateTarget() { try { const t = typeof current !== 'undefined' ? current : null; const own = small.matches && parseFloat(document.documentElement.style.getPropertyValue('--tint-h')), h = Number.isFinite(own) && own !== false ? ((own % 360) + 360) % 360 : A()?.hue?.(t); if (typeof h === 'number') hueTarget = h; } catch {} }
 
  // ---------- lyrics ----------
  const PLACEHOLDER = /^(no sung lyrics|import an lrc|sample synchronized|original instrumental)/i;

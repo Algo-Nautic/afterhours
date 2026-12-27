@@ -23,7 +23,7 @@
  function renderExperience(){if(!ready)return;const j=journal(),pool=library(),req=requestedRows.length,available=requestedRows.filter(playable).length,flac=(req?requestedRows:pool).filter(t=>playable(t)&&t.quality==='FLAC').length,seconds=Math.floor(j.minutesSeconds||0),minutes=Math.floor(seconds/60),h=timeLabel();
  $x('experienceGreeting').textContent=h==='Late night'?'Still up, Jai?':'Good '+h.toLowerCase()+', Jai.';
  $x('experienceContext').textContent=j.starts?h+' mix • learned from your listening':h+' mix • start listening';
- $x('experienceHeadline').textContent=j.starts?'Your next great listen.':'Find your next favorite.';
+ $x('experienceHeadline').textContent=!j.starts?'Find your next favorite.':{'Late night':'One more side.',Morning:'Ease into it.',Afternoon:'The long afternoon.',Evening:'The evening side.'}[h];$x('home').dataset.hour=h.toLowerCase().replace(' ','-');
  $x('experienceMemoryValue').textContent=j.starts?(minutes?count(minutes)+' min':count(seconds)+' sec')+' heard':'Your story starts here';
  $x('experienceMemoryDetail').textContent=j.starts?count(j.starts)+(j.starts===1?' play':' plays')+' · View history →':'View your listening history →';
  $x('experienceLibraryValue').textContent=req?(available+' / '+req+' ready'):pool.length+' playable';
