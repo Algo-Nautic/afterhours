@@ -828,9 +828,32 @@
       const eligible=allow(), pool=active().filter(eligible);
       const seen=new Set(), escape=s=>player.esc(String(s??''));
       const candidates=pool.filter(t=>!seen.has(t.id)&&seen.add(t.id)).map(t=>({t,a:stats.get(t.id),energy:history.feature(t)?.energy}));
+      const rules=new Map(), undo=[];
+      const key=m=>'ah:station-v1:'+m;
+      function preferences(m){
+        if(!rules.has(m)){
+          try{rules.set(m,new Map(JSON.parse(localStorage.getItem(key(m))||'[]')))}
+          catch{rules.set(m,new Map())}
+        }
+        return rules.get(m);
+      }
+      function changeRule(id,value,remember=true){
+        const prefs=preferences(mode);
+        if(remember)undo.push({mode,id,old:prefs.get(id)});
+        if(value)prefs.set(id,value);else prefs.delete(id);
+        try{localStorage.setItem(key(mode),JSON.stringify([...prefs]))}
+        catch{player.toast('Station edits last for this visit only')}
+        draw();
+      }
+      function results(ids){
+        const subset=events.filter(e=>ids.has(e.idTrack));
+        const known=subset.filter(e=>e.duration>0);
+        return subset.length?subset.length+' starts · '+Math.round(100*subset.filter(e=>e.earlySkip).length/subset.length)+'% skips · '+(known.length?Math.round(100*known.filter(e=>!e.earlySkip&&e.listenedSeconds>=e.duration*.8).length/known.length)+'% finished':'lengths unknown'):'No recorded starts';
+      }
       function draw(){
+        const prefs=preferences(mode);
         const [name,target,hint]=modes[mode], excluded=new Set(muted);
-        const ranked=candidates.filter(x=>!excluded.has(x.t.id)).map(({t,a,energy})=>{
+        const ranked=candidates.filter(x=>!excluded.has(x.t.id)&&prefs.get(x.t.id)!=="Never").map(({t,a,energy})=>{
           const liked=likes.has(t.id), fresh=!a&&!liked;
           const measured=target!==null&&Number.isFinite(energy);
           const close=measured?1-Math.abs(energy-target):0;
@@ -838,8 +861,9 @@
           for(const c of day+':'+seed+':'+mode+':'+t.id)n=(Math.imul(n,31)+c.charCodeAt(0))>>>0;
           n=Math.imul(n^(n>>>16),0x45d9f3b)>>>0;
           n=Math.imul(n^(n>>>16),0x45d9f3b)>>>0;
-          const score=(liked?(mode===4?4:2):0)+(a?Math.min(3,Math.log1p(a.seconds/90))+Math.min(3,a.hour)*(mode===0?1.5:.35)-Math.min(5,a.skip*1.5)-(now-a.last<3600000?4:0):0)+(measured?8*(close-.45):0)+n/4294967296*2;
-          const reason=[measured?Math.round(energy*100)+'% energy':'',liked?'Favorite':'',a?.hour?a.hour+' plays near this hour':a?Math.max(0.1,Math.round(a.seconds/6)/10)+' min in 90 days':fresh?'No plays logged in 90 days':''].filter(Boolean).join(' · ');
+          const vote=prefs.get(t.id);
+          const score=(vote==='More'?6:vote==='Less'?-6:0)+(liked?(mode===4?4:2):0)+(a?Math.min(3,Math.log1p(a.seconds/90))+Math.min(3,a.hour)*(mode===0?1.5:.35)-Math.min(5,a.skip*1.5)-(now-a.last<3600000?4:0):0)+(measured?8*(close-.45):0)+n/4294967296*2;
+          const reason=[vote?('You chose '+vote):'',measured?Math.round(energy*100)+'% energy':'',liked?'Favorite':'',a?.hour?a.hour+' plays near this hour':a?Math.max(0.1,Math.round(a.seconds/6)/10)+' min in 90 days':fresh?'No plays logged in 90 days':''].filter(Boolean).join(' · ');
           return {t,score,fresh,reason};
         }).sort((a,b)=>b.score-a.score);
         const list=[];
@@ -857,11 +881,27 @@
         '<div class="airLine">'+controls('station',modes.map(([label],i)=>[i,label]),mode)+'</div>'+
         '<div class="airLine"><span class="airNote">Discovery</span>'+controls('depth',[[0,'Familiar'],[35,'Blend'],[75,'Explore']],depth)+'</div>'+
         '<div class="airLine">'+(items.length?'<button class="airPlay" id="airStart">▶ Play station</button><button id="airSave">Save playlist</button><button id="airMix">Remix</button>':'')+(muted.length?'<button id="airUndo">Undo snooze</button>':'')+'</div>'+
-        '<div class="airNote">'+(!items.length?'No picks available. Undo snoozes or add tracks to this library. ':!events.length?'Starting with your library until you log some plays. ':'')+
+        '<div class="airNote">'+(!items.length?'No picks available. Reset station preferences, undo snoozes or add tracks to this library. ':!events.length?'Starting with your library until you log some plays. ':'')+
         (target!==null&&!candidates.some(x=>Number.isFinite(x.energy))?'Energy unavailable. Using history and favorites. ':'')+
         'Your existing queue takes priority after the first song. Tap − to snooze a pick for today.</div>'+
         '<details class="airNote"><summary>How this station works</summary>Radio looks back 90 days. Favorites, listening time and plays within one hour of now lift songs. Early skips and plays in the last hour lower them. Energy targets use analyzed tracks when possible. Familiar, Blend and Explore aim for 0%, 35% and 75% unheard non-favorites, filling gaps from the rest. Discovery and snoozes stay on this device.</details>'+
-        list.map(({t,reason},i)=>'<div class="airRow"><button data-hear="'+i+'" aria-label="Play '+escape(t.title)+'">▶</button><div><b>'+escape(t.title)+'</b><small>'+escape(t.artist)+'</small><em>'+reason+'</em></div><button data-mute="'+i+'" aria-label="Snooze '+escape(t.title)+' for today">−</button></div>').join('');
+        list.map(({t,reason},i)=>'<div class="airRow"><button data-hear="'+i+'" aria-label="Play '+escape(t.title)+'">▶</button><div><b>'+escape(t.title)+'</b><small>'+escape(t.artist)+'</small><em>'+reason+'</em><details class="airNote"><summary>Teach station</summary><div class="airLine">'+['More','Less','Never'].map(v=>'<button data-row="'+i+'" data-teach="'+v+'">'+v+'</button>').join('')+'</div></details></div><button data-mute="'+i+'" aria-label="Snooze '+escape(t.title)+' for today">−</button></div>').join('');
+        const preferencesBox=document.createElement('details');
+        preferencesBox.className='airNote';
+        const edited=[...prefs];
+        preferencesBox.innerHTML='<summary>Station preferences ('+edited.length+') · Compare history</summary><p>More and Less adjust the ranking. Never removes a song from this station only. Changes stay in this browser.</p>'+
+          edited.map(([id,v],i)=>'<div class="airRow"><div>'+escape(pool.find(t=>t.id===id)?.title||'Unavailable track')+' · '+escape(v)+'</div><button data-forget="'+i+'">Reset</button></div>').join('')+
+          '<p>Previous 90 days for the songs in this set<br>'+results(new Set(items.map(t=>t.id)))+'</p><p>All favorite songs<br>'+results(likes)+'</p>These are past plays from all sources. Completion means at least 80% heard without an early skip, among known lengths.';
+        content.querySelector('.airNote:not(span)').before(preferencesBox);
+        preferencesBox.querySelectorAll('[data-forget]').forEach(b=>b.onclick=()=>changeRule(edited[b.dataset.forget][0],null));
+        const recentUndo=undo.findLastIndex(u=>u.mode===mode);
+        if(recentUndo>=0){
+          const back=document.createElement('button');
+          back.textContent='Undo station edit';back.id='undoStation';
+          back.onclick=()=>{const [u]=undo.splice(recentUndo,1);changeRule(u.id,u.old,false)};
+          preferencesBox.before(back);
+        }
+        content.querySelectorAll('[data-teach]').forEach(b=>b.onclick=()=>changeRule(items[b.dataset.row].id,b.dataset.teach));
         content.querySelectorAll('[data-station]').forEach(b=>b.onclick=()=>{mode=+b.dataset.station;headline();draw()});
         content.querySelectorAll('[data-depth]').forEach(b=>b.onclick=()=>{depth=+b.dataset.depth;write();draw()});
         content.querySelectorAll('[data-mute]').forEach(b=>b.onclick=()=>{muted.push(items[b.dataset.mute].id);write();draw()});
@@ -1040,10 +1080,67 @@
     }
     render();
   }
+  let curve=[30,82,45], tempo='', pins=new Map(), arcLength=8;
+  function arc(player){
+    const esc=s=>player.esc(String(s??''));
+    const pool=active().filter(radioEligible()).map(t=>({t,f:feat(t)})).filter(x=>x.f&&!x.f.estimated&&Number.isFinite(x.f.energy));
+    const lookup=new Map(pool.map(x=>[x.t.id,x]));
+    const plan=[];
+    let roll=0;
+    const energy=x=>Math.round(100*x.f.energy);
+    const bpm=x=>x.f.bpm>0?Math.round(x.f.bpm):null;
+    const target=i=>{
+      const t=i/Math.max(1,Math.min(arcLength,pool.length)-1)*2;
+      return Math.round(t<=1?curve[0]+(curve[1]-curve[0])*t:curve[1]+(curve[2]-curve[1])*(t-1));
+    };
+    function rebuild(){
+      plan.length=0;
+      const used=new Set();
+      for(const [i,id] of pins){
+        if(!lookup.has(id)||i>=Math.min(arcLength,pool.length)||used.has(id))pins.delete(i);
+        else used.add(id);
+      }
+      for(let i=0;i<Math.min(pool.length,arcLength);i++){
+        const prev=plan.at(-1);
+        let winner=lookup.get(pins.get(i)), low=Infinity;
+        if(!winner)for(const x of pool){
+          if(used.has(x.t.id))continue;
+          const beat=Number(tempo)|| (prev&&bpm(prev));
+          const cost=Math.abs(target(i)-energy(x))+(beat?(bpm(x)?Math.abs(beat-bpm(x))*.4:12):0)+(prev?.t.artist===x.t.artist?9:0)+(roll?Math.random()*10:0);
+          if(cost<low){low=cost;winner=x}
+        }
+        if(!winner)break;
+        plan.push(winner);used.add(winner.t.id);
+      }
+      paint();
+    }
+    function paint(){
+      const chart=plan.map((x,i)=>'<i style="flex:1;height:'+Math.max(2,energy(x))+'%;background:'+(pins.has(i)?'#ffcf88':'#b198fc')+';border-radius:6px 6px 0 0"></i>').join('');
+      content.innerHTML='<div class="airCover"><small>SET DESIGN / '+pool.length+' ANALYZED</small><b>Energy arc</b><span>Shape a set from measured tracks.</span></div>'+
+        '<div class="airLine">'+['Start','Peak / dip','End'].map((label,i)=>'<label style="flex:1;min-width:78px">'+label+' <output>'+curve[i]+'</output><input data-arc="'+i+'" style="width:100%" type="range" min="0" max="100" value="'+curve[i]+'"></label>').join('')+'</div>'+
+        '<div class="airLine"><label>Target BPM <input id="arcTempo" type="number" min="50" max="220" placeholder="Auto" value="'+tempo+'" style="width:90px;padding:8px"></label><button id="arcRebuild">Rebuild</button><button id="arcClear">Unpin all</button></div>'+
+        '<div class="airNote">Up to eight tracks. Closer energy and tempo rank higher. Pins hold their positions when you rebuild. BPM is a preference and never changes playback speed.</div>'+
+        (plan.length?'<div aria-hidden="true" style="height:84px;display:flex;gap:5px;align-items:end;margin:16px 0">'+chart+'</div><div class="airLine"><button id="arcPlay" class="airPlay">Play set</button><button id="arcSave">Save playlist</button></div>':'<p>Analyze tracks in Music DNA to start building a set.</p><button id="arcDNA">Open Music DNA</button>')+
+        plan.map((x,i)=>{
+          const last=plan[i-1], change=last&&bpm(last)&&bpm(x)?bpm(x)-bpm(last):null;
+          return '<div class="airRow"><button data-audition="'+i+'" aria-label="Play '+esc(x.t.title)+'">▶</button><div><b>'+esc(x.t.title)+'</b><small>'+esc(x.t.artist)+' · '+(bpm(x)||'—')+' BPM · '+esc(x.f.key||'Key unknown')+'</small><em>Energy '+energy(x)+' / target '+target(i)+(change==null?'':' · '+(change>=0?'+':'')+change+' BPM')+'</em></div><button data-pin="'+i+'" aria-pressed="'+pins.has(i)+'">'+(pins.has(i)?'Unpin':'Pin')+'</button></div>';
+        }).join('');
+      content.querySelectorAll('[data-arc]').forEach(b=>b.oninput=()=>{curve[b.dataset.arc]=Number(b.value);b.previousElementSibling.textContent=b.value});
+      $('arcTempo').oninput=e=>{tempo=e.target.value?Math.min(220,Math.max(50,Number(e.target.value))):''};
+      $('arcRebuild').onclick=()=>{roll++;rebuild()};
+      $('arcClear').onclick=()=>{pins.clear();rebuild()};
+      if(!plan.length){$('arcDNA').onclick=()=>open('DNA');return}
+      content.querySelectorAll('[data-pin]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.pin);if(pins.has(i))pins.delete(i);else pins.set(i,plan[i].t.id);paint()});
+      content.querySelectorAll('[data-audition]').forEach(b=>b.onclick=()=>player.play([plan[b.dataset.audition].t]));
+      $('arcPlay').onclick=()=>{player.play(plan.map(x=>x.t),true);hub.close()};
+      $('arcSave').onclick=()=>{player.saveList('Energy arc · '+curve.join(' / '),plan.map(x=>x.t));$('arcSave').textContent='Saved ✓';$('arcSave').disabled=true};
+    }
+    rebuild();
+  }
   const radioEligible=() => { const ta=window.AfterhoursTasteAdapter, rules=ta?.journal()?.tasteFeedback; return t=>can(t) && rules?.[ta?.key(t)]?.value !== 'hide' };
   const pulse=()=>pulsePanel(api2,log2,radioEligible());
   const radio=dailyRadio(api2,log2,radioEligible);
-  const tabs = ["DNA", "Radio", "Pulse", "Eras", "Replay", "Map", "DJ", "Worlds", "Studio", "Sessions", "Connect"];
+  const tabs = ["DNA", "Radio", "Pulse", "Eras", "Arc", "Replay", "Map", "DJ", "Worlds", "Studio", "Sessions", "Connect"];
     $("plusNav").innerHTML = tabs.map((n) => btn("go" + n, n)).join("");
     tabs.forEach((n) => $("go" + n).onclick = () => open(n));
     function open(n) {
@@ -1057,7 +1154,7 @@
       $("go" + n).scrollIntoView({ block: "nearest", inline: "nearest" });
       content.scrollTop = 0;
       content.replaceChildren();
-      const actions = { DNA: dna, Radio: radio, Pulse: pulse, Eras: () => eras(api2,log2), Replay: replay, Map: () => {
+      const actions = { DNA: dna, Radio: radio, Pulse: pulse, Arc: () => arc(api2), Eras: () => eras(api2,log2), Replay: replay, Map: () => {
         cleanup = stage(api2, content, feat, true);
       }, DJ: dj, Worlds: () => {
         cleanup = stage(api2, content, feat, false);

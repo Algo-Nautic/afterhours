@@ -201,3 +201,7 @@ Open Music DNA → Pulse for six weeks of listening. Compare artist time in the 
 ### Eras
 
 Music DNA → Eras groups recorded plays by local month and compares artist listening seconds with the previous calendar month. View the top 25, replay sessions, find matching unheard album tracks or write a browser-local, unencrypted monthly note. Only currently available songs can play.
+
+### Station learning and Energy arc
+
+Teach each Daily Radio station separately with More, Less and Never. Undo your last change or reset saved preferences on this device. Compare historical skips and completions for the suggested songs and your favorites. Music DNA → Arc builds a set of up to eight analyzed tracks. Pin tracks, edit energy or tempo targets and rebuild before playing or saving.
