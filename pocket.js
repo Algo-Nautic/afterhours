@@ -59,18 +59,17 @@
   const openNow = () => $('mobileMiniOpen')?.click();
 
   /* ---------- 1. lock screen: real next/previous buttons ---------- */
-  // iOS shows ±10 s skip buttons whenever seekbackward/seekforward handlers exist; clearing them
-  // makes the lock screen, Control Center, AirPods and CarPlay show previous/next track instead.
+  // Keep track controls registered. Devices owns seek actions and the optional jump interval.
   function media() {
     const ms = navigator.mediaSession; if (!ms) return;
     const set = (a, h) => { try { ms.setActionHandler(a, h); } catch {} };
-    set('seekbackward', null); set('seekforward', null);
     set('nexttrack', () => fn('next')?.());
     set('previoustrack', () => fn('previous')?.());
-    set('seekto', d => { const a = aud(); if (a && Number.isFinite(a.duration) && Number.isFinite(d.seekTime)) { if (d.fastSeek && a.fastSeek) a.fastSeek(d.seekTime); else a.currentTime = Math.max(0, Math.min(a.duration, d.seekTime)); position(true); } });
+    window.AfterhoursDevices?.bind();
   }
   let lastPos = 0;
   function position(force) {
+    if (window.AfterhoursDevices) return;
     const ms = navigator.mediaSession, a = aud(); if (!ms?.setPositionState || !a) return;
     if (window.AfterhoursBackground?.state?.().silent) return; // the short silent clip that bridges a load: keep the last song's progress
     const now = Date.now(); if (!force && now - lastPos < 4000) return; lastPos = now;
