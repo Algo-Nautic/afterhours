@@ -69,6 +69,146 @@ export function portrait(rows,prior=[]){
   if(keepers.length)claims.push(['In rotation',keepers.length+' repeat '+(keepers.length===1?'track':'tracks'),'Played on at least three days with fewer than half early skips',keepers.flatMap(x=>x.a)]);
   return {days,total,claims,ordered,top,artists:artists.size};
 }
+// Compare distributions, so spending longer listening in one period does not itself change taste.
+export function compareTaste(left,right){
+  function shares(rows){
+    const artists=new Map();
+    let total=0;
+    for(const e of rows){
+      const name=e.artist?.trim();
+      if(!name||!(e.listenedSeconds>0)||!Number.isFinite(e.listenedSeconds))continue;
+      const key=name.toLowerCase();
+      const item=artists.get(key)||{name,seconds:0};
+      total+=e.listenedSeconds;
+      item.seconds+=e.listenedSeconds;
+      artists.set(key,item);
+    }
+    return {artists,total};
+  }
+  const a=shares(left),b=shares(right);
+  if(!a.total||!b.total)return null;
+  const changes=Array.from(new Set([...a.artists.keys(),...b.artists.keys()]),key=>{
+    const x=a.artists.get(key),y=b.artists.get(key);
+    const before=(x?.seconds||0)/a.total,after=(y?.seconds||0)/b.total;
+    return {name:(y||x).name,before,after,delta:after-before};
+  }).sort((x,y)=>Math.abs(y.delta)-Math.abs(x.delta)||y.after-x.after);
+  const overlap=changes.reduce((n,x)=>n+Math.min(x.before,x.after),0);
+  return {overlap,changes};
+}
+
+export function timeMixes(left,right,tracks){
+  const heard=rows=>new Set(rows.map(e=>e.idTrack));
+  const a=heard(left),b=heard(right);
+  function picks(rows,include){
+    const seconds=new Map();
+    for(const e of rows){
+      if(!tracks.has(e.idTrack)||e.earlySkip||!include(e.idTrack))continue;
+      seconds.set(e.idTrack,(seconds.get(e.idTrack)||0)+e.listenedSeconds);
+    }
+    return rank(seconds).slice(0,20).map(([id])=>tracks.get(id));
+  }
+  return [
+    picks(left,id=>!b.has(id)),
+    picks(left.concat(right),id=>a.has(id)&&b.has(id)),
+    picks(right,id=>!a.has(id))
+  ];
+}
+
+function machine(host,{groups,selected,yearly,filter,tracks,player,esc,append}){
+  const periods=new Map(),days=new Map(),daily=new Map();
+  for(const [month,events] of groups){
+    for(const e of events){
+      if(filter!=='All hours'&&phase(e)!==filter)continue;
+      const key=yearly?Math.floor(month/12):month;
+      if(!periods.has(key))periods.set(key,[]);
+      periods.get(key).push(e);
+      const day=dayKey(e);
+      const stamp=new Date(e.startedAt).setHours(0,0,0,0);
+      if(!daily.has(stamp))daily.set(stamp,[]);
+      daily.get(stamp).push(e);
+      if(key!==(yearly?Math.floor(selected/12):selected))continue;
+      if(!days.has(day))days.set(day,[]);
+      days.get(day).push(e);
+    }
+  }
+  let byDay=periods.size<2;
+  let buckets=byDay?daily:periods;
+  let keys=[...buckets.keys()].sort((a,b)=>b-a);
+  const dates=[...days.keys()].sort((a,b)=>days.get(b)[0].startedAt-days.get(a)[0].startedAt);
+  const target=yearly?Math.floor(selected/12):selected;
+  const periodName=k=>yearly?String(k):label(k);
+  const name=k=>byDay?dayKey(k):periodName(k);
+  const $=id=>host.querySelector('#'+id);
+  const options=()=>keys.map(k=>'<option value="'+k+'">'+name(k)+'</option>').join('');
+  host.innerHTML=`<section class="tm"><small>TIME MACHINE · ${esc(filter)}</small>
+    <strong>How has your taste changed?</strong>
+    ${keys.length>=2?`${periods.size>1?'<button id="tmScale"></button>':''}<div class="tm-pair"><label>From<select id="tmLeft"></select></label><label>To<select id="tmRight"></select></label></div>
+      <div id="tmResult"></div>`:'<p>Listen on two different days in this window to unlock comparisons.</p>'}
+    <div id="tmDay"></div></section>`;
+  function playlist(node,title,list){
+    if(!list.length)return;
+    const block=document.createElement('details');
+    block.innerHTML='<summary>'+esc(title)+' · '+list.length+'</summary><p>Starts now. Your existing queue follows this set.</p><div class="airLine"><button class="airPlay">▶ Play first</button><button>Save playlist</button></div><ol>'+list.map(t=>'<li>'+esc(t.title)+' · '+esc(t.artist)+'</li>').join('')+'</ol>';
+    const [play,save]=block.querySelectorAll('button');
+    play.onclick=()=>{player.play(list,false,{priority:true});host.closest('dialog')?.close()};
+    save.onclick=()=>{player.saveList(title,list);save.disabled=true;save.textContent='Saved ✓'};
+    node.append(block);
+  }
+  if(dates.length){
+    const day=$('tmDay');
+    day.innerHTML='<h3>Replay a day · '+periodName(target)+'</h3><select aria-label="Listening day" id="tmDate">'+dates.map((d,i)=>'<option value="'+i+'">'+d+' · '+time(sum(days.get(d)))+'</option>').join('')+'</select><div id="tmRun"></div>';
+    const showDay=()=>{
+      const d=dates[+$('tmDate').value],rows=days.get(d),out=$('tmRun');
+      const songs=rows.filter(e=>!e.earlySkip).map(e=>tracks.get(e.idTrack)).filter(Boolean);
+      out.innerHTML='<p>'+rows.length+' starts · '+songs.length+' playable in order. Repeats stay. Early skips and unavailable songs are left out.</p>';
+      playlist(out,d+' · '+filter,songs);
+    };
+    $('tmDate').onchange=showDay;
+    showDay();
+  }
+  if(keys.length<2)return;
+  const left=$('tmLeft'),right=$('tmRight'),out=$('tmResult');
+  function setup(){
+    buckets=byDay?daily:periods;
+    keys=[...buckets.keys()].sort((a,b)=>b-a);
+    left.innerHTML=right.innerHTML=options();
+    const end=byDay&&dates.length?new Date(days.get(dates[0])[0].startedAt).setHours(0,0,0,0):target;
+    const index=Math.max(0,keys.indexOf(end));
+    const start=Math.min(index+1,keys.length-1);
+    left.value=String(keys[start]);
+    right.value=String(keys[start-1]);
+    const scale=$('tmScale');
+    if(scale)scale.textContent=byDay?(yearly?'Compare years':'Compare months'):'Compare individual days';
+    draw();
+  }
+  if($('tmScale'))$('tmScale').onclick=()=>{byDay=!byDay;setup()};
+  function draw(){
+    const from=+left.value,to=+right.value;
+    append('');
+    if(from===to){out.textContent='Choose two different periods.';return}
+    const a=buckets.get(from),b=buckets.get(to),result=compareTaste(a,b);
+    const title=name(from)+' → '+name(to);
+    out.innerHTML='<p>'+time(sum(a))+' across '+a.length+' starts → '+time(sum(b))+' across '+b.length+' starts</p>';
+    if(result){
+      const {overlap,changes}=result;
+      const line=x=>x.name+' · '+pct(x.before)+' → '+pct(x.after);
+      const summary=pct(overlap)+' artist overlap';
+      append('\n\nTime Machine · '+title+' · '+filter+'\n'+summary+'\n'+changes.slice(0,6).map(line).join('\n'));
+      out.insertAdjacentHTML('beforeend',`<div class="tm-score"><div class="tm-ring" style="--share:${overlap*100}%"><b>${pct(overlap)}</b></div>
+        <div>Artist overlap<p>Biggest changes in listening share</p></div></div>
+        ${changes.slice(0,6).map(x=>'<div class="tm-artist">'+esc(line(x))+'<i style="width:'+x.before*100+'%"></i><i style="width:'+x.after*100+'%"></i></div>').join('')}
+        <details><summary>How did I change?</summary><p>Peach shows the first period, lilac the second. Each bar shows an artist’s share of time with known artist names. We add the smaller share for every matched artist. Identical shares give 100%, no shared artists gives 0%. Short or incomplete histories can swing this score. Artist credits match by name, ignoring case.</p></details>`);
+    }else out.insertAdjacentHTML('beforeend','<p>Artist names are missing for one or both periods.</p>');
+    const sets=timeMixes(a,b,tracks);
+    if(sets.some(s=>s.length)){
+      out.insertAdjacentHTML('beforeend','<h3>Hear the difference</h3><p>Up to 20 playable tracks per mix, ranked by time heard outside early skips. Any recorded start counts toward which period a track belongs to.</p>');
+      sets.forEach((list,i)=>playlist(out,['Only in '+name(from),'Both · '+title,'Only in '+name(to)][i]+' · '+filter,list));
+    }
+  }
+  left.onchange=right.onchange=draw;
+  setup();
+}
+
 const encoder=new TextEncoder();
 async function keyFor(secret,salt){
   const base=await crypto.subtle.importKey('raw',encoder.encode(secret),'PBKDF2',false,['deriveKey']);
@@ -112,6 +252,19 @@ export function journalView({root,player,log,eligible,site}){
   #tasteBook textarea{display:block;width:100%;min-height:88px;margin:10px 0}
   #tasteBook .tj-proof{max-height:240px;overflow:auto;margin-top:10px}
   #tasteBook .tj-proof p{border-top:1px solid #ffffff17;padding:8px 0;margin:0;font-size:12px}
+  #tasteBook .tm{background:radial-gradient(ellipse at 90% 0,#38243f,transparent 45%),#121216}
+  #tasteBook .tm-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:10px;margin-top:20px}
+  #tasteBook .tm label{min-width:0;font-size:13px}
+  #tasteBook .tm select{display:block;width:100%;margin-top:5px;font-size:16px}
+  #tasteBook .tm-score{display:flex;align-items:center;gap:16px;margin:20px 0;font-weight:750}
+  #tasteBook .tm-score p{margin:4px 0;font-weight:400}
+  #tasteBook .tm-ring{flex:none;padding:7px;border-radius:50%;background:conic-gradient(#ffc49b,#c8a6ff var(--share),#ffffff14 var(--share))}
+  #tasteBook .tm-ring b{display:grid;place-items:center;background:#18141e;border-radius:50%;width:68px;height:68px;font-size:20px}
+  #tasteBook .tm-artist{font:600 13px system-ui;margin:16px 0}
+  #tasteBook .tm-artist i{display:block;border-radius:6px;height:5px;background:#ffc49b;margin:4px 0}
+  #tasteBook .tm-artist i+i{background:#c8a6ff}
+  #tasteBook .tm details{padding:12px 0;border-top:1px solid #ffffff20}
+  #tasteBook .tm ol{max-height:190px;overflow:auto;padding-left:24px;font:14px/1.7 system-ui}
   </style><div id="tasteBook"><div id="tjReport"></div>
   <section><small>Personal record</small><h3>What this music means to me</h3>
   <p>Save a dated copy of this report with your own note. Copies stay in this browser unencrypted, even if listening history is cleared. Avoid sensitive details on shared devices.</p>
@@ -139,10 +292,13 @@ export function journalView({root,player,log,eligible,site}){
     $('tjReport').innerHTML='<div class="airCover"><small>TASTE JOURNAL / '+year+'</small><b>'+esc(top?top[0]:'Your sound')+'</b><span>'+esc(heading)+' · '+time(p.total)+'</span></div>'+
       '<div class="airLine"><select aria-label="Journal period" id="tjMonth">'+months.map(m=>'<option value="'+m+'" '+(m===selected?'selected':'')+'>'+label(m)+'</option>').join('')+'</select><button id="tjYear" aria-pressed="'+yearly+'">'+(yearly?'Show month':'Whole year')+'</button><select aria-label="Listening window" id="tjHour">'+['All hours','Morning','Afternoon','Evening','Late night'].map(v=>'<option '+(v===filter?'selected':'')+'>'+v+'</option>').join('')+'</select></div>'+
       '<div class="tj-chart">'+axis.map((m,i)=>'<button data-month="'+m+'" aria-pressed="'+(yearly||m===selected)+'" aria-label="'+label(m)+' · '+time(heights[i])+'" '+(m>now?'disabled':'')+'><i style="width:45%;border-radius:6px;background:linear-gradient(#ffb089,#bc82ed);height:'+Math.max(1,Math.round(72*heights[i]/max))+'px"></i>'+label(m).slice(0,3)+'</button>').join('')+'</div>'+
+      '<div id="tjMachine"></div>'+
       (rows.length?'<p>'+p.days+' days · '+rows.length+' starts · '+p.artists+' artists. '+comparison+'<br>Tap a finding to see the plays behind it.</p>':'<p>No plays here yet. Choose another month or start listening.</p>')+
       '<div class="tj-grid">'+p.claims.map(([tag,title,reason],i)=>'<details data-claim="'+i+'"><summary><small>'+esc(tag)+'</small><strong>'+esc(title)+'</strong>'+esc(reason)+'</summary><div class="tj-proof"></div></details>').join('')+'</div>'+
       (playable.length?'<div class="airLine"><button id="tjPlay" class="airPlay">▶ Play my top '+playable.length+'</button><button id="tjPlaylist">Save playlist</button>'+(staples.length?'<button id="tjRepeat">Play repeat picks</button>':'')+'</div>':'')+
       '<details><summary>How your journal works</summary><p>Rebuilt when opened from this site’s available play history. Months and years use local start dates. Windows start at 5 am, noon, 5 pm and 10 pm. A play counts only the time heard. Top tracks rank by time. Current and incomplete periods can skew comparisons. Energy splits at 50%. Each comparison needs at least five known-length starts and three tracks per group. Differences under ten percentage points are labeled similar. These describe the selected plays only. Saved entries preserve the report as it looked that day.</p></details>';
+    const baseReport=report;
+    machine($('tjMachine'),{groups,selected,yearly,filter,tracks,player,esc,append:text=>{report=baseReport+text}});
     $('tjMonth').onchange=e=>{selected=+e.target.value;yearly=false;render()};
     $('tjYear').onclick=()=>{yearly=!yearly;render()};
     $('tjHour').onchange=e=>{filter=e.target.value;render()};

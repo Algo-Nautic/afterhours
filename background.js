@@ -260,6 +260,7 @@
   }
   function gapless(action, handler) {
     return async details => {
+      if (!pending && window.AfterhoursDevices?.remote?.(action)) return;
       if (pending && pending.action !== action) { // e.g. previous while next loads: stay
         const back = pending.from; if (!back) restore(); pending = null;
         if (back) playTrack(back); return;
