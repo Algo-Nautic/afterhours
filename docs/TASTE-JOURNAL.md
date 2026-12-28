@@ -18,3 +18,11 @@ In Music DNA → Journal, compare any two recorded days, months or years. Filter
 ### Headphone Deck
 
 Settings → Devices & playback → Headphone Deck. Choose System, AirPods Pro 2 or Bose QC Ultra. Each stores its jump length, lock-screen preference and optional remote track remapping in this browser. The preset is manual and does not detect, connect or change headset firmware. Previous and Next normally retain the app’s track controls. Turn on remote jumps to repurpose those commands from every system source, including keyboards. The status line shows commands received by the app. Talk break pauses until you manually resume with five seconds of context. The optional screen wake request ends when the deck closes.
+
+### Daily Radio on Home
+
+Swipe across the five illustrated stations or use the arrows. Press the round play button to start directly. Tap the artwork to inspect recommendations, change discovery or teach the station. Tune opens the last selected station during this visit. The shelf uses the same ranking, exclusions and queue behavior as Daily Radio.
+
+Use the sliders icon below the stations to pick up to four shortcuts. To reorder one, deselect it and select it again. Save keeps the order in this browser. Reset restores Headphones, Time Machine and Energy Arc after you save.
+
+On mobile, the three-dot menu opens Quick actions. Tap DNA for the listening profile, Journal and Radio. More opens the other listening tools. Drag down from the handle above the tabs or use Close to dismiss Music DNA.

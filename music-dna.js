@@ -948,11 +948,11 @@ function linkDevices(api) {
     const write=()=>{try{localStorage.setItem('ah:radio-v1',JSON.stringify({day,muted,depth}))}catch{player.toast('Radio changes apply to this visit only')}};
     const css=document.createElement('style');
     css.textContent=`
-    #airHome,#plus .airCover{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:5px;width:100%;text-align:left;box-sizing:border-box;background:radial-gradient(ellipse at 86% 0,#f3aa7a,transparent 32%),linear-gradient(112deg,#211934 10%,#673d91 70%,#dc687c);color:white;border:1px solid #ffffff28;border-radius:20px;padding:20px;margin:14px 0;white-space:normal}
-    #airHome:after,#plus .airCover:after{content:"";z-index:-1;position:absolute;width:clamp(138px,28%,290px);aspect-ratio:1;right:-4%;top:50%;transform:translateY(-50%);border-radius:50%;background:radial-gradient(circle,#231936 2%,#ffd4a3 2.5% 18%,#180f27 19% 23%,transparent 24%),conic-gradient(#29132e,#ab799b,#191129,#180f22,#83527b,#201327);box-shadow:0 0 0 6px #ffffff1c,0 0 0 16px #ffffff0f,0 0 0 30px #ffffff0c}
-    #airHome small,#plus .airCover small{font:750 10px system-ui;letter-spacing:2px;color:#ffe0bf}
-    #airHome b,#plus .airCover b{font:800 clamp(22px,4vw,38px)/1.12 system-ui;letter-spacing:-.045em;max-width:72%}
-    #airHome span,#plus .airCover span{max-width:68%;font:500 13px/1.45 system-ui;color:#f4eaff}
+    #plus .airCover{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:5px;width:100%;text-align:left;box-sizing:border-box;background:radial-gradient(ellipse at 86% 0,#f3aa7a,transparent 32%),linear-gradient(112deg,#211934 10%,#673d91 70%,#dc687c);color:white;border:1px solid #ffffff28;border-radius:20px;padding:20px;margin:14px 0;white-space:normal}
+    #plus .airCover:after{content:"";z-index:-1;position:absolute;width:clamp(138px,28%,290px);aspect-ratio:1;right:-4%;top:50%;transform:translateY(-50%);border-radius:50%;background:radial-gradient(circle,#231936 2%,#ffd4a3 2.5% 18%,#180f27 19% 23%,transparent 24%),conic-gradient(#29132e,#ab799b,#191129,#180f22,#83527b,#201327);box-shadow:0 0 0 6px #ffffff1c,0 0 0 16px #ffffff0f,0 0 0 30px #ffffff0c}
+    #plus .airCover small{font:750 10px system-ui;letter-spacing:2px;color:#ffe0bf}
+    #plus .airCover b{font:800 clamp(22px,4vw,38px)/1.12 system-ui;letter-spacing:-.045em;max-width:72%}
+    #plus .airCover span{max-width:68%;font:500 13px/1.45 system-ui;color:#f4eaff}
     #plus .airLine{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:12px 0}
     #plus .airLine button[aria-pressed=true],#plus button.airPlay{background:#e7d4ff;color:#251738}
     #plus .airRow{display:flex;align-items:center;gap:7px;padding:10px 0;border-bottom:1px solid #ffffff17}
@@ -964,14 +964,30 @@ function linkDevices(api) {
     #plus .airNote{font:500 13px/1.55 system-ui;color:#cbc2d7}
     `;
     document.head.append(css);
-    const home=document.createElement('button');
-    home.id='airHome';
-    const headline=()=>home.innerHTML='<small>DAILY RADIO  /  '+new Date().toLocaleDateString('en',{weekday:'short',day:'numeric'}).toUpperCase()+'</small><b>'+modes[mode][0]+'</b><span>Build a station from your Music DNA</span>';
-    document.querySelector('#home .hero')?.after(home);
+    const refresh=window.afterhoursShelf({
+      modes,initial:mode,open,toast:player.toast,
+      choose(index,start){
+        dayCheck();
+        mode=index;
+        headline();
+        if(start){
+          const items=radio(true);
+          if(items.length){
+            player.play(items,true);
+            player.toast('Playing '+modes[mode][0]);
+            return;
+          }
+        }
+        open('Radio');
+      }
+    });
+    const headline=()=>refresh(mode);
     headline();
-    home.onclick=()=>open('Radio');
-    function radio(){
+    function dayCheck(){
       if(today()!==day){day=today();muted=[];seed=0;mode=suggest();headline()}
+    }
+    function radio(quick=false){
+      dayCheck();
       const now=Date.now(), hr=new Date(now).getHours();
       const events=history.events().filter(e=>e.listenedSeconds>0 && e.startedAt<=now && now-e.startedAt<90*86400000);
       const stats=new Map(), likes=new Set(player.likes().map(t=>t.id));
@@ -1035,6 +1051,7 @@ function linkDevices(api) {
           list.push(ranked.splice(Math.max(0,i),1)[0]);
         }
         const items=list.map(x=>x.t);
+        if(quick)return items;
         const controls=(key,labels,selected)=>labels.map(([value,label])=>'<button data-'+key+'="'+value+'" aria-pressed="'+(selected===value)+'">'+label+'</button>').join('');
         content.innerHTML='<div class="airCover"><small>DAILY RADIO / '+items.length+' TRACKS</small><b>'+name+'</b><span>'+hint+'</span></div>'+
         '<div class="airLine">'+controls('station',modes.map(([label],i)=>[i,label]),mode)+'</div>'+
@@ -1071,7 +1088,7 @@ function linkDevices(api) {
         $('airStart').onclick=()=>{player.play(items,true);hub.close()};
         $('airSave').onclick=()=>{player.saveList(name+' · '+day,items);$('airSave').textContent='Saved ✓';$('airSave').disabled=true};
       }
-      draw();
+      return draw();
     }
     return radio;
   }
