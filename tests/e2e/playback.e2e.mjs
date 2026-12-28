@@ -104,7 +104,7 @@ const tests={
    await q.evaluate(()=>document.getElementById('settings').showModal());await sleep(200);assert.match(await q.textContent('#librarySync p'),/Saved, encrypted/)}finally{await b2.close()}},
  async 'each play remembers who picked the song'(p){
   await lib(p);const last=()=>p.evaluate(async()=>{await T.until(()=>!audio.paused&&audio.currentTime>.3);return AfterhoursInsight.current?.()}),go=f=>p.evaluate(f);
-  await p.click('#rows [data-id]');assert.equal(await last(),'you');
+  await p.click('#rows [data-id] .track b');assert.equal(await last(),'you');
   await go(()=>{queue.splice(0,queue.length,T.byTitle('Long 07').id);AfterhoursInsight.picked(queue,'mix');document.getElementById('next').click()});assert.equal(await last(),'mix');
   await go(()=>{const t=T.byTitle('Long 08');AfterhoursInsight.picked(t.id,'mix');AfterhoursConnect.playNext(t);document.getElementById('next').click()});assert.equal(await last(),'list','queued by hand is not the engine’s pick')},
  async 'Now Playing on a phone: slider and buttons line up with the title'(p){
