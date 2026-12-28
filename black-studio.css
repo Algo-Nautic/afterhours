@@ -1,0 +1,113 @@
+/* Match the personal player while keeping streaming navigation and iOS controls. */
+html:root,body.experience-ready {
+  color-scheme:dark;
+  --bg:#101012;--panel:#141416;--card:#1c1c20;--line:#ffffff14;
+  --muted:#aaa9b2;--text:#f8f7f7;--accent:#ff845f;--accent2:#ffb495;
+  --mobile-ink:var(--bg);--mobile-panel:var(--panel);--mobile-line:var(--line);
+  --ah-glass:rgba(16,16,18,.95);--ah-hair:var(--line);
+  background:#101012;color:#f8f7f7;
+  font-family:'DM Sans',system-ui,sans-serif;
+}
+body.experience-ready :is(.sidebar,#right,.player,dialog.modal,.mobile-bottom-nav,.toast) {
+  background:#141416!important;border-color:var(--line)!important;
+  color:var(--text);scrollbar-color:#46464e #141416;
+}
+body.experience-ready .player {background:#1a1a1e!important}
+body.experience-ready :is(.nav.active,.table .row.current,.availability-tabs button.active) {
+  color:var(--accent)!important;background:#ff845f19!important;
+}
+body.experience-ready :is(.nav i,.label,.sub,.experience-section-head span,.experience-pick small,.right .sub,.mobile-brand small) {color:var(--muted)}
+body.experience-ready :is(.nav.active i,.mobile-bottom-nav button.active,.brand em,.mobile-brand-dot,.studio-text-button,.playing,.experience-section-head button) {color:var(--accent)!important}
+body.experience-ready :is(.green,.add,#play,#expandedPlay,.mix-primary,.experience-feedback .active,#dna) {
+  background:var(--accent)!important;color:#1b1010!important;border-color:transparent!important
+}
+body.experience-ready .brand {letter-spacing:-1.1px;font-weight:800}
+body.experience-ready #profile {color:#34190e;background:#ffb597;border:0;border-radius:50%}
+body.experience-ready .search {background:#1c1c20;border:1px solid var(--line);border-radius:30px;color:var(--text)}
+body.experience-ready .search:focus {border-color:#ff845f}
+body.experience-ready :is(.top .ah-chips button,#cxMenu,.experience-home-signals button,.experience-pick,.experience-feedback button,.experience-now-tools button,.experience-now-head button,.availability-tabs button,.experience-library-tools button,.experience-you-tools button,.tag,.badge,.mix-builder,.journal-track,.cx-card,.ah-seg,.table td .tag) {
+  color:#eeeef2;background:#1d1d21;border-color:#ffffff16
+}
+body.experience-ready :is(.table .row,.table th,.right-title,.section-head,.queue,.cx-shelf,.experience-home) {border-color:var(--line);color:var(--text)}
+body.experience-ready .studio-hero {background:linear-gradient(115deg,#20191c,#492a25);border-color:var(--line)}
+body.experience-ready :is(.experience-home-signals button,.experience-pick,.nav,.tile):hover {background:#28272b}
+body.experience-ready :focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+body.experience-ready input[type=range] {accent-color:var(--accent)}
+body.experience-ready .top {gap:9px;margin-bottom:14px}
+@media(min-width:721px) {
+  .main .top .ah-chips {display:flex;align-items:center;gap:6px;flex:0 1 auto;min-width:0;overflow-x:auto;scrollbar-width:thin}
+  .main .top .ah-chips>button {flex:none;white-space:nowrap;border-radius:30px;min-height:40px}
+  .main .top #profile {order:9;flex:none}
+  body.experience-ready .top .search {flex:1 1 185px;min-width:120px}
+}
+#home .dna-launch {gap:7px;margin:0 0 14px;display:flex;flex-wrap:wrap}
+#home .dna-launch button {font-size:13px;color:#f4f3f7;background:#1b1b1f;border:1px solid var(--line);padding:0 13px;min-height:40px}
+#home .dna-launch #dailyRadioLaunch {color:#ffb495}
+#home .hero[data-spot] {border:0;border-radius:18px;box-shadow:none;min-height:clamp(276px,22vw,402px);padding:clamp(24px,3vw,50px);justify-content:center}
+#home .hero[data-spot]:after {display:none}
+#home .hero[data-spot] .spotlight-controls {display:block;width:100%;max-width:100%;min-width:0}
+#home .spotlight-controls small {font:750 11px system-ui;color:#ffb495;letter-spacing:1.7px}
+#home .hero .spotlight-controls h1 {font:750 clamp(42px,5vw,84px)/1.1 'DM Sans',system-ui,sans-serif;letter-spacing:-.06em;margin:14px 0 8px;max-width:94%}
+#home .hero .spotlight-controls :is(h1,p) {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#home .hero .spotlight-controls p {margin:0 0 24px;max-width:86%;color:#eee2de}
+#home .spot-actions {display:flex;align-items:center;gap:9px}
+#home .spot-actions button {min-height:44px;min-width:44px;border-radius:32px}
+#home .spot-actions .spot-title {background:#ff845f;color:#1a1010;font-size:15px;font-weight:700;padding:0 22px;border:0}
+#home .spot-actions .spot-heart {font-size:22px;padding:0}
+#home .spot-actions .spot-heart[aria-pressed=true]{color:#ff845f}
+#home .spot-actions .spot-prev {margin-left:auto}
+#home .spot-actions .spot-next,#home .spot-actions .spot-prev {font-size:22px;background:#10101270}
+#home .spot-actions .spot-count {font:600 11px system-ui;font-variant-numeric:tabular-nums}
+#home #airHome {margin:14px 0 22px}
+body.experience-ready #home .section-head.quick-head:has(#cardLabel) {display:flex!important;margin:0 0 14px;align-items:center}
+#home .quick-head h2 {font-size:clamp(21px,2vw,30px);color:var(--text);letter-spacing:-.04em}
+#home #cards {display:flex!important;overflow-x:auto;scroll-snap-type:x proximity;gap:14px;margin:0 0 24px;padding:0 0 5px;scrollbar-width:thin}
+#home #cards .tile {flex:0 0 max(124px,calc((100% - 56px)/5));min-width:0;background:none;border:0;scroll-snap-align:start;padding:0;text-align:left}
+#home #cards .tile .art {border-radius:13px;width:100%;aspect-ratio:1;height:auto;margin-bottom:10px}
+#home #cards .tile :is(strong,.sub){display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#home .mix-deck {margin:24px 0;padding:20px;background:#1b1b1f;border-radius:18px}
+#home .mix-deck .hero-content {max-width:100%}
+#home .mix-deck h2 {font-size:22px;letter-spacing:-.04em;margin:8px 0}
+#home .mix-deck :is(p,.experience-hero-label) {font-size:13px;color:#bcbbc4}
+#home .mix-deck .experience-hero-actions{flex-wrap:wrap}
+#home .mix-deck button {min-height:42px;border-radius:24px}
+#home .mix-deck #playAll {background:#ffffff0d;color:white}
+@media(max-width:720px) {
+  body.experience-ready .top {background:#101012;gap:6px;margin-bottom:8px;padding-top:4px}
+  body.experience-ready .mobile-brand {margin-bottom:4px}
+  body.experience-ready .mobile-brand small {display:none}
+  #home .dna-launch {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  #home .dna-launch button {padding:0 4px;font-size:12px}
+  #home .hero[data-spot] {padding:18px 16px;min-height:245px;justify-content:flex-end}
+  #home .hero .spotlight-controls h1 {font-size:clamp(32px,9vw,48px);margin-top:10px}
+  #home .hero .spotlight-controls p {font-size:13px;margin-bottom:18px;max-width:100%}
+  #home .spot-actions {gap:5px}
+  #home .spot-actions button {min-width:40px;font-size:14px;padding:0 9px}
+  #home .spot-actions .spot-title {padding:0 14px}
+  #home .spot-actions .spot-count {display:none}
+  #home #cards .tile {flex-basis:38%}
+  #home .quick-head .sub {display:none}
+}
+@media(min-width:380px) and (max-width:720px) {
+  #home .dna-launch {grid-template-columns:1fr 1fr 1.16fr .83fr}
+}
+#home .hero[hidden] {display:none!important}
+#home #cards .tile[data-id^="demo-"] .art {background:var(--cover1) var(--pos,0 0)/202% 202%;color:transparent}
+#home #cards .tile[data-id^="demo-"] .art img {display:none}
+#home #cards .tile[data-id="demo-0"] .art {background:var(--cover0) 75% 50%/cover}
+#home #cards .tile[data-id="demo-2"] {--pos:100% 0}
+#home #cards .tile[data-id="demo-3"] {--pos:0 100%}
+#home #cards .tile[data-id="demo-4"] {--pos:100% 100%}
+body.experience-ready :is(.mark,.mobile-brand-mark) {
+  font-size:0!important;display:inline-grid;place-items:center;background:none!important;width:30px;height:30px;
+}
+body.experience-ready :is(.mark,.mobile-brand-mark)::before {
+  content:"";width:28px;height:28px;background:#ff845f;
+  clip-path:polygon(0 40%,7% 40%,7% 60%,0 60%,0 40%,16% 40%,16% 24%,23% 24%,23% 76%,16% 76%,16% 40%,31% 40%,31% 31%,38% 31%,38% 69%,31% 69%,31% 40%,46% 40%,46% 5%,54% 5%,54% 95%,46% 95%,46% 40%,62% 40%,62% 18%,69% 18%,69% 82%,62% 82%,62% 40%,77% 40%,77% 32%,84% 32%,84% 68%,77% 68%,77% 40%,93% 40%,100% 40%,100% 60%,93% 60%,93% 40%);
+}
+#home .spot-actions .spot-title:before {content:"";display:inline-block;border:6px solid transparent;border-left:10px solid currentColor;vertical-align:middle}
+body.experience-ready #home .hero[hidden] {display:none!important}
+@media(min-width:721px) and (max-width:860px) {
+  body.experience-ready .main>.top {flex-wrap:nowrap}
+  body.experience-ready .main>.top>#cxMenu.cx-menu:not(#profile):not(#mobileNow) {display:none}
+}

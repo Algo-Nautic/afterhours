@@ -406,6 +406,10 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
       ["↓", "Wrapped poster", "Select a time window, press Refresh and save a poster with your listening time, labels and top tracks.", "music-profile", null, null, "The totals update while music plays. Refresh recalculates the rankings and labels. The helix is decorative, with brighter lines for busier hours. The downloaded image contains track and artist names."]
     ]],
     ["Listening tools", [
+      ["∿", "Energy arc", "Set three energy targets, choose a tempo and pin your favorite transitions.", "guide-Arc", null, null, "Rebuild changes unpinned slots. Each transition shows its tempo change when both tracks have measured tempos. Pins last for this visit."],
+      ["◷", "Listening eras", "Revisit a month, see which artists rose and save a past session.", "guide-Eras", null, null, "Listening time names each era. Album suggestions exclude tracks in the available history. Notes stay in local browser storage without encryption."],
+      ["▦", "Pulse · Listening calendar", "Tap a day to replay it or save its songs. Top tracks and Lost rotation cover the selected six-week window.", "guide-Pulse", null, null, "Days use local start times. Compare the final seven days with the previous seven. Lost rotation collects songs from the first five weeks that you did not start in the last week. Play and save use the first 50 available tracks."],
+      ["◉", "Daily Radio", "Choose Your hour, Sunday reads, Deep work, Training or After midnight. Tune discovery, snooze a pick until tomorrow or save a playlist.", "guide-Radio", null, 1, "The last 90 days of listening, favorites, early skips and measured energy shape your station. Familiar, Blend and Explore aim for 0%, 35% and 75% tracks with no recent plays that are outside your favorites. The rest of your library fills gaps."],
       ["◉", "Listening room", "Tap the vinyl to play or pause. Drag across the waveform or timeline to seek. Tap a synced lyric to jump to that line.", "listening-room", null, null, "Mark saves a position on this browser. Set A and B at least half a second apart to repeat a passage. Seeking outside clears the loop. Track-end sleep and A–B looping cancel each other. Streams use a timeline."],
       ["⇄", "Mix lab", "Alternates favorites with tracks outside your recent history and tries to vary the artist. Remix makes a new selection.", "mix-lab", null, null, "The mix uses up to 20 unique tracks. Recently played songs fill remaining spaces. If personal tracks are available, demos drop out. Save playlist keeps the selection. Manual queue items keep priority."],
       ["↶", "Replay · Time machine", "Pick a date to see starts in chronological order. Replay day plays available tracks in that order.", "guide-Replay", null, null, "A memory capsule belongs to the selected song. Notes and photos stay in local browser storage without separate encryption. Clearing site data can erase them."],
@@ -553,6 +557,22 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
 
   try { W.AfterhoursHub?.register?.({ id: 'requests', label: 'Requests', icon: '⇣', hint: 'Track songs on the way', order: 4, open: () => openTracker() }); } catch {}
   try { W.AfterhoursHub?.register?.({ id: 'features', label: 'All features', icon: 'ⓘ', hint: 'Everything Afterhours can do', order: 99, open: openFeatures }); } catch {}
+
+  // The DNA module builds its controls after the classic scripts have loaded.
+  function mountRadio() {
+    const row = q('#home .dna-launch'), radio = q('#goRadio');
+    if (!row || !radio || q('#dailyRadioLaunch')) return;
+    const open = () => radio.click();
+    const shortcut = doc.createElement('button');
+    shortcut.id = 'dailyRadioLaunch';
+    shortcut.type = 'button';
+    shortcut.textContent = 'Daily Radio';
+    shortcut.onclick = open;
+    row.insertBefore(shortcut, q('#dna')?.nextSibling || null);
+    W.AfterhoursHub?.register?.({id:'daily-radio', label:'Daily Radio', icon:'◉', hint:'Five stations tuned to your listening', order:5, open});
+  }
+  if (doc.readyState === 'complete') mountRadio();
+  else doc.addEventListener('DOMContentLoaded', mountRadio, {once:true});
 
   // Top-bar ⓘ Features button, next to Ask / Lyrics.
   function mountFeatChip() {
