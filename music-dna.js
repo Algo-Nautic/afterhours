@@ -946,10 +946,104 @@
     }
     paint();
   }
+  function eras(player, journal) {
+    const now=Date.now(), esc=s=>player.esc(String(s??''));
+    const events=journal.events().filter(e=>e.startedAt>0 && e.startedAt<=now && e.listenedSeconds>0).sort((a,b)=>a.startedAt-b.startedAt);
+    const available=player.tracks().filter(radioEligible());
+    const library=new Map(available.map(t=>[t.id,t]));
+    const month=t=>{const d=new Date(t);return d.getFullYear()*12+d.getMonth()};
+    const label=m=>new Date(Math.floor(m/12),m%12,1).toLocaleDateString('en',{month:'long',year:'numeric'});
+    const groups=new Map();
+    for(const e of events){
+      const m=month(e.startedAt);
+      if(!groups.has(m))groups.set(m,[]);
+      groups.get(m).push(e);
+    }
+    const months=[...groups.keys()].reverse();
+    let selected=months[0]??month(now);
+    const noteKey='afterhours:era-notes-v1';
+    function render(){
+      const rows=groups.get(selected)||[], previous=groups.get(selected-1)||[];
+      const p=profile(rows,0,now), q=profile(previous,0,now);
+      const prior=new Map(q.artists);
+      const gains=p.artists.map(([name,s])=>[name,s-(prior.get(name)||0)]).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
+      const sessions=[];
+      let end=0;
+      for(const e of rows){
+        if(!sessions.length||e.startedAt-end>1800000)sessions.push([]);
+        sessions.at(-1).push(e);
+        end=Math.max(end,e.startedAt+Number(e.listenedSeconds)*1000);
+      }
+      const albumKey=t=>JSON.stringify([t.albumArtist||t.artist,t.album]);
+      const albums=new Map(), heard=new Set(events.map(e=>e.idTrack));
+      for(const t of available){
+        if(!t.album||t.demo)continue;
+        const k=albumKey(t);
+        if(!albums.has(k))albums.set(k,[]);
+        albums.get(k).push(t);
+      }
+      const crates=[...new Set(rows.map(e=>library.get(e.idTrack)).filter(Boolean).map(albumKey))]
+        .map(k=>albums.get(k)?.filter(t=>!heard.has(t.id))).filter(a=>a?.length);
+      let note='';
+      try {note=JSON.parse(localStorage.getItem(noteKey)||'{}')[selected]||''}catch{}
+      const title=p.artists.length?p.artists[0][0]+' era':'Your listening eras';
+      const sets=[];
+      function set(name,items,detail){
+        const tracks=items.map(r=>library.get(r.idTrack)).filter(Boolean);
+        const i=sets.push({name,items,tracks})-1;
+        return '<section style="margin:12px 0;padding:16px;background:#ffffff08;border:1px solid #ffffff14;border-radius:18px;overflow-wrap:anywhere"><b>'+esc(name)+'</b><p class="airNote">'+esc(detail)+'</p><div class="airLine">'+(tracks.length?'<button data-era-play="'+i+'">▶ Play '+tracks.length+'</button><button data-era-save="'+i+'">Save playlist</button>':'')+'</div><details data-era-list="'+i+'"><summary>'+items.length+' tracks or starts</summary></details></section>';
+      }
+      const stamp=e=>new Date(e.startedAt).toLocaleString('en',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
+      const rises=previous.length?gains.slice(0,3).map(([artist,s])=>set(artist,rows.filter(e=>e.artist===artist),'Up '+duration(s)+' from '+label(selected-1))).join(''):'';
+      const picks=crates.slice(0,5).map(a=>set(a[0].album,a.map(t=>({idTrack:t.id,title:t.title,artist:t.artist})),(a[0].albumArtist||a[0].artist)+' · no starts for these tracks in available history')).join('');
+      content.innerHTML='<div class="airCover"><small>MUSIC DNA / '+label(selected).toUpperCase()+'</small><b style="overflow-wrap:anywhere">'+esc(title)+'</b><span>'+duration(p.seconds)+' · '+p.plays+' starts · '+p.artists.length+' artists</span></div>'+
+        '<div class="airLine"><label>Month <select aria-label="Listening month" id="eraMonth">'+(months.length?months:[selected]).map(m=>'<option value="'+m+'" '+(m===selected?'selected':'')+'>'+label(m)+'</option>').join('')+'</select></label></div>'+
+        '<div class="airNote">Named for the artist you heard longest. Only months with recorded plays are listed. Current and partial months can understate listening.</div>'+
+        (rows.length?'<p>Night listening '+pct(p.night)+' · Repeat starts '+pct(p.replay)+' · '+(p.bpm?p.bpm+' BPM':'Tempo unknown')+'</p>'+
+        '<div class="airLine"><input maxlength="220" id="eraNote" aria-label="Memory for this month" placeholder="A memory from this month" style="min-width:0;padding:12px;flex:1"><button id="eraKeep">Save note</button></div><small class="airNote">Notes stay unencrypted in this browser. Save an empty note to delete it.</small>'+
+        set('Monthly replay',p.songs.slice(0,25).map(t=>({idTrack:t.id,title:t.title,artist:t.artist,listenedSeconds:t.seconds})),'Top 25 by time heard. Playback skips unavailable tracks and respects your queue.')+
+        '<h3>Artist breakthroughs</h3>'+(rises||'<p class="airNote">'+(previous.length?'No artist gained listening time.':'No recorded plays in the preceding month.')+'</p>')+
+        '<h3>Unheard album tracks</h3>'+(picks||'<p class="airNote">No unheard tracks found on matching library albums.</p>')+
+        '<h3>Replay a session</h3><p class="airNote">A gap of over 30 minutes after estimated listening ends starts a new session. Sessions split at month boundaries.</p><div id="eraSessions"></div>':'<p>Play a track to begin your first era.</p>');
+      $('eraMonth').onchange=e=>{selected=+e.target.value;render()};
+      if(!rows.length)return;
+      $('eraNote').value=note;
+      $('eraNote').oninput=()=>$('eraKeep').textContent='Save note';
+      $('eraKeep').onclick=()=>{
+        try{
+          const notes=JSON.parse(localStorage.getItem(noteKey)||'{}'), value=$('eraNote').value.trim();
+          if(value)notes[selected]=value;else delete notes[selected];
+          localStorage.setItem(noteKey,JSON.stringify(notes));
+          $('eraKeep').textContent=value?'Saved ✓':'Removed';
+        }catch{player.toast('Could not save this note')}
+      };
+      let count=sessions.length;
+      function more(){
+        const host=$('eraSessions');
+        for(let stop=Math.max(0,count-10);count>stop;){
+          const run=sessions[--count];
+          host.insertAdjacentHTML('beforeend',set(stamp(run[0]),run,duration(run.reduce((s,e)=>s+Number(e.listenedSeconds),0))+' · '+run[0].title));
+        }
+        if(count)host.insertAdjacentHTML('beforeend','<button id="eraMore">Earlier sessions</button>');
+        host.querySelector('#eraMore')?.addEventListener('click',e=>{e.target.remove();more()});
+        content.querySelectorAll('details[data-era-list]:not([data-ready])').forEach(el=>{
+          el.dataset.ready='1';
+          el.ontoggle=()=>{
+            if(!el.open||el.childElementCount>1)return;
+            el.insertAdjacentHTML('beforeend',sets[el.dataset.eraList].items.map(e=>'<div class="airRow"><div><b>'+esc(e.title)+'</b><small>'+esc(e.artist)+(e.startedAt?' · '+stamp(e):'')+(e.listenedSeconds?' · '+duration(e.listenedSeconds):'')+(!library.has(e.idTrack)?' · unavailable':'')+'</small></div></div>').join(''));
+          };
+        });
+        content.querySelectorAll('[data-era-play]').forEach(b=>b.onclick=()=>{player.play(sets[b.dataset.eraPlay].tracks,true);hub.close()});
+        content.querySelectorAll('[data-era-save]').forEach(b=>b.onclick=()=>{const a=sets[b.dataset.eraSave];player.saveList(label(selected)+' · '+a.name,a.tracks);b.disabled=true;b.textContent='Saved ✓'});
+      }
+      more();
+    }
+    render();
+  }
   const radioEligible=() => { const ta=window.AfterhoursTasteAdapter, rules=ta?.journal()?.tasteFeedback; return t=>can(t) && rules?.[ta?.key(t)]?.value !== 'hide' };
   const pulse=()=>pulsePanel(api2,log2,radioEligible());
   const radio=dailyRadio(api2,log2,radioEligible);
-  const tabs = ["DNA", "Radio", "Pulse", "Replay", "Map", "DJ", "Worlds", "Studio", "Sessions", "Connect"];
+  const tabs = ["DNA", "Radio", "Pulse", "Eras", "Replay", "Map", "DJ", "Worlds", "Studio", "Sessions", "Connect"];
     $("plusNav").innerHTML = tabs.map((n) => btn("go" + n, n)).join("");
     tabs.forEach((n) => $("go" + n).onclick = () => open(n));
     function open(n) {
@@ -963,7 +1057,7 @@
       $("go" + n).scrollIntoView({ block: "nearest", inline: "nearest" });
       content.scrollTop = 0;
       content.replaceChildren();
-      const actions = { DNA: dna, Radio: radio, Pulse: pulse, Replay: replay, Map: () => {
+      const actions = { DNA: dna, Radio: radio, Pulse: pulse, Eras: () => eras(api2,log2), Replay: replay, Map: () => {
         cleanup = stage(api2, content, feat, true);
       }, DJ: dj, Worlds: () => {
         cleanup = stage(api2, content, feat, false);

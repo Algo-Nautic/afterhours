@@ -197,3 +197,7 @@ On Home, move through the five spotlight slots with the arrow buttons. Play or f
 ### Pulse
 
 Open Music DNA → Pulse for six weeks of listening. Compare artist time in the final seven local days against the seven before them. Tap any date to replay it, or try Lost rotation for tracks absent from the final week. Only recorded plays contribute. Playback and playlist saving use the first 50 available tracks, with the existing manual queue taking priority.
+
+### Eras
+
+Music DNA → Eras groups recorded plays by local month and compares artist listening seconds with the previous calendar month. View the top 25, replay sessions, find matching unheard album tracks or write a browser-local, unencrypted monthly note. Only currently available songs can play.
