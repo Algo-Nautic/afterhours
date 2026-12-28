@@ -172,3 +172,9 @@ dialog.modal label>input[type=checkbox]:focus-visible{outline:2px solid var(--ac
 @media (max-width:720px){.experience-home-signals>:last-child:nth-child(odd){grid-column:1/-1}} /* no lone half-width card */
 /* Now Playing is a flex column: there, centred margins shrink a block to its contents, so the slider sat inside the title's edges. */
 @media (max-width:720px) and (orientation:portrait){#right.mobile-open>:is(.right-title,.mobile-expanded-controls,.tabs,.lyrics,#queuePanel){width:100%;box-sizing:border-box}}
+
+/* Keep desktop timestamps from shifting the seek target during playback. */
+@media (min-width:721px){
+ .player .seek :is(#elapsed,#total){flex:0 0 5ch;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
+ .player #seek{touch-action:none}
+}
