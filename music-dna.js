@@ -767,7 +767,116 @@
     const pct = (n) => n == null ? "\u2014" : Math.round(n * 100) + "%";
     const duration = (n) => n >= 3600 ? (n / 3600).toFixed(1) + " h" : n >= 60 ? Math.round(n / 60) + " min" : Math.floor(n) + " s";
     const btn = (id, name) => '<button id="' + id + '">' + name + "</button>";
-    const tabs = ["DNA", "Replay", "Map", "DJ", "Worlds", "Studio", "Sessions", "Connect"];
+      // Daily Radio. Scores are private to this origin. No changes to the play log.
+  function dailyRadio(player, history, allow) {
+    const modes = [
+      ['Your hour',null,'Favorites and songs you return to around this time'],
+      ['Sunday reads',.24,'Low energy for a quiet chapter'],
+      ['Deep work',.4,'Steady energy for a coding block'],
+      ['Training',.86,'Higher energy for a run or a gym session'],
+      ['After midnight',.31,'Familiar voices and softer sounds']
+    ];
+    const today = () => new Date().toDateString();
+    const suggest=()=>{const d=new Date(),h=d.getHours();return h<5||h>=22?4:d.getDay()===0&&h<12?1:0};
+    let mode=suggest();
+    let seed=0, muted=[], depth=35, day=today();
+    try {
+      const saved=JSON.parse(localStorage.getItem('ah:radio-v1'));
+      if(saved?.day===day && Array.isArray(saved.muted)) muted=saved.muted;
+      if([0,35,75].includes(saved?.depth)) depth=saved.depth;
+    } catch {}
+    const write=()=>{try{localStorage.setItem('ah:radio-v1',JSON.stringify({day,muted,depth}))}catch{player.toast('Radio changes apply to this visit only')}};
+    const css=document.createElement('style');
+    css.textContent=`
+    #airHome,#plus .airCover{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:5px;width:100%;text-align:left;box-sizing:border-box;background:radial-gradient(ellipse at 86% 0,#f3aa7a,transparent 32%),linear-gradient(112deg,#211934 10%,#673d91 70%,#dc687c);color:white;border:1px solid #ffffff28;border-radius:20px;padding:20px;margin:14px 0;white-space:normal}
+    #airHome:after,#plus .airCover:after{content:"";z-index:-1;position:absolute;width:clamp(138px,28%,290px);aspect-ratio:1;right:-4%;top:50%;transform:translateY(-50%);border-radius:50%;background:radial-gradient(circle,#231936 2%,#ffd4a3 2.5% 18%,#180f27 19% 23%,transparent 24%),conic-gradient(#29132e,#ab799b,#191129,#180f22,#83527b,#201327);box-shadow:0 0 0 6px #ffffff1c,0 0 0 16px #ffffff0f,0 0 0 30px #ffffff0c}
+    #airHome small,#plus .airCover small{font:750 10px system-ui;letter-spacing:2px;color:#ffe0bf}
+    #airHome b,#plus .airCover b{font:800 clamp(22px,4vw,38px)/1.12 system-ui;letter-spacing:-.045em;max-width:72%}
+    #airHome span,#plus .airCover span{max-width:68%;font:500 13px/1.45 system-ui;color:#f4eaff}
+    #plus .airLine{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:12px 0}
+    #plus .airLine button[aria-pressed=true],#plus button.airPlay{background:#e7d4ff;color:#251738}
+    #plus .airRow{display:flex;align-items:center;gap:7px;padding:10px 0;border-bottom:1px solid #ffffff17}
+    #plus .airRow button{padding:0 10px;min-width:40px}
+    #plus .airRow div{flex:1;min-width:0;overflow-wrap:anywhere}
+    #plus .airRow small{display:block;color:#c5bbd2;font-size:12px;line-height:1.5}
+    #plus .airRow b{font-size:15px}
+    #plus .airRow em{color:#edcfae;font:500 12px system-ui}
+    #plus .airNote{font:500 13px/1.55 system-ui;color:#cbc2d7}
+    `;
+    document.head.append(css);
+    const home=document.createElement('button');
+    home.id='airHome';
+    const headline=()=>home.innerHTML='<small>DAILY RADIO  /  '+new Date().toLocaleDateString('en',{weekday:'short',day:'numeric'}).toUpperCase()+'</small><b>'+modes[mode][0]+' ↗</b><span>Build a station from your Music DNA</span>';
+    document.querySelector('#home .hero')?.after(home);
+    headline();
+    home.onclick=()=>open('Radio');
+    function radio(){
+      if(today()!==day){day=today();muted=[];seed=0;mode=suggest();headline()}
+      const now=Date.now(), hr=new Date(now).getHours();
+      const events=history.events().filter(e=>e.listenedSeconds>0 && e.startedAt<=now && now-e.startedAt<90*86400000);
+      const stats=new Map(), likes=new Set(player.likes().map(t=>t.id));
+      for(const e of events){
+        const a=stats.get(e.idTrack)||{seconds:0,hour:0,last:0,skip:0};
+        const diff=Math.abs((e.localHour??new Date(e.startedAt).getHours())-hr);
+        a.seconds+=Number(e.listenedSeconds);
+        if(Math.min(diff,24-diff)<=1 && !e.earlySkip)a.hour++;
+        if(e.earlySkip)a.skip++;
+        a.last=Math.max(a.last,e.startedAt);
+        stats.set(e.idTrack,a);
+      }
+      const eligible=allow(), pool=active().filter(eligible);
+      const seen=new Set(), escape=s=>player.esc(String(s??''));
+      const candidates=pool.filter(t=>!seen.has(t.id)&&seen.add(t.id)).map(t=>({t,a:stats.get(t.id),energy:history.feature(t)?.energy}));
+      function draw(){
+        const [name,target,hint]=modes[mode], excluded=new Set(muted);
+        const ranked=candidates.filter(x=>!excluded.has(x.t.id)).map(({t,a,energy})=>{
+          const liked=likes.has(t.id), fresh=!a&&!liked;
+          const measured=target!==null&&Number.isFinite(energy);
+          const close=measured?1-Math.abs(energy-target):0;
+          let n=17;
+          for(const c of day+':'+seed+':'+mode+':'+t.id)n=(Math.imul(n,31)+c.charCodeAt(0))>>>0;
+          n=Math.imul(n^(n>>>16),0x45d9f3b)>>>0;
+          n=Math.imul(n^(n>>>16),0x45d9f3b)>>>0;
+          const score=(liked?(mode===4?4:2):0)+(a?Math.min(3,Math.log1p(a.seconds/90))+Math.min(3,a.hour)*(mode===0?1.5:.35)-Math.min(5,a.skip*1.5)-(now-a.last<3600000?4:0):0)+(measured?8*(close-.45):0)+n/4294967296*2;
+          const reason=[measured?Math.round(energy*100)+'% energy':'',liked?'Favorite':'',a?.hour?a.hour+' plays near this hour':a?Math.max(0.1,Math.round(a.seconds/6)/10)+' min in 90 days':fresh?'No plays logged in 90 days':''].filter(Boolean).join(' · ');
+          return {t,score,fresh,reason};
+        }).sort((a,b)=>b.score-a.score);
+        const list=[];
+        while(ranked.length&&list.length<15){
+          const newSlot=Math.round((list.length+1)*depth/100)>Math.round(list.length*depth/100);
+          const spaced=x=>!list.slice(-2).some(y=>y.t.artist===x.t.artist);
+          let i=ranked.findIndex(x=>x.fresh===newSlot&&spaced(x));
+          if(i<0)i=ranked.findIndex(x=>x.fresh===newSlot);
+          if(i<0)i=ranked.findIndex(spaced);
+          list.push(ranked.splice(Math.max(0,i),1)[0]);
+        }
+        const items=list.map(x=>x.t);
+        const controls=(key,labels,selected)=>labels.map(([value,label])=>'<button data-'+key+'="'+value+'" aria-pressed="'+(selected===value)+'">'+label+'</button>').join('');
+        content.innerHTML='<div class="airCover"><small>DAILY RADIO / '+items.length+' TRACKS</small><b>'+name+'</b><span>'+hint+'</span></div>'+
+        '<div class="airLine">'+controls('station',modes.map(([label],i)=>[i,label]),mode)+'</div>'+
+        '<div class="airLine"><span class="airNote">Discovery</span>'+controls('depth',[[0,'Familiar'],[35,'Blend'],[75,'Explore']],depth)+'</div>'+
+        '<div class="airLine">'+(items.length?'<button class="airPlay" id="airStart">▶ Play station</button><button id="airSave">Save playlist</button><button id="airMix">Remix</button>':'')+(muted.length?'<button id="airUndo">Undo snooze</button>':'')+'</div>'+
+        '<div class="airNote">'+(!items.length?'No picks available. Undo snoozes or add tracks to this library. ':!events.length?'Starting with your library until you log some plays. ':'')+
+        (target!==null&&!candidates.some(x=>Number.isFinite(x.energy))?'Energy unavailable. Using history and favorites. ':'')+
+        'Your existing queue takes priority after the first song. Tap − to snooze a pick for today.</div>'+
+        '<details class="airNote"><summary>How this station works</summary>Radio looks back 90 days. Favorites, listening time and plays within one hour of now lift songs. Early skips and plays in the last hour lower them. Energy targets use analyzed tracks when possible. Familiar, Blend and Explore aim for 0%, 35% and 75% unheard non-favorites, filling gaps from the rest. Discovery and snoozes stay on this device.</details>'+
+        list.map(({t,reason},i)=>'<div class="airRow"><button data-hear="'+i+'" aria-label="Play '+escape(t.title)+'">▶</button><div><b>'+escape(t.title)+'</b><small>'+escape(t.artist)+'</small><em>'+reason+'</em></div><button data-mute="'+i+'" aria-label="Snooze '+escape(t.title)+' for today">−</button></div>').join('');
+        content.querySelectorAll('[data-station]').forEach(b=>b.onclick=()=>{mode=+b.dataset.station;headline();draw()});
+        content.querySelectorAll('[data-depth]').forEach(b=>b.onclick=()=>{depth=+b.dataset.depth;write();draw()});
+        content.querySelectorAll('[data-mute]').forEach(b=>b.onclick=()=>{muted.push(items[b.dataset.mute].id);write();draw()});
+        content.querySelectorAll('[data-hear]').forEach(b=>b.onclick=()=>player.play([items[b.dataset.hear]]));
+        if($('airUndo'))$('airUndo').onclick=()=>{muted.pop();write();draw()};
+        if(!items.length)return;
+        $('airMix').onclick=()=>{seed++;draw()};
+        $('airStart').onclick=()=>{player.play(items,true);hub.close()};
+        $('airSave').onclick=()=>{player.saveList(name+' · '+day,items);$('airSave').textContent='Saved ✓';$('airSave').disabled=true};
+      }
+      draw();
+    }
+    return radio;
+  }
+  const radio = dailyRadio(api2,log2,() => { const ta=window.AfterhoursTasteAdapter, rules=ta?.journal()?.tasteFeedback; return t=>can(t) && rules?.[ta?.key(t)]?.value !== 'hide' });
+  const tabs = ["DNA", "Radio", "Replay", "Map", "DJ", "Worlds", "Studio", "Sessions", "Connect"];
     $("plusNav").innerHTML = tabs.map((n) => btn("go" + n, n)).join("");
     tabs.forEach((n) => $("go" + n).onclick = () => open(n));
     function open(n) {
@@ -781,7 +890,7 @@
       $("go" + n).scrollIntoView({ block: "nearest", inline: "nearest" });
       content.scrollTop = 0;
       content.replaceChildren();
-      const actions = { DNA: dna, Replay: replay, Map: () => {
+      const actions = { DNA: dna, Radio: radio, Replay: replay, Map: () => {
         cleanup = stage(api2, content, feat, true);
       }, DJ: dj, Worlds: () => {
         cleanup = stage(api2, content, feat, false);
