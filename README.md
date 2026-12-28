@@ -189,3 +189,11 @@ Use **Music DNA** to see play time, listening hours, top songs and artists, repe
 - **Connect** pairs one trusted guest directly on a local network. Share the offer, return the answer and apply it on the host. Codes contain network information. The guest can control playback and queue tracks. Matching titles and artists allow approximate sync, subject to network and browser restrictions. Blend sends selected favorite metadata only when you press Share favorites. No private audio, history or credentials are transmitted by pairing. Disconnect when done.
 
 Music DNA reads available journal events, merging device and synced entries by event ID, without writing a duplicate history. The local chart can cover a shorter period than the lifetime totals. The native encrypted streaming, storage and crossfade controls remain authoritative. Listening Room includes vinyl playback, synchronized lyrics, browser-local timestamp marks, A–B loop, playback speed and sleep cutoff. The waveform is available for supported local audio, with a timeline for streams. Mix Lab alternates favorites and tracks absent from recent history.
+
+### Black Studio and Daily Radio
+
+On Home, move through the five spotlight slots with the arrow buttons. Play or favorite the displayed track and scroll through Quick picks. The personal mix and collection controls remain below those picks. Daily Radio is also available from Music DNA → Radio and Features. Familiar, Blend and Explore set discovery targets. Snoozes and the discovery selection stay in this browser. The listening journal, playback engine and vault are unchanged.
+
+### Pulse
+
+Open Music DNA → Pulse for six weeks of listening. Compare artist time in the final seven local days against the seven before them. Tap any date to replay it, or try Lost rotation for tracks absent from the final week. Only recorded plays contribute. Playback and playlist saving use the first 50 available tracks, with the existing manual queue taking priority.
