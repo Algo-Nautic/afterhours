@@ -1299,7 +1299,7 @@ function linkDevices(api) {
   async function tasteJournal(){
     content.textContent='Opening your taste journal…';
     try{
-      const {journalView}=await import('./taste-journal.mjs');
+      const {journalView}=await import('./taste-journal.mjs?v=time-machine-1');
       if(page==='Journal' && hub.open)journalView({root:content,player:api2,log:log2,eligible:radioEligible(),site:'streaming'});
     }catch{
       if(page==='Journal')content.textContent='Could not open the journal. Check your connection and reopen this tab.';
@@ -1990,10 +1990,12 @@ function linkDevices(api) {
     }
   };
   var lyrics = () => ({ lines: lyricLines, index: activeLine });
-  function play(items) {
+  function play(items, dj = false, {priority = false} = {}) {
     const available = items.filter(can);
     if (!available.length) return toast("No playable tracks available");
-    queue.push(...available.slice(1).map((t) => t.id));
+    const rest = available.slice(1).map((t) => t.id);
+    if (priority) queue.unshift(...rest);
+    else queue.push(...rest);
     persist();
     renderQueue();
     if (current === available[0]) {

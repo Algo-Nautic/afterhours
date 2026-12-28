@@ -30,3 +30,22 @@ test('finish patterns require five starts across three tracks on each side',()=>
  assert.equal(pattern(list.slice(1)),undefined);
  assert.equal(pattern(list.map(x=>({...x,idTrack:'only'}))),undefined);
 });
+
+import {compareTaste,timeMixes} from '../taste-journal.mjs';
+test('share overlap is scale independent, ignores missing credits and folds case',()=>{
+ const a=[e,{...e,artist:'B',listenedSeconds:30}];
+ const b=a.map(row=>({...row,artist:row.artist.toLowerCase(),listenedSeconds:row.listenedSeconds*5}));
+ assert.equal(compareTaste(a,[...b,{...e,artist:''}]).overlap,1);
+ assert.equal(compareTaste(a,[e]).overlap,.75);
+ assert.equal(compareTaste([e],[{...e,artist:'C'}]).overlap,0);
+ assert.equal(compareTaste([],[e]),null);
+ assert.equal(compareTaste([e],[{...e,artist:'  '}]),null);
+});
+test('time mixes separate periods and exclude unavailable and skip-only picks',()=>{
+ const tracks=new Map(['1','2','3','4'].map(id=>[id,{id}]));
+ const play=idTrack=>({...e,idTrack});
+ const left=[e,play('2'),play('2'),play('gone')],right=[e,play('3'),{...play('4'),earlySkip:true}];
+ const lists=timeMixes(left,right,tracks);
+ assert.deepEqual(lists.map(list=>list.map(t=>t.id)),[['2'],['1'],['3']]);
+ assert.equal(left.length,4);
+});

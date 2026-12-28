@@ -63,8 +63,10 @@
   function media() {
     const ms = navigator.mediaSession; if (!ms) return;
     const set = (a, h) => { try { ms.setActionHandler(a, h); } catch {} };
-    set('nexttrack', () => fn('next')?.());
-    set('previoustrack', () => fn('previous')?.());
+    // On iOS the background player handles the command before preparing a track.
+    const mapped = action => !W.AfterhoursBackground && W.AfterhoursDevices?.remote?.(action);
+    set('nexttrack', () => mapped('nexttrack') || fn('next')?.());
+    set('previoustrack', () => mapped('previoustrack') || fn('previous')?.());
     window.AfterhoursDevices?.bind();
   }
   let lastPos = 0;
