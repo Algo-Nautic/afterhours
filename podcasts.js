@@ -1,7 +1,7 @@
 'use strict';
 // podcasts.js: find shows, follow them, stream episodes, go on where you stopped (on every device), and save episodes for offline.
 // Shows and episodes come from Apple’s public directory; the sound comes straight from each show’s own host. New episodes are
-// looked for when you open the app. Kept apart from music: nothing here enters your queue, history or taste.
+// checked on open, on returning online or to the app, and on demand. Kept apart from music: nothing here enters your queue, history or taste.
 (function (G) {
  const MAX = 400, DAY = 864e5, text = (v, n = 300) => typeof v === 'string' ? v.trim().slice(0, n) : '', list = v => Array.isArray(v) ? v : v ? [v] : [], num = v => /^\d{1,20}$/.test(String(v ?? '')) ? String(v) : '';
  const small = u => text(u, 500).replace(/\/\d+x\d+bb(-\d+)?\.(png|jpg)$/, '/300x300bb.jpg');
@@ -18,7 +18,11 @@
  function trim(doc, max = MAX) { const all = Object.entries(doc || {}).filter(([k, v]) => /^[se]:\d+$/.test(k) && v && typeof v === 'object'), keep = all.filter(([k]) => k[0] === 's'), eps = all.filter(([k]) => k[0] === 'e').sort((a, b) => (b[1].at || 0) - (a[1].at || 0)); return Object.fromEntries([...keep, ...eps.slice(0, Math.max(0, max - keep.length))]); }
  const follows = doc => Object.entries(doc).filter(([k, v]) => k[0] === 's' && !v.gone).map(([k, v]) => ({ id: k.slice(2), name: text(v.name), by: text(v.by), art: text(v.art, 500), since: Number(v.since) || 0 })).filter(x => x.name).sort((a, b) => a.name.localeCompare(b.name));
  // Episodes that came out in the last two weeks and that you have not started, newest first.
- const fresh = (eps, doc, now) => eps.filter(e => now - e.at < 14 * DAY && !doc['e:' + e.id]).sort((a, b) => b.at - a.at);
+ function fresh(eps, doc, now) {
+  const seen = new Set();
+  return eps.filter(e => e?.id && now - e.at < 14 * DAY && !doc['e:' + e.id])
+   .sort((a, b) => b.at - a.at).filter(e => !seen.has(e.id) && seen.add(e.id));
+ }
  const going = doc => Object.entries(doc).filter(([k, v]) => k[0] === 'e' && !v.done && v.pos > 10 && v.e?.url).sort((a, b) => b[1].at - a[1].at).map(([k, v]) => ({ ...v.e, id: k.slice(2), pos: v.pos }));
  const isDone = (at, dur, ended) => !!ended || dur > 0 && at > dur - Math.min(60, dur * .05);
  if (typeof module !== 'undefined' && module.exports) module.exports = { found, top, episodes, trim, follows, fresh, going, isDone };
@@ -42,13 +46,55 @@
  function load(id) {
   if (loading.has(id)) return loading.get(id);
   const p = O.json(`https://itunes.apple.com/lookup?id=${id}&country=${O.country}&entity=podcastEpisode&limit=200`).then(d => {
-   know(found(d)); const l = episodes(d); full.set(id, l); if (followed(id)) { cache[id] = { at: Date.now(), list: l.slice(0, 20).map(slim) }; for (const k of Object.keys(cache)) if (!followed(k)) delete cache[k]; save('podcast-episodes-v1', cache); } return l;
+   const shows = found(d), l = episodes(d).filter(e => !e.show || e.show === id);
+   // Do not replace a usable list with a blank, unrelated or malformed directory response.
+   if (!l.length && (full.get(id)?.length || cache[id]?.list?.length || !shows.some(s => s.id === id))) throw Error('No episode data');
+   know(shows); full.set(id, l); if (followed(id)) { cache[id] = { at: Date.now(), list: l.slice(0, 20).map(slim) }; for (const k of Object.keys(cache)) if (!followed(k)) delete cache[k]; save('podcast-episodes-v1', cache); } return l;
   }).finally(() => { loading.delete(id); }); loading.set(id, p); return p;
  }
- // Apple allows about 20 questions a minute, so shows are asked about one at a time, and only if it has been a few hours.
- async function check() {
-  if (checking || document.hidden || navigator.onLine === false) return; checking = true;
-  try { for (const s of follows(doc)) { if (Date.now() - (cache[s.id]?.at || 0) < 3 * 36e5 || Date.now() - (tried[s.id] || 0) < 6e5) continue; tried[s.id] = Date.now(); try { await load(s.id); again(); } catch {} await new Promise(r => setTimeout(r, 3500)); if (document.hidden) break; } } finally { checking = false; }
+ // A single paced queue covers automatic and manual refreshes. A detail page
+ // requesting the same show shares load()'s promise.
+ const failed = new Set();
+ let progress = '', lastManual = 0, cooldown;
+ const online = () => navigator.onLine !== false;
+ const cooling = () => lastManual && Date.now() - lastManual < 30000;
+ async function check(manual = false) {
+  if (checking || document.hidden || !online() || (manual && cooling())) return;
+  const due = follows(doc).filter(({id}) => manual ||
+   (Date.now() - (cache[id]?.at || 0) >= 3 * 36e5 && Date.now() - (tried[id] || 0) >= 6e5));
+  if (!due.length) return;
+  checking = true;
+  if (manual) {
+   lastManual = Date.now();
+   clearTimeout(cooldown);
+   cooldown = setTimeout(again, 30100);
+  }
+  try {
+   for (const [i, {id}] of due.entries()) {
+    if (i) await new Promise(r => setTimeout(r, 3500));
+    if (document.hidden || !online()) break;
+    if (!followed(id)) continue;
+    progress = 'Checking show ' + (i + 1) + ' of ' + due.length + '…';
+    again();
+    tried[id] = Date.now();
+    try { await load(id); failed.delete(id); }
+    catch { failed.add(id); }
+   }
+  } finally { checking = false; progress = ''; again(); }
+ }
+ function drawCheck(el) {
+  const row = el.querySelector('.po-check'), shows = follows(doc);
+  row.hidden = !shows.length;
+  if (row.hidden) return;
+  const stamps = shows.map(s => cache[s.id]?.at).filter(Number.isFinite);
+  const errors = shows.filter(s => failed.has(s.id)).length;
+  const checked = stamps.length === shows.length
+   ? 'All checked since ' + new Date(Math.min(...stamps)).toLocaleString(undefined, {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})
+   : stamps.length + ' of ' + shows.length + ' shows checked';
+  const status = !online() ? 'Offline · ' + checked : progress || (errors ? errors + (errors === 1 ? ' show' : ' shows') + ' couldn’t update. ' : '') + checked;
+  const label = row.querySelector('[role=status]'), button = row.querySelector('button');
+  if (label.textContent !== status) label.textContent = status;
+  button.disabled = !online() || checking || !!cooling();
  }
  async function loadTop() { if (tops && Date.now() - tops.at < DAY || navigator.onLine === false || Date.now() - (tried.top || 0) < 6e4) return; tried.top = Date.now(); try { const l = top(await O.json(`https://itunes.apple.com/${O.country}/rss/toppodcasts/limit=50/json`)); if (l.length) { tops = { at: Date.now(), country: O.country, list: know(l) }; save('podcast-top-v1', tops); } } catch {} again(); }
 
@@ -80,6 +126,7 @@
  style.textContent = '.po-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:var(--s4) var(--s3)}.po-grid .o-card{max-width:none}.po-grid .out-art{width:100%;height:auto;aspect-ratio:1}.po-find{display:flex;gap:var(--s2);margin:0 0 var(--s4)}.po-find input{flex:1;min-width:0;height:44px;padding:0 var(--s4);border-radius:99px;border:1px solid var(--edge);background:var(--surface-1);color:var(--ink);font-size:16px}'
   + '.po-top{display:flex;gap:var(--s4);align-items:center;margin-bottom:var(--s4)}.po-top .out-art{width:112px;height:112px;border-radius:var(--r2);font-size:34px}.po-top>div{min-width:0}#outPage .po-top h1{font-size:22px;overflow-wrap:anywhere}.po-row{border-bottom:1px solid var(--edge);padding:var(--s1) 0}.po-row .o-row{border:0}.po-row .o-row b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.po-row.done b{color:var(--ink-2)}'
   + '.po-row details{color:var(--ink-2);font-size:var(--t-m)}.po-row summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-size:13px}.po-row details p{white-space:pre-line;overflow-wrap:anywhere;margin:0 0 var(--s3);max-width:70ch}.po-line{display:block;height:3px;border-radius:2px;background:var(--surface-2);margin-top:4px;overflow:hidden}.po-line i{display:block;height:100%;background:var(--accent)}';
+ style.textContent += '.po-check:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:var(--s4)}.po-check .o-sub{flex:1 1 130px;margin:0}.po-check button{min-height:44px}.po-check button:disabled{opacity:.55}';
  document.head.append(style);
  const when = t => { const d = Math.floor((Date.now() - t) / DAY); return !t ? '' : d < 1 ? 'Today' : d < 2 ? 'Yesterday' : d < 7 ? d + ' days ago' : new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', ...(d > 300 ? { year: 'numeric' } : {}) }); };
  const mins = s => s >= 3600 ? Math.floor(s / 3600) + ' hr ' + Math.round(s % 3600 / 60) + ' min' : Math.max(1, Math.round(s / 60)) + ' min';
@@ -99,8 +146,8 @@
   return sec('Continue', go.map(e => epRow(e, true)).join('')) + sec('New episodes', nw.map(e => epRow(e, true)).join('')) + sec('Your shows', fl.length ? grid(fl) : '') + sec('Saved on this device', sv.map(e => epRow(e, true)).join('')) + (tops?.list?.length ? sec('Top shows in ' + esc(O.placeName), grid(tops.list)) : '') || `<p class="o-sub" role="status">${navigator.onLine === false ? 'You’re offline.' : 'Loading…'}</p>`;
  }
  function draw(el) {
-  if (!el.querySelector('.po-find')) el.innerHTML = `<h1>Podcasts</h1><p class="o-sub">Follow a show and its new episodes come by themselves.</p><form class="po-find" role="search"><input type="search" placeholder="Search podcasts" aria-label="Search podcasts" enterkeyhint="search" maxlength="100" value="${esc(query)}"></form><div class="po-body"></div>`;
-  line.clear(); fill(el.querySelector('.po-body'), results()); loadTop(); check();
+  if (!el.querySelector('.po-find')) el.innerHTML = `<h1>Podcasts</h1><p class="o-sub">Follow a show and its new episodes come by themselves.</p><form class="po-find" role="search"><input type="search" placeholder="Search podcasts" aria-label="Search podcasts" enterkeyhint="search" maxlength="100" value="${esc(query)}"></form><div class="po-check" hidden><button type="button" class="out-act" data-check>Check now</button><span class="o-sub" role="status"></span></div><div class="po-body"></div>`;
+  drawCheck(el); line.clear(); fill(el.querySelector('.po-body'), results()); loadTop(); check();
  }
  // Redraws only what changed, and leaves the open notes, the focus and the scroll where they were.
  function fill(box, html) {
@@ -123,6 +170,7 @@
  const input = e => { if (!e.target.closest('.po-find')) return; query = e.target.value.trim(); clearTimeout(wait); wait = setTimeout(search, query ? 600 : 0); }, submit = (e, el) => { clearTimeout(wait); search(); el.querySelector('input')?.blur(); };
  function click(e) {
   const t = k => e.target.closest('[data-' + k + ']')?.dataset[k]; let v;
+  if (t('check') !== undefined) return check(true);
   if ((v = t('ep')) !== undefined) play(line.get(v)); else if ((v = t('keep')) !== undefined) saving.has(v) ? saving.get(v).stop.abort() : kept[v] ? drop(v) : line.has(v) && keepFile(line.get(v)); else if ((v = t('show')) !== undefined) C().go('show:' + v); else if ((v = t('follow')) !== undefined) { follow(v); if (followed(v) && full.has(v)) { cache[v] = { at: Date.now(), list: full.get(v).slice(0, 20).map(slim) }; save('podcast-episodes-v1', cache); } }
   else if (t('sort') !== undefined) { oldest = !oldest; limit = 40; again(); } else if (t('more') !== undefined) { limit += 60; again(); } else if (t('again') !== undefined) { drawShow.err = null; again(); }
  }
@@ -138,6 +186,10 @@
  box.addEventListener('click', e => { if (e.target.closest('[data-see]')) return C().go('podcasts'); const p = e.target.closest('[data-ep]'), s = e.target.closest('[data-show]'); if (p) play(near.get(p.dataset.ep)); else if (s) C().go('show:' + s.dataset.show); });
  function again() { try { paint(); if (view === 'podcasts' || view.startsWith('show:')) O.paint(); } catch (e) { console.warn('podcasts', e); } }
  let last = ''; addEventListener('afterhours:outside', e => { const s = e.detail.id + e.detail.playing; if (s !== last) { last = s; again(); } });
- const wake = () => { if (document.hidden) return; loadTop(); check(); }; document.addEventListener('visibilitychange', wake); setTimeout(wake, 4000);
+ const wake = () => { if (document.hidden) return; loadTop(); check(); again(); };
+ document.addEventListener('visibilitychange', wake);
+ G.addEventListener('online', wake);
+ G.addEventListener('offline', again);
+ setTimeout(wake, 4000);
  G.AfterhoursPodcasts = Object.freeze({ paint, check, follow, play });
 })(typeof window === 'undefined' ? globalThis : window);

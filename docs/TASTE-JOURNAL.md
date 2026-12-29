@@ -26,3 +26,15 @@ Swipe across the five illustrated stations or use the arrows. Press the round pl
 Use the sliders icon below the stations to pick up to four shortcuts. To reorder one, deselect it and select it again. Save keeps the order in this browser. Reset restores Headphones, Time Machine and Energy Arc after you save.
 
 On mobile, the three-dot menu opens Quick actions. Tap DNA for the listening profile, Journal and Radio. More opens the other listening tools. Drag down from the handle above the tabs or use Close to dismiss Music DNA.
+
+### Quick Play, volume matching and visuals
+
+Open Quick Play from Daily Radio, Quick Actions or Alt+P. Search, reorder the queue, undo removals or save a moment for later. Saved moments store the song ID, timestamp and optional label unencrypted in this browser on this site.
+
+Settings → Auto level reduces loud recordings toward −18 dBFS RMS when analysis and browser volume controls are available. It never boosts quiet recordings. This is an average signal estimate, so some differences in perceived volume remain. iOS can reserve control for the device.
+
+In Worlds, select Auto · Follow song. Measured energy, brightness, tempo and key shape the scene and motion. A tempo pulse estimates beat spacing when live input is unavailable. Swipe or choose a scene to take control.
+
+The Void also has an Auto switch. It keeps the current scene while waiting for measured features.
+
+If a vault request is missing, the app checks imported files and connected library entries for one matching recording. Title, artist, album and duration within two seconds must agree on the same version. The scan reads tags and duration on this device. Ambiguous matches stay unavailable.
