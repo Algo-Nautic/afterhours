@@ -543,6 +543,7 @@
       return native.apply(this, arguments);
     };
     steady.__afterhoursSteady = true; proto.scrollIntoView = steady;
+    if (innerWidth > 720 && $('right')) $('right').scrollTop = 0; // a line shown before this ran may have moved the desktop panel
     const panel = $('lyricPanel');
     if (panel) ['touchstart', 'wheel', 'pointerdown'].forEach(ev => panel.addEventListener(ev, () => { userScrollAt = Date.now(); }, { passive: true }));
   }
