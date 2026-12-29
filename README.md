@@ -20,7 +20,7 @@ Open the ✦ orb (or the **Intelligence** section in the sidebar) for:
 
 - **Ask Oracle** (⌘K / Ctrl+K or `/`): fuzzy search across tracks, artists and playlists, app commands (prefix `>`), and local natural-language vibes such as "chill late night 30 min" or "120 bpm hype". Oracle shows how it read the request, then builds a queue with **Flow** ordering (harmonic Camelot neighbours, tempo proximity and an energy arc). Its "For right now" suggestions come from time of day and your own listening pattern. "New arrivals" surfaces tracks that recently landed from the private library pipeline. "Find more by <artist>" opens the existing discovery screen, where each exact recording still needs your explicit authorization; Oracle never requests downloads itself.
 - **Sonic DNA**: on-device analysis of tempo, key/mode (Camelot), energy, brightness and danceability. Demo/local files are analysed in idle time; streamed tracks are analysed live while they play. Values appear only after real analysis; unanalysed tracks show "—". Results stay in this browser's local storage and are never uploaded.
-- **The Void** (`V`): fullscreen audio-reactive WebGL scenes (Nebula, Warp Tunnel, Liquid Chrome, Kaleido) with kinetic synced lyrics and swipe gestures It shows the current and next lyric line; tap either (or ❝ / `Y`) to see all lyrics.
+- **The Void** (`V`): fullscreen audio-reactive WebGL scenes with kinetic synced lyrics. Swipe up or down, use ↑ / ↓ or tap a dot to switch between Nebula, Warp Tunnel, Liquid Chrome, Kaleido, Sunfall, Silk, Event Horizon, Night Train, Tidepool and Vinyl Bloom. Your choice is saved on this device. It shows the current and next lyric line; tap either (or ❝ / `Y`) to see all lyrics.
 - **Sonic Galaxy** (`G`): the library as a 3D star map positioned by sound, artist or listening time, with the queue drawn as a flight path and new arrivals blooming in as the library grows.
 - **Ambient colour**: the interface accent, glow and beat pulse follow the playing track.
 
@@ -177,3 +177,15 @@ The [Lite worker](ops-lite/README.md) provides a clone-free encrypted GitHub pub
 ## Render on-demand import experiment
 
 [The Render HTTPS importer](ops-render/README.md) is a low-resource, one-request-at-a-time web service for owner-authorized direct HTTPS audio files. It is not a Soulseek replacement. It verifies file checksum, exact metadata and full audio decode, and can publish encrypted chunks without Git clones. It defaults to validation-only and cannot publish until a separate single-writer cutover is enabled. Render's free allowance is limited and not a lifetime guarantee.
+
+## Music DNA
+
+Use **Music DNA** to see play time, listening hours, top songs and artists, repeats, finish rates and a poster for the selected period. Time windows compare with the preceding window. A short or partial history can skew comparisons. The music estimates come from signal processing and can be wrong, especially tempo multiples and key. They do not measure your emotions.
+
+- **Replay** lists days and plays recorded in this site's history. Photos and notes attached to the selected song stay in local browser storage. They are not encrypted by these controls.
+- **Map** plots up to 1,200 tracks. Drag to rotate or tap a dot. **Worlds** offers ten interactive scenes with a motion toggle. **DJ** orders up to 40 analyzed tracks by tempo, energy and key. Tap a cadence for workouts.
+- **Studio** applies local audio effects to demo or imported audio up to 40 MB and six minutes. This is a temporary stereo remix, not isolated stems. Pitch practice scores closeness to a chosen pitch class. Microphone processing stays local. Word timing interpolates synced lines.
+- **Sessions** has focus and reading timers, large playback targets and optional voice recognition. The browser's voice service may process speech remotely.
+- **Connect** pairs one trusted guest directly on a local network. Share the offer, return the answer and apply it on the host. Codes contain network information. The guest can control playback and queue tracks. Matching titles and artists allow approximate sync, subject to network and browser restrictions. Blend sends selected favorite metadata only when you press Share favorites. No private audio, history or credentials are transmitted by pairing. Disconnect when done.
+
+Music DNA reads available journal events, merging device and synced entries by event ID, without writing a duplicate history. The local chart can cover a shorter period than the lifetime totals. The native encrypted streaming, storage and crossfade controls remain authoritative. Listening Room includes vinyl playback, synchronized lyrics, browser-local timestamp marks, A–B loop, playback speed and sleep cutoff. The waveform is available for supported local audio, with a timeline for streams. Mix Lab alternates favorites and tracks absent from recent history.
