@@ -25,7 +25,14 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix: { suite: [e2e, inject, ui] }
+      matrix:
+        suite: [inject, ui, karaoke, outside]
+        part: ['1/1']
+        include: # these time real playback: one browser at a time, shared between four machines
+          - { suite: e2e, part: 1/4 }
+          - { suite: e2e, part: 2/4 }
+          - { suite: e2e, part: 3/4 }
+          - { suite: e2e, part: 4/4 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,3 +41,4 @@ jobs:
       - run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium
         working-directory: tests/e2e
       - run: node tests/run.mjs ${{ matrix.suite }}
+        env: { PART: '${{ matrix.part }}', LANES: 1 }
