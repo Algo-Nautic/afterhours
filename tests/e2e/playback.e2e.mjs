@@ -201,7 +201,7 @@ const tests={
   await p.click('#cxSheetActions [data-s=select]');assert.equal(await p.textContent('#cxSelBar b'),'1 selected')},
  async 'the player takes the colour of the cover, keeps one row of tools, and Home names what it will play'(p){
   await p.setViewportSize({width:390,height:844});await play(p,L(0));await p.evaluate(()=>{view='home';render()});await sleep(400);
-  const h=await p.evaluate(()=>({text:document.getElementById('experienceDescription').textContent,covers:document.querySelectorAll('#heroFan .art').length,chips:document.querySelector('.ah-chips').offsetHeight>0}));assert(/^With .*Artist/.test(h.text),h.text);assert.equal(h.covers,3);assert(h.chips);
+  const h=await p.evaluate(()=>({text:document.getElementById('experienceDescription').textContent,covers:document.querySelectorAll('#heroFan .art').length,chips:document.querySelector('.ah-chips').offsetHeight>0}));assert(/^With .*Artist/.test(h.text),h.text);assert.equal(h.covers,3);assert.equal(h.chips,false,'shortcuts wait under the ··· button');assert(await p.isVisible('#ahTools'));
   await p.evaluate(()=>{view='all';render()});assert.equal(await p.evaluate(()=>document.querySelector('.ah-chips').offsetHeight),0,'shortcuts are on Home only');
   await p.click('#mobileMiniOpen');await sleep(600);
   const hue=c=>p.evaluate(async c=>{const v=document.createElement('canvas');v.width=v.height=40;const x=v.getContext('2d');x.fillStyle=c;x.fillRect(0,0,40,40);const i=new Image();document.querySelector('#nowArt').append(i);i.src=v.toDataURL();await i.decode();await new Promise(r=>setTimeout(r,60));i.remove();return ((+document.documentElement.style.getPropertyValue('--tint-h'))%360+360)%360},c);
