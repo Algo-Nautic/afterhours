@@ -1,19 +1,19 @@
 # Next session
 
-Updated 27 December 2026. Branches `agent/claude/reliability` (playback fixes) and on top of it `agent/claude/player-core` (everything else), worked on in the folder `afterhours-core`. **Nothing is pushed or deployed**, so the live app still has the old faults. The folder `afterhours-reliability` now belongs to another session (`agent/claude/new-music`: podcasts and charts).
+Updated 27 December 2026. Branches: `agent/claude/reliability` (playback fixes), on top of it `agent/claude/player-core`, and the phone redesign on `agent/claude/room` (folder `afterhours-room`). **Nothing is pushed or deployed**, so the live app still has the old faults.
 
 ## State
 
-- Every P0 and P1 fault found is fixed and tested in the simulator or Chromium. AH-B14 (P2) is open; an overloaded simulator is the likely cause.
-- New since the last iPhone run (`01a3675`), tested in Chromium only: lists that draw only visible rows, lyric timing, pins, resting songs, top songs, On this day, offline by habit, find in a list, sleep at end of album.
-- A bolder look is being built on `agent/claude/wip-design` (room.css, room.js).
+- The redesign is built (`abd50b2`, review fixes `8147946`); see [TEST-RESULTS.md](TEST-RESULTS.md). The iPhone simulator check of it: not checked yet. Nothing tested on a real iPhone.
+- AH-B14 (P2) stays open: no clean two-hour run yet. The soak now counts only time when the Mac had room to play sound.
+- Karaoke from main is merged into `agent/claude/reliability`, not yet into this branch.
 - Pushing is approved only if a two-hour soak is clean, only for the playback fixes, and only as a pull request. No merge, no deployment.
 
 ## Next
 
-1. Review and merge the redesign.
-2. All checks on a quiet Mac, also “large: only rows near the screen”, whose 200 ms limit fails under load.
-3. On the iPhone simulator: the 12 checks, then everything listed above.
+1. Finish the iPhone simulator check of the redesign, then the 12 checks.
+2. Bring karaoke into this branch.
+3. All checks on a quiet Mac, including the reorder check and “large: only rows near the screen”, which can fail under load.
 4. A new two-hour soak with nothing else running.
 5. The best open ideas in [IDEAS.md](IDEAS.md); AH-R09 smaller, faster start.
 

@@ -1,7 +1,7 @@
 <!-- Generated from backlog.json by scripts/docs.mjs. Do not edit here. -->
 # Bug tracker
 
-Updated 2026-12-26. 24 fixed, 1 open. “Fixed” means fixed on this branch; nothing is deployed until it is pushed.
+Updated 2026-12-27. 25 fixed, 1 open. “Fixed” means fixed on this branch; nothing is deployed until it is pushed.
 
 | ID | Priority | Status | Problem | Commit |
 |---|---|---|---|---|
@@ -30,6 +30,7 @@ Updated 2026-12-26. 24 fixed, 1 open. “Fixed” means fixed on this branch; no
 | AH-B23 | P1 | done | Search jumped while typing on a phone | this commit |
 | AH-B24 | P1 | done | Letting go after holding a song could start it | this commit |
 | AH-B25 | P2 | done | Flow took a song you queued out again | this commit |
+| AH-B26 | P1 | done | Letting go after holding a song could open the artist or album under the finger | abd50b2 |
 
 ## AH-B01 Songs jump back or forward and repeat
 
@@ -194,7 +195,7 @@ Updated 2026-12-26. 24 fixed, 1 open. “Fixed” means fixed on this branch; no
 - **Expected:** Clock and sound stop together
 - **Actual:** Once in 22 min: sound stopped at 47.3 s, clock ran to 49.9 s, then returned. Heard as a gap, not a repeat
 - **Root cause:** Overload of the simulator is the likely cause, not proven. A page without any Afterhours code gave the same short repeats (0.45, 1.05 and 2.17 s in 10 minutes) under the same load. On a calmer Mac that page stayed exact for over an hour and then through 560 seeks, pauses and plain readings
-- **Evidence:** soaks of 26 December, tests/e2e/bare.ios.mjs with QUIET and with REPEATS
+- **Evidence:** soaks of 26 December, tests/e2e/bare.ios.mjs with QUIET and with REPEATS. Since abd50b2 the soak counts only time when the Mac had room to play sound (tests/lib/spare.cjs); no clean two-hour run yet.
 - **Fix:** None. A new two-hour soak on a quiet Mac decides it; REPEATS=10 bare.ios.mjs is the control
 - **Regression test:** continuity.ios.mjs (SOAK)
 - **Verified:** open
@@ -330,3 +331,15 @@ Updated 2026-12-26. 24 fixed, 1 open. “Fixed” means fixed on this branch; no
 - **Fix:** queue.js remembers which songs came from a list you set; Flow leaves those alone
 - **Regression test:** playback.e2e.mjs
 - **Verified:** automated-tested
+
+## AH-B26 Letting go after holding a song could open the artist or album under the finger
+
+- **Severity:** P1 · **Component:** ios.js, connect.js · **Status:** done
+- **Reproduce:** On a phone hold a song on its artist or album name, then let go
+- **Expected:** The options stay open, nothing else happens
+- **Actual:** The artist or album page opened
+- **Root cause:** connect.js handled the tap before the guard in ios.js; both listened on document
+- **Evidence:** Root cause read in the code; fixed in abd50b2
+- **Fix:** The guard listens on window, so it runs first
+- **Regression test:** playback.e2e.mjs hold check
+- **Verified:** automated-tested (Chromium); not checked on a real iPhone

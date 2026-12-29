@@ -1,6 +1,6 @@
 # Feature inventory
 
-Taken from the in-app feature list, the module headers and the screens, 26 December 2026. **Tests** says what really checks a feature: *unit* (`tests/`), *browser* (Chromium), *iPhone* (simulator), *screen* (layout and injection audit only, not behaviour), *none*.
+Taken from the in-app feature list, the module headers and the screens, 26 December 2026, look added 27 December. **Tests** says what really checks a feature: *unit* (`tests/`), *browser* (Chromium), *iPhone* (simulator), *screen* (layout and injection audit only, not behaviour), *none*.
 
 | Area | Feature | Module | Tests |
 |---|---|---|---|
@@ -27,6 +27,7 @@ Taken from the in-app feature list, the module headers and the screens, 26 Decem
 | | Taste rules and undo | `taste-rules.js`, `taste.js` | partly unit |
 | | Ask, Oracle, Brain | `ask.js`, `oracle.js`, `brain.js` | screen, partly unit |
 | Statistics | Memory, Your year, Taste DNA, Time Warp, Insight | same names | partly unit |
+| Phone look | Now Playing sheet that follows the finger, colour from the cover, one icon set, folding title bar, tools shelf | `room.js`, `room.css` | unit, browser; iPhone not checked yet |
 | Visual | Void, Galaxy, Lucid, Lyric Lens, Stage, Sleeves | same names | screen |
 | Security | Unlock, remembered device, sealed token, app keys | `sealed-access.js`, `device-vault.js`, `keychain.js` | unlocking used by every browser check |
 | Data | Backup file, restore, delete | `yearbook.js` | unit |

@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated": "2026-12-26",
+ "updated": "2026-12-27",
  "note": "Source of truth. docs/ROADMAP-24-MONTHS.md and docs/BUG-TRACKER.md are generated: node scripts/docs.mjs",
  "items": [
   {
@@ -348,7 +348,7 @@
    "testingRequirements": [
     "continuity.ios.mjs (SOAK)"
    ],
-   "evidence": "soaks of 26 December, tests/e2e/bare.ios.mjs with QUIET and with REPEATS",
+   "evidence": "soaks of 26 December, tests/e2e/bare.ios.mjs with QUIET and with REPEATS. Since abd50b2 the soak counts only time when the Mac had room to play sound (tests/lib/spare.cjs); no clean two-hour run yet.",
    "verification": "open",
    "commitReference": "",
    "blockers": []
@@ -628,6 +628,31 @@
    "evidence": "The check fails with the old flow.js",
    "verification": "automated-tested",
    "commitReference": "this commit",
+   "blockers": []
+  },
+  {
+   "id": "AH-B26",
+   "type": "bug",
+   "title": "Letting go after holding a song could open the artist or album under the finger",
+   "description": "After holding a song, lifting the finger opened the artist or album link that was under it",
+   "priority": "P1",
+   "component": "ios.js, connect.js",
+   "status": "done",
+   "dependencies": [],
+   "reproduction": "On a phone hold a song on its artist or album name, then let go",
+   "expected": "The options stay open, nothing else happens",
+   "actual": "The artist or album page opened",
+   "rootCause": "connect.js handled the tap before the guard in ios.js; both listened on document",
+   "implementation": "The guard listens on window, so it runs first",
+   "acceptanceCriteria": [
+    "Lifting the finger after a hold opens no link"
+   ],
+   "testingRequirements": [
+    "playback.e2e.mjs hold check"
+   ],
+   "evidence": "Root cause read in the code; fixed in abd50b2",
+   "verification": "automated-tested (Chromium); not checked on a real iPhone",
+   "commitReference": "abd50b2",
    "blockers": []
   },
   {

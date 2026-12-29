@@ -69,3 +69,15 @@ Screens ask; only the engine touches the audio element. A request can name the s
 5. Type checking, beginning with the player.
 
 Each step is a separate local commit and must pass every check. Not possible in a browser, so not planned: CarPlay, a Watch app, Live Activities, and sound processing with the iPhone locked.
+
+# Design decision, 27 December 2026: one lamp in a dark room
+
+**The playing cover is the only source of colour on the phone.** Accent, wall and player take their colour from it. One inline SVG icon set, a title bar that folds, a tools shelf, and the small player and Now Playing as one sheet that moves on a spring and follows the finger (`room.js`, `room.css`, abd50b2 and 8147946).
+
+| Alternative | Why not |
+|---|---|
+| Keep fixed accent colours and boxed controls | Colour and lines competed with the covers |
+| Make up a colour for songs not yet measured | It would invent a look. Such covers stay grey until analysed on purpose |
+| Keep two separate players with a slide animation | It cannot follow the finger or be caught in mid-air |
+
+**Cost.** A second style and script layer loaded after the others; other modules' text icons are swapped at run time; the sheet needs its own tests, and a review found six faults in it (fixed in 8147946). Tested in Chromium only; the iPhone check is not done yet.

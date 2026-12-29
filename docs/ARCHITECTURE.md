@@ -22,6 +22,10 @@ Scripts are ordinary globals loaded in the order of `index.html`. `app.js` owns 
 4. iOS reports a cut stream as a normal ending, or only waits. `background.js` compares the time with the song's length and waits for the rest.
 5. `playlog.js` records playback events on the device and saves an entry when the position jumps back without a request.
 
+## Phone look
+
+`room.js` and `room.css`, loaded last: icons, colour from the playing cover, the folding title bar, the tools shelf, and the one sheet that is both the small player and Now Playing. It does not touch the audio element.
+
 ## Synced data
 
 `syncdoc.js` keeps small encrypted documents in step through `/v1/state`. Users of it: removed songs, sound measurements, activity, and favourites and playlists (`library-sync.js`). The Worker accepts 60,000 characters per document and returns the 20 newest when no id is given.
@@ -42,4 +46,5 @@ Scripts are ordinary globals loaded in the order of `index.html`. `app.js` owns 
 | Seeks go only to memory on iPhone | Streamed FLAC was up to 46 s away from the clock |
 | Merge playlists from both devices | “Newest wins” would drop one side's edits |
 | No framework or build step; one owner for the player | Compared and measured in [DECISIONS.md](DECISIONS.md) |
+| Colour comes only from the playing cover | Recorded with alternatives in [DECISIONS.md](DECISIONS.md) |
 | No CarPlay or Watch app | Not possible for web apps (AH-R19) |

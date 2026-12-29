@@ -6,7 +6,7 @@ Updated 27 December 2026. **19 before, 70 now, out of 100.** Each score is the s
 
 | Area | Before | Now | Missing |
 |---|---|---|---|
-| Playback reliability | 0 | **67** | Two hours without a repeat, stall or stop (88 clean minutes, then faults on an overloaded Mac, AH-B14); Confirmed on a real iPhone (owner, AH-R02) |
+| Playback reliability | 0 | **67** | Two hours without a repeat, stall or stop (88 clean minutes, then faults on an overloaded Mac; no clean two-hour run since, AH-B14); Confirmed on a real iPhone (owner, AH-R02) |
 | Startup | 25 | **50** | No start task over 200 ms on a slow processor (1014 to 393 ms); Under 40 scripts at start (about 80, AH-R09) |
 | Streaming | 75 | **75** | Seek at once in a song still downloading (AH-R05) |
 | Audio continuity | 50 | **50** | Gapless albums on iPhone (AH-R11); Even loudness on iPhone (AH-R10) |
@@ -30,7 +30,7 @@ Updated 27 December 2026. **19 before, 70 now, out of 100.** Each score is the s
 - Yes: A lost connection waits instead of skipping the song. playback.e2e, iPhone suite
 - Yes: Random use with failures breaks no rule. chaos.e2e; it cannot run on the original
 - Yes: Only the engine touches the player. player.test
-- No: Two hours without a repeat, stall or stop. 88 clean minutes, then faults on an overloaded Mac, AH-B14
+- No: Two hours without a repeat, stall or stop. 88 clean minutes, then faults on an overloaded Mac; no clean two-hour run since, AH-B14
 - No: Confirmed on a real iPhone. owner, AH-R02
 
 **Startup**
@@ -100,8 +100,8 @@ Updated 27 December 2026. **19 before, 70 now, out of 100.** Each score is the s
 
 **Test coverage**
 
-- Yes: Pure logic covered by unit suites. 50 suites
-- Yes: Real browser playback covered. 71 checks
+- Yes: Pure logic covered by unit suites. 52 suites
+- Yes: Real browser playback covered. 72 checks
 - Yes: What is heard is measured on iPhone. continuity.ios
 - Yes: Random and failure testing. chaos.e2e
 - No: Checks run on GitHub for each change. written, never run
