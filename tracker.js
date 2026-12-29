@@ -449,7 +449,7 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
       ['⚡', 'Instant start', 'Songs you replay, touch, or are likely to play next are kept encrypted on this device (up to 400 MB), so they start in milliseconds instead of downloading first.', null, null, 1],
       ['↻', 'Queue, shuffle, repeat, favorites', 'Everything you expect, plus playlists, a playback queue and a sleep timer (15–60 min or end of track).', null, null],
       ['❝', 'Synced lyrics', 'Import .lrc files or opt in to automatic LRCLIB lyrics verified by duration, cached on device. “Wrong lyrics?” and paste-your-own.', null, null],
-      ['🎤', 'Karaoke', 'Takes the lead vocal out of the song that is playing, on your device, and fills in the lyrics word by word. Keep a little of the singer as a guide on computers and Android. Works on stereo recordings; echoes and off-centre voices can remain.', 'karaoke', null, 1],
+      ['🎤', 'Karaoke', 'Takes every voice out of the song that is playing and keeps the music, on your device, and fills in the lyrics word by word. The first time it gets the vocal remover, about 37 MB. Keep a little of the singer as a guide with the Singer slider. Older browsers get a basic filter.', 'karaoke', null, 1],
       ['◍', 'FX Rack', 'Slowed + reverb, nightcore, 8D orbit, lo-fi tape, bass boost, underwater, concert hall and radio with rotary knobs.', 'fx', null],
       ['⏭', 'Lock-screen skip buttons', 'Lock screen, Control Center, AirPods and CarPlay show previous/next track (not ±10 s) with a live scrubber.', null, null],
       ['⇆', 'Swipe the mini player', 'Swipe ← for next, → for previous, ↑ to open Now Playing. Hold ▶ to talk.', 'pocket', null],

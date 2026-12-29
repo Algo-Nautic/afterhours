@@ -21,7 +21,7 @@ Afterhours is a static, mobile-first private music player. Production is the `ma
 | Public-metadata discovery | `discovery.js` |
 | Listening synchronization | `stats.js`, `stats-worker/` |
 | Encrypted range streaming | `vault.js`, `vault-stream-sw.js`, `device-vault.js` |
-| Sonic intelligence and immersive modes | `hub.js`, `sonic.js`, `ambient.js`, `oracle.js`, `void.js`, `galaxy.js`, `sound.js`, `radar.js`, `acquire.js`, `soundprint.js`, `sleeves.js`, `stage.js`, `ask.js`, `lucid.js`, `lens.js`, `vibepad.js`, `warp.js`, `fx.js`, `foresight.js`, `dna.js`, `karaoke.js`, `karaoke-dsp.js` (shared APIs: `window.AfterhoursHub` incl. `items()`, `window.AfterhoursSonic` incl. `graph()`/`setInsert()` — one effect insert at a time) |
+| Sonic intelligence and immersive modes | `hub.js`, `sonic.js`, `ambient.js`, `oracle.js`, `void.js`, `galaxy.js`, `sound.js`, `radar.js`, `acquire.js`, `soundprint.js`, `sleeves.js`, `stage.js`, `ask.js`, `lucid.js`, `lens.js`, `vibepad.js`, `warp.js`, `fx.js`, `foresight.js`, `dna.js`, `karaoke.js`, `karaoke-model.js`, `karaoke-dsp.js` (shared APIs: `window.AfterhoursHub` incl. `items()`, `window.AfterhoursSonic` incl. `graph()`/`setInsert()` — one effect insert at a time) |
 
 `app.js` and `index.html` are shared integration points; coordinate API/DOM changes first. Review service-worker/cache version changes when shipping playback or client asset changes. Keep the UI minimal, mobile-first, accessible, and responsive.
 
@@ -46,7 +46,7 @@ scripts/iphone.sh "iPhone 17e" 120 # the same as a two-hour soak
 node tests/e2e/bench.mjs           # start and seek times; pass another app folder to compare
 node tests/e2e/vitals.mjs          # processor use, memory and start-up
 node tests/e2e/karaoke.e2e.mjs        # karaoke, live and on the iPhone code path
-node tests/e2e/karaoke.ios.mjs        # karaoke in Safari: open the printed address, tap Start checks once
+node tests/e2e/karaoke.ios.mjs        # the basic filter in Safari: open the printed address, tap Start checks once
 ```
 
 Test desktop and mobile demo playback, navigation, search, queue, playlists, available/unavailable filters, seeking, lyrics, and smart mixes. Test changed private features using only authorized credentials locally; never paste credentials into code, logs, commits or screenshots. Check that listening events remain encrypted and retry offline, and that discovery imports cannot proceed without explicit authorization for the exact recording. Verify media availability from the committed private index and referenced chunks, not staged files.

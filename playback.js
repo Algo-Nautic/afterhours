@@ -110,6 +110,12 @@
     volumeControl = true;
   } catch {}
 
+  // Play another copy of the current song from here on (karaoke.js), on computers and Android; background.js does it on iPhone.
+  // Returns its address. The place is set before the copy has loaded, so a seek made meanwhile wins.
+  function swap(blob) {
+    const at = a.currentTime, playing = !a.paused && !a.ended, rate = a.playbackRate, url = URL.createObjectURL(blob);
+    a.src = url; a.load(); a.playbackRate = rate; a.currentTime = at; if (playing) a.play().catch(() => {}); V()?.closeStream?.(); return url;
+  }
   // ---------- gapless and crossfade ----------
   const CK = 'afterhours:crossfade-v1'; let crossfade = clamp(+read(CK, 0) || 0, 0, 12), gapless = !IOS;
   const tail = IOS ? null : new Audio(); let tailURL = null, tailFor = null, timer = 0, sync = 0, fader = 0, switching = false, lead = .045;
@@ -142,7 +148,7 @@
   }
   // The second player runs silently next to the first and is nudged into step before it takes over.
   function prepare(c) {
-    stopTail(); const b = c.vault ? V()?.heldNow?.(c.vault) : null, src = b ? (tailURL = URL.createObjectURL(b)) : isStream() ? null : a.currentSrc; if (!src) return;
+    stopTail(); const b = c.vault && !W.AfterhoursKaraoke?.state().copy ? V()?.heldNow?.(c.vault) : null, src = b ? (tailURL = URL.createObjectURL(b)) : isStream() ? null : a.currentSrc; if (!src) return;
     tailFor = c.id; tail.src = src; tail.volume = 0; tail.playbackRate = a.playbackRate; tail.preservesPitch = a.preservesPitch;
     tail.addEventListener('loadedmetadata', () => { if (tailFor !== c.id) return; tail.currentTime = a.currentTime + .03; tail.play().catch(() => stopTail()); }, { once: true });
     clearInterval(sync); sync = setInterval(() => {
@@ -180,7 +186,7 @@
   let tabs = null; try { tabs = new BroadcastChannel('afterhours-playback'); tabs.onmessage = e => { if (e.data?.type === 'playing' && !a.paused) { note('paused-by-other-tab'); a.pause(); stopTail(); } }; } catch {}
 
   W.AfterhoursPlayback = Object.freeze({
-    setTrim, volumeControl, availability, blocked, metrics, note, instantSwitch: !IOS, supportsCrossfade: !IOS, setCrossfade, crossfade: () => crossfade,
+    setTrim, swap, volumeControl, availability, blocked, metrics, note, instantSwitch: !IOS, supportsCrossfade: !IOS, setCrossfade, crossfade: () => crossfade,
     players: () => (tail ? [tail] : []), session: () => session && { ...session, buffered: bufferedAhead(), stream: isStream() }, log: () => log.slice(),
     transition: () => ({ prepared: tailFor, lead }), resetMetrics() { Object.assign(m, { starts: [], gaps: [], rebuffers: 0, rebufferMs: 0, failures: 0, plays: 0 }); saveM(); },
   });

@@ -13,7 +13,7 @@ export const REPO=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../
 const MiB=1048576,sleep=ms=>new Promise(r=>setTimeout(r,ms));
 export const PASS='synthetic-test-passphrase',TOKEN='github_pat_synthetic_test_only';
 
-export function buildVault({long=14,short=6,longSeconds=60,shortSeconds=8,filler=0,coded=0,codedSeconds=120,edit=null,statsSync=null,sung=0,shaped=0}={}){
+export function buildVault({long=14,short=6,longSeconds=60,shortSeconds=8,filler=0,coded=0,codedSeconds=120,edit=null,statsSync=null,sung=0,shaped=0,voiced=0,voicedSeconds=60}={}){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ah-rig-')),files=new Map(),tracks=[];
  const header={version:1,kdf:'PBKDF2-SHA256',iterations:600000,salt:randomBytes(16).toString('base64')},key=vaultKey(PASS,header);
  // Coded songs say what second you are hearing: the pitch is 1000 + 20*t Hz. The noise under it changes loudness a lot, so
@@ -34,11 +34,24 @@ export function buildVault({long=14,short=6,longSeconds=60,shortSeconds=8,filler
  // Sung songs: a "voice" of 440 Hz in the middle, 620 Hz on the left, 930 Hz on the right.
  for(let i=0;i<sung;i++){const f=path.join(dir,'s'+i+'.flac');execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','aevalsrc=.25*sin(2*PI*440*t)+.2*sin(2*PI*620*t)|.25*sin(2*PI*440*t)+.2*sin(2*PI*930*t):d=30:s=44100','-sample_fmt','s16',f]);
   const b=fs.readFileSync(f),id=randomBytes(16).toString('hex'),{iv,data}=encrypt(key,b,id+':0'),file=id+'-0.bin';files.set(file,data);tracks.push({id,title:'Sung '+i,artist:'Singer',album:'Sung',duration:30,quality:'FLAC',mime:'audio/flac',bytes:b.length,parts:[{file,iv,bytes:b.length,repo:'afterhours-stream'}]});}
+ // Voiced songs, on a Mac: a spoken voice in the middle, wide echoes of it, and a band whose drums and bass are in the middle too.
+ // truth: the voice and the band on their own, to measure what a vocal remover leaves of each.
+ const truth={};if(voiced){execFileSync('say',['-v','Samantha','-o',path.join(dir,'say.aiff'),'Walking by the river when the summer sun was high. Sing it back to me tonight, sing it back to me. I remember every word you said, every light along the shore.']);
+  const pcm=(f,...a)=>{execFileSync('ffmpeg',['-v','error','-y',...a,'-t',String(voicedSeconds),'-ar','44100','-ac','2','-c:a','pcm_f32le',f])},v=path.join(dir,'v.wav'),b=path.join(dir,'b.wav');
+  pcm(v,'-stream_loop','30','-i',path.join(dir,'say.aiff'),'-af','aresample=44100,pan=stereo|c0=c0|c1=c0,volume=1.2');
+  const beat=x=>`mod(t\\,${x})`,band=(f,g)=>`.16*sin(2*PI*55*t)+.3*sin(2*PI*50*t+6*exp(-30*${beat(.5)}))*exp(-9*${beat(.5)})+.25*(random(0)-.5)*exp(-18*mod(t+.25\\,.5))+.07*sin(2*PI*${f}*t)+.05*sin(2*PI*${g}*t)`;
+  pcm(b,'-f','lavfi','-i',`aevalsrc=exprs=${band(220,330)}|${band(277,440)}:s=44100`);const raw=f=>{const d=execFileSync('ffmpeg',['-v','error','-i',f,'-f','f32le','-'],{maxBuffer:1e9});return new Float32Array(d.buffer.slice(d.byteOffset,d.byteOffset+d.length))};truth.voice=raw(v);truth.band=raw(b);
+  for(let i=0;i<voiced;i++){const f=path.join(dir,'m'+i+'.flac');execFileSync('ffmpeg',['-v','error','-i',v,'-i',b,'-filter_complex','[0][1]amix=2:normalize=0','-metadata','n='+i,'-sample_fmt','s16',f]);const d=fs.readFileSync(f),id=randomBytes(16).toString('hex'),{iv,data}=encrypt(key,d,id+':0'),file=id+'-0.bin';files.set(file,data);tracks.push({id,title:'Voiced '+i,artist:'Speaker',album:'Voiced',duration:voicedSeconds,quality:'FLAC',mime:'audio/flac',bytes:d.length,parts:[{file,iv,bytes:d.length,repo:'afterhours-stream'}]})}}
  for(let i=0;i<filler;i++){const id=randomBytes(16).toString('hex');tracks.push({id,title:'Filler '+i,artist:'Artist '+(i%400),album:'Album '+(i%900),duration:200,quality:'FLAC',mime:'audio/flac',bytes:100,parts:[{file:id+'-0.bin',iv:'AAAAAAAAAAAAAAAA',bytes:100,repo:'afterhours-stream'}]});}
  if(edit)tracks.forEach(edit);
  files.set('vault-index.json',sealManifest(header,key,{tracks,requests:[],playlists:[],...(statsSync?{statsSync}:{})}));fs.rmSync(dir,{recursive:true});
- return {files,tracks};
+ return {files,tracks,truth};
 }
+// How much of the voice and of the band of a Voiced song is still in a WAV copy of it, in dB (0: all of it).
+export function remains(vault,b,a=2,z=56){
+ const o=new Int16Array(b.buffer.slice(b.byteOffset+44,b.byteOffset+b.length)),{voice:v,band:m}=vault.truth,B=8192;
+ let vk=0,vv=0,bk=0,bb=0;for(let q=88200*a;q+B<=88200*z;q+=B){let x=0,y=0,c=0,ox=0,oy=0;for(let i=q;i<q+B;i++){const w=o[i]/32767;x+=v[i]*v[i];y+=m[i]*m[i];c+=v[i]*m[i];ox+=w*v[i];oy+=w*m[i]}const D=x*y-c*c;if(D<1e-6)continue;vk+=((ox*y-oy*c)/D)**2*x;vv+=x;bk+=((oy*x-ox*c)/D)**2*y;bb+=y}
+ const d=x=>+(10*Math.log10(x)).toFixed(1);return {voice:d(vk/vv),band:d(bk/bb),seconds:o.length/88200}}
 export async function startRig({root=REPO,vault,net={}}){
  const cond={ttfb:1100,mbps:40,offline:false,failNext:0,cutAfter:0,...net},log=[];
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'ah-cert-'));execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','2','-keyout',tmp+'/k','-out',tmp+'/c','-subj','/CN=api.github.com'],{stdio:'ignore'});
@@ -60,7 +73,7 @@ export async function startRig({root=REPO,vault,net={}}){
   }
   res.end();
  });
- const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.wav':'audio/wav','.png':'image/png','.webmanifest':'application/manifest+json'};
+ const types={'.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json','.wasm':'application/wasm','.wav':'audio/wav','.png':'image/png','.webmanifest':'application/manifest+json'};
  const site=http.createServer((req,res)=>{let p=decodeURIComponent(new URL(req.url,'http://x').pathname);if(p==='/')p='/index.html';if(cond.siteDown){req.socket.destroy();return;}const f=path.join(root,p);if(!f.startsWith(root)||!fs.existsSync(f)||fs.statSync(f).isDirectory()){res.writeHead(404);return res.end();}const d=fs.readFileSync(f),h={'Content-Type':types[path.extname(f)]||'application/octet-stream','Cache-Control':'no-cache','Accept-Ranges':'bytes'},m=/^bytes=(\d+)-(\d*)$/.exec(req.headers.range||''); // parts of a file, like GitHub Pages: without them the browser cannot seek
   const from=m?+m[1]:0,to=m&&m[2]?Math.min(+m[2],d.length-1):d.length-1;if(m&&from>=d.length){res.writeHead(416,{'Content-Range':'bytes */'+d.length});return res.end();}
   res.writeHead(m?206:200,{...h,'Content-Length':to-from+1,...(m?{'Content-Range':`bytes ${from}-${to}/${d.length}`}:{})});res.end(req.method==='HEAD'?undefined:d.subarray(from,to+1));});
