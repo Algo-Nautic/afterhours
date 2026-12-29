@@ -1,0 +1,45 @@
+/* Expand the native range's interactive area independently of the thin rail. */
+footer.player #seek {
+  min-width: 0;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+footer.player .seek { margin-top: 0; }
+footer.player .track, footer.player > div { min-width: 0; }
+@media (max-width: 720px) {
+  :root { --mobile-player-h: 92px; }
+  footer.player {
+    left: max(9px, env(safe-area-inset-left));
+    right: max(9px, env(safe-area-inset-right));
+    grid-template-columns: minmax(0,1fr) 132px;
+    padding: 6px 6px 36px 9px;
+    gap: 5px;
+  }
+  footer.player .track { gap: 5px; }
+  footer.player .controls { gap: 0; }
+  footer.player .controls :is(#prev,#play,#next) { width: 44px; height: 44px; }
+  footer.player :is(#prev,#next)::after { content: none; }
+  footer.player .seek, footer.player #seek { height: 36px; }
+  footer.player #seek::-webkit-slider-thumb { width: 13px; height: 13px; }
+  footer.player #seek:active { background-size: 100% 7px; }
+  footer.player .mini-open { min-height: 44px; min-width: 0; }
+}
+@media (min-width: 721px) {
+  footer.player {
+    padding: 3px max(14px,env(safe-area-inset-right)) calc(3px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
+  }
+  footer.player #seek { height: 36px; margin: 0; }
+  footer.player .controls { gap: clamp(1px, 1vw, 12px); }
+  footer.player .controls button { min-width: 44px; min-height: 44px; }
+}
+@media (min-width: 861px) and (max-width: 1120px) {
+  footer.player { grid-template-columns: minmax(0,1fr) minmax(270px,1.4fr) minmax(170px,.8fr); gap: 10px; }
+}
+/* Room uses a joined dock. Reserve a separate interactive row under the song. */
+@media (max-width:720px) {
+  html.rm body.experience-ready, html.rm body { --mobile-player-h:90px; }
+  html.rm .experience-ready footer.player { padding:5px 10px 36px 12px; }
+  html.rm .mobile-bottom-nav::before { top:calc(-1 * var(--mobile-player-h)); }
+  html.rm footer.player .seek { bottom:0;height:36px; }
+  html.rm footer.player #seek { pointer-events:auto;touch-action:none;height:36px;margin:0; }
+}

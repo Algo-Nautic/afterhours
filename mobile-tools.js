@@ -98,8 +98,9 @@
         b.onclick=()=>{close();el.click()};
         list.append(b);
       }
-      for(const [id,name] of [['hpOpen','Headphone Deck'],['enterRoom','Listening room'],['labLaunch','Mix lab'],['makeMix','Mix lab'],['goRadio','Daily Radio'],['importBtn','Add music']])
+      for(const [id,name] of [['quickLaunch','Quick Play'],['hpOpen','Headphone Deck'],['enterRoom','Listening room'],['labLaunch','Mix lab'],['makeMix','Mix lab'],['goRadio','Daily Radio'],['goWorlds','Visual worlds'],['importBtn','Add music']])
         add(main,$(id),name);
+      add(main,document.querySelector('.o-shelf[aria-label="Podcasts"] [data-see]'),'Podcasts');
       for(const b of document.querySelectorAll('.top .ah-chips > button'))
         add(extras,b,b.getAttribute('aria-label')||b.title||b.textContent.trim());
       add(extras,$('showFeatures'),'Features');

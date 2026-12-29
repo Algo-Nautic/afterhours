@@ -205,3 +205,9 @@ Music DNA → Eras groups recorded plays by local month and compares artist list
 ### Station learning and Energy arc
 
 Teach each Daily Radio station separately with More, Less and Never. Undo your last change or reset saved preferences on this device. Compare historical skips and completions for the suggested songs and your favorites. Music DNA → Arc builds a set of up to eight analyzed tracks. Pin tracks, edit energy or tempo targets and rebuild before playing or saving.
+
+### Podcast updates and responsive controls
+
+Open Podcasts from Quick Actions and follow a show. The app checks for episodes on launch, on return to the foreground and on reconnect when the last successful check is at least three hours old. Use Check now for an earlier refresh. Cached listings remain available if the directory fails. Publisher availability determines whether a stream plays. Closed apps do not poll for new episodes.
+
+Quick Play supports arrow keys and Enter, adapts to the phone keyboard and cancels stale searches. On narrow screens swipe Daily Radio to browse stations. Landscape phones keep spotlight actions alongside the title. See [listening features](docs/TASTE-JOURNAL.md) for volume matching, automatic visuals and saved moments.
