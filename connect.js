@@ -28,10 +28,10 @@
  function viewList(v) {
   if (v.startsWith('artist:')) { const k = norm(v.slice(7)); return pool().filter(t => artistsOf(t.artist).some(a => norm(a) === k)).sort((a, b) => byPlayable(a, b) || String(a.album).localeCompare(String(b.album))) }
   if (v.startsWith('album:')) { const k = norm(v.slice(6)); return pool().filter(t => norm(t.album) === k).sort(byPlayable) }
-  if (v === 'playlists') return query() ? pool() : []; // [] is truthy, so list() never falls back
+  if (v === 'playlists' || window.AfterhoursOutside?.owns(v)) return query() ? pool() : []; // [] is truthy, so list() never falls back
   return null;
  }
- function title(v) { return v === 'playlists' ? 'Playlists' : v.startsWith('artist:') ? v.slice(7) : v.startsWith('album:') ? v.slice(6) : null }
+ function title(v) { return window.AfterhoursOutside?.owns(v) ? window.AfterhoursOutside.title(v) : v === 'playlists' ? 'Playlists' : v.startsWith('artist:') ? v.slice(7) : v.startsWith('album:') ? v.slice(6) : null }
  function label(v) { if (!v) return 'Your library'; if (v.startsWith('pl:')) return playlists.find(p => p.id === v.slice(3))?.name || 'Playlist'; return title(v) || LABELS[v] || 'Your library' }
  const kind = v => v.startsWith('pl:') ? 'pl' : v.startsWith('artist:') ? 'artist' : v.startsWith('album:') ? 'album' : v;
  const playlistOf = v => v?.startsWith('pl:') ? playlists.find(p => p.id === v.slice(3)) : null;
@@ -51,10 +51,15 @@
  function note(e) {
   if (!ready) return; const q = query(), row = e.target.closest?.('#rows tr[data-id]');
   if (!row && here && here.v === view && here.q === q && e.target.closest?.('dialog,.cx-sheet')) return; // a menu opened from that row
-  here = { v: view, q, y: scrollY, i: row ? AfterhoursRows.indexOf(row) : -1, id: row?.dataset.id, off: row?.getBoundingClientRect().top };
+  const rows = row ? [...row.parentElement.children].filter(r => r.dataset.id) : [], k = rows.indexOf(row), i = row ? AfterhoursRows.indexOf(row) : -1; // k: among the rows drawn; i: in the whole list
+  // near: the rows that can stand in if this song leaves the list. A following one moves up into its place; a preceding one stays put. In Recently played the song only moves to the top, so there a following one stays put too.
+  const near = row ? [...rows.slice(k + 1, k + 4).map(r => [r.dataset.id, r.getBoundingClientRect().top, true]), ...rows.slice(Math.max(0, k - 3), k).reverse().map(r => [r.dataset.id, r.getBoundingClientRect().top])] : [];
+  here = { v: view, q, y: scrollY, i, id: row?.dataset.id, off: row?.getBoundingClientRect().top, near };
  }
  function putBack(p) {
-  if (p.v === 'recent' || !list().some(t => t.id === p.id)) p = { ...p, id: null }; // it moved up or left the list: the height on the page still stands
+  const ids = new Set(list().map(t => t.id));
+  // It moved up or left the list: hold a neighbour instead. A height in pixels would not do, as rows not yet drawn are only guessed at.
+  if (p.v === 'recent' || !ids.has(p.id)) { const n = p.near?.find(([id]) => ids.has(id)); p = n ? { ...p, id: n[0], off: n[2] && p.v !== 'recent' ? p.off : n[1] } : { ...p, id: null } }
   const at = () => {
    const r = p.id && document.querySelector('#rows tr[data-id="' + CSS.escape(p.id) + '"]'), m = document.querySelector('.main');
    if (!r) return window.scrollTo({ top: p.y || 0, behavior: 'instant' });
@@ -198,7 +203,7 @@
    if (view !== lastView) { if (lastView && !goingBack) { back.push(here?.v === lastView ? here : { v: lastView, q: '' }); if (back.length > 20) back.shift() } goingBack = false; lastView = view; here = null; if (selecting && selView !== view) stopSelect(true) }
    if (['home', 'studio'].includes(view)) back.length = 0;
    document.body.dataset.cxView = query() ? 'search' : kind(view);
-   decorateRows(); header(); pivots(); emptyState(); sidebar(); shelf(); mobileNav(); selBar(); for (const m of ['Pins', 'OnThisDay', 'TopSongs', 'Rest']) window['Afterhours' + m]?.paint();
+   decorateRows(); header(); pivots(); emptyState(); sidebar(); shelf(); mobileNav(); selBar(); for (const m of ['Pins', 'OnThisDay', 'TopSongs', 'Rest', 'Outside', 'Trending', 'Podcasts']) window['Afterhours' + m]?.paint();
   } catch (e) { console.warn('connect render', e) }
  }
 
@@ -522,6 +527,7 @@
  }
  function mobileNav() {
   const nav = $c('mobileNav'); if (!nav) return; const k = kind(view);
+  if (window.AfterhoursOutside?.owns(view) && !query()) nav.querySelectorAll('[data-mobile-nav]').forEach(b => { const on = b.dataset.mobileNav === 'home'; b.classList.toggle('active', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current') });
   if (k === 'playlists' || k === 'pl' || k === 'favorites' || k === 'recent') nav.querySelectorAll('[data-mobile-nav]').forEach(b => { const on = b.dataset.mobileNav === 'playlists'; b.classList.toggle('active', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current') });
  }
  function wirePlus() {

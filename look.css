@@ -66,6 +66,7 @@ html{background:#111713!important}
  .experience-ready #home .hero h1{font-size:28px!important;line-height:1.08!important;letter-spacing:-1px!important;max-width:62%;margin:var(--s2) 0!important}
  .experience-ready #home .hero p{max-width:62%;font-size:var(--t-m)!important}
  .experience-ready #home .hero-spectrum{display:none}
+ #home .mix-deck{position:relative}
  .hero-fan{position:absolute;right:var(--s5);top:52px;width:108px;height:108px;pointer-events:none}
  .hero-fan>.art{position:absolute;inset:0;width:92px!important;height:92px!important;border-radius:var(--r2)!important;overflow:hidden;box-shadow:0 8px 22px #0008;font-size:28px}
  .hero-fan>.art:nth-child(1){z-index:3;transform:translate(0,14px) rotate(-4deg)}.hero-fan>.art:nth-child(2){z-index:2;transform:translate(12px,4px) rotate(5deg) scale(.95)}.hero-fan>.art:nth-child(3){z-index:1;transform:translate(24px,-4px) rotate(13deg) scale(.9)}

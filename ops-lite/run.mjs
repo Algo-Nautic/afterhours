@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import {execFileSync} from 'node:child_process';
-import {GitHub,ScopedVaultGitHub,loadRemote,selectCandidates,publishTrack,publishCatalogue,hashFile,decrypt,verifyPublishedTrack} from './publisher.mjs';
+import {GitHub,ScopedVaultGitHub,loadRemote,selectCandidates,publishTrack,publishCatalogue,hashFile,decrypt,verifyPublishedTrack,OVERFLOW} from './publisher.mjs';
 
 const read=async p=>JSON.parse(await fs.readFile(p,'utf8'));
 const check=(v,m)=>{if(!v)throw Error(m)};
@@ -17,11 +17,11 @@ const readToken=await readScoped('AFTERHOURS_GITHUB_READ_TOKEN'),writeToken=awai
 if(readToken&&apply)check(writeToken,'Scoped publishing token missing');
 const token=readToken?'':process.env.AFTERHOURS_GITHUB_TOKEN_FILE?(await fs.readFile(process.env.AFTERHOURS_GITHUB_TOKEN_FILE,'utf8')).trim():process.env.GH_TOKEN||process.env.GITHUB_TOKEN||execFileSync('gh',['auth','token'],{encoding:'utf8',stdio:['ignore','pipe','ignore']}).trim();
 const pass=(await fs.readFile(path.join(ops,'private-passphrase'),'utf8')).trimEnd();check(pass,'Private vault passphrase missing');
-const api=readToken?new ScopedVaultGitHub({owner,stream,media,readToken,token:writeToken},apply):new GitHub(owner,token);
+const api=readToken?new ScopedVaultGitHub({owner,stream,media,overflow:OVERFLOW,readToken,token:writeToken},apply):new GitHub(owner,token);
 const progressPath=path.join(outputs,'slskd-progress.json'),progress=await read(progressPath),upgrades=await read(path.join(outputs,'afterhours-lossless-upgrades.json')).catch(()=>({tracks:{}})),audit=await read(path.join(outputs,'music-progress.json')),discovery=await read(path.join(outputs,'afterhours-discovery-imports.json')).catch(()=>({requests:{}}));
 const knownAuthorized=new Set(Object.values(discovery.requests||{}).filter(r=>r.status==='authorized_import_queued').map(r=>Number(r.number)));
 const aliases=await read(path.join(workspace,'work/slskd/catalogue-aliases.json')).catch(()=>({}));
-const remote=await loadRemote(api,{stream,media,pass,write:apply});
+const remote=await loadRemote(api,{stream,media,overflow:OVERFLOW,pass,write:apply});
 const requests=new Map(remote.manifest.requests.map(r=>[Number(r.number),r]));
 // Original list and explicitly approved additions only; never enqueue a speculative recommendation.
 for(const r of audit.tracks||[]){const n=Number(r.number);if(!Number.isSafeInteger(n)||n<1||requests.has(n))continue;if(n>327&&(!knownAuthorized.has(n)||r.discovery?.licenseBasis!=='user_authorized_soulseek_download_and_private_cloud_storage'))continue;requests.set(n,{number:n,title:r.title,artist:r.artist,versions:r.catalogue_versions?.length?r.catalogue_versions:aliases[n]||[]});}
@@ -51,7 +51,7 @@ console.log(JSON.stringify({published:result.track?1:0,quality:result.track?.qua
 if(cleanup){
  let cleanupRow=candidate?.row,cleanupTrack=result.track,cleanupNumber=candidate?.number;
  if(!cleanupTrack){
-  const current=await loadRemote(api,{stream,media,pass});const published=new Map(current.manifest.tracks.map(t=>[Number(t.requestNumber),t]));
+  const current=await loadRemote(api,{stream,media,overflow:OVERFLOW,pass});const published=new Map(current.manifest.tracks.map(t=>[Number(t.requestNumber),t]));
   for(const rows of [upgrades.tracks||{},progress.tracks||{}]){for(const [n,row] of Object.entries(rows)){const t=published.get(Number(n));if(row.status!=='verified_local'||!row.verification?.valid||!t||t.sha256!==row.verification.sha256||t.bytes!==Number(row.verification.bytes))continue;
     const roots=[root,path.join(workspace,'work/slskd/downloads')];let exists=false;for(const file of [row.organized_path,row.verification.path]){if(typeof file!=='string')continue;try{const real=await fs.realpath(file);if(real===path.resolve(file)&&roots.some(r=>real.startsWith(r+path.sep))&&(await fs.stat(real)).size===t.bytes){exists=true;break}}catch{}}
     if(exists){await verifyPublishedTrack(api,current,t);cleanupRow=row;cleanupTrack=t;cleanupNumber=Number(n);break;}}

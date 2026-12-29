@@ -1,13 +1,16 @@
 # Next session
 
-Updated 27 December 2026. Branches: `agent/claude/reliability` (playback fixes), on top of it `agent/claude/player-core`, and the phone redesign on `agent/claude/room` (folder `afterhours-room`). **Nothing is pushed or deployed**, so the live app still has the old faults.
+Updated 29 December 2026. Everything is on `main`: the playback fixes, the player and queue with one owner each, the phone redesign (`room.js`, `room.css`), waveforms, moments and A–B loops (`passages.js`), karaoke, Black Studio, Daily Radio, Music DNA, trending and podcasts.
 
 ## State
 
-- The redesign is built (`abd50b2`, review fixes `8147946`); see [TEST-RESULTS.md](TEST-RESULTS.md). The iPhone simulator check of it: not checked yet. Nothing tested on a real iPhone.
-- AH-B14 (P2) stays open: no clean two-hour run yet. The soak now counts only time when the Mac had room to play sound.
-- Karaoke from main is merged into `agent/claude/reliability`, not yet into this branch.
-- Pushing is approved only if a two-hour soak is clean, only for the playback fixes, and only as a pull request. No merge, no deployment.
+- The owner approved commit, push and deploy at every checkpoint.
+- AH-B14 (P2) stays open: no clean two-hour run yet. The soak counts only time when the Mac had room to play sound. Nothing tested on a real iPhone.
+- Branch `agent/claude/new-music`, on top of `387b369`: Trending, podcasts, albums as folder or zip (`outside.js`, `trending.js`, `podcasts.js`). Automated-tested; on an iPhone: physical device required.
+- Branch `agent/claude/fifty-repos`, on top of it: the app and importer know 50 private song repos (`OVERFLOW` in `ops-lite/publisher.mjs`, `allowedRepos` in `vault.js`; a test keeps them equal). The importer opens only the repos that hold songs plus the next with room.
+- **24 of the 50 repos exist** (`afterhours-stream-3` to `-22` were made on 27 December 2026). GitHub blocked repo creation twice, each time after 10. Make `-23` to `-48` on later days, no more than 5 at a time, private, with a README so `main` exists. The code works without them.
+- Before songs go past `afterhours-stream-2`: release the app first, then the importer, and give both GitHub tokens access to the new repos. If `GITHUB_OVERFLOW_REPOS` is set on Render, remove it.
+- `node scripts/vault-backup.mjs` copies every encrypted file to `~/Afterhours-Vault-Backup`; `--check` re-reads them all. R2 was considered and turned down by the owner: storage must stay free.
 
 ## Next
 
@@ -19,10 +22,9 @@ Updated 27 December 2026. Branches: `agent/claude/reliability` (playback fixes),
 
 ## Waiting for the owner
 
-- Approval to push, which deploys the site.
 - Ten minutes with a real iPhone: the checklist in [TEST-RESULTS.md](TEST-RESULTS.md).
 - Safari on the Mac for a few minutes, for AH-R03.
-- Deploying the importer (AH-B13). The sync Worker needs no change.
+- Access for both GitHub tokens to the new repos.
 
 ## Resume
 

@@ -484,6 +484,11 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
       ['▦', 'Playlists page & editing', 'A Playlists page (phone tab and sidebar) with Favorites, Recently played, sorting and Import; Add songs with search and suggestions; Select (long-press on phone) to add, queue, move up/down or remove many songs at once; Duplicate playlists.', null, null, 1],
       ['⌫', 'Remove songs from the app', 'Hide any song from Afterhours from its ··· menu or a selection, with Undo. Restore from Settings → Removed songs. Your private vault copy is never deleted.', null, null, 1],
     ]],
+    ['New music & podcasts', [
+      ['↗', 'Trending', 'What people buy most where you live, fresh each time you open the app, with artists you play first. Hear 30 seconds, put it on your list, buy the file and add it to your vault. Also full free songs from independent artists on Audius.', null, null],
+      ['◉', 'Podcasts', 'Search and follow shows, stream any episode, change the speed, save for offline, and go on where you stopped on any device. New episodes come by themselves.', null, null],
+      ['⇪', 'Add whole albums', 'Drop files, a folder or the zip from Bandcamp into Add music. They are stored encrypted in your vault.', null, null]
+    ]],
     ['Memory & stats', [
       ['◴', 'Memory', 'Real listening across 7/30/90/365 days: minutes, starts, completion, skips, FLAC time, P50/P90 startup, listening hours, writer/genre affinity. Replay sessions.', 'memory', null, 1],
       ['✦', 'Your year', 'Yearly replay, backup/restore and deletion controls for your data.', 'yearbook', null],

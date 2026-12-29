@@ -72,6 +72,30 @@
     return { title: clean(t.title) || (i > 0 ? name.slice(i + 3).trim() : name), artist: clean(t.artist) || (i > 0 ? name.slice(0, i).trim() : ''), album: clean(t.album) };
   }
 
+  // ---------- zip files (Bandcamp and most shops send an album as one) ----------
+  // Reads the list at the end of the file and takes out only the songs. Nothing is unpacked until the size is known to be fair.
+  async function unzip(zip) {
+    const le = (b, o, n) => { let v = 0; for (let i = n - 1; i >= 0; i--) v = v * 256 + b[o + i]; return v; }, bad = m => { throw Error(m); };
+    const from = Math.max(0, zip.size - 65557), tail = await bytes(zip, from, zip.size - from); let e = tail.length - 22;
+    while (e >= 0 && le(tail, e, 4) !== 0x06054b50) e--; if (e < 0) bad('not a complete zip file');
+    const count = le(tail, e + 10, 2), size = le(tail, e + 12, 4), start = le(tail, e + 16, 4); if (count === 0xffff || start === 0xffffffff || size > 32 << 20) bad('too big to open here; unzip it first');
+    const dir = await bytes(zip, start, size), out = []; let o = 0, big = 0;
+    for (let i = 0; i < count && o + 46 <= dir.length && le(dir, o, 4) === 0x02014b50; i++) {
+      const flags = le(dir, o + 8, 2), how = le(dir, o + 10, 2), packed = le(dir, o + 20, 4), real = le(dir, o + 24, 4), n = le(dir, o + 28, 2), at = le(dir, o + 42, 4), path = new TextDecoder().decode(dir.subarray(o + 46, o + 46 + n));
+      o += 46 + n + le(dir, o + 30, 2) + le(dir, o + 32, 2); const name = path.split(/[\\/]/).pop();
+      if (!TYPES.test(name) || name.startsWith('.') || /(^|\/)__MACOSX\//.test(path)) continue; if (flags & 1) bad('locked with a password'); if (real > MAX) { big++; continue; } if (how !== 0 && how !== 8) bad('packed in a way this browser can’t open');
+      const h = await bytes(zip, at, 30); if (le(h, 0, 4) !== 0x04034b50) bad('damaged'); const s = at + 30 + le(h, 26, 2) + le(h, 28, 2); let part = zip.slice(s, s + packed);
+      if (how === 8) { const parts = [], r = part.stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader(); let got = 0; for (;;) { const { done, value } = await r.read(); if (done) break; got += value.length; if (got > real) { r.cancel().catch(() => {}); bad('damaged'); } parts.push(new Blob([value])); } part = new Blob(parts); }
+      if (part.size !== real) bad('damaged'); out.push(new File([part], name, { lastModified: zip.lastModified }));
+    }
+    return { files: out, big };
+  }
+  // Everything inside dropped folders.
+  async function walk(entries) {
+    const out = [], look = async e => { if (!e) return; if (e.isFile) return out.push(await new Promise((y, n) => e.file(y, n))); const r = e.createReader(); for (;;) { const l = await new Promise((y, n) => r.readEntries(y, n)); if (!l.length) break; for (const x of l) await look(x); } };
+    for (const e of entries) try { await look(e); } catch {} return out;
+  }
+
   // ---------- upload ----------
   const b64 = s => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
@@ -141,7 +165,11 @@
   }
   function paint(x) { const el = q(`[data-iv="${x.id}"]`); if (el) { el.className = 'iv-row ' + x.state; el.innerHTML = rowHTML(x); } }
   async function add(files) {
-    const list = [...files].filter(f => TYPES.test(f.name)), skipped = files.length - list.length; let big = 0;
+    const list = [], zips = [], trouble = []; let big = 0, skipped = 0;
+    // A bought album also holds its cover and a booklet: those are left out without a word.
+    for (const f of files) if (TYPES.test(f.name) && !f.name.startsWith('.')) list.push(f); else if (/\.zip$/i.test(f.name)) zips.push(f); else if (!/\.(jpe?g|png|gif|pdf|txt|cue|log|m3u8?|nfo|lrc|url|ini|db)$/i.test(f.name) && !f.name.startsWith('.')) skipped++;
+    for (const z of zips) { say('Opening ' + z.name + '…'); try { const r = await unzip(z); list.push(...r.files); big += r.big; if (!r.files.length && !r.big) trouble.push(z.name + ' has no songs in it'); } catch (e) { trouble.push(z.name + ': ' + e.message); } }
+    list.sort((a, b) => (a.webkitRelativePath || a.name).localeCompare(b.webkitRelativePath || b.name, undefined, { numeric: true }));
     for (const file of list) {
       if (file.size > MAX) { big++; continue; }
       if (items.some(x => x.file.name === file.name && x.file.size === file.size && x.file.lastModified === file.lastModified)) continue;
@@ -149,7 +177,7 @@
       const el = doc.createElement('div'); el.dataset.iv = x.id; q('#ivList').append(el); paint(x);
     }
     buttons();
-    say([skipped && `${skipped} file${skipped === 1 ? '' : 's'} skipped (not a supported audio format)`, big && `${big} skipped (over 200 MB)`].filter(Boolean).join(' · '));
+    say([skipped && `${skipped} file${skipped === 1 ? '' : 's'} skipped (not a supported audio format)`, big && `${big} skipped (over 200 MB)`, ...trouble].filter(Boolean).join(' · '));
     if (key() && items.length) post('/v1/status', '{}', { 'Content-Type': 'application/json' }).catch(() => {});   // wake it while you check the names
   }
   const dlg = q('#importDialog');
@@ -158,16 +186,19 @@
     style.textContent = `#importDialog input{max-width:100%;box-sizing:border-box}#ivDrop{display:block;border:1.5px dashed var(--line,#444);border-radius:14px;padding:20px;text-align:center;cursor:pointer}#ivDrop.over,#ivDrop:focus-within{border-color:var(--accent,#c3ef87)}#ivDrop input{position:absolute;opacity:0;width:1px;height:1px}
 #ivList{max-height:42vh;overflow:auto;margin:10px 0}.iv-row{display:grid;grid-template-columns:minmax(0,1fr) 36px;gap:2px 8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line,#282830)}
 .iv-f{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#ivList .iv-f input{width:100%;margin:0;padding:8px;box-sizing:border-box;min-width:0}.iv-t strong,.iv-t small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.iv-t small,.iv-n{color:var(--muted,#9999a7);font-size:12px}.iv-n{grid-column:1/-1}.iv-row.fail .iv-n{color:#ffb3b3}.iv-row.done .iv-n{color:var(--accent,#c3ef87)}.iv-row button{background:none;border:0;color:inherit;cursor:pointer;height:36px}#ivGo[hidden]{display:none}#ivGo:disabled{opacity:.5}
+.iv-t small,.iv-n{color:var(--muted,#9999a7);font-size:12px}.iv-n{grid-column:1/-1}.iv-row.fail .iv-n{color:#ffb3b3}.iv-row.done .iv-n{color:var(--accent,#c3ef87)}.iv-row button{background:none;border:0;color:inherit;cursor:pointer;height:36px}#ivGo[hidden],#ivDirGo[hidden]{display:none}#ivDirGo{display:block;width:100%;min-height:44px;margin-top:8px;border:1px solid var(--line,#444);border-radius:12px;font-weight:600}#ivGo:disabled{opacity:.5}
 @media(max-width:600px){.iv-f{grid-template-columns:1fr}}`;
     doc.head.append(style);
     const box = doc.createElement('div'); box.id = 'ivBox';
     box.innerHTML = `<h2>Add music you own</h2><p>Songs you bought or ripped from your own CDs. They’re stored encrypted in your private vault and play on all your devices.</p>
-<label id="ivDrop"><input id="ivFiles" type="file" multiple accept="audio/*,.flac,.mp3,.m4a,.aac,.alac,.wav,.aif,.aiff"><b>Choose files</b> or drop them here<br><small>FLAC, ALAC, WAV, AIFF, MP3, AAC · up to 200 MB each</small></label>
+<label id="ivDrop"><input id="ivFiles" type="file" multiple accept="audio/*,.flac,.mp3,.m4a,.aac,.alac,.wav,.aif,.aiff,.zip,application/zip"><b>Choose files</b> or drop files, folders or zips here<br><small>FLAC, ALAC, WAV, AIFF, MP3, AAC, or an album as a zip · up to 200 MB a song</small></label>
+<button type="button" id="ivDirGo" hidden>Choose a whole folder</button><input id="ivDir" type="file" webkitdirectory multiple hidden aria-label="Choose a whole folder">
 <div id="ivList"></div><button id="ivGo" class="green" type="button" hidden>Add to my vault</button><p id="ivStatus" role="status"></p><hr>`;
     const old = dlg.querySelector('h2'); old.before(box); old.textContent = 'Keep on this device only';
     const drop = q('#ivDrop');
     q('#ivFiles').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; await add(f); };
+    const dir = q('#ivDir'); q('#ivDirGo').hidden = !('webkitdirectory' in dir) || !matchMedia('(hover:hover)').matches; q('#ivDirGo').onclick = () => dir.click();
+    dir.onchange = async e => { const f = [...e.target.files]; e.target.value = ''; await add(f); };
     q('#ivGo').onclick = start;
     q('#ivList').addEventListener('input', e => { const x = items.find(i => i.id === +e.target.closest('[data-iv]')?.dataset.iv); if (x && e.target.dataset.k) x.meta[e.target.dataset.k] = e.target.value; });
     q('#ivList').addEventListener('click', e => {
@@ -179,8 +210,8 @@
     const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
     W.addEventListener('dragover', e => { if (hasFiles(e)) { e.preventDefault(); drop.classList.add('over'); } });
     W.addEventListener('dragleave', e => { if (!e.relatedTarget) drop.classList.remove('over'); });
-    W.addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(); drop.classList.remove('over'); const f = [...e.dataTransfer.files]; if (!f.some(x => TYPES.test(x.name))) return; if (!dlg.open && !q('dialog[open]')) dlg.showModal(); add(f); });
+    W.addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(); drop.classList.remove('over'); const f = [...e.dataTransfer.files], en = [...(e.dataTransfer.items || [])].map(i => i.webkitGetAsEntry?.()).filter(Boolean), dirs = en.some(x => x.isDirectory); if (!dirs && !f.some(x => TYPES.test(x.name) || /\.zip$/i.test(x.name))) return; if (!dlg.open && !q('dialog[open]')) dlg.showModal(); dirs ? walk(en).then(add) : add(f); });
     W.addEventListener('beforeunload', e => { if (running) e.preventDefault(); });
   }
-  W.AfterhoursImport = { add, start, items: () => items.slice(), _tags: readTags };
+  W.AfterhoursImport = { add, start, items: () => items.slice(), _tags: readTags, _unzip: unzip };
 })();

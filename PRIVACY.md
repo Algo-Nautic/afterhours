@@ -19,6 +19,9 @@ Included in backups ("Your year" / Settings > Backup) unless marked excluded. Th
 | taste-history-v1, taste-dismiss-v1, taste-quality-v1 | taste-rule change history, dismissed suggestions, quality preference | yes |
 | radar-feedback-v1, journey-pins, journey-shape, stage-mode, ambient, void-scene | preferences and feedback | yes |
 | galaxy-seen-v1, oracle-seen-v1, acquire-seen-v1, `radar-banner-v1` (no prefix) | "already seen" markers | yes |
+| podcasts-v1, podcast-rate, want-v1 | podcasts you follow and your place in episodes; podcast speed; songs you want to buy | yes |
+| trending-v1, podcast-episodes-v1, podcast-top-v1 | charts and episode lists, fetched again when old | no: rebuilt |
+| podcast-kept-v1 | which episodes are saved on this device (the sound is in Cache Storage, `afterhours-podcasts-v1`) | no: files stay here |
 | library-sync-v1 | what was last synced of your favourites and playlists (song ids, names, times) | no: rebuilt |
 | rewinds-v1 | times when playback jumped back by itself, for diagnosis | no |
 | stats-device-v1 | random UUID identifying this device for sync (not a secret) | no: identity must not move between devices |
@@ -74,7 +77,7 @@ Only through your Worker, never from the browser: artist names, recording/releas
 On by default; turn off with **Settings → Lyrics → Find lyrics automatically**. When it is on and a track has no lyrics of its own, the browser asks `lrclib.net` for that recording: artist, title, album and duration, sent from your IP with no cookies or referrer. No ids, listening history or secrets. Results (and "not found" markers) are cached in the IndexedDB database `afterhours-lyrics` on this device only; lyrics you paste stay there too. Switch: localStorage `afterhours:lyrics-online` (`0` = off).
 
 ## 3. GitHub vault repositories
-`Algo-Nautic/afterhours-media` and `Algo-Nautic/afterhours-stream`, plus the overflow vaults `Algo-Nautic/afterhours-stream-2` and `Algo-Nautic/afterhours-media-2` (all private; the code refuses any other repo). They hold the encrypted catalogue and audio. Read by the browser with your fine-grained read-only token; decrypted on device with your passphrase. GitHub sees repo access (IP, token, file names/sizes), not plaintext. The Yearbook never writes to these repos and its deletion controls never touch them.
+`Algo-Nautic/afterhours-media` and `Algo-Nautic/afterhours-stream`, plus the overflow vaults `Algo-Nautic/afterhours-stream-2` to `-48` and `Algo-Nautic/afterhours-media-2` (all private; the code refuses any other repo). They hold the encrypted catalogue and audio. Read by the browser with your fine-grained read-only token; decrypted on device with your passphrase. GitHub sees repo access (IP, token, file names/sizes), not plaintext. The Yearbook never writes to these repos and its deletion controls never touch them.
 
 ## 4. What never leaves the device
 Passphrase, GitHub token, remembered-device secret, derived AES keys, decrypted audio, backup files (saved only where you choose), the Yearbook's computed results. Yearbook/Memory do not call any public service. Listening history reaches only your own Worker, encrypted.
@@ -103,3 +106,7 @@ Passphrase, GitHub token, remembered-device secret, derived AES keys, decrypted 
 6. Add to Home Screen (PWA), repeat steps 2-4 there; file download behaves differently in standalone mode.
 7. Optional destructive checks on a spare device or after a fresh backup: Delete local data, reload, confirm the library still unlocks with your passphrase and favourites are gone; Restore the backup and confirm they return. Delete cloud history only when you mean it.
 8. Record results (iOS version, Safari/PWA, pass/fail) in the roadmap.
+
+## Outside services for trends and podcasts
+
+`trending.js` and `podcasts.js` ask Apple (`itunes.apple.com`) for charts, podcast searches and episode lists, and Audius (`api.audius.co`) for free songs. Each request carries only the region, the words you searched for or the show's number: no cookies, account or listening history. Previews, covers and episodes load from the host that publishes them, which sees your IP address like any podcast app's host does. Followed shows and places in episodes sync encrypted, the same way as removed songs.

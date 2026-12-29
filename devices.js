@@ -27,7 +27,7 @@
     const target = Math.max(0, Math.min(audio.duration, seconds));
     try {
       window.AfterhoursPlaylog?.asked?.(target);
-      window.AfterhoursPlayer.seek(target);
+      AfterhoursPlayer.seek(target);
       report();
     } catch {}
   }
@@ -282,11 +282,11 @@
       const at=pauseAt;resetTalk();
       if(audio.paused && Math.abs(at-audio.currentTime)<.5){
         jump(at-5);
-        Promise.resolve(window.AfterhoursPlayer.resume()).catch(()=>{$('hpHint').textContent='Tap Play to continue.'});
+        AfterhoursPlayer.resume();
       }
     }else if(!audio.paused){
       pauseAt=audio.currentTime;
-      window.AfterhoursPlayer.pause();
+      AfterhoursPlayer.pause();
       $('hpTalk').textContent='Resume −5s';
     }
     renderDeck();

@@ -22,6 +22,9 @@ Taken from the in-app feature list, the module headers and the screens, 26 Decem
 | | YouTube links, bought files | `inhale.js`, `import.js` | partly unit |
 | | Requests and arrivals | `tracker.js` | screen |
 | | Discovery radar | `radar.js`, `discovery.js` | screen |
+| | Trending, previews, songs to buy | `trending.js`, `outside.js` | unit, browser |
+| | Albums as a folder or zip | `import.js` | browser |
+| Podcasts | Search, follow, stream, go on, save offline | `podcasts.js`, `outside.js` | unit, browser |
 | Choosing music | Flow, Journey, DJ, mixes, Soundprint, Foresight, Vibe Pad | same names | partly unit |
 | | Sound analysis | `sonic.js` | partly browser |
 | | Taste rules and undo | `taste-rules.js`, `taste.js` | partly unit |

@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {randomBytes} from 'node:crypto';
-import {gitBlobHash,digest,vaultKey,sealManifest,loadRemote,selectCandidates,publishTrack,publishCatalogue,verifyPublishedTrack,pickVault,vaultUsage} from '../ops-lite/publisher.mjs';
+import {gitBlobHash,digest,vaultKey,sealManifest,loadRemote,selectCandidates,publishTrack,publishCatalogue,verifyPublishedTrack,pickVault,vaultUsage,OVERFLOW} from '../ops-lite/publisher.mjs';
 
 class FakeGit {
  constructor(){this.blobs=new Map();this.trees=new Map();this.commits=new Map();this.heads=new Map();this.maxBlob=0;this.advanceCount=0;this.reject=false;this.corrupt=false;this.isPrivate=true;this.dropExisting=false;}
@@ -37,6 +37,16 @@ try{
   const after=await loadRemote(o,opts);assert.equal(after.manifest.tracks[0].parts[0].repo,'stream-2');assert(after.trees['stream-2'].has(r.track.parts[0].file));assert(!after.trees.stream.has(r.track.parts[0].file));assert(after.trees['stream-2'].has('README.md'));assert.equal(await verifyPublishedTrack(o,after,after.manifest.tracks[0]),true);assert(after.overflow[0].used>source.length);
   const none=new FakeGit();await none.init(pass);const full=await loadRemote(none,{stream:'stream',media:'media',pass,write:true});full.used=4*1024**3;await assert.rejects(()=>publishTrack(none,full,candidate,file),/capacity reached/);assert.equal(none.advanceCount,0);
   await assert.rejects(()=>loadRemote(o,{...opts,overflow:['stream']}),/independent/);
+ }
+ {// 50 repos: only the vaults that hold songs and the first with room are opened, and a full vault hands over to the next.
+  assert.equal(new Set(['afterhours-stream','afterhours-media',...OVERFLOW]).size,50);assert.equal(OVERFLOW.at(-1),'afterhours-stream-48');
+  const app=await fs.readFile(new URL('../vault.js',import.meta.url),'utf8'),allowed=new Function('return '+/const allowedRepos=(new Set\(.+\));/.exec(app)[1])();assert.deepEqual([...allowed].sort(),['afterhours-stream','afterhours-media',...OVERFLOW].sort(),'the app and the importer know the same repos');
+  const o=new FakeGit();await o.init(pass);const names=Array.from({length:48},(_,i)=>'v'+i),seen=[];for(const n of names){o.trees.set('t-'+n,new Map());o.commits.set('c-'+n,{tree:{sha:'t-'+n}});o.heads.set(n,'c-'+n);}
+  const head=o.head.bind(o);o.head=async r=>{seen.push(r);return head(r);};const opts={stream:'stream',media:'media',overflow:names,pass,write:true};
+  const a=await loadRemote(o,opts);assert.deepEqual(a.overflow.map(x=>x.repo),['v0']);assert(!seen.includes('v1'));
+  a.used=4*1024**3;const r=await publishTrack(o,a,candidate,file);assert(r.track.parts.every(p=>p.repo==='v0'));
+  o.trees.get((await o.commitInfo('v0',o.heads.get('v0'))).tree.sha).set('big.bin',{sha:'big',size:3.6*1024**3});o.trees.set('t-v1',new Map([['full.bin',{sha:'full',size:3.7*1024**3}]]));seen.length=0;
+  const b=await loadRemote(o,opts);assert.deepEqual(b.overflow.map(x=>x.repo),['v0','v1','v2'],'a full empty-handed vault is passed over');assert(!seen.includes('v3'));b.used=4*1024**3;assert.equal(pickVault(b,200*1024**2),'v2');
  }
  console.log('Lite publisher tests passed: overflow vaults, exact plaintext SHA, bounded chunk size, retained blobs, atomic ref advance, race/corruption/public/source guards');
 }finally{await fs.rm(tmp,{recursive:true,force:true})}

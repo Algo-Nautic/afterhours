@@ -48,7 +48,7 @@ const tests={
    __h.previoustrack({});await T.until(()=>current?.id===t.id&&!audio.paused&&audio.currentTime>.3,15000);return {held:hold,clip,back,loop:audio.loop}});
   assert.equal(r.held,false,'the test needs a song that is not in memory');assert(r.clip>0,'the silent clip played '+JSON.stringify(r));assert.equal(r.back,0,'the old song came back '+JSON.stringify(r));assert.equal(r.loop,false)},
  async 'iphone: the Now Playing button starts it'(p){
-  await play(p,'Sung 0');await p.evaluate(()=>document.getElementById('mobileNow')?.click());await sleep(600);await p.locator('.expanded-actions [data-karaoke]').scrollIntoViewIfNeeded();await shot(p,'phone-now');await p.click('.expanded-actions [data-karaoke]');await reach(p,'on');assert(await p.evaluate(()=>document.getElementById('lyricsPage').classList.contains('open')));}
+  await play(p,'Sung 0');await p.evaluate(()=>document.getElementById('mobileNow')?.click());await sleep(600);await p.click('#lkMore');await p.locator('.expanded-actions [data-karaoke]').scrollIntoViewIfNeeded();await shot(p,'phone-now');await p.click('.expanded-actions [data-karaoke]');await reach(p,'on');assert(await p.evaluate(()=>document.getElementById('lyricsPage').classList.contains('open')));}
 };
 const todo=Object.entries(tests).filter(([n])=>!process.argv[2]||n.includes(process.argv[2])),total=todo.length;let bad=0;
 const lane=async()=>{while(todo.length){const [name,fn]=todo.shift(),rig=await startRig({vault,net:{ttfb:100,mbps:80}}),b=await launch(rig,{context:name.startsWith('iphone')?IPHONE:undefined});

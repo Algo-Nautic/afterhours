@@ -45,8 +45,8 @@ scripts/iphone.sh                  # does the listener hear what the clock says?
 scripts/iphone.sh "iPhone 17e" 120 # the same as a two-hour soak
 node tests/e2e/bench.mjs           # start and seek times; pass another app folder to compare
 node tests/e2e/vitals.mjs          # processor use, memory and start-up
-node tests/e2e/karaoke.e2e.mjs                      # karaoke, live and on the iPhone code path
-node tests/e2e/karaoke.ios.mjs                      # karaoke in Safari: open the printed address, tap Start checks once
+node tests/e2e/karaoke.e2e.mjs        # karaoke, live and on the iPhone code path
+node tests/e2e/karaoke.ios.mjs        # karaoke in Safari: open the printed address, tap Start checks once
 ```
 
 Test desktop and mobile demo playback, navigation, search, queue, playlists, available/unavailable filters, seeking, lyrics, and smart mixes. Test changed private features using only authorized credentials locally; never paste credentials into code, logs, commits or screenshots. Check that listening events remain encrypted and retry offline, and that discovery imports cannot proceed without explicit authorization for the exact recording. Verify media availability from the committed private index and referenced chunks, not staged files.

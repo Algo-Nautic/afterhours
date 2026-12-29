@@ -309,8 +309,8 @@
     function replace(src) {
       const time = audio2.currentTime, playing = !audio2.paused;
       audio2.src = src;
-      window.AfterhoursPlayer.seek(time);
-      if (playing) Promise.resolve(window.AfterhoursPlayer.resume()).catch(() => {
+      AfterhoursPlayer.seek(time);
+      if (playing) audio2.play().catch(() => {
       });
     }
     function panel(root) {
@@ -785,12 +785,12 @@ function linkDevices(api) {
       p.time >= 0 &&
       Math.abs(audio.currentTime - p.time) > 0.8
     )
-      window.AfterhoursPlayer.seek(p.time);
+      AfterhoursPlayer.seek(p.time);
     if (Number.isFinite(p.rate) && p.rate >= 0.5 && p.rate <= 2)
       audio.playbackRate = p.rate;
-    if (!p.playing) window.AfterhoursPlayer.pause();
+    if (!p.playing) AfterhoursPlayer.pause();
     else if (audio.paused)
-      Promise.resolve(window.AfterhoursPlayer.resume()).catch(() => status("Press Play once to allow sync"));
+      AfterhoursPlayer.resume();
   }
   function bind(c) {
     channel = c;
@@ -1568,7 +1568,7 @@ function linkDevices(api) {
         focus = Date.now() + min * 6e4;
         clearTimeout(timer);
         timer = setTimeout(() => {
-          window.AfterhoursPlayer.pause();
+          AfterhoursPlayer.pause();
           focus = 0;
           clock();
         }, min * 6e4);
@@ -1598,7 +1598,7 @@ function linkDevices(api) {
           $("speech").textContent = s;
           if (/next/.test(s)) next2();
           else if (/previous/.test(s)) prev();
-          else if (/pause|stop/.test(s)) window.AfterhoursPlayer.pause();
+          else if (/pause|stop/.test(s)) AfterhoursPlayer.pause();
           else if (/play/.test(s) && audio2.paused) toggle2();
         };
         voice.onerror = (e) => {
@@ -1623,33 +1623,6 @@ function linkDevices(api) {
       audio2.volume = api2.volume();
     }
     audio2.addEventListener("pause", cancel);
-    audio2.addEventListener("timeupdate", () => {
-      const t = current2(), left = audio2.duration - audio2.currentTime;
-      if (api2.setFade || !xf || tail || !djOn || !api2.canFade() || audio2.paused || audio2.seeking || !Number.isFinite(left) || left > xf + Math.min(2, feat(t)?.tail || 0) || left < 0.2 || audio2.duration < xf * 2 || !(t?.demo || t?.blob) || !api2.peek()?.demo && !api2.peek()?.blob) return;
-      const deck = new Audio(audio2.src);
-      Object.assign(deck, { currentTime: audio2.currentTime });
-      deck.playbackRate = audio2.playbackRate;
-      deck.volume = 0;
-      deck.muted = audio2.muted;
-      tail = deck;
-      deck.play().then(() => {
-        if (deck !== tail) return;
-        if (audio2.paused || current2() !== t) return cancel();
-        next2();
-        const begin = performance.now(), incoming = current2();
-        function ramp() {
-          if (!tail) return;
-          if (current2() !== incoming) return cancel();
-          const f = Math.min(1, (performance.now() - begin) / (1e3 * left));
-          deck.volume = (1 - f) * api2.volume();
-          deck.muted = audio2.muted;
-          audio2.volume = f * api2.volume();
-          if (f === 1) return cancel();
-          fadeFrame = requestAnimationFrame(ramp);
-        }
-        ramp();
-      }).catch(cancel);
-    });
     return { open, change(t) {
       log2.change(t);
       FX.change(t);
@@ -1818,7 +1791,7 @@ function linkDevices(api) {
         jump.textContent = fmt2(time);
         jump.title = "Jump to " + fmt2(time);
         jump.onclick = () => {
-          window.AfterhoursPlayer.seek(time);
+          AfterhoursPlayer.seek(time);
         };
         del.textContent = "\xD7";
         del.title = "Remove " + fmt2(time);
@@ -1860,7 +1833,7 @@ function linkDevices(api) {
       timeout = setTimeout(countdown, Math.min(1e3, left));
     }
     function stop() {
-      window.AfterhoursPlayer.pause();
+      AfterhoursPlayer.pause();
       $("timer").value = "off";
       sleep();
       toast2("Sleep timer finished");
@@ -1871,8 +1844,8 @@ function linkDevices(api) {
         return true;
       }
       if (loop.length === 2) {
-        window.AfterhoursPlayer.seek(loop[0]);
-        Promise.resolve(window.AfterhoursPlayer.resume()).catch(() => toast2("Press play to resume"));
+        AfterhoursPlayer.seek(loop[0]);
+        audio2.play().catch(() => toast2("Press play to resume"));
         return true;
       }
       return false;
@@ -1889,7 +1862,7 @@ function linkDevices(api) {
           $("timer").value = "off";
           sleep();
         }
-        window.AfterhoursPlayer.seek(loop[0]);
+        AfterhoursPlayer.seek(loop[0]);
       }
       renderTools();
     };
@@ -1907,15 +1880,15 @@ function linkDevices(api) {
       audio2.defaultPlaybackRate = audio2.playbackRate = Number($("speed").value);
     };
     $("scrub").oninput = () => {
-      if (valid()) window.AfterhoursPlayer.seek(audio2.duration * $("scrub").value / 1e3);
+      if (valid()) AfterhoursPlayer.seek(audio2.duration * $("scrub").value / 1e3);
     };
     $("liveLine").onclick = () => {
       const { lines, index } = lyrics2();
-      if (lines[index]) window.AfterhoursPlayer.seek(lines[index].time);
+      if (lines[index]) AfterhoursPlayer.seek(lines[index].time);
     };
     $("liveNext").onclick = () => {
       const { lines, index } = lyrics2();
-      if (lines[index + 1]) window.AfterhoursPlayer.seek(lines[index + 1].time);
+      if (lines[index + 1]) AfterhoursPlayer.seek(lines[index + 1].time);
     };
     $("enterRoom").onclick = open;
     $("exitRoom").onclick = close;
@@ -1928,7 +1901,7 @@ function linkDevices(api) {
     audio2.addEventListener("pause", tick);
     function wrap() {
       if (loop.length === 2 && !audio2.paused && !audio2.seeking && position() >= loop[1])
-        window.AfterhoursPlayer.seek(loop[0]);
+        AfterhoursPlayer.seek(loop[0]);
     }
     let loopCheck;
     function watchLoop() {
@@ -2011,8 +1984,8 @@ function linkDevices(api) {
     const available = items.filter(can);
     if (!available.length) return toast("No playable tracks available");
     const rest = available.slice(1).map((t) => t.id);
-    if (priority) window.AfterhoursQueue.first(rest);
-    else window.AfterhoursQueue.add(rest);
+    if (priority) AfterhoursQueue.first(rest);
+    else AfterhoursQueue.add(rest);
     if (current === available[0]) {
       if (audio.paused) toggle();
     } else playTrack(available[0]);
@@ -2025,7 +1998,7 @@ function linkDevices(api) {
   }
   var api = { audio, signal: () => window.AfterhoursSonic?.frame()?.energy, log, tracks: library, current: () => current, play, toggle, prev: previous, next, toast, esc, fmt, lines: lyrics, volume: () => settings.volume, setFade: (s) => window.AfterhoursPlayback?.setCrossfade(s), likes: () => library().filter((t) => favorites.has(t.id)), enqueue(t) {
     if (can(t)) {
-      window.AfterhoursQueue.add([t.id]);
+      AfterhoursQueue.add(t.id);
     }
   }, saveList };
   var plus = studio(api);
