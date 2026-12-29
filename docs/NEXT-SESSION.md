@@ -1,6 +1,6 @@
 # Next session
 
-Updated 29 December 2026. Everything is on `main`: the playback fixes, the player and queue with one owner each, the phone redesign (`room.js`, `room.css`), waveforms, moments and A–B loops (`passages.js`), karaoke, Black Studio, Daily Radio, Music DNA, trending and podcasts.
+Updated 29 December 2026. Everything is on `main`: the playback fixes, the player and queue with one owner each, the phone redesign (`room.js`, `room.css`), waveforms, moments and A–B loops (`passages.js`), karaoke, Black Studio, Daily Radio, Music DNA, trending and podcasts. The Render importer runs `e9fcee2`; nothing it uses has changed since.
 
 ## State
 
@@ -8,8 +8,8 @@ Updated 29 December 2026. Everything is on `main`: the playback fixes, the playe
 - AH-B14 (P2) stays open: no clean two-hour run yet. The soak counts only time when the Mac had room to play sound. Nothing tested on a real iPhone.
 - Branch `agent/claude/new-music`, on top of `387b369`: Trending, podcasts, albums as folder or zip (`outside.js`, `trending.js`, `podcasts.js`). Automated-tested; on an iPhone: physical device required.
 - Branch `agent/claude/fifty-repos`, on top of it: the app and importer know 50 private song repos (`OVERFLOW` in `ops-lite/publisher.mjs`, `allowedRepos` in `vault.js`; a test keeps them equal). The importer opens only the repos that hold songs plus the next with room.
-- **24 of the 50 repos exist** (`afterhours-stream-3` to `-22` were made on 27 December 2026). GitHub blocked repo creation twice, each time after 10. Make `-23` to `-48` on later days, no more than 5 at a time, private, with a README so `main` exists. The code works without them.
-- Before songs go past `afterhours-stream-2`: release the app first, then the importer, and give both GitHub tokens access to the new repos. If `GITHUB_OVERFLOW_REPOS` is set on Render, remove it.
+- **29 of the 50 repos exist** (`afterhours-stream` to `-27`, `afterhours-media`, `-2`). GitHub blocked repo creation twice on 27 December 2026, each time after 10; 5 on 29 December went through. Make `-28` to `-48` on later days, no more than 5 a day, private, with a README so `main` exists. The code works without them.
+- Before songs go past `afterhours-stream-2`: give both GitHub tokens access to the new repos. The app and the importer are released, and `GITHUB_OVERFLOW_REPOS` is not set on Render. The new importer has read the vault and downloaded, but has not published a song yet: check the first one.
 - `node scripts/vault-backup.mjs` copies every encrypted file to `~/Afterhours-Vault-Backup`; `--check` re-reads them all. R2 was considered and turned down by the owner: storage must stay free.
 
 ## Next
