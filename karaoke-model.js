@@ -96,7 +96,7 @@
    for (let bad = 0; ;) {
     const run = await (session ||= open());
     let id = songs.get(want)?.left ? want : null; if (id === null) for (const [k, s] of songs) if (s.left) { id = k; break; } if (id === null) break;
-    const song = songs.get(id), here = () => id === want ? at : 0, t = performance.now(); 
+    const song = songs.get(id), here = () => id === want ? at : 0, t = performance.now();
     // The graphics chip can fail a piece when memory is short: that piece again, on a fresh start, before giving up.
     try { await song.work(song.next(here()), run); bad = 0; } catch (e) { if (++bad > 2) throw e; session = null; try { await close?.(); } catch {} await new Promise(r => setTimeout(r, 300 * bad)); continue; } pace = pace * .5 + (performance.now() - t) / 2000;
     if (songs.get(id) !== song) continue; post({ id, done: 1 - song.left / song.count });
