@@ -3,6 +3,8 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import {buildVault,startRig,launch,open,sleep,PASS,TOKEN} from './rig.mjs';
 const vault=buildVault({long:22,short:6}),big=buildVault({long:3,short:0,longSeconds:20,filler:12000}),linked=buildVault({long:6,short:0,longSeconds:20,statsSync:{secret:'ab'.repeat(32),endpoint:'https://sync.workers.dev'}}),L=i=>'Long '+String(i).padStart(2,'0');
+const shaped=buildVault({long:0,short:0,longSeconds:30,shaped:2});
+const nowPlaying=async(p,t='Shaped 0')=>{await p.setViewportSize({width:390,height:844});await sleep(300);await play(p,t);await p.evaluate(()=>document.getElementById('mobileNow').click());await p.waitForFunction(()=>AfterhoursRoom.state().open&&!AfterhoursRoom.state().moving)},held=p=>p.evaluate(async()=>{await AfterhoursVault.holdBlob(current.vault);await T.until(()=>AfterhoursPassages.state().wave)});
 const play=(p,t)=>p.evaluate(t=>{const x=T.byTitle(t);return T.start(x.id,()=>playTrack(x))},t);
 const full=(p,t)=>p.evaluate(t=>T.until(()=>AfterhoursVault.cached(T.byTitle(t).vault).full),t);
 const lib=p=>p.evaluate(()=>{view='all';render()}),cachedAll=async(p,...ts)=>{for(const t of ts)await p.evaluate(async t=>{const v=T.byTitle(t).vault;for(let i=0;i<v.parts.length;i++)await AfterhoursVault.prefetch(v,i)},t)};
@@ -472,9 +474,37 @@ const tests={
   p.once('dialog',d=>d.dismiss());await openSettings(p);await p.click('#hbFree');assert(await p.evaluate(()=>AfterhoursVault.cached(T.byTitle('Long 15').vault).full),'freed without a yes');
   p.once('dialog',d=>d.accept());await p.click('#hbFree');await p.waitForFunction(()=>AfterhoursVault.cached(T.byTitle('Long 15').vault).parts===0,null,{timeout:8000});await sleep(600);
   assert.deepEqual(await p.evaluate(()=>[AfterhoursVault.cached(T.byTitle('Long 16').vault).full,AfterhoursPrefetch.offline().length,AfterhoursHabit.status().size,AfterhoursHabit.status().chosen,AfterhoursVault.cached(T.byTitle('Long 15').vault).parts]),[true,1,0,0,0])},
+ async 'passages: the shape of a song appears only once its bytes are held, quiet where it is quiet'(p,rig){
+  await p.evaluate(()=>{window.__vault=AfterhoursVault;window.AfterhoursVault={...__vault,heldNow:()=>null}}); // as if the song were only streamed
+  await nowPlaying(p);await sleep(2500);
+  assert.deepEqual(await p.evaluate(()=>[AfterhoursPassages.state().wave,!!document.querySelector('.ps-has'),getComputedStyle(document.querySelector('.ps-wave')).display]),[false,false,'none'],'the plain line until the bytes are here');
+  await p.evaluate(()=>{window.AfterhoursVault=__vault});await held(p);await p.waitForSelector('.ps-has');
+  const h=await p.evaluate(async()=>{const s=getComputedStyle(document.querySelector('.ps-wave')),svg=decodeURIComponent((s.maskImage||s.webkitMaskImage).split('svg+xml,')[1]),h=[...svg.matchAll(/height="([\d.]+)"/g)].map(m=>+m[1]),mean=a=>a.reduce((x,y)=>x+y)/a.length;return {n:h.length,quiet:mean(h.slice(4,h.length/2-4)),loud:mean(h.slice(h.length/2+4,-4))}});
+  assert(h.n>50&&h.quiet<4&&h.loud>20,JSON.stringify(h));if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/wave-390.png'})},
+ async 'passages: a moment is kept over a reload, and a tap on its tick or its time goes there'(p,rig,b){
+  await nowPlaying(p);await held(p);await p.evaluate(()=>AfterhoursPlayer.seek(12));await sleep(300);
+  await p.click('#lkMore');await p.click('[data-passages]');await p.click('.ps-mark');await p.fill('.ps-dialog li input','drop');await p.press('.ps-dialog li input','Enter');
+  if(process.env.SHOTS){await p.screenshot({path:process.env.SHOTS+'/panel-390.png'});await p.setViewportSize({width:320,height:568});await sleep(400);await p.screenshot({path:process.env.SHOTS+'/panel-320.png'})}
+  await p.click('.ps-dialog .close');if(process.env.SHOTS){await p.screenshot({path:process.env.SHOTS+'/tools-320.png'});await p.evaluate(()=>document.getElementById('right').scrollTo(0,0));await sleep(200);await p.screenshot({path:process.env.SHOTS+'/wave-320.png'})}
+  await p.close();p=await open(b.ctx,rig,{unlock:false});await nowPlaying(p); // the app opened anew
+  {const m=await p.evaluate(()=>AfterhoursPassages.state().marks);assert(m.length===1&&m[0].n==='drop'&&m[0].t>=12&&m[0].t<16,JSON.stringify(m))}
+  await p.waitForSelector('.ps-lay b');const box=await p.locator('#expandedSeek').boundingBox(),t=await p.evaluate(()=>AfterhoursPassages.state().marks[0].t);
+  await p.mouse.click(box.x+22+(box.width-44)*t/30+7,box.y+box.height/2);await p.waitForFunction(t=>audio.currentTime>=t-.05&&audio.currentTime<t+1,t,{timeout:4000});
+  await p.evaluate(()=>AfterhoursPlayer.seek(2));await p.click('#lkMore');await p.click('[data-passages]');await p.click('.ps-go');await p.waitForFunction(t=>audio.currentTime>=t-.05&&audio.currentTime<t+1.5,t,{timeout:4000});
+  await p.click('#right [data-passages]');await p.click('.ps-x');assert.equal(await p.evaluate(()=>AfterhoursPassages.state().marks.length),0);assert.equal(await p.locator('.ps-lay b').count(),0)},
+ async 'passages: an A to B loop goes round with no false alarm, and a seek outside or another song ends it'(p){
+  await nowPlaying(p);await held(p);await p.evaluate(()=>{window.__seeks=[];audio.addEventListener('seeking',()=>__seeks.push(audio.currentTime))});
+  await p.click('#lkMore');await p.click('[data-passages]');
+  const set=async t=>{await p.evaluate(t=>AfterhoursPlayer.seek(t),t);await sleep(200);await p.click('.ps-ab')};
+  await set(5);await set(7);await p.click('.ps-dialog .close');await sleep(300);if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/loop-390.png'});
+  await p.evaluate(()=>{__seeks.length=0});await sleep(5500);
+  const r=await p.evaluate(()=>({seeks:__seeks.slice(),at:audio.currentTime,loop:AfterhoursPassages.state().loop,alarms:AfterhoursPlaylog.count()}));
+  assert(r.seeks.length>=2&&r.seeks.length<=3&&r.seeks.every(t=>t===r.loop.a),'one seek a lap, each to A '+JSON.stringify(r));assert(r.at>=r.loop.a-.1&&r.at<r.loop.b+.2&&r.loop.a<5.8,JSON.stringify(r));assert.equal(r.alarms,0,'a lap is not a fault');
+  await p.evaluate(()=>AfterhoursPlayer.seek(20));await p.waitForFunction(()=>!AfterhoursPassages.state().loop,null,{timeout:3000});await sleep(500);assert(await p.evaluate(()=>audio.currentTime>=20));
+  await p.click('#right [data-passages]');await set(5);await set(7);await p.click('.ps-dialog .close');await play(p,'Shaped 1');assert.equal(await p.evaluate(()=>AfterhoursPassages.state().loop),null)},
 };
 const [part,of]=(process.env.PART||'1/1').split('/').map(Number); // PART=1/3: every third check, starting with the first
 const todo=Object.entries(tests).filter(([n])=>!process.argv[2]||n.includes(process.argv[2])).filter((_,i)=>i%of===part-1);let bad=0;const total=todo.length;
-const lane=async()=>{while(todo.length){const [name,fn]=todo.shift(),rig=await startRig({root:process.env.APP||undefined,vault:name.startsWith('large')?big:name.startsWith('synced')?linked:vault,net:{ttfb:250,mbps:80}}),b=await launch(rig);
+const lane=async()=>{while(todo.length){const [name,fn]=todo.shift(),rig=await startRig({root:process.env.APP||undefined,vault:name.startsWith('passages')?shaped:name.startsWith('large')?big:name.startsWith('synced')?linked:vault,net:{ttfb:250,mbps:80}}),b=await launch(rig);
  try{const p=await open(b.ctx,rig);await Promise.race([fn(p,rig,b),sleep(60000).then(()=>{throw Error('test took over 60 s')})]);assert.deepEqual(p.errors,[],'page errors');console.log('ok   '+name);}catch(e){bad++;console.log('FAIL '+name+'\n     '+String(e.message).slice(0,2500));}finally{await b.close().catch(()=>{});rig.stop();}}};
 await Promise.all([lane(),lane(),lane(),lane()]);console.log(bad?bad+' failed':total+' end-to-end checks passed');process.exit(bad?1:0);
