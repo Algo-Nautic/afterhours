@@ -8,6 +8,10 @@
 
 **Found on the way:** Safari kept saying "offline" while the server answered, and the app refused every song that was not saved. Fixed in `network.js`; the new check fails on `d901eac` and passes now.
 
+**Also found:** a song you queued could be missing after a refresh, when Flow had lined up the same one (AH-B28). It showed as a rare failure of "refresh keeps queue". Fixed; the new check fails without the change.
+
+**iPhone simulator with `network.js`:** 12 of 12 playback checks passed. A planted jump makes the two-hour test fail at once.
+
 **GitHub:** the playback checks now run one browser at a time on four machines, with the same limits. All of them passed on `9ab7b65`, plus karaoke and podcasts, which GitHub did not run before.
 
 Real iPhone: physical device required.

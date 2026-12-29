@@ -1,7 +1,7 @@
 <!-- Generated from backlog.json by scripts/docs.mjs. Do not edit here. -->
 # Bug tracker
 
-Updated 2026-12-27. 27 fixed, 0 open. “Fixed” means fixed on this branch; nothing is deployed until it is pushed.
+Updated 2026-12-27. 28 fixed, 0 open. “Fixed” means fixed on this branch; nothing is deployed until it is pushed.
 
 | ID | Priority | Status | Problem | Commit |
 |---|---|---|---|---|
@@ -20,6 +20,7 @@ Updated 2026-12-27. 27 fixed, 0 open. “Fixed” means fixed on this branch; no
 | AH-B13 | P2 | done | Accented text could be corrupted on its way to the importer | 2521970 |
 | AH-B14 | P2 | done | Clock can run ahead when the sound stalls | – |
 | AH-B27 | P1 | done | Safari says offline when it is not, and songs are refused | – |
+| AH-B28 | P1 | done | A song you queued can be missing from Up next after a refresh | – |
 | AH-B15 | P0 | done | A broken stream left the song waiting for ever | – |
 | AH-B16 | P0 | done | Seeking in a streaming song left the phone working for ever | – |
 | AH-B17 | P3 | done | Now Playing slider and buttons sat inside the title’s edges | – |
@@ -211,6 +212,18 @@ Updated 2026-12-27. 27 fixed, 0 open. “Fixed” means fixed on this branch; no
 - **Evidence:** The browser check fails on d901eac and passes with network.js. Real iPhone: physical device required
 - **Fix:** network.js owns the answer: when Safari says offline, a tiny uncached request that the service worker never answers decides; asked again every 10 s while that lasts
 - **Regression test:** tests/network.test.cjs; playback.e2e.mjs "Safari says offline"
+- **Verified:** automated-tested
+
+## AH-B28 A song you queued can be missing from Up next after a refresh
+
+- **Severity:** P1 · **Component:** Queue · **Status:** done
+- **Reproduce:** Flow lines up a song; set a list that contains it (Ask, memory replay, a mix); refresh
+- **Expected:** The whole list is back
+- **Actual:** That song is gone
+- **Root cause:** persist() in app.js left out Flow's own pick without asking AfterhoursQueue.yours()
+- **Evidence:** The check fails for set() before the change and passes after it. First seen as a rare failure of "refresh keeps queue"
+- **Fix:** persist() keeps every song that is yours
+- **Regression test:** playback.e2e.mjs "the song Flow lined up"
 - **Verified:** automated-tested
 
 ## AH-B15 A broken stream left the song waiting for ever

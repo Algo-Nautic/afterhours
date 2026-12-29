@@ -381,6 +381,31 @@
    "blockers": []
   },
   {
+   "id": "AH-B28",
+   "type": "bug",
+   "title": "A song you queued can be missing from Up next after a refresh",
+   "description": "When a list set as a whole contained the song Flow had lined up by itself, that song was left out every time the queue was saved",
+   "priority": "P1",
+   "component": "Queue",
+   "status": "done",
+   "dependencies": [],
+   "reproduction": "Flow lines up a song; set a list that contains it (Ask, memory replay, a mix); refresh",
+   "expected": "The whole list is back",
+   "actual": "That song is gone",
+   "rootCause": "persist() in app.js left out Flow's own pick without asking AfterhoursQueue.yours()",
+   "implementation": "persist() keeps every song that is yours",
+   "acceptanceCriteria": [
+    "Queued by any door, the song is there once and saved at once"
+   ],
+   "testingRequirements": [
+    "playback.e2e.mjs \"the song Flow lined up\""
+   ],
+   "evidence": "The check fails for set() before the change and passes after it. First seen as a rare failure of \"refresh keeps queue\"",
+   "verification": "automated-tested",
+   "commitReference": "",
+   "blockers": []
+  },
+  {
    "id": "AH-B15",
    "type": "bug",
    "title": "A broken stream left the song waiting for ever",

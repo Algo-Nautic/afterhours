@@ -73,7 +73,7 @@ const tests={
  async 'repeat replays the same song'(p){await p.evaluate(()=>{settings.repeat=true});await play(p,'Short 00');await p.evaluate(()=>{audio.currentTime=6.5});await sleep(3000);assert.equal(await p.evaluate(()=>current.title),'Short 00');assert(await moving(p));},
  async 'gapless: next song is sounding before the last one stops, and is counted once'(p){
   await p.evaluate(()=>{view='all';render();queue=['Short 01','Short 02'].map(t=>T.byTitle(t).id)});await play(p,'Short 00');
-  const r=await p.evaluate(async()=>{let silent=0,worst=0,both=0,last=performance.now(),s=[-1,-1];const els=[audio,...AfterhoursPlayback.players()],sw=[];let id=current.id;const iv=setInterval(()=>{const n=performance.now(),k=els.map(a=>a.paused?-1:a.currentTime);if(k.some((x,i)=>x>=0&&x!==s[i])){worst=Math.max(worst,n-last);last=n}if(current&&current.id!==id){id=current.id;sw.push(current.title)}s=k},4);await T.until(()=>current?.title==='Short 02'&&audio.currentTime>1,30000);clearInterval(iv);return {worst,sw,log:AfterhoursPlayback.log().filter(x=>x.event==='gapless').length,trail:AfterhoursPlayback.log().map(x=>x.at.slice(17,23)+' '+x.event+' '+JSON.stringify({...x,at:undefined,cid:undefined,event:undefined})).join('\n'),vol:audio.volume}});
+  const r=await p.evaluate(async()=>{let silent=0,worst=0,both=0,last=performance.now(),s=[-1,-1];const els=[audio,...AfterhoursPlayback.players()],sw=[];let id=current.id;const iv=setInterval(()=>{const n=performance.now(),k=els.map(a=>a.paused?-1:a.currentTime);if(k.some((x,i)=>x>=0&&x!==s[i])){/* a late timer is not silence: take off what was played meanwhile */const on=Math.max(...k.map((x,i)=>x<0?0:s[i]<0||x<s[i]?x:x-s[i]));worst=Math.max(worst,n-last-on*1000);last=n}if(current&&current.id!==id){id=current.id;sw.push(current.title)}s=k},4);await T.until(()=>current?.title==='Short 02'&&audio.currentTime>1,30000);clearInterval(iv);return {worst,sw,log:AfterhoursPlayback.log().filter(x=>x.event==='gapless').length,trail:AfterhoursPlayback.log().map(x=>x.at.slice(17,23)+' '+x.event+' '+JSON.stringify({...x,at:undefined,cid:undefined,event:undefined})).join('\n'),vol:audio.volume}});
   assert.deepEqual(r.sw,['Short 01','Short 02']);// On an overloaded computer a change may fall back to the ordinary switch from memory; the silence limit covers both.
   assert(r.log>=1,'gapless was used:\n'+r.trail);assert(r.worst<120,'longest silence '+r.worst);assert.equal(r.vol,.5);},
  async 'crossfade blends two songs and restores the volume'(p){
@@ -109,7 +109,7 @@ const tests={
  async 'full device storage does not stop playback'(p){await p.evaluate(()=>{const put=Cache.prototype.put;Cache.prototype.put=function(k,...a){return String(k.url||k).includes('__cipher__')?Promise.reject(new DOMException('full','QuotaExceededError')):put.call(this,k,...a)}});await play(p,L(8));assert(await moving(p));await play(p,L(9));},
  async 'slow network: starts, never downloads ahead before the current song'(p,rig){rig.cond.mbps=3;rig.cond.ttfb=1500;await lib(p);const ms=await play(p,L(10));assert(ms<9000,'start '+ms);assert(await moving(p));},
  async 'refresh keeps queue and position; cached start needs no network'(p,rig,b){
-  await play(p,L(2));await full(p,L(2));await p.evaluate(()=>{queue=[T.byTitle('Long 09').id];persist();audio.currentTime=20});await sleep(5500);await p.reload();await p.waitForFunction(()=>typeof tracks!=='undefined'&&tracks.some(t=>t.vault));await sleep(2500);
+  await play(p,L(2));await full(p,L(2));await p.evaluate(()=>{AfterhoursQueue.set([T.byTitle('Long 09').id]);audio.currentTime=20});await sleep(5500);await p.reload();await p.waitForFunction(()=>typeof tracks!=='undefined'&&tracks.some(t=>t.vault));await sleep(2500);
   const r=await p.evaluate(()=>({q:queue.map(id=>trackBy(id).title),c:current?.title,t:audio.currentTime}));assert.deepEqual(r.q,['Long 09']);assert.equal(r.c,L(2));assert(r.t>15,'position '+r.t);},
  async 'two tabs: only one plays, and both keep their cache records'(p,rig,b){
   await play(p,L(11));const q=await open(b.ctx,rig,{unlock:false});await play(q,L(12));await sleep(400);assert(await p.evaluate(()=>audio.paused));assert(await moving(q));await sleep(900);
@@ -293,6 +293,14 @@ const tests={
  async 'a list you queue keeps the song Flow had already lined up'(p){
   await p.evaluate(()=>{view='all';render()});await play(p,L(0));const id=await p.evaluate(()=>T.until(()=>{const f=AfterhoursFlow.state().flowPick;return f&&queue.length===1&&queue[0]===f&&f},9000).then(()=>AfterhoursFlow.state().flowPick));
   const want=await p.evaluate(id=>{const o=tracks.filter(t=>t.vault&&t.id!==id&&t.id!==current.id).slice(0,2).map(t=>t.id),l=[o[0],id,o[1]];AfterhoursQueue.set(l);return l},id);await sleep(900);assert.deepEqual(await p.evaluate(()=>queue.slice()),want)},
+ async 'the song Flow lined up is yours once you queue it: it stays, once, and survives a refresh'(p){
+  await p.evaluate(()=>{view='all';render()});const bad=[];
+  for(const how of ['first','add','insert','set']){
+   await p.evaluate(()=>{AfterhoursQueue.set([])});await play(p,L(how==='first'?0:how==='add'?1:how==='insert'?2:3));
+   const id=await p.evaluate(()=>T.until(()=>{const f=AfterhoursFlow.state().flowPick;return f&&queue.length===1&&queue[0]===f&&f},9000).then(()=>AfterhoursFlow.state().flowPick));
+   await p.evaluate(([how,id])=>{how==='insert'?AfterhoursQueue.insert(0,id):AfterhoursQueue[how]([id])},[how,id]);const now=await p.evaluate(()=>get('queue',[]));await sleep(1200);
+   const r=await p.evaluate(id=>({live:queue.filter(x=>x===id).length,saved:get('queue',[]).filter(x=>x===id).length}),id);if(r.live!==1||r.saved!==1||!now.includes(id))bad.push(how+' '+JSON.stringify({...r,atOnce:now.includes(id)}));}
+  assert.deepEqual(bad,[])},
  async 'large: only rows near the screen are drawn, they are the right ones, and opening and scrolling stay quick'(p){
   await rowsWrong(p);await sleep(1500);for(const [w,h] of [[390,844],[1280,860]]){await p.setViewportSize({width:w,height:h});await p.evaluate(()=>{view='home';render();scrollTo(0,0);window.__list=tracks});await sleep(800);
    const r=await p.evaluate(async()=>{const lt=[],po=new PerformanceObserver(l=>l.getEntries().forEach(e=>lt.push(Math.round(e.duration))));po.observe({type:'longtask'});const frame=()=>new Promise(r=>requestAnimationFrame(r)),n=()=>document.querySelectorAll('#rows tr').length,wrong=new Set(),out={},see=()=>{const x=__wrong();if(x)wrong.add(x);out.most=Math.max(out.most||0,n())};
