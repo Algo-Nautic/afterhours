@@ -2,7 +2,7 @@
 // The iPhone tests use the iPhone code path in Chromium; they do not prove how Safari behaves.
 import assert from 'node:assert';import path from 'node:path';
 import {buildVault,startRig,launch,open,sleep} from './rig.mjs';
-const vault=buildVault({long:1,short:0,longSeconds:20,sung:3});
+const vault=buildVault({long:1,short:6,longSeconds:20,sung:3});
 const IPHONE={userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1',viewport:{width:375,height:780}};
 const play=(p,t)=>p.evaluate(t=>{const x=T.byTitle(t);return T.start(x.id,()=>playTrack(x))},t);
 const reach=(p,s)=>p.waitForFunction(s=>AfterhoursKaraoke.state().state===s,s,{timeout:15000});
@@ -39,6 +39,14 @@ const tests={
   await play(p,'Sung 0');await p.evaluate(()=>{audio.pause();AfterhoursKaraoke.set(true)});await reach(p,'on');await sleep(300);assert(await p.evaluate(()=>audio.paused));
   await play(p,'Long 00');await reach(p,'mono');assert(await p.evaluate(()=>!audio.paused&&!AfterhoursKaraoke.state().copy));
   await p.evaluate(async()=>{for(const n of ['Sung 0','Sung 1','Sung 2']){playTrack(T.byTitle(n));await new Promise(r=>setTimeout(r,120))}});await p.waitForFunction(()=>current?.title==='Sung 2'&&AfterhoursKaraoke.state().copy&&audio.currentTime>.2,null,{timeout:15000});gone(await file(p),'after skipping');},
+ async 'iphone: skipping with the phone locked never brings the old song back'(p,rig,b){
+  await b.ctx.addInitScript(()=>{window.__h={};navigator.mediaSession.setActionHandler=(x,h)=>{__h[x]=h}});await p.close();p=await open(b.ctx,rig,{unlock:false});await p.waitForFunction(()=>window.T&&window.AfterhoursKaraoke&&tracks.some(t=>t.vault));
+  await play(p,'Sung 0');await p.evaluate(()=>AfterhoursKaraoke.set(true));await reach(p,'on');await sleep(500);
+  const r=await p.evaluate(async()=>{const t=tracks.find(t=>t.vault&&t.id!==current.id&&!AfterhoursVault.heldNow(t.vault)),hold=!t;histBack=[t.id];audio.currentTime=1;await T.until(()=>!audio.seeking);
+   Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'));
+   let back=0,clip=0;const old=current.id,seen=e=>{if(!AfterhoursSkip.loading()||current?.id!==old)return;if(AfterhoursBackground.state().silent)clip++;else if(clip&&!audio.paused)back++};for(const n of ['playing','timeupdate'])audio.addEventListener(n,seen);
+   __h.previoustrack({});await T.until(()=>current?.id===t.id&&!audio.paused&&audio.currentTime>.3,15000);return {held:hold,clip,back,loop:audio.loop}});
+  assert.equal(r.held,false,'the test needs a song that is not in memory');assert(r.clip>0,'the silent clip played '+JSON.stringify(r));assert.equal(r.back,0,'the old song came back '+JSON.stringify(r));assert.equal(r.loop,false)},
  async 'iphone: the Now Playing button starts it'(p){
   await play(p,'Sung 0');await p.evaluate(()=>document.getElementById('mobileNow')?.click());await sleep(600);await p.click('#lkMore');await p.locator('.expanded-actions [data-karaoke]').scrollIntoViewIfNeeded();await shot(p,'phone-now');await p.click('.expanded-actions [data-karaoke]');await reach(p,'on');assert(await p.evaluate(()=>document.getElementById('lyricsPage').classList.contains('open')));}
 };

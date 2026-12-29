@@ -13,7 +13,7 @@ export const REPO=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../
 const MiB=1048576,sleep=ms=>new Promise(r=>setTimeout(r,ms));
 export const PASS='synthetic-test-passphrase',TOKEN='github_pat_synthetic_test_only';
 
-export function buildVault({long=14,short=6,longSeconds=60,shortSeconds=8,filler=0,coded=0,codedSeconds=120,sung=0,edit=null,statsSync=null}={}){
+export function buildVault({long=14,short=6,longSeconds=60,shortSeconds=8,filler=0,coded=0,codedSeconds=120,edit=null,statsSync=null,sung=0}={}){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ah-rig-')),files=new Map(),tracks=[];
  const header={version:1,kdf:'PBKDF2-SHA256',iterations:600000,salt:randomBytes(16).toString('base64')},key=vaultKey(PASS,header);
  // Coded songs say what second you are hearing: the pitch is 1000 + 20*t Hz. The noise under it changes loudness a lot, so
