@@ -58,7 +58,7 @@
     if (running) { again = true; return; } running = true;
     try {
       for (;;) {
-        again = false; let ready = false; try { ready = tracks.some(t => t.vault); } catch {} if (!ready || navigator.onLine === false || !V()?.cached) return;
+        again = false; let ready = false; try { ready = tracks.some(t => t.vault); } catch {} if (!ready || (globalThis.AfterhoursNetwork?.offline() ?? navigator.onLine === false) || !V()?.cached) return;
         if (busy()) { await wait(250); continue; }
         const b = build(); plan = b.steps; planned = Date.now(); const s = plan[0]; if (!s) { hold(b.next); return; }
         if (s.p >= 3 && !D.hidden && 'requestIdleCallback' in W) await new Promise(r => requestIdleCallback(r, { timeout: 2000 }));

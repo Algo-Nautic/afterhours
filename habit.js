@@ -73,7 +73,7 @@
  function why() {
   if (!st.size) return 'Off';
   if (st.paused) return 'Paused by you.';
-  if (navigator.onLine === false) return 'Waiting for a connection.';
+  if ((globalThis.AfterhoursNetwork?.offline() ?? navigator.onLine === false)) return 'Waiting for a connection.';
   if (navigator.connection?.saveData) return 'Paused: Low Data Mode is on.';
   if (F().metered()) return 'Paused on a metered or slow connection.';
   if (F().mode() === 'off' || F().mode() === 'saver') return 'Paused while data use is set to save data.';

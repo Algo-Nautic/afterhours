@@ -5,7 +5,8 @@ Updated 29 December 2026. Everything is on `main`: the playback fixes, the playe
 ## State
 
 - The owner approved commit, push and deploy at every checkpoint.
-- AH-B14 (P2) stays open: no clean two-hour run yet. The soak counts only time when the Mac had room to play sound. Nothing tested on a real iPhone.
+- AH-B14 is closed: a clean two-hour run on 29 December. The long test now also fails on any jump it did not make itself. Nothing tested on a real iPhone.
+- `network.js` decides whether there is a connection. Never read `navigator.onLine` directly: Safari can be wrong.
 - Branch `agent/claude/new-music`, on top of `387b369`: Trending, podcasts, albums as folder or zip (`outside.js`, `trending.js`, `podcasts.js`). Automated-tested; on an iPhone: physical device required.
 - Branch `agent/claude/fifty-repos`, on top of it: the app and importer know 50 private song repos (`OVERFLOW` in `ops-lite/publisher.mjs`, `allowedRepos` in `vault.js`; a test keeps them equal). The importer opens only the repos that hold songs plus the next with room.
 - **29 of the 50 repos exist** (`afterhours-stream` to `-27`, `afterhours-media`, `-2`). GitHub blocked repo creation twice on 27 December 2026, each time after 10; 5 on 29 December went through. Make `-28` to `-48` on later days, no more than 5 a day, private, with a README so `main` exists. The code works without them.
@@ -14,11 +15,7 @@ Updated 29 December 2026. Everything is on `main`: the playback fixes, the playe
 
 ## Next
 
-1. Finish the iPhone simulator check of the redesign, then the 12 checks.
-2. Bring karaoke into this branch.
-3. All checks on a quiet Mac, including the reorder check and “large: only rows near the screen”, which can fail under load.
-4. A new two-hour soak with nothing else running.
-5. The best open ideas in [IDEAS.md](IDEAS.md); AH-R09 smaller, faster start.
+1. The best open ideas in [IDEAS.md](IDEAS.md); AH-R09 smaller, faster start.
 
 ## Waiting for the owner
 

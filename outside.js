@@ -65,7 +65,7 @@
  out.addEventListener('timeupdate', () => { if (Date.now() - told > 5000) { report(); place(); } if (!document.hidden) time(); });
  for (const e of ['play', 'playing', 'pause', 'waiting', 'seeked', 'durationchange']) out.addEventListener(e, () => { if (!item) return; if (e === 'pause' || e === 'seeked') report(); try { if (ms) ms.playbackState = out.paused ? 'paused' : 'playing'; } catch {} place(); paint(); });
  out.addEventListener('ended', () => { report(true); if (beside(list, item?.id, 1) && !long()) step(1); else if (!long()) close(); });
- out.addEventListener('error', () => { if (!item || !out.getAttribute('src')) return; toast(navigator.onLine === false ? 'You’re offline. Saved episodes still play' : 'The sound for “' + item.title + '” isn’t available right now'); paint(); });
+ out.addEventListener('error', () => { if (!item || !out.getAttribute('src')) return; toast((globalThis.AfterhoursNetwork?.offline() ?? navigator.onLine === false) ? 'You’re offline. Saved episodes still play' : 'The sound for “' + item.title + '” isn’t available right now'); paint(); });
  addEventListener('pagehide', () => report());
 
  // ---------- the bar, in the place of the song player while something here is on ----------

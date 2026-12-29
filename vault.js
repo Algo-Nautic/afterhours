@@ -84,7 +84,7 @@ function stats(){const v=Object.values(lru());let bytes=0,pinned=0;for(const e o
 const inflight=new Map(),jobs=new Map();
 // One network fetch per segment, shared by playback, prefetch and warm-up; result lands in the on-device cache.
 // The body is read as a stream into one buffer, so a player can decrypt and play the bytes that have already arrived.
-const RETRIES=4,STALL=15000,OFFLINE_WAIT=45000,isOffline=()=>typeof navigator!=='undefined'&&navigator.onLine===false;
+const RETRIES=4,STALL=15000,OFFLINE_WAIT=45000,isOffline=()=>typeof navigator!=='undefined'&&(globalThis.AfterhoursNetwork?.offline() ?? navigator.onLine === false);
 const puts=new Map(); // file -> being written to the device
 function startJob(p,url,bg=false){
   let st=jobs.get(p.file);if(st){stat.shared++;if(!bg)st.bg=false;return st}

@@ -1,7 +1,7 @@
 <!-- Generated from backlog.json by scripts/docs.mjs. Do not edit here. -->
 # Bug tracker
 
-Updated 2026-12-27. 25 fixed, 1 open. “Fixed” means fixed on this branch; nothing is deployed until it is pushed.
+Updated 2026-12-27. 27 fixed, 0 open. “Fixed” means fixed on this branch; nothing is deployed until it is pushed.
 
 | ID | Priority | Status | Problem | Commit |
 |---|---|---|---|---|
@@ -18,7 +18,8 @@ Updated 2026-12-27. 25 fixed, 1 open. “Fixed” means fixed on this branch; no
 | AH-B11 | P2 | done | Player and close buttons were read out as symbols | 2521970 |
 | AH-B12 | P1 | done | No content security policy | 2521970 |
 | AH-B13 | P2 | done | Accented text could be corrupted on its way to the importer | 2521970 |
-| AH-B14 | P2 | open | Clock can run ahead when the sound stalls | – |
+| AH-B14 | P2 | done | Clock can run ahead when the sound stalls | – |
+| AH-B27 | P1 | done | Safari says offline when it is not, and songs are refused | – |
 | AH-B15 | P0 | done | A broken stream left the song waiting for ever | – |
 | AH-B16 | P0 | done | Seeking in a streaming song left the phone working for ever | – |
 | AH-B17 | P3 | done | Now Playing slider and buttons sat inside the title’s edges | – |
@@ -190,15 +191,27 @@ Updated 2026-12-27. 25 fixed, 1 open. “Fixed” means fixed on this branch; no
 
 ## AH-B14 Clock can run ahead when the sound stalls
 
-- **Severity:** P2 · **Component:** iOS media player · **Status:** open
+- **Severity:** P2 · **Component:** iOS media player · **Status:** done
 - **Reproduce:** Overload the Mac while the simulator plays
 - **Expected:** Clock and sound stop together
 - **Actual:** Once in 22 min: sound stopped at 47.3 s, clock ran to 49.9 s, then returned. Heard as a gap, not a repeat
 - **Root cause:** Overload of the simulator is the likely cause, not proven. A page without any Afterhours code gave the same short repeats (0.45, 1.05 and 2.17 s in 10 minutes) under the same load. On a calmer Mac that page stayed exact for over an hour and then through 560 seeks, pauses and plain readings
-- **Evidence:** soaks of 26 December, tests/e2e/bare.ios.mjs with QUIET and with REPEATS. Since abd50b2 the soak counts only time when the Mac had room to play sound (tests/lib/spare.cjs); no clean two-hour run yet.
-- **Fix:** None. A new two-hour soak on a quiet Mac decides it; REPEATS=10 bare.ios.mjs is the control
+- **Evidence:** soaks of 26 December, tests/e2e/bare.ios.mjs with QUIET and with REPEATS. Since abd50b2 the soak counts only time when the Mac had room to play sound (tests/lib/spare.cjs); no clean two-hour run yet.; soak of 29 December: 120 counted minutes, 532 readings, 139 songs, 0 repeats, 0 out of step, 0 stuck, largest gap 0.26 s, 57 readings left out because the Mac was busy. Its first hour was untouched, the second full of seeks, pauses, skips and hiding
+- **Fix:** No app change. The two-hour test of 29 December (d901eac, iPhone 18 Pro simulator, quiet Mac) decided it
 - **Regression test:** continuity.ios.mjs (SOAK)
-- **Verified:** open
+- **Verified:** simulator-tested
+
+## AH-B27 Safari says offline when it is not, and songs are refused
+
+- **Severity:** P1 · **Component:** Connection · **Status:** done
+- **Reproduce:** Drop the connection, bring it back, open the app: Safari can go on reporting offline
+- **Expected:** A song that can be reached plays
+- **Actual:** "Unable to play this file" for every song that is not saved
+- **Root cause:** blocked() in playback.js, and the downloads, trusted navigator.onLine without testing it
+- **Evidence:** The browser check fails on d901eac and passes with network.js. Real iPhone: physical device required
+- **Fix:** network.js owns the answer: when Safari says offline, a tiny uncached request that the service worker never answers decides; asked again every 10 s while that lasts
+- **Regression test:** tests/network.test.cjs; playback.e2e.mjs "Safari says offline"
+- **Verified:** automated-tested
 
 ## AH-B15 A broken stream left the song waiting for ever
 

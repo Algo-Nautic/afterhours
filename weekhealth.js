@@ -20,7 +20,7 @@
  function count(...what) { const v = read(), t = today(), d = v.days[t] ||= {}; for (const k of what) d[k] = (d[k] || 0) + 1; for (const k of Object.keys(v.days)) if (+k <= t - 28 || +k > t) delete v.days[k]; save(v); }
  addEventListener('afterhours:loadstart', () => count('plays'));
  addEventListener('afterhours:loaded', e => count(...(e.detail?.ms > SLOW ? ['starts', 'slow'] : ['starts'])));
- addEventListener('afterhours:loadfail', () => { if (navigator.onLine !== false) count('fails'); });   // offline is not a fault
+ addEventListener('afterhours:loadfail', () => { if (!(globalThis.AfterhoursNetwork?.offline() ?? navigator.onLine === false)) count('fails'); });   // offline is not a fault
  addEventListener('afterhours:rewind', () => count('rewinds'));
  const words = () => { const p = judge(read().days, today()).map(x => x.text); return p.length ? 'This week ' + p.join(', and ') + '.' : ''; };
  function line() {

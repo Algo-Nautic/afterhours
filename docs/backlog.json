@@ -335,21 +335,48 @@
    "description": "Two sightings. In a 22 min run the clock ran 2.6 s ahead while the sound stood still. In the soak of 26 December the first hour was clean; once the script began to seek and pause, the measured sound was 1.07 s behind the clock four times. In the second soak (01a3675) 88 minutes were clean; when the Mac became overloaded (load over 50) there were repeats of 0.4 to 1.5 s and one reading 1.17 s late, without any seek, reload or play by the app at those moments",
    "priority": "P2",
    "component": "iOS media player",
-   "status": "open",
+   "status": "done",
    "dependencies": [],
    "reproduction": "Overload the Mac while the simulator plays",
    "expected": "Clock and sound stop together",
    "actual": "Once in 22 min: sound stopped at 47.3 s, clock ran to 49.9 s, then returned. Heard as a gap, not a repeat",
    "rootCause": "Overload of the simulator is the likely cause, not proven. A page without any Afterhours code gave the same short repeats (0.45, 1.05 and 2.17 s in 10 minutes) under the same load. On a calmer Mac that page stayed exact for over an hour and then through 560 seeks, pauses and plain readings",
-   "implementation": "None. A new two-hour soak on a quiet Mac decides it; REPEATS=10 bare.ios.mjs is the control",
+   "implementation": "No app change. The two-hour test of 29 December (d901eac, iPhone 18 Pro simulator, quiet Mac) decided it",
    "acceptanceCriteria": [
     "Clock and sound stop together"
    ],
    "testingRequirements": [
     "continuity.ios.mjs (SOAK)"
    ],
-   "evidence": "soaks of 26 December, tests/e2e/bare.ios.mjs with QUIET and with REPEATS. Since abd50b2 the soak counts only time when the Mac had room to play sound (tests/lib/spare.cjs); no clean two-hour run yet.",
-   "verification": "open",
+   "evidence": "soaks of 26 December, tests/e2e/bare.ios.mjs with QUIET and with REPEATS. Since abd50b2 the soak counts only time when the Mac had room to play sound (tests/lib/spare.cjs); no clean two-hour run yet.; soak of 29 December: 120 counted minutes, 532 readings, 139 songs, 0 repeats, 0 out of step, 0 stuck, largest gap 0.26 s, 57 readings left out because the Mac was busy. Its first hour was untouched, the second full of seeks, pauses, skips and hiding",
+   "verification": "simulator-tested",
+   "commitReference": "",
+   "blockers": []
+  },
+  {
+   "id": "AH-B27",
+   "type": "bug",
+   "title": "Safari says offline when it is not, and songs are refused",
+   "description": "The app believed navigator.onLine. On the iPhone 18 Pro simulator it stayed false while the server answered 200, and every song that was not saved was refused",
+   "priority": "P1",
+   "component": "Connection",
+   "status": "done",
+   "dependencies": [],
+   "reproduction": "Drop the connection, bring it back, open the app: Safari can go on reporting offline",
+   "expected": "A song that can be reached plays",
+   "actual": "\"Unable to play this file\" for every song that is not saved",
+   "rootCause": "blocked() in playback.js, and the downloads, trusted navigator.onLine without testing it",
+   "implementation": "network.js owns the answer: when Safari says offline, a tiny uncached request that the service worker never answers decides; asked again every 10 s while that lasts",
+   "acceptanceCriteria": [
+    "A reachable song plays while Safari says offline",
+    "A real loss still says so"
+   ],
+   "testingRequirements": [
+    "tests/network.test.cjs",
+    "playback.e2e.mjs \"Safari says offline\""
+   ],
+   "evidence": "The browser check fails on d901eac and passes with network.js. Real iPhone: physical device required",
+   "verification": "automated-tested",
    "commitReference": "",
    "blockers": []
   },

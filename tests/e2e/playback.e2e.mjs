@@ -93,6 +93,12 @@ const tests={
   await lib(p);await play(p,L(0));await full(p,L(0));await cachedAll(p,L(1));rig.cond.offline=true;await b.ctx.setOffline(true);await sleep(300);assert(await moving(p),'keeps playing');
   await play(p,L(1));const id=await p.evaluate(async()=>{const x=T.byTitle('Long 18');playTrack(x);await new Promise(r=>setTimeout(r,300));return current.title});assert.equal(id,L(1),'unsaved song refused without stopping the music');
   rig.cond.offline=false;await b.ctx.setOffline(false);await play(p,L(18));},
+ async 'Safari says offline when it is not: songs that are not saved still play; a real loss still says so'(p0,rig,b){
+  await b.ctx.addInitScript(()=>Object.defineProperty(Navigator.prototype,'onLine',{configurable:true,get:()=>false}));const p=await open(b.ctx,rig,{unlock:false});await lib(p);const refused=t=>p.evaluate(t=>AfterhoursPlayback.blocked(T.byTitle(t)),t);
+  await sleep(1500);assert.equal(await p.evaluate(()=>navigator.onLine),false);assert.equal(await refused(L(9)),false,'a song that can be reached is not refused');assert(!await p.evaluate(()=>document.documentElement.classList.contains('ah-offline')));
+  await play(p,L(9));assert(await moving(p),'plays'); // and with the connection really gone, the next look notices
+  rig.cond.offline=rig.cond.siteDown=true;assert.equal(await p.evaluate(()=>AfterhoursNetwork.check()),false);assert.equal(await refused(L(18)),true);
+  rig.cond.offline=rig.cond.siteDown=false;assert.equal(await p.evaluate(()=>AfterhoursNetwork.check()),true);await play(p,L(18));},
  async 'offline launch: app, library and a kept song work with no network'(p,rig,b){
   await p.evaluate(async t=>{await AfterhoursPrefetch.saveOffline([T.byTitle(t).id])},L(6));await p.evaluate(t=>T.until(()=>AfterhoursPrefetch.offlineState(T.byTitle(t))==='saved'),L(6));
   const q0=await open(b.ctx,rig,{unlock:false});await sleep(1500);await q0.close();rig.cond.offline=rig.cond.siteDown=true;await b.ctx.setOffline(true);

@@ -29,7 +29,7 @@
     if (c.full) return { state: 'device', instant: true, offline: true };
     return { state: V()?.hasHead?.(t.vault, 0) ? 'started' : 'library', instant: !!V()?.hasHead?.(t.vault, 0), offline: false };
   }
-  const blocked = t => navigator.onLine === false && !!t && !availability(t).offline && t.id !== cur()?.id;
+  const blocked = t => (globalThis.AfterhoursNetwork?.offline() ?? navigator.onLine === false) && !!t && !availability(t).offline && t.id !== cur()?.id;
 
   // ---------- sessions and measurements ----------
   const MK = 'afterhours:playback-metrics-v1';
@@ -58,7 +58,7 @@
   a.addEventListener('ended', () => { lastSound = now(); note('ended'); });
   a.addEventListener('error', () => { if (a.getAttribute('src')) note('media-error', { code: a.error?.code }); });
   addEventListener('offline', () => { note('offline'); D.documentElement.classList.add('ah-offline'); }); addEventListener('online', () => { note('online'); D.documentElement.classList.remove('ah-offline'); });
-  if (navigator.onLine === false) D.documentElement.classList.add('ah-offline');
+  if ((globalThis.AfterhoursNetwork?.offline() ?? navigator.onLine === false)) D.documentElement.classList.add('ah-offline');
   const pct = (v, p) => { if (!v.length) return null; const s = v.slice().sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.max(0, Math.ceil(p * s.length) - 1))]; };
   const summary = v => ({ n: v.length, p50: pct(v, .5), p95: pct(v, .95), p99: pct(v, .99) });
   function metrics() {

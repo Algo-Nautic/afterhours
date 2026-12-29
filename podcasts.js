@@ -56,7 +56,7 @@
  // requesting the same show shares load()'s promise.
  const failed = new Set();
  let progress = '', lastManual = 0, cooldown;
- const online = () => navigator.onLine !== false;
+ const online = () => !(globalThis.AfterhoursNetwork?.offline() ?? navigator.onLine === false);
  const cooling = () => lastManual && Date.now() - lastManual < 30000;
  async function check(manual = false) {
   if (checking || document.hidden || !online() || (manual && cooling())) return;
@@ -96,7 +96,7 @@
   if (label.textContent !== status) label.textContent = status;
   button.disabled = !online() || checking || !!cooling();
  }
- async function loadTop() { if (tops && Date.now() - tops.at < DAY || navigator.onLine === false || Date.now() - (tried.top || 0) < 6e4) return; tried.top = Date.now(); try { const l = top(await O.json(`https://itunes.apple.com/${O.country}/rss/toppodcasts/limit=50/json`)); if (l.length) { tops = { at: Date.now(), country: O.country, list: know(l) }; save('podcast-top-v1', tops); } } catch {} again(); }
+ async function loadTop() { if (tops && Date.now() - tops.at < DAY || (globalThis.AfterhoursNetwork?.offline() ?? navigator.onLine === false) || Date.now() - (tried.top || 0) < 6e4) return; tried.top = Date.now(); try { const l = top(await O.json(`https://itunes.apple.com/${O.country}/rss/toppodcasts/limit=50/json`)); if (l.length) { tops = { at: Date.now(), country: O.country, list: know(l) }; save('podcast-top-v1', tops); } } catch {} again(); }
 
  // ---------- playing and your place ----------
  const pos = id => doc['e:' + id];
@@ -116,7 +116,7 @@
    if (!got || all && !r.headers.get('content-encoding') && got !== all) throw Error('incomplete');
    await (await caches.open(STORE)).put(at(e.id), new Response(new Blob(parts, { type }), { headers: { 'Content-Type': type } })); navigator.storage?.persist?.().catch(() => {});
    const w = showOf(e.show); kept[e.id] = { at: Date.now(), bytes: got, e: { ...slim(e), name: w?.name || '', art: w?.art || '' } }; save('podcast-kept-v1', kept); C().notify('Saved “' + e.title + '”');
-  } catch (x) { if (x.name !== 'AbortError') toast(x.name === 'QuotaExceededError' ? 'No room left on this device' : navigator.onLine === false ? 'You’re offline' : 'This show’s host doesn’t allow saving, or the connection broke. It still streams'); }
+  } catch (x) { if (x.name !== 'AbortError') toast(x.name === 'QuotaExceededError' ? 'No room left on this device' : (globalThis.AfterhoursNetwork?.offline() ?? navigator.onLine === false) ? 'You’re offline' : 'This show’s host doesn’t allow saving, or the connection broke. It still streams'); }
   saving.delete(e.id); again();
  }
  async function drop(id) { delete kept[id]; save('podcast-kept-v1', kept); again(); try { await (await caches.open(STORE)).delete(at(id)); } catch {} }
@@ -143,7 +143,7 @@
  function results() {
   if (query) return hitState === 'busy' ? '<p class="o-sub" role="status">Searching…</p>' : hitState === 'fail' ? '<p class="o-sub" role="status">The search didn’t answer. Check the connection and try again.</p>' : hits?.length ? grid(hits) : '<p class="o-sub" role="status">No podcasts found for “' + esc(query) + '”.</p>';
   const go = going(doc).slice(0, 6), nw = news().slice(0, 12), fl = follows(doc), sv = Object.entries(kept).sort((a, b) => b[1].at - a[1].at).map(([id, k]) => ({ ...k.e, id })), sec = (t, h) => h && `<h2>${t}</h2>${h}`;
-  return sec('Continue', go.map(e => epRow(e, true)).join('')) + sec('New episodes', nw.map(e => epRow(e, true)).join('')) + sec('Your shows', fl.length ? grid(fl) : '') + sec('Saved on this device', sv.map(e => epRow(e, true)).join('')) + (tops?.list?.length ? sec('Top shows in ' + esc(O.placeName), grid(tops.list)) : '') || `<p class="o-sub" role="status">${navigator.onLine === false ? 'You’re offline.' : 'Loading…'}</p>`;
+  return sec('Continue', go.map(e => epRow(e, true)).join('')) + sec('New episodes', nw.map(e => epRow(e, true)).join('')) + sec('Your shows', fl.length ? grid(fl) : '') + sec('Saved on this device', sv.map(e => epRow(e, true)).join('')) + (tops?.list?.length ? sec('Top shows in ' + esc(O.placeName), grid(tops.list)) : '') || `<p class="o-sub" role="status">${(globalThis.AfterhoursNetwork?.offline() ?? navigator.onLine === false) ? 'You’re offline.' : 'Loading…'}</p>`;
  }
  function draw(el) {
   if (!el.querySelector('.po-find')) el.innerHTML = `<h1>Podcasts</h1><p class="o-sub">Follow a show and its new episodes come by themselves.</p><form class="po-find" role="search"><input type="search" placeholder="Search podcasts" aria-label="Search podcasts" enterkeyhint="search" maxlength="100" value="${esc(query)}"></form><div class="po-check" hidden><button type="button" class="out-act" data-check>Check now</button><span class="o-sub" role="status"></span></div><div class="po-body"></div>`;

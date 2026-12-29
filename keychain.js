@@ -76,7 +76,7 @@
   if (busy || (!force && Date.now() < retryAt)) return; busy = true;
   try {
    if (!await ensureConfig()) { status = 'locked'; return; }
-   scan(); if (G.navigator?.onLine === false) return;
+   scan(); if (G.AfterhoursNetwork?.offline() ?? G.navigator?.onLine === false) return;
    if (!force && !dirty && Date.now() - lastPull < 60000) return;
    const remote = await pull(); lastPull = Date.now(); remoteAt = remote.at;
    const { out, apply, push: mine } = reconcile(localView(), remote.fields);
