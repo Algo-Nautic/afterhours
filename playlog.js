@@ -6,17 +6,22 @@
 // (Settings → Playback → Diagnostics) so the cause can be found later.
 (root => {
   const STEP = .35; // seconds: smaller steps are clock rounding
+  const looped = s => /^passages\.js:/.test(s.by || '');
   // Decides whether a move of the clock was wanted. Pure, so it can be tested without a player.
   function detector() {
     let last = null, asked = null;
     return {
       // Something moved the position on purpose: { to, user, why }
-      seek(s) { asked = asked?.user && Math.abs(asked.to - s.to) < 1 ? { ...s, user: true } : s; }, // the app repeating your seek is still yours
+      seek(s) {
+        const same = asked && Math.abs(asked.to - s.to) < 1;
+        asked = same && asked.user ? { ...s, user: true } : same && looped(asked) ? { ...s, by: asked.by } : s; // the app repeating your seek is still yours
+      },
       // { track, pos, t (ms), playing, rate, duration, session }. Returns a report when the song went back by itself.
       see(n) {
         const l = last, s = asked; last = n; asked = null; if (!l || !n.track || l.track !== n.track) return null;
         const back = l.pos - n.pos; if (!(back > STEP)) return null;
         if (s?.user) return null;                                                          // you asked for it
+        if (s && looped(s) && Math.abs(n.pos - s.to) < 1) return null;                     // the A–B loop you set goes back to A, and only there
         if (l.duration && l.pos > l.duration - 1.5 && n.pos < 1.5) return null;            // repeat: the song ended and starts again
         if (l.session !== n.session && n.user) return null;                                // you started the same song again
         return { track: n.track, from: +l.pos.toFixed(2), to: +n.pos.toFixed(2), back: +back.toFixed(2), expected: +(l.pos + (l.playing ? (n.t - l.t) / 1000 * (l.rate || 1) : 0)).toFixed(2), seek: s ? { to: s.to, by: s.by } : null, sameSource: l.source === n.source };

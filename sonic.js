@@ -195,14 +195,15 @@
       buf = await r.arrayBuffer();
       if (buf.byteLength > MAX_BYTES) return null;
     }
-    return decodeBuffer(buf, 0);
+    return decodeBuffer(buf, 0, ab => { try { window.AfterhoursPassages?.decoded(t, ab); } catch {} });
   }
-  async function decodeBuffer(buf, minSec) {
+  async function decodeBuffer(buf, minSec, whole) {
     const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     const sr = 22050;
     const oc = new Off(1, sr, sr);
     const ab = await new Promise((res, rej) => { const p = oc.decodeAudioData(buf, res, rej); p && p.then && p.then(res, rej); });
     if (minSec && ab.duration < minSec) return null;
+    whole?.(ab); // passages.js draws the song from the same decode
     const len = ab.length, span = 90 * ab.sampleRate;
     const start = len > span ? Math.floor((len - span) / 2) : 0, end = Math.min(len, start + span);
     const mono = new Float32Array(end - start), chs = ab.numberOfChannels;

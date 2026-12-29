@@ -103,7 +103,7 @@
   // Same-album neighbours stay gapless even with crossfade on, so albums mixed as one piece are not smeared.
   const overlap = (c, n) => { const album = c.album && c.album === n.album && !cfgGet().shuffle; return Math.min(!album && crossfade > 0 ? crossfade : 0, a.duration / 3) || lead; };
   function able() {
-    const s = cfgGet(), c = cur(); if (!tail || !gapless || !c || a.paused || a.seeking || a.loop || !Number.isFinite(a.duration) || a.duration < 5 || !s.autoNext || s.repeat || sleepAtEnd() || effects()) return null;
+    const s = cfgGet(), c = cur(); if (!tail || !gapless || !c || a.paused || a.seeking || a.loop || !Number.isFinite(a.duration) || a.duration < 5 || !s.autoNext || s.repeat || sleepAtEnd() || effects() || W.AfterhoursPassages?.looping()) return null;
     const n = nextUp(); if (!n || !ready(n)) return null; return n;
   }
   const PREP = 3.5;

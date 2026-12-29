@@ -1,0 +1,38 @@
+/* passages.js: the shape of the song behind the scrubber, the moments on it, and their panel. Phone only. */
+.ps-lay,.ps-dialog .ps-none[hidden]{display:none}
+@media (max-width:720px){
+ .rm .expanded-seek.ps-host{position:relative}
+ .rm .ps-host .ps-lay{display:block;position:absolute;left:22px;right:22px;top:0;height:36px;pointer-events:none}
+ .rm .ps-host input{position:relative;z-index:1}
+ .rm .ps-lay i,.rm .ps-lay span{position:absolute;display:block}
+ .rm .ps-lay .ps-wave{inset:2px 0;display:none;background:linear-gradient(90deg,var(--ink) calc(100%*var(--at,0)),#ffffff47 0);-webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
+ .rm .ps-has .ps-wave{display:block!important}
+ /* with a shape, it is the line: the thumb becomes a thin playhead */
+ .rm .ps-host.ps-has input::-webkit-slider-runnable-track{height:4px;background:none}
+ .rm .ps-host.ps-has input::-webkit-slider-thumb{margin-top:-20px;opacity:1;background:linear-gradient(var(--ink),var(--ink)) center/2px 34px no-repeat}
+ .rm .rm-scrub .ps-has .ps-wave{background:linear-gradient(90deg,var(--lamp) calc(100%*var(--at,0)),#ffffff47 0)}
+ .rm .ps-lay span{inset:0}
+ .rm .ps-lay span b{position:absolute;top:-4px;width:2px;height:7px;margin-left:-1px;background:var(--lamp)}
+ .rm .ps-lay .ps-region{bottom:0;height:2px;background:var(--lamp)}
+ .rm .ps-lay .ps-region[hidden]{display:none}
+ #right:not(.lk-more) .expanded-actions>[data-passages]{display:none!important}
+ .rm #right.lk-more .expanded-actions>:is(#experienceNowVisual,[data-karaoke],[data-passages]){grid-column:span 4!important;order:9;flex-direction:row!important;gap:7px;height:52px!important;min-width:0}
+ .rm #right.lk-more .expanded-actions>:is(#experienceNowVisual,[data-karaoke]){grid-column:span 3!important}
+ .rm .ps-dialog{max-height:min(78dvh,620px);overflow:auto;color:var(--ink)}
+ .rm .ps-dialog ul{list-style:none;margin:4px 0;padding:0}
+ .rm .ps-dialog li{display:flex;align-items:center;gap:12px;min-height:48px}
+ .rm .ps-dialog button:not(.close){min-height:44px;border:0;background:none;color:var(--ink);padding:0;font:500 16px 'DM Sans',sans-serif;text-align:left}
+ .rm .ps-dialog button:disabled{opacity:.4}
+ .rm .ps-dialog button.ps-mark{color:var(--lamp);width:100%}
+ .rm .ps-dialog li .ps-go{min-width:52px;color:var(--lamp);font-variant-numeric:tabular-nums}
+ .rm .ps-dialog li input{flex:1;min-width:0;min-height:44px;border:0;border-radius:0;background:none;color:var(--ink);padding:0;font:400 16px 'DM Sans',sans-serif}
+ .rm .ps-dialog li input::placeholder{color:var(--ink-2)}
+ .rm .ps-dialog li .ps-x{display:grid;place-items:center;width:44px;color:var(--ink-2)}
+ .rm .ps-dialog .ps-x .rm-i{width:18px;height:18px}
+ .rm .ps-dialog .ps-none,.rm .ps-dialog .ps-say{color:var(--ink-2);font-size:14px;margin:8px 0}
+ .rm .ps-dialog .ps-say{min-height:20px;margin-bottom:0}
+ .rm .ps-dialog .ps-loop{display:flex;justify-content:space-between;gap:16px;border-top:1px solid #ffffff14;margin-top:8px;padding-top:6px}
+ .rm .ps-dialog .ps-ab[aria-pressed=true]{color:var(--lamp)!important}
+ .rm .ps-dialog .ps-loop .ps-cancel{color:var(--ink-2)}
+ .rm .ps-dialog .ps-loop .ps-cancel[hidden]{display:none}
+}

@@ -13,7 +13,7 @@ export const REPO=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../
 const MiB=1048576,sleep=ms=>new Promise(r=>setTimeout(r,ms));
 export const PASS='synthetic-test-passphrase',TOKEN='github_pat_synthetic_test_only';
 
-export function buildVault({long=14,short=6,longSeconds=60,shortSeconds=8,filler=0,coded=0,codedSeconds=120,edit=null,statsSync=null,sung=0}={}){
+export function buildVault({long=14,short=6,longSeconds=60,shortSeconds=8,filler=0,coded=0,codedSeconds=120,edit=null,statsSync=null,sung=0,shaped=0}={}){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ah-rig-')),files=new Map(),tracks=[];
  const header={version:1,kdf:'PBKDF2-SHA256',iterations:600000,salt:randomBytes(16).toString('base64')},key=vaultKey(PASS,header);
  // Coded songs say what second you are hearing: the pitch is 1000 + 20*t Hz. The noise under it changes loudness a lot, so
@@ -25,6 +25,9 @@ export function buildVault({long=14,short=6,longSeconds=60,shortSeconds=8,filler
   while(o<b.length){const s=Math.min(n?4*MiB:512*1024,b.length-o),{iv,data}=encrypt(key,b.subarray(o,o+s),id+':'+n),file=id+'-'+n+'.bin';files.set(file,data);parts.push({file,iv,bytes:s,repo:'afterhours-stream'});o+=s;n++;}
   tracks.push({id,title,artist:'Artist '+(i%5),album:'Album '+(i%4),duration:seconds,quality:'FLAC',mime:'audio/flac',bytes:b.length,parts});
  };
+ // Shaped songs: quiet for the first half, loud for the second.
+ for(let i=0;i<shaped;i++){const f=path.join(dir,'w'+i+'.flac');execFileSync('ffmpeg',['-v','error','-f','lavfi','-i',`sine=f=${330+i*40}:d=${longSeconds}:r=44100`,'-af',`volume='if(lt(t,${longSeconds/2}),0.2,6)':eval=frame`,f]);
+  const b=fs.readFileSync(f),id=randomBytes(16).toString('hex'),{iv,data}=encrypt(key,b,id+':0'),file=id+'-0.bin';files.set(file,data);tracks.push({id,title:'Shaped '+i,artist:'Shaper',album:'Shaped',duration:longSeconds,quality:'FLAC',mime:'audio/flac',bytes:b.length,parts:[{file,iv,bytes:b.length,repo:'afterhours-stream'}]});}
  for(let i=0;i<long;i++)add('Long '+String(i).padStart(2,'0'),longSeconds,i);
  for(let i=0;i<short;i++)add('Short '+String(i).padStart(2,'0'),shortSeconds,long+i);
  for(let i=0;i<coded;i++)add('Coded '+i,codedSeconds,long+short+i,true);
