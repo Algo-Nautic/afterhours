@@ -172,8 +172,9 @@
  function release(e) {
   if (hand && !mine(e.changedTouches)) return; const h = hand; hand = null; if (!h?.on) return; mute = performance.now() + 100;
   if (h.still) { if (h.from === 'mini' && h.gone > 50) { $('mobileMiniOpen').click(); if (!isOpen()) $('mobileMiniOpen').onclick(); } else if (h.from === 'sheet' && h.gone < -50) run(0); return; } // Reduce Motion: it follows nothing, and fades when you let go
-  if (!geo) return; if (h.caught && !(h.far >= 8)) return run(to); // a tap while it moves changes nothing
-   cancelAnimationFrame(frame); frame = 0; v = e.timeStamp - h.at > 90 ? 0 : clamp(h.speed, -6, 6); const target = settle(p, v); if (target !== Math.round(h.p0)) G.AfterhoursIOS?.haptic(); run(target);
+  if (!geo) return; cancelAnimationFrame(frame); frame = 0; // a drawing still due from the finger would keep run() from starting
+  if (h.caught && !(h.far >= 8)) return run(to); // a tap while it moves changes nothing
+  v = e.timeStamp - h.at > 90 ? 0 : clamp(h.speed, -6, 6); const target = settle(p, v); if (target !== Math.round(h.p0)) G.AfterhoursIOS?.haptic(); run(target);
  }
  for (const [el, from] of [[player, 'mini'], [sheet, 'sheet']]) if (el) { el.addEventListener('touchstart', e => press(e, from), { passive: true }); el.addEventListener('touchmove', pull, { passive: false }); el.addEventListener('touchend', release); el.addEventListener('touchcancel', release); }
 

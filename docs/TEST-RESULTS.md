@@ -2,6 +2,10 @@
 
 26 and 27 December 2026. Only checks that were really run are listed.
 
+## Sheet that could stay half open, 29 December
+
+Found by hand on the iPhone 18 Pro simulator: touch Now Playing while it is still moving, slide sideways, let go, and it stayed part-way. Cause: a drawing still due from the finger kept the movement from starting again (`release` in `room.js`). The new check in "the sheet: …" fails on `2bb95d4` and passes with the fix. On the simulator the same gestures now end shut, pulling up from the scrub line opens the sheet without moving the song, and sideways scrubs. The 12 iPhone playback checks passed on `2bb95d4`. Real iPhone: physical device required.
+
 ## Everything combined, 29 December (`78de204`, live)
 
 | Check | Result |
