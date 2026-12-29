@@ -22,8 +22,10 @@
  // The song you stopped in the middle of, if that is what the player holds.
  function halfway() { if (!current || current.demo || !audio.paused || !playable(current)) return 0; const last = G.AfterhoursResume?.last?.(), at = audio.currentTime || (last?.id === current.id ? +last.pos : 0), dur = audio.duration || +last?.dur || current.duration || 0; return at > 5 && (!dur || dur - at > 10) ? at : 0; }
 
- function gather() {
-  const recs = G.AfterhoursExperience?.picks?.() || [], own = recs.some(r => !r.t.demo), hidden = off();
+ // Picks are worked out when Home is drawn (render), never while a song is starting: with a large library that takes real time.
+ let recs = [];
+ function gather(again) {
+  if (again || !recs.length) recs = G.AfterhoursExperience?.picks?.() || []; const own = recs.some(r => !r.t.demo), hidden = off();
   for (const r of recs) why.set(r.t.id, r.reason);
   const ok = id => { const t = song(id); return !!t && playable(t) && !(own && t.demo) && (id === current?.id || !G.AfterhoursPlayback?.blocked?.(t) && !G.AfterhoursRest?.resting(id) && !hidden.has(key(t))); };
   const h = new Date(), now = h.toDateString() + (h.getHours() < 6 ? 0 : h.getHours() < 12 ? 1 : h.getHours() < 18 ? 2 : 3); if (now !== part) { part = now; if (audio.paused) { touched = false; passed = []; } }
@@ -47,8 +49,8 @@
   list.replaceChildren(...ids.map(id => { const t = song(id), b = document.createElement('button'); b.type = 'button'; b.className = 'experience-pick'; b.dataset.pick = key(t); b.dataset.id = id;
    b.innerHTML = `<div class="experience-pick-art">${art(t)}</div><div class="experience-pick-copy"><strong>${esc(t.title)}</strong><span>${esc(t.artist || '')}</span><small>${esc(why.get(id) || '')}</small></div>`; return b; }));
  }
- function paint(from) {
-  if (view !== 'home') return; gather(); const id = pile[0], t = id && song(id); box.classList.toggle('empty', !t);
+ function paint(from, again) {
+  if (view !== 'home') return; gather(again); const id = pile[0], t = id && song(id); box.classList.toggle('empty', !t);
   if (!t) { stack.replaceChildren(); list.replaceChildren(); list.dataset.sig = sig = ''; el.title.textContent = 'Nothing to play yet'; el.by.textContent = 'Add music you own and it lands here.'; el.why.textContent = el.then.textContent = ''; return; }
   const on = current?.id === id, playing = on && !audio.paused, at = on ? halfway() : 0, line = at ? 'You stopped at ' + clock(at) : playing ? 'Playing now' : on ? 'Paused' : why.get(id) || '';
   const ids = after(), then = wide.matches ? ids.length ? 'Then' : '' : names(ids.slice(0, 2).map(x => song(x).title), ids.length - 2);
@@ -100,7 +102,7 @@
  const ORDER = ['#pile', '.jb:not(#pileNew)', '#pileNew', '.pins', '.otd', '#rs', '#cxShelf', '.o-shelf[aria-label^=Trending]', '.o-shelf[aria-label=Podcasts]', '.experience-home-signals', '#playAll', '.dna-launch', '.rest-link', '.rm-tools'];
  const main = $('experienceHome');
  function arrange() { const home = $('home'), got = ORDER.map(q => home.querySelector(q)).filter(Boolean); if (got.every((x, i) => x.parentNode === main && (!i || got[i - 1].compareDocumentPosition(x) & 4))) return; for (const x of got) main.append(x); }
- function render() { if (view !== 'home') return; arrange(); paint(); arrivals(); }
+ function render() { if (view !== 'home') return; arrange(); paint(false, true); arrivals(); }
  G.AfterhoursPile = Object.freeze({ render, list: () => pile.slice(), next, back, play });
  wide.addEventListener('change', () => { sig = ''; paint(); }); document.addEventListener('DOMContentLoaded', () => setTimeout(render)); render();
 })(typeof window === 'undefined' ? globalThis : window);
