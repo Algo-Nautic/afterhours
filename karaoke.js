@@ -50,11 +50,12 @@
   return p;
  }
  const long = t => (t.duration || a.duration || 0) > LONGEST;
+ const skipping = () => !!W.AfterhoursSkip?.loading?.(); // on the lock screen the silent clip plays while the next song loads: the old one is still “current”
  async function memoryOn(my) {
   const t = cur(); if (!t) return set('working'); if (onCopy()) return set('on'); if (long(t)) return set('long');
   set('working'); let b; const same = () => my === turn && cur()?.id === t.id;
   try { b = await copy(t); } catch { if (same()) set('failed'); return; }
-  if (!same()) return;
+  if (!same()) return; if (skipping()) { busy = null; return; }
   if (b && !onCopy()) url = W.AfterhoursBackground.use(b);
   set(b ? 'on' : 'mono');
   let n = null; try { n = upcoming(1)[0]; } catch {} // only now, so the song you hear comes first
@@ -74,7 +75,7 @@
  function setGuide(v) { guide = Math.max(0, Math.min(1, +v || 0)); try { localStorage.setItem(KEY, guide); } catch {} node?.port.postMessage({ amount: 1 - guide }); paint(); }
  // Another song: judge it afresh. The copy's own start is not another song.
  a.addEventListener('loadedmetadata', () => { if (!on || IOS || !node) return; node.port.postMessage({ song: true }); if (state === 'mono') set('on'); });
- a.addEventListener('playing', () => { if (on && IOS && !onCopy() && cur() && !(state === 'working' && busy === cur().id)) { busy = cur().id; memoryOn(++turn); } });
+ a.addEventListener('playing', () => { if (on && IOS && !onCopy() && !skipping() && cur() && !(state === 'working' && busy === cur().id)) { busy = cur().id; memoryOn(++turn); } });
  let busy = null;
 
  // ---------- screen ----------

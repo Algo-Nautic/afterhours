@@ -198,7 +198,7 @@
  for (const e of ['loadstart', 'loadedmetadata', 'durationchange', 'emptied']) a.addEventListener(e, refresh);
  a.addEventListener('loadedmetadata', render);
  for (const e of ['playing', 'timeupdate']) a.addEventListener(e, () => { if (D.hidden) return; if (sheet.classList.contains('mobile-open')) paint(); const now = performance.now(); if (now - looked > 1500) { looked = now; measure(); } });
- seek.addEventListener('input', at);
+ for (const n of ['input', 'scrub']) seek.addEventListener(n, at);
  new MutationObserver(() => { if (sheet.classList.contains('mobile-open')) { paint(); measure(); } }).observe(sheet, { attributes: true, attributeFilter: ['class'] });
  D.addEventListener('visibilitychange', () => { if (!D.hidden) { paint(); measure(); } });
  G.AfterhoursPassages = Object.freeze({ decoded, looping, state: () => ({ loop: loop && { ...loop }, marks: of(here()).map(m => ({ ...m })), wave: !!wave(here()) }) });

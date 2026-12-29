@@ -347,3 +347,14 @@
  .rm .jr-bar{margin:6px 0 12px;padding:0;border:0;background:none}.rm .jr-top small{font-size:12px;letter-spacing:0;text-transform:none;color:var(--ink-2)}.rm .jr-shape{gap:20px}.rm .jr-shape button{min-height:44px;min-width:44px;padding:0;border:0;background:none;color:var(--ink-2);font-size:14px;text-align:left}.rm .jr-shape button[aria-pressed=true]{background:none;color:var(--lamp)}
  .rm .jr-pin{font-size:0!important;display:grid;place-items:center}.rm .jr-pin::before{content:'';width:20px;height:20px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat;--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 4h6l-.8 6 3.3 3.5h-11L9.8 10zM12 13.5V20'/%3E%3C/svg%3E")}.rm .jr-pin[aria-pressed=true]{color:var(--lamp);opacity:1;filter:none}
 }
+
+/* What came from main (spotlight, Daily Radio, quick actions) inside this look. Their sheets use an id in :is(), so the page is named here. */
+@media (max-width:720px){
+ .rm body.experience-ready:not(#_) :is(.experience-pick,.experience-home-signals button,
+  .availability-tabs button,.experience-home,.experience-library-tools button,.ah-seg,.experience-you-tools button){background:none;border-color:transparent}
+ .rm body.experience-ready:not(#_) #home .hero[data-spot] .spotlight-controls h1{line-height:1.12!important;padding-bottom:.04em;margin:4px 0 0!important}
+ .rm #home .mix-deck .hero-fan{display:none}
+ .rm #home .mix-deck #playAll{min-height:44px;padding:0 18px;border-radius:24px}
+ .rm.ah-compact .top>#ahDNA{flex:0 0 44px!important;width:44px!important;min-width:44px!important;padding:0!important;margin:0;order:2;color:var(--ink)}.rm .experience-ready .top>#profile{order:3}
+}
+@media (max-width:379px){.rm.ah-compact .top>#ahDNA{display:none!important}} /* the search box needs the room; Music DNA is in the drawer too */

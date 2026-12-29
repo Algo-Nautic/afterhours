@@ -153,7 +153,7 @@ const tests={
    await q.evaluate(()=>document.getElementById('settings').showModal());await sleep(200);assert.match(await q.textContent('#librarySync p'),/Saved, encrypted/)}finally{await b2.close()}},
  async 'each play remembers who picked the song'(p){
   await lib(p);const last=()=>p.evaluate(async()=>{await T.until(()=>!audio.paused&&audio.currentTime>.3);return AfterhoursInsight.current?.()}),go=f=>p.evaluate(f);
-  await p.click('#rows [data-id]');assert.equal(await last(),'you');
+  await p.click('#rows [data-id] .track b');assert.equal(await last(),'you');
   await go(()=>{queue.splice(0,queue.length,T.byTitle('Long 07').id);AfterhoursInsight.picked(queue,'mix');document.getElementById('next').click()});assert.equal(await last(),'mix');
   await go(()=>{const t=T.byTitle('Long 08');AfterhoursInsight.picked(t.id,'mix');AfterhoursConnect.playNext(t);document.getElementById('next').click()});assert.equal(await last(),'list','queued by hand is not the engine’s pick')},
  async 'Now Playing on a phone: slider and buttons line up with the title'(p){
@@ -238,7 +238,7 @@ const tests={
   await p.click('#mobileMiniOpen');await sleep(600);
   const hue=c=>p.evaluate(async c=>{const v=document.createElement('canvas');v.width=v.height=40;const x=v.getContext('2d');x.fillStyle=c;x.fillRect(0,0,40,40);const i=new Image();document.querySelector('#nowArt').append(i);i.src=v.toDataURL();await i.decode();await new Promise(r=>setTimeout(r,60));i.remove();return ((+document.documentElement.style.getPropertyValue('--tint-h'))%360+360)%360},c);
   assert(Math.abs(await hue('#2040d0')-229)<6);assert(Math.abs(await hue('#20c040')-132)<6);
-  const seen=()=>p.evaluate(()=>[...document.querySelectorAll('#right .expanded-actions>button,#right .pk-row>button')].filter(b=>b.offsetHeight).length);assert.equal(await seen(),5);await p.click('#lkMore');assert.equal(await seen(),10);assert.equal(await p.getAttribute('#lkMore','aria-expanded'),'true');await p.click('#lkMore');assert.equal(await seen(),5)},
+  const seen=()=>p.evaluate(()=>[...document.querySelectorAll('#right .expanded-actions>button,#right .pk-row>button')].filter(b=>b.offsetHeight).length);assert.equal(await seen(),5);await p.click('#lkMore');assert.equal(await seen(),12);assert.equal(await p.getAttribute('#lkMore','aria-expanded'),'true');await p.click('#lkMore');assert.equal(await seen(),5)},
  async 'browser storage is full: next, favourites and the end of a song still work'(p){
   await play(p,L(0));const full=await p.evaluate(()=>{let n=0;for(let size=1<<20;size>=1;size>>=1)for(;;){try{localStorage.setItem('zz'+n,'x'.repeat(size));n++}catch{break}}try{localStorage.setItem('zz-more','xxxxxxxxxxxxxxxxxxxx');return false}catch{return true}});assert(full);
   await p.evaluate(()=>{settings.autoNext=true;settings.shuffle=false;next()});await p.waitForFunction(()=>current&&current.title!=='Long 00'&&audio.currentTime>.3,null,{timeout:8000});const second=await p.evaluate(()=>current.title);

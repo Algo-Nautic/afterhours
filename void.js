@@ -1,7 +1,7 @@
 'use strict';
 // The Void: fullscreen audio-reactive WebGL visualizer with kinetic lyrics.
 (() => {
- const SCENES = ['Nebula', 'Warp Tunnel', 'Liquid Chrome', 'Kaleido'];
+ const SCENES = ['Nebula', 'Warp Tunnel', 'Liquid Chrome', 'Kaleido', 'Sunfall', 'Silk', 'Event Horizon', 'Night Train', 'Tidepool', 'Vinyl Bloom'];
  const SCENE_KEY = 'afterhours:void-scene';
  const reduced = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -172,13 +172,115 @@ vec3 scene(vec2 fc){
  col*=.7+sp*.9;
  col+=pal(.2)*exp(-r*5.)*(.4+uBeat*1.5);
  return col;
+}`,
+  // 4 Sunfall — fold the sky across a broken waterline.
+  `vec3 scene(vec2 fc){
+ vec2 p=uvOf(fc);
+ p.y+=.09;
+ float depth=max(-p.y,0.);
+ float ripple=vn(vec2(p.x*29.,depth*155.+uT*1.6))-.5;
+ if(p.y<0.) p=vec2(p.x+ripple*(.06+depth*.58),depth*.72+ripple*.043);
+ float d=length(p-vec2(0.,.16))-.146-.012*uBass;
+ vec3 sky=mix(vec3(1.,.18,.075),vec3(.035,.012,.12),smoothstep(0.,.48,p.y));
+ sky+=vec3(1.,.35,.09)*exp(-max(d,0.)*9.)*(.6+uMid);
+ sky+=vec3(2.,1.4,.55)*(1.-smoothstep(-.002,.002,d));
+ for(int i=0;i<3;i++){
+  float k=float(i);
+  float ridge=.012+(.05+abs(p.x)*.24)*vn(vec2(p.x*7.+k*11.+uT*.018,k))-.014*k;
+  sky=mix(sky,vec3(.095,.027,.12)*(1.-k*.4),1.-smoothstep(ridge,ridge+.003,p.y));
+ }
+ if(depth>0.) sky*=vec3(.55,.45,.7)*(.85+ripple*.85+uTreble*.45)*exp(-depth*3.);
+ return sky;
+}`,
+  // 5 Silk — independently moving folds, with spectral highlights.
+  `vec3 scene(vec2 fc){
+ vec2 p=uvOf(fc);
+ vec3 col=vec3(.009,.006,.032);
+ for(int i=0;i<7;i++){
+  float k=float(i), t=uT*.32+k*.52;
+  float x=p.x+.15*sin(t+p.y*2.);
+  float y=p.y-.17*sin(x*4.+t)-.11*cos(x*2.-t)-.065*(k-3.);
+  float w=.065+.07*spec(.085*k)+.025*uBass;
+  vec3 dye=mix(vec3(.06,.32,1.),vec3(1.,.06,.4),k/6.);
+  col+=(dye+.25*pal(k*.09))*(.23*exp(-abs(y)/w)+(.34+uMid)*exp(-abs(y)*145.));
+ }
+ return col;
+}`,
+  // 6 Event Horizon — lens the far side of the disc over the shadow.
+  `vec3 scene(vec2 fc){
+ vec2 p=uvOf(fc);
+ p=mat2(.96,-.28,.28,.96)*p;
+ float r=length(p), radius=.175+.009*uBass;
+ float edge=r-radius;
+ float y=p.y-.21*exp(-abs(p.x)*7.)*smoothstep(.0,.18,p.y);
+ float disc=length(vec2(p.x,y*6.));
+ float dust=vn(vec2(disc*52.-uPhase*.38,p.y*15.));
+ float glow=exp(-abs(y)*24.)*(.28+dust*1.6)*exp(-disc*1.4);
+ vec3 fire=mix(vec3(1.,.22,.045),vec3(1.,.7,.35),dust*dust);
+ vec3 col=vec3(.012,.009,.034)+fire*glow*(1.+uMid);
+ col+=fire*(2.*exp(-abs(edge)*170.)+.52*exp(-abs(edge)*16.));
+ col*=smoothstep(-.007,.002,edge);
+ col+=fire*exp(-abs(p.y+.055)*105.)*exp(-abs(p.x)*3.)*(.55+uTreble);
+ return col;
+}`,
+  // 7 Night Train — three parallax layers of lit windows.
+  `vec3 scene(vec2 fc){
+ vec2 p=uvOf(fc);
+ float t=uT*.03;
+ vec3 col=mix(vec3(.85,.16,.38),vec3(.012,.014,.09),smoothstep(-.24,.37,p.y));
+ float moon=length(p-vec2(.17,.19));
+ col+=vec3(.55,.7,1.)*(1.4*(1.-smoothstep(.078,.081,moon))+.38*exp(-moon*8.));
+ for(int i=0;i<3;i++){
+  float k=float(i), x=(p.x+t*(1.+k*k))*(11.-k*3.);
+  float h=h21(vec2(floor(x),k));
+  float roof=.01+.18*h-.155*k;
+  vec2 g=vec2(fract(x)*6.,(roof-p.y)*(66.-k*16.));
+  vec2 w=abs(fract(g)-.5);
+  float lit=step(.64,h21(floor(g)+h*47.))*step(.35,g.x)*step(g.x,5.65);
+  float light=lit*(1.-smoothstep(.16,.26,max(w.x,w.y)));
+  vec3 building=vec3(.075,.04,.14)*(1.-k*.46);
+  building+=mix(vec3(1.,.45,.16),vec3(.14,.72,1.),h)*light*(.38+uMid);
+  col=mix(col,building,step(p.y,roof));
+  col+=vec3(1.,.03,.1)*step(.74,h)*exp(-length(vec2(fract(x)-.5,(p.y-roof)*8.))*14.)*(.55+uBass);
+ }
+ return col;
+}`,
+  // 8 Tidepool — intersecting caustics under turquoise water.
+  `vec3 scene(vec2 fc){
+ vec2 p=uvOf(fc)*5.;
+ float t=uT*.37;
+ vec2 q=p;
+ for(int i=1;i<=4;i++){
+  float k=float(i);
+  q+=.72*sin(q.yx*k*.85+t*vec2(1.,-.71)+k)/k;
+ }
+ float v=sin(q.x*3.+t)+cos(q.y*3.-t);
+ float c=exp(-abs(v)*6.);
+ float sun=exp(-length(p-vec2(-1.,2.))*.52);
+ return vec3(.006,.045,.11)+vec3(.02,.62,.68)*(.33+.16*v+sun+uBass*.2)
+       +vec3(.42,1.,.84)*c*(.18+sun+uTreble*.46);
+}`,
+  // 9 Vinyl Bloom — spectrum-driven petals around a dark centre.
+  `vec3 scene(vec2 fc){
+ vec2 p=uvOf(fc);
+ float r=length(p), a=atan(p.y,p.x+.00001);
+ vec3 col=vec3(.025,.006,.028);
+ for(int i=0;i<6;i++){
+  float k=float(i), angle=a+sin(uT*.25+k*.45)*.34;
+  float petal=.5+.5*cos(angle*8.+k*.6);
+  float sp=spec(.42-.41*cos(angle*4.));
+  float d=r-.085-k*.042-petal*(.055+.08*sp)-uBass*.022;
+  vec3 tint=mix(vec3(1.,.14,.055),vec3(.54,.045,.9),k*.2);
+  col+=tint*(.55+uMid)*(.86*exp(-abs(d)*165.)+.22*exp(-abs(d)*30.));
+ }
+ return col+vec3(1.,.57,.18)*exp(-abs(r-.067)*200.);
 }`
  ];
 
  // ---------------------------------------------------------------- state
  let root, cv, gl, fbEl, quad, specTex, progs = [], uni = [];
  let opened = false, raf = 0, last = 0, lostCtx = false, noGL = false;
- let sceneIdx = Math.max(0, Math.min(3, parseInt(lsGet(SCENE_KEY, 0), 10) || 0));
+ let sceneIdx = Math.max(0, Math.min(SCENES.length - 1, parseInt(lsGet(SCENE_KEY, 0), 10) || 0));
  let scale = 1, slow = 0, tAcc = 0, phase = 0, hueCur = 200, fade = 0, segI = 2, lastBeat = 0, prevPulse = 0, wasPulse = 0;
  const SEGS = [6, 8, 10, 12, 5, 7];
  const spec64 = new Uint8Array(64), smooth = new Float32Array(64);
@@ -237,6 +339,11 @@ vec3 scene(vec2 fc){
 .vd-ctl .vd-btn.big{width:64px;height:64px;font-size:26px;background:#ffffffee;color:#000}
 .vd-scene{display:flex;align-items:center;gap:12px;font:700 11px 'Space Grotesk',sans-serif;letter-spacing:.16em;text-transform:uppercase;opacity:.9}
 .vd-dots{display:flex;gap:4px}
+@media(max-width:560px){
+ .vd-scene{flex-direction:column;gap:4px;width:100%}
+ .vd-dots{gap:0;width:100%;max-width:380px}
+ .vd-dots .vd-dot{flex:1;min-width:0;height:36px}
+}
 .vd-dot{pointer-events:auto;width:30px;height:30px;border:0;background:none;display:grid;place-items:center;cursor:pointer;padding:0}
 .vd-dot::before{content:'';width:8px;height:8px;border-radius:50%;background:#ffffff55;transition:all .3s}
 .vd-dot.on::before{background:#fff;width:22px;border-radius:9px;box-shadow:0 0 12px #fff}
@@ -371,7 +478,10 @@ vec3 scene(vec2 fc){
   sceneIdx = ((i % SCENES.length) + SCENES.length) % SCENES.length;
   lsSet(SCENE_KEY, sceneIdx);
   if (!root) return;
-  [...el.dots.children].forEach((d, k) => d.classList.toggle('on', k === sceneIdx));
+  [...el.dots.children].forEach((d, k) => {
+   d.classList.toggle('on', k === sceneIdx);
+   d.setAttribute('aria-pressed', String(k === sceneIdx));
+  });
   el.sn.textContent = SCENES[sceneIdx];
   fade = 0;
   if (!silent) { el.sname.textContent = SCENES[sceneIdx]; el.sname.classList.remove('show'); void el.sname.offsetWidth; el.sname.classList.add('show'); }

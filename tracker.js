@@ -87,7 +87,7 @@
 .feat-chips button[aria-pressed=true]{background:var(--accent,#c3ef87);color:#111;border-color:transparent}
 .feat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
 .feat{border:1px solid #ffffff17;border-radius:18px;padding:14px;background:linear-gradient(160deg,#ffffff0d,#ffffff03);display:flex;flex-direction:column;gap:6px}
-.feat header{display:flex;gap:10px;align-items:center}
+.feat summary{cursor:pointer;color:var(--accent,#c3ef87);font-size:13px;padding:9px 0;font-weight:650}.feat details[open]{border-top:1px solid #ffffff1f}.feat header{display:flex;gap:10px;align-items:center}
 .feat header i{font-style:normal;width:34px;height:34px;flex:none;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,color-mix(in srgb,var(--accent,#c3ef87) 30%,transparent),#7af0ff22);font-size:16px}
 .feat header b{font:700 15px 'Space Grotesk','DM Sans',sans-serif}
 .feat p{margin:0;font-size:13px;line-height:1.45;color:#d6d4da}
@@ -394,6 +394,33 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
 
   // ---------- features page ----------
   const F = [
+    ["Music DNA", [
+      ["✦", "Taste Journal", "Explore monthly and yearly listening, replay your top tracks, and keep dated notes.", "guide-Journal", null, null, "Open each finding to see recorded plays. Manual entries stay in local storage. Encrypt a portable backup to restore them on this same site."],
+      ["◎", "Music DNA", "Your profile combines listening records with sound measurements. Fixed rules assign the labels. No AI prompt or mood prediction is involved.", "music-profile", null, null, "The player merges synced and local journal entries, counts each event once and keeps the longer listening time when copies differ. Only available events with positive listening time count. Older plays may still appear in lifetime totals."],
+      ["◷", "Listening time and top songs", "Tracks and artists rank by total listening time. Ten seconds before a skip adds ten seconds. A full four-minute listen adds four minutes.", "music-profile", null, null, "Choose 7, 30, 90 or 365 days to compare with the preceding period of equal length. A jump from 2 hours to 3 hours is +50%. All uses every available event. Missing older history can distort comparisons."],
+      ["↻", "Repeat starts · On repeat", "Count the starts beyond the first for each track in the selected period. Divide by all starts.", "music-profile", null, null, "10 starts across 6 different tracks give 4 repeat starts, or 40%. That earns On repeat. The repeat button itself has no effect on the calculation. All listening labels need at least 5 starts."],
+      ["☾", "Night share · Night owl", "Night runs from 10 pm up to 5 am local time. Night owl appears when at least half of listening time falls in that group, after 5 starts.", "music-profile", null, null, "Each play contributes all its seconds to the hour when it started. A song started at 9.59 pm counts toward the 9 pm bar even if it ends after 10. The tallest bar is your peak start hour."],
+      ["✓", "80% heard · Full-track listener", "A play qualifies if you heard at least 80% of the track and the journal did not flag an early skip. Plays without a known duration are excluded.", "music-profile", null, null, "A five-minute track qualifies at four minutes. Full-track listener needs 5 or more plays with known durations and at least 80% qualifying plays. Four qualifying plays out of five meet both thresholds."],
+      ["✦", "Wide explorer", "The player divides the number of distinct artist names by total starts. A ratio of 60% or more earns this label after 5 starts.", "music-profile", null, null, "Six different artists in ten starts meet the threshold. Missing artist names still add starts. You can earn several labels together. Learning your sound means fewer than 5 starts. Mixed listening means no label matched."],
+      ["∿", "Sound signature · BPM, energy and key", "Listening time weights the tempo and energy averages. The key with the most listening time wins. Each metric uses only tracks with that measurement.", "music-profile", null, null, "One minute at 90 BPM plus three at 130 BPM gives 120 BPM. Energy reflects audio intensity. It cannot tell how you felt. Beat detection can return half or double the tempo."],
+      ["◌", "Why is my score blank?", "A dash means the player lacks a usable measurement. Coverage is the share of listening time with at least one sound measurement.", "music-profile", null, null, "Music DNA uses measured Sonic DNA features and skips placeholder estimates. Uncertain keys stay blank. Analyze local library covers demos and local files. For streams, check Live audio analysis in Settings. On iPhone this can interrupt playback when the screen locks."],
+      ["↓", "Wrapped poster", "Select a time window, press Refresh and save a poster with your listening time, labels and top tracks.", "music-profile", null, null, "The totals update while music plays. Refresh recalculates the rankings and labels. The helix is decorative, with brighter lines for busier hours. The downloaded image contains track and artist names."]
+    ]],
+    ["Listening tools", [
+      ["∿", "Energy arc", "Set three energy targets, choose a tempo and pin your favorite transitions.", "guide-Arc", null, null, "Rebuild changes unpinned slots. Each transition shows its tempo change when both tracks have measured tempos. Pins last for this visit."],
+      ["◷", "Listening eras", "Revisit a month, see which artists rose and save a past session.", "guide-Eras", null, null, "Listening time names each era. Album suggestions exclude tracks in the available history. Notes stay in local browser storage without encryption."],
+      ["▦", "Pulse · Listening calendar", "Tap a day to replay it or save its songs. Top tracks and Lost rotation cover the selected six-week window.", "guide-Pulse", null, null, "Days use local start times. Compare the final seven days with the previous seven. Lost rotation collects songs from the first five weeks that you did not start in the last week. Play and save use the first 50 available tracks."],
+      ["◉", "Daily Radio", "Choose Your hour, Sunday reads, Deep work, Training or After midnight. Tune discovery, snooze a pick until tomorrow or save a playlist.", "guide-Radio", null, 1, "The last 90 days of listening, favorites, early skips and measured energy shape your station. Familiar, Blend and Explore aim for 0%, 35% and 75% tracks with no recent plays that are outside your favorites. The rest of your library fills gaps."],
+      ["◉", "Listening room", "Tap the vinyl to play or pause. Drag across the waveform or timeline to seek. Tap a synced lyric to jump to that line.", "listening-room", null, null, "Mark saves a position on this browser. Set A and B at least half a second apart to repeat a passage. Seeking outside clears the loop. Track-end sleep and A–B looping cancel each other. Streams use a timeline."],
+      ["⇄", "Mix lab", "Alternates favorites with tracks outside your recent history and tries to vary the artist. Remix makes a new selection.", "mix-lab", null, null, "The mix uses up to 20 unique tracks. Recently played songs fill remaining spaces. If personal tracks are available, demos drop out. Save playlist keeps the selection. Manual queue items keep priority."],
+      ["↶", "Replay · Time machine", "Pick a date to see starts in chronological order. Replay day plays available tracks in that order.", "guide-Replay", null, null, "A memory capsule belongs to the selected song. Notes and photos stay in local browser storage without separate encryption. Clearing site data can erase them."],
+      ["✧", "Music map", "Tempo sets the angle, energy sets distance from the center and musical key sets color. Gray dots lack analysis.", "guide-Map", null, 1, "The map shows up to 1,200 tracks. Drag to rotate and tap a dot to play. Perspective changes apparent distances. Gray dots use placeholder positions."],
+      ["∞", "Infinite DJ", "Builds a set of up to 40 tracks with energy measurements. Each next pick favors similar tempo, energy and compatible keys.", "guide-DJ", null, 1, "Tap cadence to set a workout BPM. The DJ gives closer tempos extra weight and leaves out tracks without BPM. It orders songs without changing their recorded speed."],
+      ["✺", "Worlds", "Swipe or select a scene. Freeze pauses the motion while the music keeps playing.", "guide-Worlds", null, null, "The streaming player supplies live energy when available. Otherwise it can animate from tempo estimates. Motion alone does not prove live analysis is running."],
+      ["♫", "Studio · Karaoke and pitch", "Render mix applies temporary effects to supported local audio. Center cut reduces sound shared by both stereo channels, including some instruments.", "guide-Studio", null, null, "Use headphones and choose a target note. The microphone score measures pitch closeness to that note across octaves. It does not compare your entire performance to the singer. Word timing is estimated from synced lines."],
+      ["◴", "Sessions · Focus and drive", "Deep work runs for 25 minutes and Sunday ritual for 45. Lower-energy tracks go first and playback pauses at the end.", "guide-Sessions", null, null, "Background tabs can delay timers. Drive mode offers large controls. Set it up while stationary. Optional voice recognition may use your browser provider’s servers."],
+      ["⇆", "Connect · Duet and Blend", "Pair two trusted devices on the same network. The host creates an offer. The guest answers it. The host applies the answer.", "guide-Connect", null, null, "In Duet, each person gets one vote per song. Only the host adds picks to the queue and can enable guest controls. Both can opt in to compare up to 30 favorites each. Overlap counts shared title and artist pairs divided by all distinct pairs. Listen along matches local titles and artists, so timing can drift. Blend shares up to 100 favorite titles and artists when requested. Keep codes private and disconnect when finished."]
+    ]],
     ['Brain', [
       ['✦', 'Brain — AI music companion', 'Chat with an AI that knows your library, what’s playing, Up Next and your recorded listening. It plays and queues from your library, builds playlists from measured energy and tempo, tells the story behind a song, reads your taste and suggests real recordings to find (which still go through Search → Get for your OK). ⌘I, the ✦ Brain chip, or “Ask Brain” in ⌘J. Runs through your own LLM gateway.', 'brain', null, 1],
       ['◎', 'Brain-powered DJ', 'With Brain connected, the DJ reads your request in your own words and you can steer it by typing (“darker”, “90s only”, “build to a peak”). The Brain turns words into measured targets; the DJ still picks real measured tracks. Ask the Brain chat to “be my DJ” and it starts a session.', null, null, 1],
@@ -442,7 +469,7 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
       ['∞', 'Flow ∞ next-song doors', 'Up next opens four doors — Stay in it, Lift/Ease, Story thread (lyrics), Rediscover — scored on measured key/tempo/energy, lyric themes and shared words, ✦ Brain mood reads, tags, and what you finish or played next before. Type a thought (“rain”, “gym”) to steer; a “What’s next?” card appears 30 s before a song ends. Learns from every door you pick.', null, null, 1],
       ['〜', 'Flow ordering', 'Queues move by harmonic Camelot neighbours, tempo proximity and an energy arc so transitions feel mixed.', null, null, 1],
       ['◐', 'Sonic DNA', 'On-device analysis of tempo, key/mode, energy, brightness and danceability. Unanalysed tracks show “—”, never guesses.', null, null, 1],
-      ['◑', 'Your Sound', 'Your taste decoded from what you actually play.', 'sound', null, 1],
+      ['◑', 'Your Sound', 'Explore the sound of your listening history. Music DNA explains your habits over a chosen period. Sonic DNA describes each recording. Taste DNA visualizes the tracks you play most.', 'sound', null, 1],
       ['✳︎', 'Soundprint', 'Privately learns which tempo/energy/key moves you finish versus skip by hour and session momentum; powers smart shuffle, Oracle and Radar.', null, null, 1],
       ['◬', 'Foresight', 'Predicted finish chance for every Up Next track, “Tune up queue” with confirm-first swaps, risk dots and opt-in Auto-Level loudness.', 'foresight', null, 1],
       ['〰', 'Vibe Pad', 'Draw a line across energy × mood and the queue follows it with harmonic steps and artist spacing.', 'vibepad', null, 1],
@@ -460,7 +487,7 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
     ['Memory & stats', [
       ['◴', 'Memory', 'Real listening across 7/30/90/365 days: minutes, starts, completion, skips, FLAC time, P50/P90 startup, listening hours, writer/genre affinity. Replay sessions.', 'memory', null, 1],
       ['✦', 'Your year', 'Yearly replay, backup/restore and deletion controls for your data.', 'yearbook', null],
-      ['⧖', 'Taste DNA', 'A rotating helix of your most-played tracks with honest stats and a 1080×1920 poster.', 'dna', null, 1],
+      ['⧖', 'Taste DNA', 'Each rung represents a track ranked by play count. Drag the helix and tap a rung for details. Dimmed tracks are unplayed previews. For rankings by time heard, open Music DNA.', 'dna', null, 1],
       ['⟲', 'Time Warp', 'Fly through a tunnel of every recorded play — depth is time, angle is hour — and replay any star.', 'warp', null],
       ['📓', 'Listening Journal', 'Encrypted minutes, starts and daily rhythm synced between your devices; seven-day chart, artist constellation, Learning Signals.', null, null],
       ['⇆', 'Continuity', 'Opt-in encrypted cross-device resume — pick up where you left off.', null, null]
@@ -486,14 +513,14 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
       let filter = '', cat = 'All';
       const cats = ['All', 'Smart', ...F.map(s => s[0])];
       const hubIds = new Set((W.AfterhoursHub?.items?.() || []).map(x => x.id));
-      wrap.innerHTML = `<div class="trk-top"><h2>Everything <span>Afterhours</span> can do</h2><button class="trk-x" aria-label="Close">✕</button></div><input class="feat-search" type="search" placeholder="Search features…" aria-label="Search features"><div class="feat-chips">${cats.map(c => `<button data-cat="${E(c)}" aria-pressed="${c === 'All'}">${c === 'Smart' ? '✦ Intelligent' : E(c)}</button>`).join('')}</div><div class="feat-grid"></div><p class="trk-foot">${F.reduce((n, s) => n + s[1].length, 0)} features · ✦ marks on-device intelligence. Everything runs privately in this browser unless it says otherwise.</p>`;
+      wrap.innerHTML = `<div class="trk-top"><h2>Everything <span>Afterhours</span> can do</h2><button class="trk-x" aria-label="Close">✕</button></div><input class="feat-search" type="search" placeholder="Search features…" aria-label="Search features"><div class="feat-chips">${cats.map(c => `<button data-cat="${E(c)}" aria-pressed="${c === 'All'}">${c === 'Smart' ? '✦ Intelligent' : E(c)}</button>`).join('')}</div><div class="feat-grid"></div><p class="trk-foot">${F.reduce((n, s) => n + s[1].length, 0)} features · ✦ marks smart tools. Brain uses your configured gateway. Music DNA calculates your profile in this browser.</p>`;
       const grid = wrap.querySelector('.feat-grid');
       const paint = () => {
         const f = filter.toLowerCase();
         grid.innerHTML = F.map(([sec, list]) => {
-          const rows = list.filter(([, name, desc, , , ai]) => (cat === 'All' || cat === sec || (cat === 'Smart' && ai)) && (!f || (name + ' ' + desc).toLowerCase().includes(f)));
+          const rows = list.filter(([, name, desc, , , ai, more = '']) => (cat === 'All' || cat === sec || (cat === 'Smart' && ai)) && (!f || f.split(/\s+/).every(word => (sec + ' ' + name + ' ' + desc + ' ' + more).toLowerCase().includes(word))));
           if (!rows.length) return '';
-          return `<div class="feat-sec">${E(sec)}</div>` + rows.map(([icon, name, desc, id, key, ai]) => `<article class="feat"><header><i>${icon}</i><b>${E(name)}</b></header><p>${E(desc)}</p><footer>${ai ? '<span class="tag2 ai">✦ smart</span>' : ''}${key ? `<kbd>${E(key)}</kbd>` : ''}${id && (hubIds.has(id) || id === 'requests') ? `<button data-open="${E(id)}">Open</button>` : ''}</footer></article>`).join('');
+          return `<div class="feat-sec">${E(sec)}</div>` + rows.map(([icon, name, desc, id, key, ai, more]) => `<article class="feat"><header><i>${icon}</i><b>${E(name)}</b></header><p>${E(desc)}</p>${more ? `<details${f ? ' open' : ''}><summary>How it works</summary><p>${E(more)}</p></details>` : ''}<footer>${ai ? '<span class="tag2 ai">✦ smart</span>' : ''}${key ? `<kbd>${E(key)}</kbd>` : ''}${id && (hubIds.has(id) || id === 'requests' || (id.startsWith('guide-') && doc.getElementById('go'+id.slice(6)))) ? `<button data-open="${E(id)}">Open</button>` : ''}</footer></article>`).join('');
         }).join('') || '<div class="trk-empty" style="grid-column:1/-1">No feature matches that.</div>';
       };
       paint();
@@ -503,7 +530,7 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
         const c = e.target.closest('[data-cat]');
         if (c) { cat = c.dataset.cat; wrap.querySelectorAll('[data-cat]').forEach(b => b.setAttribute('aria-pressed', String(b === c))); return paint(); }
         const o = e.target.closest('[data-open]');
-        if (o) { const id = o.dataset.open; closeOverlay(); if (id === 'requests') return openTracker(); W.AfterhoursHub?.items?.().find(x => x.id === id)?.open?.(); }
+        if (o) { const id = o.dataset.open; closeOverlay(); if (id === 'requests') return openTracker(); if (id.startsWith('guide-')) return doc.getElementById('go'+id.slice(6))?.click(); W.AfterhoursHub?.items?.().find(x => x.id === id)?.open?.(); }
       });
     });
   }
@@ -531,6 +558,22 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
 
   try { W.AfterhoursHub?.register?.({ id: 'requests', label: 'Requests', icon: '⇣', hint: 'Track songs on the way', order: 4, open: () => openTracker() }); } catch {}
   try { W.AfterhoursHub?.register?.({ id: 'features', label: 'All features', icon: 'ⓘ', hint: 'Everything Afterhours can do', order: 99, open: openFeatures }); } catch {}
+
+  // The DNA module builds its controls after the classic scripts have loaded.
+  function mountRadio() {
+    const row = q('#home .dna-launch'), radio = q('#goRadio');
+    if (!row || !radio || q('#dailyRadioLaunch')) return;
+    const open = () => radio.click();
+    const shortcut = doc.createElement('button');
+    shortcut.id = 'dailyRadioLaunch';
+    shortcut.type = 'button';
+    shortcut.textContent = 'Daily Radio';
+    shortcut.onclick = open;
+    row.insertBefore(shortcut, q('#dna')?.nextSibling || null);
+    W.AfterhoursHub?.register?.({id:'daily-radio', label:'Daily Radio', icon:'◉', hint:'Five stations tuned to your listening', order:5, open});
+  }
+  if (doc.readyState === 'complete') mountRadio();
+  else doc.addEventListener('DOMContentLoaded', mountRadio, {once:true});
 
   // Top-bar ⓘ Features button, next to Ask / Lyrics.
   function mountFeatChip() {

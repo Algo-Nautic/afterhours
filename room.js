@@ -110,9 +110,9 @@
  const seek = $('expandedSeek'), big = D.createElement('div'); big.className = 'rm-time'; big.setAttribute('aria-hidden', 'true');
  if (seek && sheet) {
   $('nowArt').after(big); const show = () => { const a = $('audio'); if (Number.isFinite(a.duration)) big.textContent = fmt(+seek.value / 1000 * a.duration); }, hold = on => { if (on) show(); sheet.classList.toggle('rm-scrub', on); };
-  seek.addEventListener('input', show); seek.addEventListener('pointerdown', () => hold(true)); for (const n of ['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'blur']) seek.addEventListener(n, () => hold(false));
+  for (const n of ['input', 'scrub']) seek.addEventListener(n, show); seek.addEventListener('pointerdown', () => hold(true)); for (const n of ['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'blur']) seek.addEventListener(n, () => hold(false));
   // The line behind the thumb: moved with the value, a few times a second.
-  const line = () => seek.style.setProperty('--at', (+seek.value / 1000).toFixed(3)); seek.addEventListener('input', line); $('audio').addEventListener('timeupdate', () => { if (!D.hidden && sheet.classList.contains('mobile-open')) line(); }); new MutationObserver(() => { if (sheet.classList.contains('mobile-open')) line(); }).observe(sheet, { attributes: true, attributeFilter: ['class'] });
+  const line = () => seek.style.setProperty('--at', (+seek.value / 1000).toFixed(3)); for (const n of ['input', 'scrub']) seek.addEventListener(n, line); $('audio').addEventListener('timeupdate', () => { if (!D.hidden && sheet.classList.contains('mobile-open')) line(); }); new MutationObserver(() => { if (sheet.classList.contains('mobile-open')) line(); }).observe(sheet, { attributes: true, attributeFilter: ['class'] });
  }
 
  // ---------- one sheet: small player to Now Playing and back ----------

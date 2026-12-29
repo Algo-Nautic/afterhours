@@ -56,9 +56,9 @@
     a.fastSeek = v => { a.currentTime = v; }; // the lock-screen slider
   } catch {}
   function swap(blob, at, playing) {
-    const wasPlaying = playing || !a.paused && !a.ended, rate = a.playbackRate, url = URL.createObjectURL(blob);
+    const wasPlaying = playing || !a.paused && !a.ended || !!swapSeek?.playing && a.readyState < 1, rate = a.playbackRate, url = URL.createObjectURL(blob);
     if (!Number.isFinite(at)) at = a.currentTime;
-    const id = cur()?.id, r = req(), sk = (swapSeek = { at });
+    const id = cur()?.id, r = req(), sk = (swapSeek = { at, playing: wasPlaying });
     const onMeta = () => {
       if ((a.currentSrc || a.src) !== url) return;
       a.removeEventListener('loadedmetadata', onMeta);
@@ -89,6 +89,8 @@
   // fetch the rest of the song first: the clock waits at the place you asked for, silently, with the loading ring.
   const SEEK_WAIT = 25000, CUT_WAIT = 60000;
   function endWait(w) { if (waiting !== w) return; waiting = null; clearTimeout(w.timer); clearTimeout(w.ring); a.muted = w.muted; document.documentElement.classList.remove('ah-buffering'); }
+  // A song cut short goes on by itself, unless you paused while it waited on the silent clip (lock screen, a call).
+  const goesOn = w => w.ended && !(w.silent && a.paused);
   function exactSeek() {
     const t = cur(); if (waiting || (swapping && swapping === t?.id) || !streamed() || !t?.vault || !V()?.holdBlob) return;
     if (a.currentTime >= .05) goToMemory(t, a.currentTime, false); // the very start is always exact
@@ -104,7 +106,7 @@
     w.timer = setTimeout(giveUp, until - Date.now()); clearTimeout(holdTimer); holdFor = t.id;
     const fetchAll = () => V().holdBlob(t.vault).then(b => {
       if (waiting !== w) return; endWait(w);
-      if (b && r === req() && cur()?.id === t.id && (streamed() || w.silent && onSilence())) swap(b, sk.at, w.ended); else if (swapSeek === sk) swapSeek = null;
+      if (b && r === req() && cur()?.id === t.id && (streamed() || w.silent && onSilence())) swap(b, sk.at, goesOn(w)); else if (swapSeek === sk) swapSeek = null;
       holdAhead(t);
     }, () => { if (cut && waiting === w && Date.now() < until - 3000) setTimeout(() => { if (waiting === w) fetchAll(); }, 2000); else { holdFor = null; giveUp(); } });
     fetchAll();
@@ -122,7 +124,7 @@
   }, true);
   // Or iOS reports nothing at all and waits on the broken stream for ever, even when the song has long been in memory.
   // Give the stream 1.5 s, then use the copy as soon as there is one; after 20 s treat the song as cut off.
-  let stuckTimer = 0;
+  let stuckTimer = 0; a.addEventListener('loadstart', () => { clearTimeout(stuckTimer); stuckTimer = 0; }); // another song: watch it afresh
   a.addEventListener('waiting', () => {
     if (stuckTimer || !streamed() || !cur()?.vault || !V()?.holdBlob) return;
     const t = cur(), at = a.currentTime, since = Date.now();
@@ -258,6 +260,7 @@
   }
   function gapless(action, handler) {
     return async details => {
+      if (!pending && window.AfterhoursDevices?.remote?.(action)) return;
       if (pending && pending.action !== action) { // e.g. previous while next loads: stay
         const back = pending.from; if (!back) restore(); pending = null;
         if (back) playTrack(back); return;
@@ -318,6 +321,6 @@
   addEventListener('pagehide', toBlob);
   // Play another copy of the current song from here on (karaoke.js). Returns its address.
   // A seek still waiting for the song is answered by this copy: it ends the silence and starts at the place you asked for.
-  const use = blob => { const at = a.currentTime, w = waiting; if (w) endWait(w); swap(blob, at, w?.ended); return myURL; };
+  const use = blob => { const at = a.currentTime, w = waiting; if (w) endWait(w); swap(blob, at, !!w && goesOn(w)); return myURL; };
   window.AfterhoursBackground = Object.freeze({ toBlob, keepAlive, use, release: () => hush(false), state: () => ({ streamed: streamed(), held: !!myURL, nextHeld, silent: onSilence(), waiting: !!waiting }) });
 })();

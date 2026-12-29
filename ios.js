@@ -31,7 +31,7 @@
   if (search) { search.setAttribute('enterkeyhint', 'search'); search.setAttribute('autocapitalize', 'none'); search.setAttribute('autocorrect', 'off'); search.spellcheck = false; }
 
   /* ---------- shortcut chips: one sideways-scrolling row ---------- */
-  const top = D.querySelector('.top'), keep = new Set(['cxMenu', 'search', 'mobileNow', 'profile']);
+  const top = D.querySelector('.top'), keep = new Set(['cxMenu', 'search', 'mobileNow', 'profile', 'ahDNA']);
   let chips = null;
   function gatherChips() {
     if (!top || !small.matches) return;
