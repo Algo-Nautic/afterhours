@@ -471,7 +471,7 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
       ['◐', 'Sonic DNA', 'On-device analysis of tempo, key/mode, energy, brightness and danceability. Unanalysed tracks show “—”, never guesses.', null, null, 1],
       ['◑', 'Your Sound', 'Explore the sound of your listening history. Music DNA explains your habits over a chosen period. Sonic DNA describes each recording. Taste DNA visualizes the tracks you play most.', 'sound', null, 1],
       ['✳︎', 'Soundprint', 'Privately learns which tempo/energy/key moves you finish versus skip by hour and session momentum; powers smart shuffle, Oracle and Radar.', null, null, 1],
-      ['◬', 'Foresight', 'Predicted finish chance for every Up Next track, “Tune up queue” with confirm-first swaps, risk dots and opt-in Auto-Level loudness.', 'foresight', null, 1],
+      ['◬', 'Foresight', 'Predicted finish chance for every Up Next track, “Tune up queue” with confirm-first swaps, risk dots and Auto-Level. On supported browsers, Auto-Level reduces louder measured tracks toward −18 dBFS RMS without boosting quiet songs. Change it in Settings. iPhone and iPad use device volume.', 'foresight', null, 1],
       ['〰', 'Vibe Pad', 'Draw a line across energy × mood and the queue follows it with harmonic steps and artist spacing.', 'vibepad', null, 1],
       ['🎧', 'Personal DJ', 'DJ sessions you can steer, with confidence labels on every pick.', null, null, 1],
       ['⤳', 'Journey engine', 'Learned transitions, pins and session shape in Up next.', null, null, 1],

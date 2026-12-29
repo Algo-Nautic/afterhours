@@ -14,9 +14,53 @@ function dbPut(items){return new Promise((res,rej)=>{let tx=db.transaction('trac
 function playable(t){return !!(t?.src||t?.blob||t?.vault)&&!t.missing}
 function norm(s){return String(s??'').normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')}
 let vaultTracks=[],requestedRows=[],playRequest=0,vaultFetch=null;
+// Use a complete recording identity. Preserve combining marks in Indic scripts.
+function linkedRecording(request, candidates) {
+ const key = s => String(s || '').normalize('NFC').toLowerCase().trim().replace(/\s+/g,' ');
+ const same = (a,b) => !!key(a) && key(a) === key(b);
+ const matches = candidates.filter(t => playable(t) && !t.demo && !t.vault &&
+  (request.versions || []).some(v => same(t.title,v.title || request.title) &&
+   same(t.artist,v.artist || request.artist) && same(t.album,v.album) &&
+   t.duration > 0 && v.duration > 0 && Math.abs(t.duration-v.duration) <= 2));
+ return matches.length === 1 ? matches[0] : null;
+}
+// Read local blobs only. Keep original library names and IDs intact.
+const localFacts = new WeakMap();
+let readingFacts = false;
+async function inspectLocalCopies() {
+ if (readingFacts || !window.AfterhoursImport?._tags) return;
+ readingFacts = true;
+ try {
+  for (const t of local) {
+   if (!t.blob || localFacts.has(t.blob)) continue;
+   localFacts.set(t.blob, null);
+   try {
+    const tags = await window.AfterhoursImport._tags(t.blob);
+    if (!tags.album || !tags.artist || !tags.title) continue;
+    const duration = await new Promise(resolve => {
+     const probe = document.createElement('audio'), url = URL.createObjectURL(t.blob);
+     const done = () => {
+      clearTimeout(timer);
+      probe.onloadedmetadata = probe.onerror = null;
+      resolve(probe.duration);
+      probe.removeAttribute('src');
+      URL.revokeObjectURL(url);
+     };
+     const timer = setTimeout(done,4000);
+     probe.preload = 'metadata';
+     probe.onloadedmetadata = probe.onerror = done;
+     probe.src = url;
+    });
+    if (Number.isFinite(duration) && duration > 0) localFacts.set(t.blob,{...tags,duration});
+   } catch {}
+  }
+ } finally { readingFacts = false; rebuild(); }
+}
 function rebuild(){let sources=[...local,...remote,...vaultTracks];let placeholders=imported.map((t,i)=>{let matches=sources.filter(f=>norm(f.title)===norm(t.title)&&norm(f.artist)===norm(t.artist));let exact=matches.filter(f=>norm(f.album)===norm(t.album));let found=exact.length===1?exact[0]:exact.length>1?exact.find(x=>x.vault)||exact[0]:matches.length===1&&!matches[0].vault?matches[0]:null;return found?{...t,...found,id:t.id,title:t.title,artist:t.artist,album:t.album}: {...t,quality:'MISSING',missing:true,art:i%5}});tracks=[...sources,...placeholders,...(settings.hideDemo?[]:demo)];
 const requested=AfterhoursVault.getRequests();
 if(requested.length){
+ const copies = [...local.map(t => ({...t,...localFacts.get(t.blob)})),...remote];
+ if (local.some(t => t.blob && !localFacts.has(t.blob))) inspectLocalCopies();
  requestedRows=requested.map((r,i)=>{
   const exact=vaultTracks.find(t=>Number(t.vault?.requestNumber)===Number(r.number));
   const fallback=!exact?vaultTracks.find(t=>{
@@ -24,7 +68,7 @@ if(requested.length){
    if(norm(t.artist)!==norm(r.artist)&&!(r.versions||[]).some(v=>norm(v.artist||r.artist)===norm(t.artist)))return false;
    return (r.versions||[]).some(v=>norm(t.album)===norm(v.album)&&Math.abs((t.duration||0)-(v.duration||0))<=2);
   }):null;
-  const found=exact||fallback,ref=r.versions?.[0];
+  const found=exact||fallback||linkedRecording(r,copies),ref=r.versions?.[0];
   return found?{...found,requestedNumber:r.number}:{id:'request-'+r.number,title:r.title,artist:r.artist,album:ref?.album||'Requested recording',duration:ref?.duration,quality:'NOT AVAILABLE',missing:true,art:i%5,requestedNumber:r.number};
  });
 }else{
@@ -154,3 +198,5 @@ $('serverImport').onclick=async()=>{let url=$('manifest').value.trim();$('import
   else{setDeviceStatus('Access is not remembered yet.');openDialog()}
  }catch{}
 })();
+
+window.addEventListener('load', () => { if (local.length && AfterhoursVault.getRequests().length) rebuild(); },{once:true});

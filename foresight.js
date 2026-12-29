@@ -1,6 +1,6 @@
 'use strict';
 // Foresight: predicted finish chance for each Up Next track (Soundprint context model + this track's own history),
-// a confirm-first "tune up" that swaps risky tracks, and opt-in Auto-Level from measured loudness.
+// a confirm-first "tune up" that swaps risky tracks, and Auto-Level from measured loudness.
 (function (G) {
  // Pure: combine the context model ({value -1..1, confidence 0..1}) with per-track history.
  function estimate(model, hist) {
@@ -11,7 +11,13 @@
   const evidence = n + m.confidence * 6;
   return { p: Math.max(.02, Math.min(.98, p)), evidence, level: evidence >= 8 ? 'high' : evidence >= 3 ? 'medium' : 'low' };
  }
- if (typeof module !== 'undefined' && module.exports) module.exports = { estimate };
+ // Invert Sonic's measured RMS energy scale. Aim for -18 dBFS RMS with a 12 dB reduction limit.
+ function measuredTrim(f) {
+  if (!f || f.estimated || !Number.isFinite(f.energy) || f.energy < 0 || f.energy > 1) return null;
+  const db = f.energy * 30 - 38;
+  return 10 ** (Math.max(-12, Math.min(0, -18 - db)) / 20);
+ }
+ if (typeof module !== 'undefined' && module.exports) module.exports = { estimate, measuredTrim };
  if (typeof window === 'undefined') return;
 
  const W = window, $ = id => document.getElementById(id), LVL = 'afterhours:autolevel';
@@ -20,8 +26,11 @@
  const q = () => { try { return Array.isArray(queue) ? queue : []; } catch { return []; } };
  const byId = id => { try { return trackBy(id); } catch { return null; } };
  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
- let root, proposal = null, undoQ = null, onKey, mo, level = { on: false, base: 1 };
- try { level = { ...level, ...JSON.parse(localStorage.getItem(LVL) || '{}') }; } catch {}
+ let root, proposal = null, undoQ = null, onKey, mo, enabled = true, sessionOnly = false;
+ try {
+  const saved = JSON.parse(localStorage.getItem(LVL));
+  enabled = saved !== false && saved?.on !== false;
+ } catch {}
 
  function hist(t, j) { const k = TA()?.key?.(t) || t?.id, r = j?.tracks?.[k] || {}; return { n: r.count || 0, completions: r.completions || 0, skips: r.skips || 0 }; }
  function risk(t, j = null, ctx = null) {
@@ -62,21 +71,56 @@
  function undo() { if (!undoQ) return; try { queue.splice(0, queue.length, ...undoQ); persist(); renderQueue(); toast('Up Next restored'); } catch {} undoQ = null; paint(); }
 
  /* ---------- Auto-Level ---------- */
- // Measured energy is a calibrated loudness proxy: energy = (dBFS_rms + 38) / 30 (sonic.js buildFeatures).
- function levelFor(t) {
-  if (!t || !S()?.isReal?.(t)) return null; const f = feat(t); if (!f || !Number.isFinite(f.energy)) return null;
-  const db = f.energy * 30 - 38, target = -16; return Math.max(.5, Math.min(1, Math.pow(10, (target - db) / 20)));
+ const currentSong = () => { try { return current; } catch { return null; } };
+ const supported = () => !isIOS && !!W.AfterhoursPlayback?.volumeControl;
+ let message = '';
+ function showLevel() {
+  for (const id of ['fsLevel','autoLevelSwitch']) {
+   const box = $(id);
+   if (box) { box.disabled = !supported(); box.checked = supported() && enabled; }
+  }
+  for (const el of [$('autoLevelStatus'),root?.querySelector('.fs-level')]) {
+   if (el) el.textContent = message + (sessionOnly ? ' Changes apply only to this visit.' : '');
+  }
  }
- // Your volume slider is the base: Auto-Level scales it per track and follows it when you move it.
- const userVol = () => { try { const v = +settings.volume; if (Number.isFinite(v)) return v; } catch {} return level.base; };
- function applyLevel() {
-  const a = $('audio'); if (!a) return; let t = null; try { t = current; } catch {}
-  if (!level.on) return; const g = levelFor(t); a.volume = Math.max(0, Math.min(1, userVol() * (g ?? .85)));
+ function applyLevel(immediate = false) {
+  const t = currentSong();
+  const factor = enabled && t && S()?.isReal?.(t) ? measuredTrim(feat(t)) : null;
+  if (!supported()) message = isIOS ? 'Unavailable on iPhone and iPad. Use your device volume controls.' : 'Volume adjustment is unavailable in this browser.';
+  else {
+   W.AfterhoursPlayback.setTrim(factor ?? 1, immediate);
+   if (!enabled) message = 'Off. Your volume setting applies to every track.';
+   else if (!t) message = 'Louder measured songs will play more quietly. Your volume remains the limit.';
+   else if (factor == null) message = 'No measurement yet. This song uses your volume setting.';
+   else if (factor === 1) message = 'Measured. No reduction needed.';
+   else message = 'Measured. This song is reduced by ' + (-20 * Math.log10(factor)).toFixed(1) + ' dB.';
+  }
+  showLevel();
  }
  function setLevel(on) {
+  if (!supported()) return;
+  enabled = on;
+  try { localStorage.setItem(LVL, JSON.stringify({ on })); sessionOnly = false; } catch { sessionOnly = true; }
+  applyLevel();
+ }
+ function initLevel() {
+  const panel = $('settings');
+  if (panel && !$('autoLevelSwitch')) {
+   const row = document.createElement('section');
+   row.innerHTML = '<label class="fs-switch"><input type="checkbox" id="autoLevelSwitch" aria-describedby="autoLevelStatus"> Auto-Level</label><p id="autoLevelStatus" class="fs-note" role="status"></p>';
+   const heading = panel.querySelector('h2');
+   if (heading) heading.after(row); else panel.prepend(row);
+   $('autoLevelSwitch').onchange = e => setLevel(e.target.checked);
+  }
   const a = $('audio');
-  if (!on && level.on && a) a.volume = userVol();
-  level.on = on; try { localStorage.setItem(LVL, JSON.stringify(level)); } catch {} applyLevel(); paint();
+  // Apply before a new source starts. Changes to an already playing song glide instead.
+  a?.addEventListener('loadstart', () => applyLevel(true));
+  for (const event of ['loadedmetadata','play']) a?.addEventListener(event, () => applyLevel());
+  S()?.on?.('features', key => {
+   const t = currentSong();
+   if (t && key === S()?.sonicKey?.(t)) applyLevel();
+  });
+  applyLevel(true);
  }
 
  /* ---------- inline queue dots ---------- */
@@ -117,9 +161,7 @@
   const d = root.querySelector('.fs-diff');
   d.innerHTML = proposal ? (proposal.length ? proposal.map(p => `<div><s>${esc(p.from.t.title)} · ${Math.round(p.from.r.p * 100)}%</s><span>→</span><b>${esc(p.to.t.title)} · ${Math.round(p.to.r.p * 100)}%</b></div>`).join('') : '<p class="fs-note">Nothing to swap — every risky track either lacks evidence or has no clearly better replacement.</p>') : '';
   root.querySelector('[data-a=apply]').hidden = !proposal?.length; root.querySelector('[data-a=undo]').disabled = !undoQ;
-  root.querySelector('#fsLevel').checked = !!level.on;
-  let t = null; try { t = current; } catch {} const g = levelFor(t);
-  root.querySelector('.fs-level').textContent = level.on ? (g != null ? `Now playing at ${Math.round(g * 100)}% of your volume (measured loudness).` : 'Now playing at a safe 85% — this track has no measured loudness yet.') : 'Off. Turn on to even out loudness between measured tracks.';
+  showLevel();
  }
  function open() {
   if (root) return;
@@ -128,7 +170,7 @@
   <div class="fs-card"><h3>Up Next · finish chance</h3><div class="fs-river" aria-live="polite"></div><div class="fs-diff"></div>
   <div class="fs-act"><button type="button" class="go" data-a="tune">✦ Tune up queue</button><button type="button" class="go" data-a="apply" hidden>Apply swaps</button><button type="button" data-a="undo">Undo</button></div>
   <p class="fs-note">Swaps are proposed, never automatic. Tracks marked “low evidence” are left alone.</p></div>
-  <div class="fs-card"><h3>Auto-Level</h3><label class="fs-switch"><input type="checkbox" id="fsLevel"> Normalize loudness per track</label><p class="fs-note fs-level"></p><p class="fs-note">${isIOS ? 'iPhone ignores web volume changes, so Auto-Level has no effect there. ' : ''}Uses measured RMS loudness only; it never raises volume above your setting.</p></div></div>`;
+  <div class="fs-card"><h3>Auto-Level</h3><label class="fs-switch"><input type="checkbox" id="fsLevel"> Normalize loudness per track</label><p class="fs-note fs-level"></p><p class="fs-note">Uses measured RMS energy. Only louder tracks are reduced, never boosted.</p></div></div>`;
   if (!$('fs-css')) { const s = document.createElement('style'); s.id = 'fs-css'; s.textContent = css; document.head.appendChild(s); }
   document.body.appendChild(root);
   root.querySelector('.fs-close').onclick = close;
@@ -141,7 +183,7 @@
  function close() { if (!root) return; removeEventListener('keydown', onKey, true); const n = root; root = null; n.remove(); W.AfterhoursHub?.popOverlay(n); }
  function init() {
   if (!$('fs-css')) { const s = document.createElement('style'); s.id = 'fs-css'; s.textContent = css; document.head.appendChild(s); }
-  watch(); const a = $('audio'); a?.addEventListener('loadedmetadata', applyLevel); a?.addEventListener('play', applyLevel); $('volume')?.addEventListener('input', () => setTimeout(applyLevel, 0));
+  watch(); initLevel();
  }
  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true }); else init();
  W.AfterhoursForesight = { open, close, risk, estimate, propose };

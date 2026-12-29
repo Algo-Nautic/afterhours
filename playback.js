@@ -74,16 +74,40 @@
   const css = D.createElement('style'); css.textContent = `.ah-buffering #play{position:relative}.ah-buffering #play::after{content:'';position:absolute;inset:-4px;border-radius:50%;border:2px solid transparent;border-top-color:var(--accent,#c3ef87);animation:ahspin .9s linear infinite;pointer-events:none}@keyframes ahspin{to{transform:rotate(1turn)}}@media(prefers-reduced-motion:reduce){.ah-buffering #play::after{animation-duration:3s}}`; D.head.append(css);
 
   // ---------- volume: one place that glides to a level and applies the fade ----------
-  // Other modules keep writing audio.volume (slider, Auto-Level, voice ducking); reads return what they wrote.
+  // Other modules keep writing audio.volume (slider, voice ducking); reads return what they wrote.
   const native = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'volume');
   let base = a.volume, level = base, gain = 1, glide = 0;
-  const apply = () => native.set.call(a, clamp(level * gain, 0, 1));
+  // Trim is independent of the slider, ducking and crossfade. Read volume still means the user's base.
+  let trim = 1, targetTrim = 1, trimTimer = 0, volumeControl = false;
+  const ceiling = () => Math.min(base, clamp(Number.isFinite(cfgGet()?.volume) ? cfgGet().volume : 1, 0, 1));
+  const output = () => Math.min(level * trim, ceiling());
+  const apply = () => native.set.call(a, clamp(output() * gain, 0, 1));
+  function setTrim(value, immediate = false) {
+    if (!volumeControl || !Number.isFinite(value)) return false;
+    const next = clamp(value, 0, 1);
+    if (!immediate && targetTrim === next) return true;
+    clearInterval(trimTimer);
+    targetTrim = next;
+    if (immediate || a.paused || D.hidden) { trim = next; apply(); return true; }
+    const from = trim, t0 = now();
+    trimTimer = setInterval(() => {
+      const k = clamp((now() - t0) / 250, 0, 1);
+      trim = from + (next - from) * k;
+      apply();
+      if (k === 1) clearInterval(trimTimer);
+    }, 16);
+    return true;
+  }
   if (!IOS) try {
     Object.defineProperty(a, 'volume', { configurable: true, get: () => base, set(v) {
       if (!Number.isFinite(+v)) throw new TypeError('volume'); base = clamp(+v, 0, 1); clearInterval(glide);
+      // A lower manual setting caps both players immediately, even halfway through a fade.
+      if (tail && tail.volume > ceiling()) tail.volume = ceiling();
       if (a.paused || D.hidden) { level = base; apply(); return; }
+      apply();
       const from = level, t0 = now(); glide = setInterval(() => { const k = Math.min(1, (now() - t0) / 90); level = from + (base - from) * k; apply(); if (k === 1) clearInterval(glide); }, 15);
     } });
+    volumeControl = true;
   } catch {}
 
   // ---------- gapless and crossfade ----------
@@ -94,7 +118,7 @@
     if (!tail) return; clearInterval(sync); clearInterval(fader); clearTimeout(timer); if (gain !== 1) { gain = 1; apply(); }
     const end = () => { tail.pause(); tail.removeAttribute('src'); tail.load(); if (tailURL) { URL.revokeObjectURL(tailURL); tailURL = null; } };
     const live = tailAlive(); tailFor = null; if (!live || !ms) return end();
-    const v = tail.volume, t0 = now(); fader = setInterval(() => { const k = Math.min(1, (now() - t0) / ms); tail.volume = v * (1 - k); if (k === 1) { clearInterval(fader); end(); } }, 10);
+    const v = tail.volume, t0 = now(); fader = setInterval(() => { const k = Math.min(1, (now() - t0) / ms); tail.volume = Math.min(ceiling(), v * (1 - k)); if (k === 1) { clearInterval(fader); end(); } }, 10);
   }
   const sleepAtEnd = () => !!read('afterhours:sleep-v1', null)?.endTrack;
   const nextUp = () => { try { return upcoming(1)[0] || null; } catch { return null; } };
@@ -129,7 +153,7 @@
   const drift = () => tail.currentTime - a.currentTime;
   function fire(c, x) {
     const n = able(); if (!n || cur()?.id !== c.id || tailFor !== c.id || tail.paused || tail.seeking || Math.abs(drift()) > .06) { note('transition-skipped', { ready: !!n, prepared: tailFor === c.id, drift: tailFor === c.id ? +drift().toFixed(3) : null }); if (tailFor === c.id) stopTail(); return; }
-    clearInterval(sync); clearTimeout(timer); tail.playbackRate = a.playbackRate; tail.muted = a.muted; const from = clamp(level, 0, 1), fading = x > .3; tail.volume = from; tailFor = 'live';
+    clearInterval(sync); clearTimeout(timer); tail.playbackRate = a.playbackRate; tail.muted = a.muted; const from = output(), fading = x > .3; tail.volume = from; tailFor = 'live';
     if (fading) gain = 0; const t0 = now(), started = playRequestNow(); ending = switching = true; let ok = true;
     // The normal end-of-song path runs (statistics, sleep timer, queue, Flow), just early enough for the next song to be sounding in time.
     try { a.dispatchEvent(new Event('ended')); } catch { ok = false; } finally { ending = switching = false; }
@@ -139,7 +163,7 @@
     clearInterval(fader); fader = setInterval(() => {
       if (tailFor !== 'live') return clearInterval(fader);
       const k = clamp((now() - t0) / (x * 1000), 0, 1); tail.muted = a.muted;
-      if (fading) { const q = k * Math.PI / 2; gain = Math.sin(q); tail.volume = clamp(from * Math.cos(q), 0, 1); apply(); }
+      if (fading) { const q = k * Math.PI / 2; gain = Math.sin(q); tail.volume = Math.min(ceiling(), from * Math.cos(q)); apply(); }
       if (tail.ended || tail.paused || (fading && k === 1)) { clearInterval(fader); gain = 1; apply(); stopTail(); arm(); }
     }, 20);
   }
@@ -156,7 +180,7 @@
   let tabs = null; try { tabs = new BroadcastChannel('afterhours-playback'); tabs.onmessage = e => { if (e.data?.type === 'playing' && !a.paused) { note('paused-by-other-tab'); a.pause(); stopTail(); } }; } catch {}
 
   W.AfterhoursPlayback = Object.freeze({
-    availability, blocked, metrics, note, instantSwitch: !IOS, supportsCrossfade: !IOS, setCrossfade, crossfade: () => crossfade,
+    setTrim, volumeControl, availability, blocked, metrics, note, instantSwitch: !IOS, supportsCrossfade: !IOS, setCrossfade, crossfade: () => crossfade,
     players: () => (tail ? [tail] : []), session: () => session && { ...session, buffered: bufferedAhead(), stream: isStream() }, log: () => log.slice(),
     transition: () => ({ prepared: tailFor, lead }), resetMetrics() { Object.assign(m, { starts: [], gaps: [], rebuffers: 0, rebufferMs: 0, failures: 0, plays: 0 }); saveM(); },
   });

@@ -280,6 +280,15 @@ vec3 scene(vec2 fc){
  // ---------------------------------------------------------------- state
  let root, cv, gl, fbEl, quad, specTex, progs = [], uni = [];
  let opened = false, raf = 0, last = 0, lostCtx = false, noGL = false;
+ const followKey = 'afterhours:void-auto';
+ let autoScene = lsGet(followKey, lsGet(SCENE_KEY, null) === null);
+ function songScene(f) {
+  const bright = f.brightness > .52, minor = f.mode === 'minor' && f.keyConfident !== false;
+  if (f.energy < .32) return bright ? 8 : 5;
+  if (f.energy < .56) return minor ? 7 : bright ? 4 : 0;
+  if (f.energy < .76) return bright ? 9 : 2;
+  return f.bpm >= 132 ? 1 : minor ? 6 : 3;
+ }
  let sceneIdx = Math.max(0, Math.min(SCENES.length - 1, parseInt(lsGet(SCENE_KEY, 0), 10) || 0));
  let scale = 1, slow = 0, tAcc = 0, phase = 0, hueCur = 200, fade = 0, segI = 2, lastBeat = 0, prevPulse = 0, wasPulse = 0;
  const SEGS = [6, 8, 10, 12, 5, 7];
@@ -337,6 +346,8 @@ vec3 scene(vec2 fc){
 .vd-seek b::after{content:'';position:absolute;right:-6px;top:50%;width:12px;height:12px;margin-top:-6px;border-radius:50%;background:#fff;box-shadow:0 0 12px #fff}
 .vd-ctl{display:flex;align-items:center;gap:16px}
 .vd-ctl .vd-btn.big{width:64px;height:64px;font-size:26px;background:#ffffffee;color:#000}
+.vd-scene .vd-auto{pointer-events:auto;cursor:pointer;min-height:44px;padding:0 12px;border:1px solid #ffffff55;border-radius:30px;color:white;background:#0006;font:inherit}
+.vd-scene .vd-auto[aria-pressed=true]{background:white;color:black}
 .vd-scene{display:flex;align-items:center;gap:12px;font:700 11px 'Space Grotesk',sans-serif;letter-spacing:.16em;text-transform:uppercase;opacity:.9}
 .vd-dots{display:flex;gap:4px}
 @media(max-width:560px){
@@ -388,11 +399,21 @@ vec3 scene(vec2 fc){
      <button class="vd-btn big vd-pp" type="button" aria-label="Play or pause">▶</button>
      <button class="vd-btn vd-next" type="button" aria-label="Next">⏭</button>
     </div>
-    <div class="vd-scene"><span class="vd-sn"></span><span class="vd-dots"></span></div>
+    <div class="vd-scene"><span style="display:inline-flex;align-items:center;gap:10px"><button type="button" class="vd-auto" aria-label="Follow song energy and tempo" title="Follow measured song energy and tempo">Auto</button><span class="vd-sn"></span></span><span class="vd-dots"></span></div>
    </div>
   </div>`;
   const q = s => root.querySelector(s);
   el = { fb: q('.vd-fb'), ly: q('.vd-ly'), sname: q('.vd-sname'), title: q('.vd-title'), artist: q('.vd-artist'), chips: q('.vd-chips'), fav: q('.vd-fav'), fs: q('.vd-fs'), x: q('.vd-x'), t0: q('.vd-t0'), t1: q('.vd-t1'), seek: q('.vd-seek'), bar: q('.vd-seek b'), prev: q('.vd-prev'), pp: q('.vd-pp'), next: q('.vd-next'), sn: q('.vd-sn'), dots: q('.vd-dots') };
+  el.auto = q('.vd-auto');
+  el.auto.onclick = e => {
+   e.stopPropagation();
+   autoScene = !autoScene;
+   lsSet(followKey, autoScene);
+   setScene(sceneIdx, true);
+   lastTid = undefined;
+   updateTrack();
+   showHud();
+  };
   SCENES.forEach((n, i) => { const b = document.createElement('button'); b.className = 'vd-dot'; b.type = 'button'; b.setAttribute('aria-label', n); b.title = n; b.onclick = e => { e.stopPropagation(); setScene(i); }; el.dots.appendChild(b); });
   el.x.onclick = close; el.fs.onclick = toggleFs;
   el.prev.onclick = () => { try { previous(); } catch {} };
@@ -430,7 +451,7 @@ vec3 scene(vec2 fc){
   clearTimeout(hudTimer);
   hudTimer = setTimeout(() => root?.classList.add('idle'), 3000);
  }
- const onCtl = e => e.target.closest?.('.vd-btn,.vd-seek,.vd-dot,.vd-lys,.vd-ln,.vd-nx');
+ const onCtl = e => e.target.closest?.('.vd-btn,.vd-auto,.vd-seek,.vd-dot,.vd-lys,.vd-ln,.vd-nx');
  function onDown(e) { if (onCtl(e)) { showHud(); return; } ptr = { x: e.clientX, y: e.clientY, t: performance.now(), type: e.pointerType }; }
  function onUp(e) {
   if (!ptr) return; const p = ptr; ptr = null;
@@ -476,12 +497,17 @@ vec3 scene(vec2 fc){
  // ---------------------------------------------------------------- scenes
  function setScene(i, silent) {
   sceneIdx = ((i % SCENES.length) + SCENES.length) % SCENES.length;
-  lsSet(SCENE_KEY, sceneIdx);
+  if (!silent) {
+   autoScene = false;
+   lsSet(followKey, false);
+   lsSet(SCENE_KEY, sceneIdx);
+  }
   if (!root) return;
   [...el.dots.children].forEach((d, k) => {
    d.classList.toggle('on', k === sceneIdx);
    d.setAttribute('aria-pressed', String(k === sceneIdx));
   });
+  el.auto.setAttribute("aria-pressed", String(autoScene));
   el.sn.textContent = SCENES[sceneIdx];
   fade = 0;
   if (!silent) { el.sname.textContent = SCENES[sceneIdx]; el.sname.classList.remove('show'); void el.sname.offsetWidth; el.sname.classList.add('show'); }
@@ -630,6 +656,12 @@ vec3 scene(vec2 fc){
   let f = null; try { f = window.AfterhoursSonic?.features?.(t); } catch {}
   const chips = [];
   let real = false; try { real = !!f && (window.AfterhoursSonic?.isReal ? !!window.AfterhoursSonic.isReal(t) : f.estimated === false); } catch {}
+  if (autoScene && real && Number.isFinite(f?.energy)) {
+   const next = songScene(f);
+   if (sceneIdx !== next) setScene(next, true);
+  }
+  el.auto.title = autoScene && !(real && Number.isFinite(f?.energy))
+   ? 'Waiting for audio analysis' : 'Follow measured song energy and tempo';
   if (real && f?.bpm) chips.push(Math.round(f.bpm) + ' BPM');
   if (real && f?.key && f.keyConfident !== false) chips.push(f.key + (f.mode === 'minor' ? 'm' : '') + (f.camelot ? ' · ' + f.camelot : ''));
   if (t?.quality) chips.push(t.quality);
@@ -756,8 +788,8 @@ vec3 scene(vec2 fc){
   buildDom();
   initGL();
   setScene(sceneIdx, true);
-  el.sname.textContent = SCENES[sceneIdx]; el.sname.classList.add('show');
   updateTrack();
+  el.sname.textContent = SCENES[sceneIdx]; el.sname.classList.add('show');
   try { window.AfterhoursHub?.pushOverlay(root, () => { if (opened) close(); }); } catch {}
   requestAnimationFrame(() => root.classList.add('on'));
   document.addEventListener('keydown', onKey, true);
