@@ -2124,55 +2124,6 @@ function linkDevices(api) {
     window.AfterhoursHub?.register({ id, label, icon: "\u25C9", hint: "Personal listening tools", order: 5, open });
   }
   update();
-  const homeHero = document.querySelector("#home .hero");
-  if (homeHero) {
-    const cards = el("cards");
-    const quickHead = cards.previousElementSibling;
-    const previousMix = homeHero.querySelector(".hero-content");
-    const greeting = el("experienceGreeting").parentElement;
-    const deck = document.createElement("section");
-    deck.className = "mix-deck";
-    deck.append(greeting, previousMix);
-    const headline = deck.querySelector("#experienceHeadline");
-    const subheading = document.createElement("h2");
-    subheading.id = headline.id;
-    subheading.textContent = headline.textContent;
-    headline.replaceWith(subheading);
-    quickHead.classList.add("quick-head");
-    quickHead.querySelector("h2").textContent = "Quick picks";
-    el("experienceHome").before(quickHead, cards, deck);
-
-    const slot = document.createElement("div");
-    slot.className = "spotlight-controls";
-    slot.innerHTML = '<small>IN THE SPOTLIGHT</small><h1></h1><p></p><div class="spot-actions"><button class="spot-title">Play now</button><button class="spot-heart" aria-label="Favorite spotlight song">♡</button><button class="spot-prev" aria-label="Previous spotlight">‹</button><span class="spot-count"></span><button class="spot-next" aria-label="Next spotlight">›</button></div>';
-    homeHero.append(slot);
-    const heart = slot.querySelector(".spot-heart");
-    let index = 0, chosen;
-    function show(step = 0) {
-      const items = library().filter(can);
-      const count = Math.min(items.length, 5);
-      homeHero.hidden = !count;
-      if (!count) { chosen = null; return; }
-      index = (index + step + count) % count;
-      chosen = items[(index + (items.length > 5 ? Math.floor(Date.now() / 864e5) : 0)) % items.length];
-      slot.querySelector("h1").textContent = chosen.title;
-      slot.querySelector("p").textContent = [chosen.artist,chosen.album].filter(Boolean).join(" · ");
-      slot.querySelector(".spot-count").textContent = (index+1)+" / "+count;
-      const liked = favorites.has(chosen.id);
-      heart.setAttribute("aria-pressed",String(liked));
-      heart.textContent = liked ? "♥︎" : "♡";
-      homeHero.dataset.spot = index;
-    }
-    slot.querySelector(".spot-prev").onclick = () => show(-1);
-    slot.querySelector(".spot-next").onclick = () => show(1);
-    slot.querySelector(".spot-title").onclick = () => {
-      if (chosen === current && audio.paused) toggle();
-      else if (chosen && chosen !== current) play([chosen]);
-    };
-    heart.onclick = () => { if(chosen) { fav(chosen); show(); } };
-    show();
-    new MutationObserver(() => show()).observe(cards, {childList:true});
-  }
   window.mountQuickPlay?.({
     audio, toast, current:()=>current, lookup:trackBy,
     recent:()=>recent.map(trackBy).filter(Boolean),

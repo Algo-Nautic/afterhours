@@ -114,7 +114,7 @@
  const loadQuality=()=>{const q=read(QKEY,null);return q&&typeof q==='object'?{days:q.days||{},pending:q.pending||{}}:{days:{},pending:{}}};
  function noteImpressions(){
   const list=$x('experienceSuggestions');if(!list||document.visibilityState!=='visible')return;
-  const picks=[...list.querySelectorAll('.experience-pick[data-pick]')].filter(b=>b.dataset.tasteHidden!=='1'&&b.offsetParent!==null);
+  const picks=[...list.querySelectorAll('.experience-pick[data-pick]')].filter(b=>b.dataset.tasteHidden!=='1'&&b.offsetParent!==null);const first=$x('pile');if(first?.dataset.pick&&first.offsetParent!==null)picks.push(first); // the top of the pile is a pick too
   if(!picks.length)return;const q=loadQuality(),now=Date.now();let c=false;
   for(const b of picks){const k=b.dataset.pick;
    const live=Object.values(q.pending).some(p=>p.k===k&&now-p.t<ACCEPT_WINDOW);if(live)continue;

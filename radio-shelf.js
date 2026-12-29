@@ -1,6 +1,6 @@
 // The station list and playback policy belong to Daily Radio. This view owns only the shelf.
 window.afterhoursShelf = function ({modes,initial,choose,open,toast}) {
-  const home = document.querySelector('#home .hero');
+  const home = document.getElementById('pile');
   if (!home) return () => {};
   const $ = id => document.getElementById(id);
   const colors = [

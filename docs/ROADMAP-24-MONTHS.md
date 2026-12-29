@@ -1,7 +1,7 @@
 <!-- Generated from backlog.json by scripts/docs.mjs. Do not edit here. -->
 # 24-month roadmap
 
-Updated 2026-12-27. The dates are an order, not a schedule.
+Updated 2026-12-29. The dates are an order, not a schedule.
 
 **The honest starting point.** Afterhours already has nearly every feature on a premium player’s list: gapless and crossfade on computers, synced lyrics, offline songs, smart rules, mixes, DJ, yearly recap, cross-device resume, encrypted sync. What it lacks is proof on a real phone, a safety net for your data, and fewer overlapping ways to do the same thing. So this plan adds little and strengthens a lot. It replaces neither ROADMAP.md nor ROADMAP-2028.md, but where they add more visual modes, this one wins.
 
@@ -22,7 +22,7 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 | 7 | AH-R25 | Storage you can see and control | P2 | 3 | 0.8 | 2 | 1 | 17 | done |
 | 8 | AH-R26 | Keep a 12,000-song library quick | P2 | 3 | 0.85 | 3 | 1 | 14.7 | todo |
 | 9 | AH-R17 | Shortcuts and widget links | P3 | 3 | 0.6 | 2 | 1 | 12.7 | todo |
-| 10 | AH-R13 | Home that answers “what now?” | P2 | 3 | 0.7 | 3 | 1 | 12.1 | todo |
+| 10 | AH-R13 | Home that answers “what now?” | P2 | 3 | 0.7 | 3 | 1 | 12.1 | done |
 | 11 | AH-R32 | Screenshot comparison | P3 | 2 | 0.7 | 1.5 | 1 | 11.4 | done |
 | 12 | AH-R03 | Exact seeking in Safari on Mac | P1 | 4 | 0.8 | 2 | 2 | 11.3 | blocked |
 | 13 | AH-R06 | Favourites and playlists survive a lost device | P0 | 5 | 0.85 | 4 | 2 | 10.6 | done |
@@ -271,10 +271,10 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 
 ## AH-R13 Home that answers “what now?”
 
-*Epic: Personalization · P2 · todo*
+*Epic: Personalization · P2 · done*
 
 - **Problem:** Home shows statistics before music
-- **Solution:** Resume, today’s mix, recently added and the last albums first; numbers below
+- **Solution:** A pile of sleeves: the song you stopped or today’s first pick on top, Play goes on down the pile; then jump back in, new this week, stations; numbers last
 - **Impact:** 3/5 · **Complexity:** low · **Effort:** 3 days · **Risk:** 1/3
 - **Depends on:** none
 - **Risks:** Taste
@@ -283,6 +283,7 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 - **Platform limits:** none
 - **Success:** Share of plays started from Home rises
 - **Tasks:** 1. Order 2. Remove low-value cards 3. Measure
+- **Evidence:** pile.js; tests/pile.test.cjs; playback.e2e.mjs (Home: the pile)
 
 ## AH-R14 Smart playlists that keep themselves
 

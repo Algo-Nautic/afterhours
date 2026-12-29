@@ -17,6 +17,7 @@ Afterhours is a static, mobile-first private music player. Production is the `ma
 | --- | --- |
 | Core library and playback | `app.js`, `index.html` |
 | Mobile interaction | `mobile.js`, `mobile.css` |
+| Top and order of Home | `pile.js`, `pile.css` |
 | Listening insights and smart UI | `studio.js`, `studio.css` |
 | Public-metadata discovery | `discovery.js` |
 | Listening synchronization | `stats.js`, `stats-worker/` |

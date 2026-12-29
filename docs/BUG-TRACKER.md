@@ -1,7 +1,7 @@
 <!-- Generated from backlog.json by scripts/docs.mjs. Do not edit here. -->
 # Bug tracker
 
-Updated 2026-12-27. 28 fixed, 0 open. “Fixed” means fixed on this branch; nothing is deployed until it is pushed.
+Updated 2026-12-29. 28 fixed, 0 open. “Fixed” means fixed on this branch; nothing is deployed until it is pushed.
 
 | ID | Priority | Status | Problem | Commit |
 |---|---|---|---|---|

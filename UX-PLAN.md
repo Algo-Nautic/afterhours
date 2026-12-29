@@ -20,7 +20,7 @@ Afterhours should feel like one intelligent music player, not a gallery of AI mo
 
 - Record-sleeve editorial direction: deep ink, muted graphite, soft sage/lime as the action color; only the current hero carries the strongest visual treatment.
 - Use the existing Space Grotesk and DM Sans to retain the brand's recognizability. Large editorial headline on the home sleeve and compact, readable labels elsewhere; no competing neon interface or floating module menu.
-- Home has one primary action, two compact listening signals, and up to four explainable song previews. The rest of the library is one scrollable collection view, not duplicated cards.
+- Home has one primary action: the sleeve on top of the pile (`pile.js`). What follows it is listed with a reason for each song. Listening numbers come last, and the full song list lives in Library.
 - Mobile: five familiar bottom destinations, a persistent mini-player, touch-friendly contextual controls, no floating orb obscuring controls, and a calm expanded player. Desktop uses the same hierarchy and right-hand Now Playing.
 - Progressive disclosure: the full Memory, Oracle, Galaxy, and visualizer surfaces are still available at relevant entry points; they are not separate navigation destinations.
 - Preserve access to every existing module, local files, private storage, queue, lyrics, search, and settings. Do not request extra permissions or send listening history to public metadata services.

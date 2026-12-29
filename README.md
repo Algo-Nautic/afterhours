@@ -192,7 +192,7 @@ Music DNA reads available journal events, merging device and synced entries by e
 
 ### Black Studio and Daily Radio
 
-On Home, move through the five spotlight slots with the arrow buttons. Play or favorite the displayed track and scroll through Quick picks. The personal mix and collection controls remain below those picks. Daily Radio is also available from Music DNA → Radio and Features. Familiar, Blend and Explore set discovery targets. Snoozes and the discovery selection stay in this browser. The listening journal, playback engine and vault are unchanged.
+Home opens on a pile of sleeves. The top one is what to play now, with the reason: the song you stopped in the middle of, or the first pick from your listening. **Play** starts it and goes on down the pile; **Another**, or a flick, passes it, and **Back** takes that back. Below come Jump back in (filled up with the albums you last heard), New this week, your pins, Daily Radio and playlists. The numbers are last.
 
 ### Pulse
 
@@ -210,4 +210,4 @@ Teach each Daily Radio station separately with More, Less and Never. Undo your l
 
 Open Podcasts from Quick Actions and follow a show. The app checks for episodes on launch, on return to the foreground and on reconnect when the last successful check is at least three hours old. Use Check now for an earlier refresh. Cached listings remain available if the directory fails. Publisher availability determines whether a stream plays. Closed apps do not poll for new episodes.
 
-Quick Play supports arrow keys and Enter, adapts to the phone keyboard and cancels stale searches. On narrow screens swipe Daily Radio to browse stations. Landscape phones keep spotlight actions alongside the title. See [listening features](docs/TASTE-JOURNAL.md) for volume matching, automatic visuals and saved moments.
+Quick Play supports arrow keys and Enter, adapts to the phone keyboard and cancels stale searches. On narrow screens swipe Daily Radio to browse stations. Landscape phones keep the pile beside its title. See [listening features](docs/TASTE-JOURNAL.md) for volume matching, automatic visuals and saved moments.

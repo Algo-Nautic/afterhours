@@ -1,0 +1,50 @@
+/* pile.css: the top of Home (pile.js). Values come from look.css. */
+#home{container-type:inline-size}
+#home .pl{display:grid;gap:0 var(--s5);margin:0;overflow-x:clip}
+.pl h1{font:600 var(--t-l)/1.3 'DM Sans',system-ui,sans-serif;letter-spacing:0;color:var(--ink-2);margin:0 0 var(--s3)}
+.pl-stack{--w:min(66cqi,34svh,272px);position:relative;height:var(--w);margin:var(--s2) 0 var(--s4);touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.pl-sleeve{position:absolute;left:0;top:0;width:var(--w);height:var(--w);border-radius:6px;overflow:hidden;background:var(--solid);box-shadow:0 1px 0 #ffffff2b inset,0 10px 26px #0009,0 0 0 1px #0006;transform-origin:50% 60%;transition:transform var(--slow) var(--ease),opacity .2s;-webkit-touch-callout:none}
+.pl-sleeve .art{width:100%!important;height:100%!important;border-radius:0!important;pointer-events:none;font-size:72px}
+/* a song not yet listened to by sonic.js has a plain sleeve: it gets a paper label with its album */
+.pl-sleeve:has(.art[data-provisional])::before{content:attr(data-label);position:absolute;z-index:1;left:9%;bottom:9%;max-width:70%;padding:9px 12px 10px;background:#e9e4d6;color:#1c1a17;font:600 15px/1.2 'DM Sans',system-ui,sans-serif;transform:rotate(-1.2deg);box-shadow:0 1px 3px #0008}
+.pl-sleeve::after{z-index:2;content:'';position:absolute;inset:0;background:#0d0d0f;opacity:0;transition:opacity var(--slow);pointer-events:none}
+.pl-sleeve[data-at="0"]{z-index:5;cursor:grab;transform:translateX(var(--hx,0)) rotate(calc(var(--hx,0px)/1px*.04deg))}
+.pl-sleeve.held{transition:none;cursor:grabbing}
+.pl-sleeve[data-at="1"]{z-index:4;transform:translate(calc(var(--w)*.13),-1%) rotate(calc(3deg + var(--tilt)/2)) scale(.97)}.pl-sleeve[data-at="1"]::after{opacity:.22}
+.pl-sleeve[data-at="2"]{z-index:3;transform:translate(calc(var(--w)*.25),0) rotate(calc(6deg + var(--tilt)/2)) scale(.94)}.pl-sleeve[data-at="2"]::after{opacity:.42}
+.pl-sleeve[data-at="3"]{z-index:2;transform:translate(calc(var(--w)*.36),2%) rotate(calc(9deg + var(--tilt)/2)) scale(.91)}.pl-sleeve[data-at="3"]::after{opacity:.6}
+.pl-sleeve[data-at="4"]{z-index:1;opacity:0;transform:translate(calc(var(--w)*.4),2%) rotate(12deg) scale(.88)}
+.pl-sleeve[data-gone],.pl-sleeve[data-at=away]{z-index:6;opacity:0;transform:translate(calc(var(--dx,-1)*110%),4%) rotate(calc(var(--dx,-1)*14deg));transition-duration:.34s,.3s}
+.pl h2{font-family:var(--display,'DM Sans',system-ui,sans-serif);color:var(--ink);font-size:clamp(28px,8vw,34px);line-height:1.08;letter-spacing:-.03em;margin:0;text-wrap:balance;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.pl p{margin:var(--s1) 0 0;font-size:var(--t-m);line-height:1.4;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pl p+p{margin-top:0;color:var(--ink-2)}
+.pl-do{display:flex;gap:var(--s2);margin:var(--s4) 0 0}
+#home .pl-do button,#home .pl [data-pl=add]{display:inline-flex;align-items:center;justify-content:center;gap:var(--s2);min-height:48px;padding:0 var(--s4);border:0;border-radius:99px;background:var(--surface-2);color:var(--ink);font:600 15px 'DM Sans',system-ui,sans-serif}
+#home .pl-do [data-pl=play]{min-width:132px;background:var(--accent);color:#1a1010;font-weight:700}.pl-do [hidden]{display:none!important}.pl-do button:disabled{opacity:.4}
+.pl-do svg{width:16px;height:16px;fill:currentColor;flex:none}.pl-do [data-pl=play] .b,.pl-do [data-on="1"] .a{display:none}.pl-do [data-on="1"] .b{display:block!important}
+#home .pl [data-pl=then]{display:block;position:relative;width:100%;min-height:44px;margin:var(--s1) 0 0;padding:0 28px 0 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;background:none;color:var(--ink-2);font:500 var(--t-m)/1.4 'DM Sans',system-ui,sans-serif;text-align:left}.pl [data-pl=then][hidden]{display:none!important}
+.pl [data-pl=then]::after{content:'';position:absolute;right:5px;top:50%;width:7px;height:7px;margin-top:-7px;border:solid;border-width:0 2px 2px 0;transform:rotate(45deg)}.pl [data-pl=then][aria-expanded=true]::after{transform:rotate(225deg);margin-top:-2px}
+.pl-say{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.pl [data-pl=add],.pl.empty :is(.pl-stack,.pl-do,.experience-suggestions){display:none!important}#home .pl.empty [data-pl=add]{display:inline-flex!important;justify-self:start;margin-top:var(--s4);background:var(--accent);color:#1a1010}
+#home .pl button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.experience-ready #home .pl .experience-pick{border:0;border-radius:var(--r1);background:none;padding:var(--s2) 0;min-height:60px}
+.pl-newhead{display:flex;align-items:center;justify-content:space-between}.pl-newhead button{min-height:44px;border:0;background:none;color:var(--ink-2);font-size:13px;font-weight:600}
+#home #playAll{align-self:flex-start;min-height:44px;margin:var(--s2) 0 0;padding:0 var(--s4);border:0;border-radius:99px;background:var(--surface-2);color:var(--ink);font-size:13px;font-weight:600}
+.experience-ready #experienceHome{display:flex;flex-direction:column;padding:0}.experience-ready #experienceHome>*{min-width:0}
+#experienceHome>.experience-home-signals{margin-top:var(--s5)}#home #rs{margin:var(--s5) 0 0}
+@media (max-width:720px){.pl .experience-suggestions:not(.open){display:none}.pl .experience-suggestions{grid-template-columns:1fr;gap:0}}
+@media (min-width:721px){
+ #home .pl{grid-template-columns:minmax(0,51%) minmax(0,1fr);align-items:start;padding-top:var(--s2)}
+ .pl h1{grid-column:1/-1;font-size:20px}.pl-stack{--w:min(34cqi,42svh,380px);max-width:100%;margin:var(--s2) 0 var(--s5)}
+ .pl h2{font-size:clamp(32px,3.6vw,56px)}.pl p{font-size:16px}
+ #home .pl [data-pl=then]{cursor:default;pointer-events:none;min-height:0;margin:var(--s5) 0 var(--s1);font-weight:600}.pl [data-pl=then]::after{display:none}
+ .pl .experience-suggestions{grid-template-columns:1fr;gap:0}.experience-ready #home .pl .experience-pick{min-height:56px;padding:6px var(--s2) 6px 0;margin:0}.experience-ready #home .pl .experience-pick:hover{background:var(--surface-1)}
+ #home .jb,#home .pins,#pileNew{margin-top:var(--s5)}.experience-home-signals>*{margin:0!important}
+ .pl .experience-pick-copy :is(span,small){font-size:12px}.pl .experience-pick-copy strong{font-size:14px}.pl .experience-pick:nth-child(n+4){display:none}
+ .experience-home-signals{grid-template-columns:repeat(3,minmax(0,1fr))!important}#experienceHome>.dna-launch{margin:var(--s5) 0 0!important}
+}
+@media (orientation:landscape) and (max-height:540px){#home .pl{grid-template-columns:auto minmax(0,1fr)}.pl h1,.pl-info [data-pl=then],.pl .experience-suggestions{display:none!important}.pl-stack{--w:38svh;width:calc(var(--w)*1.5);margin:var(--s2) 0}.pl h2{font-size:24px}}
+@media (max-width:720px) and (orientation:portrait) and (max-height:640px){.pl h1{margin-bottom:var(--s1);font-size:var(--t-m)}.pl-stack{--w:21svh;margin-bottom:var(--s3)}.pl h2{font-size:24px;-webkit-line-clamp:1}.pl-do{margin-top:var(--s3)}.pl-sleeve:has(.art[data-provisional])::before{font-size:12px;padding:5px 8px 6px}}
+@media (prefers-reduced-motion:reduce){.pl-sleeve,.pl-sleeve::after{transition:none}}
+/* Home ends with its numbers: the song table is one tap away in Library */
+html:not(.lk-inner) .experience-ready :is(#libraryListing,#availabilityTabs){display:none!important}
+#home .jb-card{min-width:0}

@@ -61,7 +61,7 @@
   lastHead = head();
   const t = e.target;
   if (t.closest('#next,#expandedNext')) mark('next'); else if (t.closest('#prev,#expandedPrev')) mark('prev');
-  else if (t.closest('#rows,#cards,#cxHeader,#cxShelf,.cx-tile,#queuePanel,#experienceSuggestions,[data-s="play"],#playAll,#experienceDaily,#playMix')) mark('tap');
+  else if (t.closest('#rows,#cards,#cxHeader,#cxShelf,.cx-tile,#queuePanel,#pile,#pileNew,[data-s="play"],#playAll,#playMix')) mark('tap');
   else if (t.closest('#djChip,[class*=dj-]')) mark('dj'); else if (t.closest('[class*=oracle],[id*=oracle]')) mark('ask');
   if (open && t.closest('#lyricTab,#lyricsChip,[data-cx="np-lyrics"],.lyr-chip')) open.lyr = 1;
  }, true);

@@ -59,19 +59,7 @@ html{background:#111713!important}
  .experience-ready #studio .studio-hero h1{font-size:var(--t-xl)!important;letter-spacing:-.6px!important;margin:var(--s1) 0 0!important}
  .experience-ready .mobile-bottom-nav{background:#111713e6!important}
  #right.mobile-open>.ah-grabber{order:-1}
- /* Home: what to play first, numbers after */
- .experience-ready #experienceHome{display:flex;flex-direction:column}
- .experience-ready #experienceHome>.experience-home-signals{order:9;margin-top:var(--s4)}
- .experience-ready #home .hero{min-height:0!important;padding:var(--s4) var(--s4) var(--s4)!important}
- .experience-ready #home .hero h1{font-size:28px!important;line-height:1.08!important;letter-spacing:-1px!important;max-width:62%;margin:var(--s2) 0!important}
- .experience-ready #home .hero p{max-width:62%;font-size:var(--t-m)!important}
- .experience-ready #home .hero-spectrum{display:none}
- #home .mix-deck{position:relative}
- .hero-fan{position:absolute;right:var(--s5);top:52px;width:108px;height:108px;pointer-events:none}
- .hero-fan>.art{position:absolute;inset:0;width:92px!important;height:92px!important;border-radius:var(--r2)!important;overflow:hidden;box-shadow:0 8px 22px #0008;font-size:28px}
- .hero-fan>.art:nth-child(1){z-index:3;transform:translate(0,14px) rotate(-4deg)}.hero-fan>.art:nth-child(2){z-index:2;transform:translate(12px,4px) rotate(5deg) scale(.95)}.hero-fan>.art:nth-child(3){z-index:1;transform:translate(24px,-4px) rotate(13deg) scale(.9)}
 }
-@media (min-width:721px){.hero-fan{display:none}}
 @keyframes lk-leave{to{opacity:0;visibility:hidden}}
 @media (prefers-reduced-motion:reduce){#right,.player{transition:none}:is(.player,#right) .ldt.done{animation-duration:.01s}}
 

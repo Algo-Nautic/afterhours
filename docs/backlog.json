@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated": "2026-12-27",
+ "updated": "2026-12-29",
  "note": "Source of truth. docs/ROADMAP-24-MONTHS.md and docs/BUG-TRACKER.md are generated: node scripts/docs.mjs",
  "items": [
   {
@@ -1153,9 +1153,9 @@
    "milestone": "M3 Personalization (7–9)",
    "epic": "Personalization",
    "priority": "P2",
-   "status": "todo",
+   "status": "done",
    "userProblem": "Home shows statistics before music",
-   "solution": "Resume, today’s mix, recently added and the last albums first; numbers below",
+   "solution": "A pile of sleeves: the song you stopped or today’s first pick on top, Play goes on down the pile; then jump back in, new this week, stations; numbers last",
    "impact": 3,
    "confidence": 0.7,
    "effortDays": 3,
@@ -1176,7 +1176,7 @@
     "Remove low-value cards",
     "Measure"
    ],
-   "evidence": "",
+   "evidence": "pile.js; tests/pile.test.cjs; playback.e2e.mjs (Home: the pile)",
    "commitReference": "",
    "blockers": []
   },
