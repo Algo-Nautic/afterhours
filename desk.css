@@ -1,0 +1,54 @@
+/* desk.css: finishing touches for wide screens (from 721px), on top of Black Studio. Loaded last.
+   Colours and layout belong to black-studio.css; this file only sets controls you can hit, dialogs, the Requests page and small details. */
+@media (min-width:721px){
+ .rm .experience-ready,.rm body{--soft:#ffffff0f;--soft-2:#ffffff1c;--field:#ffffff5c;--on-accent:#1b1010}
+
+ /* song rows: numbers line up, hover reads as one row, small buttons are big enough to hit */
+ .rm .experience-ready .table .row td:first-child{font-variant-numeric:tabular-nums}
+ .rm .experience-ready .table .row:hover{background:var(--soft)}
+ .rm .experience-ready .table .row td button{min-height:28px;min-width:28px}
+ .rm .experience-ready .table .row td:first-child{border-radius:8px 0 0 8px}.rm .experience-ready .table .row td:last-child{border-radius:0 8px 8px 0}
+
+ /* the bar: the same thin lines, with a 24px strip to grab */
+ .rm .player .seek{font-variant-numeric:tabular-nums}
+ .rm .player input[type=range]{-webkit-appearance:none;appearance:none;height:24px;margin:0;background:none;cursor:pointer}
+ .rm .player input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:9px;background:#ffffff38}.rm .player input[type=range]::-moz-range-track{height:4px;border-radius:9px;background:#ffffff38}.rm .player input[type=range]::-moz-range-progress{height:4px;border-radius:9px;background:var(--accent)}
+ .rm .player #seek::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--accent) calc(var(--ah-p,0)*100%),#ffffff38 0)}
+ .rm .player input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;margin-top:-5px;border-radius:50%;background:#f8f7f7}.rm .player input[type=range]::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:#f8f7f7}
+
+ /* the few buttons still in the older green and lavender: neutral until used, coral when on */
+ .rm .experience-ready .main>.top>button:not(.mobile-only):not(#profile):not(#cxMenu),.rm .experience-ready .main>.top .ah-chips>button,.rm .experience-ready .taste-history-open{background:#1d1d21!important;border-color:#ffffff16!important;color:#eeeef2!important}
+ .rm .experience-ready .main>.top>button:not(.mobile-only):not(#profile):not(#cxMenu)[aria-pressed=true]{background:var(--accent)!important;color:var(--on-accent)!important}
+ .rm .experience-ready .main>.top .ah-chips>button:hover,.rm .experience-ready .main>.top>button:not(.mobile-only):not(#profile):not(#cxMenu):not([aria-pressed=true]):hover,.rm .experience-ready .taste-history-open:hover{background:#28272b!important}
+ .rm .experience-ready #hpOpen{min-height:44px;border:0;border-radius:99px;background:var(--soft-2)!important;color:var(--text)!important}.rm .experience-ready #hpOpen:hover{background:var(--accent)!important;color:var(--on-accent)!important}
+ .rm .experience-ready #studio .studio-text-button{border-radius:99px}
+ .rm .stage-seg{border-color:var(--line);background:#0003}.rm .stage-seg button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+ .rm .experience-ready .mix-length button[aria-pressed=true],.rm .experience-ready .mix-length button.active{background:var(--accent)!important;color:var(--on-accent)!important}
+ .rm .experience-ready .sidebar .add,.rm dialog.modal .green{border-radius:99px}
+ .rm #home #rs .rs-head{align-items:center}.rm #home #rs .rs-head button{display:inline-flex;align-items:center;justify-content:center;margin-block:0}
+ .rm .experience-ready :has(>.kara-side){flex-wrap:wrap;gap:6px}.rm .experience-ready :has(>.kara-side)>:is(button,span,small,b){white-space:nowrap}
+
+ /* dialogs: one card, one main action */
+ .rm dialog.modal::backdrop{background:#050406b8;-webkit-backdrop-filter:none;backdrop-filter:none}
+ .rm .experience-ready dialog.modal{border-radius:18px;padding:30px;box-shadow:0 40px 90px -30px #000}
+ .rm dialog.modal h2{margin:0 52px 10px 0;font-size:28px;letter-spacing:-.04em}.rm dialog.modal h3{margin:26px 0 6px;font-size:18px;letter-spacing:-.02em}
+ .rm dialog.modal p{line-height:1.5;text-wrap:pretty}.rm dialog.modal hr{margin:24px 0;border-color:var(--line)}
+ .rm dialog .close{width:44px;height:44px;margin:-8px -8px 0 0;padding:0;display:grid;place-items:center;border:0;border-radius:50%;background:var(--soft);color:var(--text)}.rm dialog .close:hover{background:var(--soft-2)}
+ .rm dialog.modal :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),select){min-height:46px;padding:0 14px;border:1px solid var(--field);border-radius:12px;background:#0003;color:var(--text);font-size:16px}
+ .rm dialog.modal .green{min-height:46px;padding:0 24px;font-weight:700}
+ .rm .experience-ready #settings .green{min-height:44px;margin:0 8px 8px 0;padding:0 20px;background:var(--soft-2)!important;color:var(--text)!important}.rm .experience-ready #settings .green:hover{background:var(--accent)!important;color:var(--on-accent)!important}
+ .rm .vault-other-token{min-height:44px;padding:0;text-decoration:underline;text-underline-offset:4px}
+ .rm dialog.modal input[type=file]{max-width:100%;margin:6px 0 14px;font-size:14px;color:var(--muted)}.rm dialog.modal input[type=file]::file-selector-button{min-height:44px;margin-right:14px;padding:0 18px;border:0;border-radius:99px;background:var(--soft-2);color:var(--text);font:600 14px 'DM Sans',sans-serif}
+
+ /* Requests: the same black page as the rest of the app */
+ .rm .trk{background:#101012;-webkit-backdrop-filter:none;backdrop-filter:none;padding-top:44px}
+ .rm .trk-top{margin-bottom:30px}.rm .trk-top h2{font-size:clamp(36px,3.6vw,60px);letter-spacing:-.05em;line-height:1.05}.rm .trk-top h2 span{background:none;color:inherit}
+ .rm .trk :is(.trk-x,.trk-btn){min-height:44px;border:0;background:var(--soft-2);color:var(--text)}.rm .trk .trk-x{width:44px;justify-content:center}.rm .trk .trk-btn.go{padding:0 22px;background:var(--accent);color:var(--on-accent)}
+ .rm .trk .trk-key input{min-height:44px;border:1px solid var(--field);background:#0003}
+ .rm .trk :is(.trk-live,.trk-stat,.trk-card,.trk-empty,.trk-notif){border-color:var(--line);background:#1b1b1f}
+ .rm .trk .trk-stat b{letter-spacing:-.04em;font-variant-numeric:tabular-nums}.rm .trk .trk-stat small{font-size:13px;color:var(--muted)}
+ .rm .trk .trk-h{margin:40px 0 12px;font-size:22px;letter-spacing:-.04em;text-transform:none;color:var(--text)}
+}
+/* a laptop screen: the whole menu, Add music included, fits above the player */
+@media (min-width:861px) and (max-height:960px){.rm .experience-ready .sidebar{padding-top:20px;padding-bottom:12px}.rm .experience-ready .sidebar .brand{margin-bottom:22px}.rm .experience-ready .sidebar .label{margin:14px 0 4px}.rm .experience-ready .sidebar .nav{min-height:0;padding-top:7px;padding-bottom:7px}.rm .experience-ready .sidebar .add{margin-top:10px;margin-bottom:6px;min-height:40px;padding-block:8px}}
+@media (min-width:721px) and (forced-colors:active){.rm .player input[type=range]{-webkit-appearance:auto;appearance:auto}}
