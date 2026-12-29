@@ -2,6 +2,17 @@
 
 26 and 27 December 2026. Only checks that were really run are listed.
 
+## Everything combined, 29 December (`78de204`, live)
+
+| Check | Result |
+|---|---|
+| Syntax, 57 unit suites, 75 screens, random histories, hostile names, karaoke | passed |
+| Browser playback checks in three parallel parts, on `02f5421` | 6 failed on a Mac with a load above 200. 5 passed alone; the 6th expected main's ··· button and now looks in the drawer, where it passed |
+| iPhone 17e simulator, 12 playback checks, on `cb8f4a5` | passed, no unwanted rewind |
+| GitHub, on `78de204` | 2 failed: For you 14 px too wide with a wider font (real, fixed: the mix buttons wrap), and a check that gave a restarted page 0.6 s to start playing (now up to 5 s) |
+| Two-hour listening test | not done: the Mac is too busy for the time to count |
+| Real iPhone | physical device required |
+
 ## Automated
 
 All suites of `tests/run.mjs` on the version that fixed AH-B15 and AH-B16: **all passed.** 66 scripts, 33 unit suites, 28 browser playback checks, hostile names on 59 screens, 75 screens (15 pages on 5 sizes).

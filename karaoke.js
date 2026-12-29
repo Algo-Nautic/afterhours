@@ -79,12 +79,15 @@
  let busy = null;
 
  // ---------- screen ----------
- const css = '.kara-btn{min-width:42px;height:42px;padding:0 14px;margin-right:8px;border-radius:999px;border:1px solid #ffffff24;background:#ffffff0d;color:inherit;font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}.kara-btn[aria-pressed=true],[data-karaoke][aria-pressed=true]{background:var(--accent,#c3ef87)!important;border-color:var(--accent,#c3ef87)!important;color:#111412!important}'
+ const css = '.kara-side{margin-left:auto;margin-right:6px}@media(max-width:720px){.kara-side{display:none!important}}.kara-btn{min-width:42px;height:42px;padding:0 14px;margin-right:8px;border-radius:999px;border:1px solid #ffffff24;background:#ffffff0d;color:inherit;font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}.kara-btn[aria-pressed=true],[data-karaoke][aria-pressed=true]{background:var(--accent,#c3ef87)!important;border-color:var(--accent,#c3ef87)!important;color:#111412!important}'
   + '.lyr-head .kara-btn{margin-right:-4px}.kara-bar{position:relative;z-index:1;display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;padding:0 22px 10px;font-size:13px;color:var(--muted,#9da9a0)}.kara-bar[hidden],.kara-bar label[hidden]{display:none}.kara-bar label{display:flex;align-items:center;gap:10px;min-height:44px}.kara-bar input{width:130px;accent-color:var(--accent,#c3ef87)}'
   + '.lyr-page.kara .lyr-meta:before{content:"KARAOKE"}@media(max-width:760px){.lyr-head .kara-btn{min-width:44px;height:44px;padding:0}.lyr-head .kara-btn span{display:none}}';
  let bar = null;
  function mount() {
   if (!$('kara-css')) { const s = document.createElement('style'); s.id = 'kara-css'; s.textContent = css; document.head.append(s); }
+  // On a computer the row above is hidden: the button sits beside Visualize in the side panel.
+  const side = document.querySelector('.experience-now-head');
+  if (side && !side.querySelector('[data-karaoke]')) { const b = document.createElement('button'); b.type = 'button'; b.className = 'kara-side'; b.dataset.karaoke = ''; b.setAttribute('aria-label', 'Karaoke: remove the vocals'); b.setAttribute('aria-pressed', 'false'); b.innerHTML = '<span aria-hidden="true">🎤</span> Karaoke'; side.lastElementChild.before(b); paint(); }
   const lyr = document.querySelector('.expanded-actions [data-cx="np-lyrics"]');
   if (lyr && !document.querySelector('.expanded-actions [data-karaoke]')) { lyr.insertAdjacentHTML('afterend', '<button type="button" data-karaoke aria-pressed="false"><span class="ah-ic" aria-hidden="true">🎤</span> <span class="ah-lb">Karaoke</span></button>'); paint(); }
   const page = $('lyricsPage');
