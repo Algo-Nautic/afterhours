@@ -46,6 +46,30 @@ assert.deepStrictEqual(names('karma'), ['Karma Police'], 'edited metadata is re-
   const old = JSON.parse(store.get('afterhours:find-cache-v1')); old[0][1].at -= 4 * 86400000; store.set('afterhours:find-cache-v1', JSON.stringify(old));
   F = load(); await F.search('radiohead');
   assert.strictEqual(calls, 2, 'expired answers are fetched again');
+  // Album-only versions must not be mistaken for the original.
+  assert.equal(F._sameVersion(T('My Name Is', 'Eminem'), T('My Name Is (Instrumental)', 'Eminem')), false);
+  assert.equal(F._sameVersion(T('My Name Is', 'Eminem'), T('My Name Is', 'Eminem', 'Instrumental versions')), false);
+  assert.equal(F._sameVersion(T('Song (Acoustic)', 'Artist'), T('Song', 'Artist', 'Acoustic sessions')), true);
+
+  // A failed network request for an old query must never invoke fallback during the new query's debounce.
+  const handlers = {};
+  const input = { value: '', addEventListener: (event, fn) => { handlers[event] = fn; } };
+  global.document.querySelector = sel => sel === '#search' ? input : null;
+  let fallbackCalls = [];
+  global.window.AfterhoursAcquire = { search: (v, options) => fallbackCalls.push([v, options]), clear: noop };
+  let rejectOld;
+  global.fetch = () => new Promise((_, reject) => { rejectOld = reject; });
+  F = load();
+  const oldSearch = F.search('my na');
+  input.value = 'my name is'; handlers.input();
+  rejectOld(new Error('old request failed')); await oldSearch;
+  assert.equal(input.value, 'my name is');
+  assert.deepStrictEqual(fallbackCalls, [], 'stale failure cannot trigger fallback');
+  F.clear();
+  global.fetch = async () => { throw new Error('current request failed'); };
+  await F.search('new query');
+  assert.deepStrictEqual(fallbackCalls, [['new query', { updateInput: false }]], 'current fallback does not update the input');
+  assert.equal(input.value, 'new query');
   console.log('search: ok');
   process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });

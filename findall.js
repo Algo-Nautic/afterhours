@@ -35,7 +35,7 @@
 .fa-song small{display:block;color:var(--muted,#9999a7);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
 .fa-song small b{color:var(--accent,#c3ef87);font-weight:600}
 .fa-act{border:1px solid color-mix(in srgb,var(--accent,#c3ef87) 60%,transparent);background:color-mix(in srgb,var(--accent,#c3ef87) 14%,transparent);color:var(--accent,#c3ef87);border-radius:999px;min-width:44px;height:36px;padding:0 13px;font:600 13px 'DM Sans',sans-serif;cursor:pointer;white-space:nowrap}
-.fa-act.lib{background:var(--accent,#c3ef87);color:#111}
+.fa-actions{display:flex;align-items:center;gap:4px}.fa-versions{font-size:12px;color:var(--accent);min-height:44px;padding:0 6px}.fa-act.lib{background:var(--accent,#c3ef87);color:#111}
 .fa-act.busy{border-color:var(--line,#282830);background:none;color:var(--muted,#9999a7);font-weight:500;position:relative;overflow:hidden}
 .fa-act.busy::after{content:'';position:absolute;left:0;bottom:0;height:2px;width:var(--p,30%);background:var(--accent,#c3ef87);transition:width .6s}
 .fa-act.fail{border-color:#ff8a8a66;color:#ffb3b3;background:none}
@@ -50,7 +50,7 @@
 .fa-back{all:unset;cursor:pointer;color:var(--accent,#c3ef87);font-size:14px;white-space:nowrap;flex:none}.fa-h:has(.fa-back){align-items:center}
 #libraryListing:has(.fa-song) #empty{display:none!important}
 @keyframes fash{to{background-position:-200% 0}}
-#faConsent p{line-height:1.45}#faConsent .row{display:flex;gap:10px;justify-content:flex-end;margin-top:12px}
+#faVersions .fa-version-options{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}#faVersions .fa-version-options button{border:1px solid var(--line);border-radius:999px;padding:10px 14px;min-height:44px}#faConsent p{line-height:1.45}#faConsent .row{display:flex;gap:10px;justify-content:flex-end;margin-top:12px}
 @media(max-width:820px){.fa-hint{display:none}.fa-song{grid-template-columns:44px minmax(0,1fr) auto;gap:10px;padding:7px 4px}.fa-song img,.fa-art0{width:44px;height:44px}.fa-album{flex-basis:112px}.fa-album img{width:112px;height:112px}}
 @media(prefers-reduced-motion:reduce){.fa-skel{animation:none}}`;
   doc.head.appendChild(style);
@@ -59,12 +59,19 @@
   const keyOf = t => N(t.title) + '|' + N(t.artist);
   const strip = s => String(s || '').replace(/\s*[([](?:from|feat|ft|with|featuring)\b[^)\]]*[)\]]/gi, '').replace(/\s+[-–]\s+(?:\d{4}\s+)?remaster.*$/i, '').replace(/\s*[([](?:\d{4}\s+)?remaster[^)\]]*[)\]]/gi, '').replace(/\s*[([](?:original motion picture soundtrack|ost|deluxe[^)\]]*|expanded[^)\]]*)[)\]]/gi, '').trim();
   const firstArtist = s => String(s || '').split(/\s*(?:,|&|\bx\b|\bfeat\.?|\bft\.?|\bwith\b|\band\b)\s*/i)[0].trim() || s;
+  const versionKinds = [/\b(?:instrumental|no vocals)\b/i, /\b(?:acoustic|unplugged)\b/i, /\b(?:live|concert)\b/i, /\b(?:remix|radio edit|extended mix)\b/i, /\b(?:karaoke|backing track)\b/i];
+  const versionSuffix = /\b(instrumental|no vocals|acoustic|unplugged|live|concert|remix|radio edit|extended mix|karaoke|backing track)(?: version)?\s*$/i;
+  const versionText = t => [String(t?.title || '').match(versionSuffix)?.[0], ...String(t?.title || '').matchAll(/[([]([^)\]]+)[)\]]/g)].map(v => Array.isArray(v) ? v[1] : v).concat(t?.album, t?.disambiguation).filter(Boolean).join(' ');
+  const versionKey = t => versionKinds.map(re => re.test(versionText(t)) ? '1' : '0').join('');
+  const sameVersion = (a, b) => versionKey(a) === versionKey(b);
+  const explicitVersion = q => versionSuffix.test(q);
+  const requestedKind = query => { const suffix = query.match(versionSuffix)?.[0]; return suffix ? versionKinds.findIndex(re => re.test(suffix)) : -1; };
   function libraryTrack(t) {
-    try { const x = W.AfterhoursAcquire?.libraryTrack?.(t); if (x) return x; } catch {}
+    try { const x = W.AfterhoursAcquire?.libraryTrack?.(t); if (x && sameVersion(x,t)) return x; } catch {}
     let rows = []; try { rows = (tracks || []).concat(requestedRows || []); } catch {}
     const ok = x => { try { return playable(x); } catch { return !!(x.src || x.vault) && !x.missing; } };
     const k = keyOf(t), k2 = N(strip(t.title)) + '|' + N(firstArtist(t.artist));
-    return rows.find(x => ok(x) && (keyOf(x) === k || (N(strip(x.title)) + '|' + N(firstArtist(x.artist))) === k2)) || null;
+    return rows.find(x => ok(x) && sameVersion(x,t) && (keyOf(x) === k || (N(strip(x.title)) + '|' + N(firstArtist(x.artist))) === k2)) || null;
   }
 
   // ---------- catalogue search (one request per query: artists and albums are derived from songs) ----------
@@ -80,7 +87,7 @@
     const ws = words(query), seen = new Set(), out = [];
     if (!ws.length) return out;
     for (const { songs } of [...cache.values()].reverse()) for (const s of songs) {
-      const hay = words(s.title + ' ' + s.artist), k = sKey(s);
+      const hay = words(s.title + ' ' + s.artist + ' ' + s.album), k = sKey(s);
       if (!seen.has(k) && ws.every(w => hay.some(h => h.startsWith(w)))) { seen.add(k); out.push(s); }
     }
     return tidy(out, query).slice(0, 12);
@@ -118,13 +125,14 @@
   // Originals before remixes, live cuts, covers and session versions, unless the query asks for one.
   const VARIANT = /\b(remix|mix|edit|version|live|acoustic|unplugged|sessions?|cover|reprise|lofi|lo-fi|instrumental|feat\.?|ft\.?|with)\b/i;
   function tidy(songs, query) {
-    const wantJunk = JUNK.test(query), seen = new Set(), qv = VARIANT.test(query);
+    const wantJunk = JUNK.test(query), seen = new Set(), qv = VARIANT.test(query), kind = requestedKind(query);
     const freq = new Map(); songs.forEach(s => freq.set(s.artistId, (freq.get(s.artistId) || 0) + 1));
     // An artist with many hits for this query is usually the one people mean (popularity proxy).
     songs = songs.map((s, i) => ({ s, k: i - 2 * Math.min(5, freq.get(s.artistId) - 1) + (!qv && VARIANT.test(s.title.replace(/\((?:from|feat|ft)[^)]*\)/gi, '')) ? 12 : 0) })).sort((a, b) => a.k - b.k).map(x => x.s);
     return songs.filter(s => {
       if (!wantJunk && JUNK.test(s.title + ' ' + s.artist + ' ' + s.album)) return false;
-      const k = N(strip(s.title)) + '|' + N(s.artist) + '|' + Math.round((s.duration || 0) / 4);
+      if (kind >= 0 && versionKey(s)[kind] !== '1') return false;
+      const k = N(strip(s.title)) + '|' + N(s.artist) + '|' + versionKey(s) + '|' + Math.round((s.duration || 0) / 4);
       if (seen.has(k)) return false; seen.add(k); return true;
     });
   }
@@ -176,7 +184,7 @@
   }
   const resolving = new Map();
   function resolve(s) {
-    const k = keyOf(s) + '|' + s.duration;
+    const k = keyOf(s) + '|' + versionKey(s) + '|' + s.duration;
     if (resolving.has(k)) return resolving.get(k);
     const p = (async () => {
       const meta = (route, params) => W.AfterhoursStats.metadata(route, params);
@@ -303,7 +311,8 @@
   if (Object.values(wanted).some(w => w.id && !/fail|nomatch/.test(w.phase))) setTimeout(() => W.AfterhoursTracker?.kick?.(), 3000);
 
   // ---------- rendering ----------
-  let panel = null, list = [], view = null, token = 0, shown = 20, more = false;
+  let panel = null, list = [], view = null, token = 0, shown = 20, more = false, versionMode = false;
+  const alternate = s => versionMode || explicitVersion(input?.value || '') || versionKey(s) !== '00000';
   function host() { return q('#libraryListing'); }
   function mount() {
     if (panel?.isConnected) return panel;
@@ -313,7 +322,8 @@
   }
   function unmount() { token++; panel?.remove(); panel = null; list = []; view = null; }
   function actFor(s) {
-    if (libraryTrack(s)) return `<button class="fa-act lib" data-fa="${list.indexOf(s)}" aria-label="Play ${E(s.title)}">▶</button>`;
+    if (libraryTrack(s)) return `<div class="fa-actions"><button class="fa-versions" data-fa-versions="${list.indexOf(s)}" aria-label="Find other versions of ${E(s.title)}">Versions</button><button class="fa-act lib" data-fa="${list.indexOf(s)}" aria-label="Play ${E(s.title)}">▶</button></div>`;
+    if (alternate(s)) return `<button class="fa-act" data-fa-import aria-label="Import your audio for ${E(s.title)}">＋ Import</button>`;
     const w = wanted[sKey(s)];
     if (!w) return `<button class="fa-act" data-fa="${list.indexOf(s)}" aria-label="Get ${E(s.title)}, not in your library yet">＋ Get</button>`;
     const label = { matching: 'Finding…', sending: 'Sending…', waking: 'Waking…', queued: w.pos ? 'Queued #' + w.pos : 'Queued', searching: 'Searching…', downloading: Math.round(w.pct || 0) + '%', saving: 'Almost…', nokey: 'Connect', nomatch: 'Not found', fail: 'Retry' }[w.phase] || '…';
@@ -341,16 +351,22 @@
     const vis = songs.slice(0, shown);
     const head = view ? `<div class="fa-h"><button class="fa-back" data-fa-back>‹ Back</button><h3>${E(title)}</h3></div>` : '';
     el.innerHTML = head + (songs.length ? `
-<div class="fa-h"><h3>${view ? 'Songs' : 'Songs everywhere'}</h3><span class="fa-hint">${view ? '' : 'tap any song: it plays now if you have it, otherwise it’s fetched and plays when it lands'}</span></div>
+<div class="fa-h"><h3>${view ? 'Songs' : versionMode ? 'Other versions' : 'Songs everywhere'}</h3><span class="fa-hint">${view || versionMode || explicitVersion(query) ? '' : 'tap any song: it plays now if you have it, otherwise it’s fetched and plays when it lands'}</span></div>
 <div class="fa-songs">${vis.map(songHTML).join('')}</div>${songs.length > shown || (more && !view) ? '<button class="fa-more" data-fa-more>Show more</button>' : ''}
 ${!view && g.artists.length ? `<div class="fa-h"><h3>Artists</h3></div><div class="fa-artists">${g.artists.map((a, i) => `<button class="fa-chip" data-fa-artist="${i}">${a.art ? `<img alt="" src="${E(a.art)}" loading="lazy">` : `<i>${E(a.name[0] || '?')}</i>`}${E(a.name)}</button>`).join('')}</div>` : ''}
 ${!view && g.albums.length ? `<div class="fa-h"><h3>Albums</h3></div><div class="fa-albums">${g.albums.map((b, i) => `<button class="fa-album" data-fa-album="${i}">${b.art ? `<img alt="" loading="lazy" src="${E(b.art.replace('200x200bb', '300x300bb'))}">` : '<i class="fa-art0" style="width:128px;height:128px;display:block"></i>'}<strong>${E(b.title)}</strong><small>${E(b.artist)}${b.year ? ' · ' + b.year : ''}</small></button>`).join('')}</div>` : ''}
-<div class="fa-note">Catalogue from Apple Music search; downloads are matched to the exact MusicBrainz recording. Not seeing it? <button data-fa-mb>Search MusicBrainz</button></div>`
-      : `<div class="fa-msg">Nothing in the catalogue for “${E(query)}”.</div><div class="fa-note"><button data-fa-mb>Search MusicBrainz instead</button></div>`);
+${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metadata from Apple Music. <button data-fa-import>Import audio you own</button></div>' : '<div class="fa-note">Catalogue from Apple Music search; downloads are matched to the exact MusicBrainz recording. Not seeing it? <button data-fa-mb>Search MusicBrainz</button></div>'}`
+      : `<div class="fa-msg">Nothing in the catalogue for “${E(query)}”.</div>${versionMode || explicitVersion(query) ? '<div class="fa-note"><button data-fa-import>Import audio you own</button></div>' : '<div class="fa-note"><button data-fa-mb>Search MusicBrainz instead</button></div>'}`);
     el.__g = g; el.__q = query;
   }
-  function skeleton() { const el = mount(); if (el && !el.querySelector('.fa-song')) el.innerHTML = '<div class="fa-h"><h3>Songs everywhere</h3><span>searching…</span></div>' + '<div class="fa-skel"></div>'.repeat(4); }
-  function fallback(query) { unmount(); try { W.AfterhoursAcquire?.search?.(query); } catch {} }
+  function skeleton(query) { const el = mount(); if (!el || el.__q === query) return; list = []; el.__q = query; el.innerHTML = '<div class="fa-h"><h3>Catalogue</h3><span>Searching…</span></div>' + '<div class="fa-skel"></div>'.repeat(4); }
+  const isCurrent = query => !input || input.value.trim() === query;
+  function fallback(query, explicit = false) {
+    if (!explicit && !isCurrent(query)) return;
+    if (versionMode || explicitVersion(query)) { const el = mount(); if (el) { list = []; el.innerHTML = '<div class="fa-msg">Catalogue unavailable. Try again or import your own audio.</div><button class="fa-act" data-fa-import>Import audio</button>'; } return; }
+    if (explicit && input) { input.value = query; W.render?.('library-search'); }
+    unmount(); try { W.AfterhoursAcquire?.search?.(query, { updateInput: false }); } catch {}
+  }
 
   // Never swap rows under a finger: the tap would land on a different song.
   let held = false;
@@ -364,18 +380,18 @@ ${!view && g.albums.length ? `<div class="fa-h"><h3>Albums</h3></div><div class=
       shown = 20; more = false;
       if (panel?.__q !== query) {   // typing has usually drawn the preview already
         const early = preview(query);
-        if (early.length) draw(query, early, groups(early, query)); else skeleton();
+        if (early.length) draw(query, early, groups(early, query)); else skeleton(query);
       }
     }
     try {
       const raw = await itunes({ term: query, entity: 'song', limit });
       await settled();
-      if (my !== token) return;
+      if (my !== token || !isCurrent(query)) return;
       more = limit === FIRST && raw.length >= FIRST;
       const songs = tidy(raw, query);
       draw(query, songs, groups(songs, query));
     } catch (e) {
-      if (e?.name === 'AbortError' || my !== token) return;
+      if (e?.name === 'AbortError' || my !== token || !isCurrent(query)) return;
       if (limit !== FIRST) { toastMsg('Couldn’t load more songs.'); return; }
       fallback(query);   // offline, blocked or rate-limited (Apple allows ~20 searches/min per IP)
     }
@@ -388,7 +404,7 @@ ${!view && g.albums.length ? `<div class="fa-h"><h3>Albums</h3></div><div class=
       let songs = kind === 'album' ? await itunes({ id: item.id, entity: 'song', limit: 200 }) : await itunes({ term: item.name, entity: 'song', attribute: 'artistTerm', limit: 100 });
       if (kind === 'album') songs.sort((a, b) => (a.disc || 1) - (b.disc || 1) || (a.no || 0) - (b.no || 0));
       else songs = tidy(songs, '').filter(s => N(s.artist).includes(N(item.name)));
-      if (my !== token) return;
+      if (my !== token || !isCurrent(query)) return;
       draw(query, songs, { artists: [], albums: [] }, kind === 'album' ? item.title + ' · ' + item.artist : item.name);
       panel?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
     } catch (e) { if (e?.name !== 'AbortError' && my === token) toastMsg('Couldn’t load that ' + kind + '.'); }
@@ -396,16 +412,19 @@ ${!view && g.albums.length ? `<div class="fa-h"><h3>Albums</h3></div><div class=
 
   doc.addEventListener('click', e => {
     if (!panel || !panel.contains(e.target)) return;
-    const t = e.target.closest('[data-fa],[data-fa-row],[data-fa-artist],[data-fa-album],[data-fa-more],[data-fa-back],[data-fa-mb],[data-fa-deep]');
+    const t = e.target.closest('[data-fa],[data-fa-row],[data-fa-versions],[data-fa-import],[data-fa-artist],[data-fa-album],[data-fa-more],[data-fa-back],[data-fa-mb],[data-fa-deep]');
     if (!t) return;
     const d = t.dataset;
-    if (d.faDeep !== undefined) { const s = list[+d.faDeep]; e.stopPropagation(); if (s) fallback(strip(s.title) + ' - ' + firstArtist(s.artist)); return; }
+    if (d.faImport !== undefined) { e.stopPropagation(); q('#importDialog')?.showModal(); return; }
+    if (d.faVersions !== undefined) { e.stopPropagation(); const s = list[+d.faVersions]; if (s) versions(s); return; }
+    if (d.faDeep !== undefined) { const s = list[+d.faDeep]; e.stopPropagation(); if (s) fallback(strip(s.title) + ' - ' + firstArtist(s.artist), true); return; }
     if (d.fa !== undefined || d.faRow !== undefined) {
       const s = list[+(d.fa ?? d.faRow)]; if (!s) return;
+      if (!libraryTrack(s) && alternate(s)) { q('#importDialog')?.showModal(); return; }
       const w = wanted[sKey(s)];
       if (w?.phase === 'nokey') return W.AfterhoursTracker?.open?.();
       if (w && /fail/.test(w.phase)) { delete wanted[sKey(s)]; saveWanted(); }
-      if (w && w.phase === 'nomatch') return fallback(strip(s.title) + ' - ' + firstArtist(s.artist));
+      if (w && w.phase === 'nomatch') return fallback(strip(s.title) + ' - ' + firstArtist(s.artist), true);
       return get(s);
     }
     if (d.faArtist !== undefined) return openView('artist', panel.__g.artists[+d.faArtist]);
@@ -423,25 +442,32 @@ ${!view && g.albums.length ? `<div class="fa-h"><h3>Albums</h3></div><div class=
   function prefetch(e) {
     const row = panel?.contains(e.target) && e.target.closest('[data-fa-row]');
     const s = row && list[+row.dataset.faRow];
-    if (s && !libraryTrack(s) && !wanted[sKey(s)] && lsGet(CONSENT, false)) resolve(s).catch(() => {});
+    if (s && !alternate(s) && !libraryTrack(s) && !wanted[sKey(s)] && lsGet(CONSENT, false)) resolve(s).catch(() => {});
   }
 
   let timer = null;
   const input = q('#search');
   function onInput() {
-    clearTimeout(timer);
+    clearTimeout(timer); ++token; view = null; shown = 20; more = false;
     const v = input.value.trim();
-    if (v.length < 2) return unmount();
-    W.AfterhoursTracker?.warm?.();
-    const early = preview(v);
-    if (early.length) { token++; view = null; shown = 20; more = false; draw(v, early, groups(early, v)); }
-    timer = setTimeout(() => run(v), pause());
+    if (v.length < 2) { versionMode = false; return unmount(); }
+    W.AfterhoursAcquire?.clear?.();
+    skeleton(v);
+    timer = setTimeout(() => { if (isCurrent(v)) { const early = preview(v); if (early.length) draw(v, early, groups(early, v)); run(v); } }, pause());
   }
   input?.addEventListener('input', onInput);
   input?.addEventListener('focus', () => W.AfterhoursTracker?.warm?.());
   input?.addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(timer); const v = input.value.trim(); if (v.length >= 2) run(v); } });
   // app.js clears #search programmatically when switching views; drop the panel with it.
-  setInterval(() => { if (panel && (!input || input.value.trim().length < 2)) unmount(); }, 1500);
-
-  W.AfterhoursFind = { search: v => { if (input) input.value = v; return run(String(v).trim()); }, get, resolve, wanted: () => ({ ...wanted }), _pick: pick, _strip: strip, _preview: preview };
+  setInterval(() => { if (panel && (!input || input.value.trim().length < 2)) clear(); }, 350);
+  function clear() { clearTimeout(timer); versionMode = false; unmount(); W.AfterhoursAcquire?.clear?.(); }
+  function versions(s) {
+    let d = q('#faVersions');
+    if (!d) { d = doc.createElement('dialog'); d.id = 'faVersions'; d.className = 'modal'; doc.body.appendChild(d); }
+    d.innerHTML = '<button type="button" class="close" aria-label="Close">✕</button><h2>Find other versions</h2><p>' + E(s.title) + ' · ' + E(s.artist) + '</p><div class="fa-version-options">' + ['Instrumental','Acoustic','Live','Remix','Other versions'].map(v => '<button type="button" data-version="' + E(v) + '">' + E(v) + '</button>').join('') + '</div><p>Discover distinct recordings, then import audio you own or have permission to use.</p>';
+    d.querySelector('.close').onclick = () => d.close();
+    d.querySelector('.fa-version-options').onclick = e => { const v = e.target.closest('[data-version]')?.dataset.version; if (!v || !input) return; d.close(); versionMode = true; input.value = [strip(s.title), s.artist, v === 'Other versions' ? '' : v].filter(Boolean).join(' '); input.focus(); input.dispatchEvent(new Event('input', { bubbles:true })); };
+    d.showModal();
+  }
+  W.AfterhoursFind = { search: v => { versionMode = false; if (input) input.value = v; clearTimeout(timer); return run(String(v).trim()); }, versions, clear, _versionKey: versionKey, _sameVersion: sameVersion, get, resolve, wanted: () => ({ ...wanted }), _pick: pick, _strip: strip, _preview: preview };
 })();
