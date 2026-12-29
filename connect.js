@@ -301,6 +301,7 @@
    else if (a === 'next') { d.close(); playNext(t) }
    else if (a === 'queue') { d.close(); addQueue([t.id], '“' + t.title + '”') }
    else if (a === 'fav') { fav(t); paintSheet() }
+   else if (a === 'versions') { d.close(); window.AfterhoursFind?.versions(t) }
    else if (a === 'select') { d.close(); startSelect(t.id) }
    else if (a === 'remove') { const p = editable(view); d.close(); if (p) removeFromPlaylist(p, t.id) }
    else if (a === 'remove-app') { d.close(); removeSongs([t.id]) }
@@ -319,7 +320,7 @@
   $c('trackDialog').querySelector('.cx-sheet-art').innerHTML = art(t);
   $c('cxSheetHead').innerHTML = '<span>' + artistLinks(t.artist) + '</span>' + (t.album ? '<span class="cx-sep"> · </span>' + albumLink(t.album) : '');
   const isFav = favorites.has(t.id);
-  $c('cxSheetActions').innerHTML = '<button type="button" class="green" data-s="play"' + (ok ? '' : ' disabled') + '>▶ Play</button><button type="button" data-s="next"' + (ok ? '' : ' disabled') + '>⤒ Play next</button><button type="button" data-s="queue"' + (ok ? '' : ' disabled') + '>＋ Add to queue</button>' + (ok && window.AfterhoursRest?.button(t.id) || '') + '<button type="button" data-s="fav" aria-pressed="' + isFav + '">' + (isFav ? '♥︎ Favorited' : '♡ Favorite') + '</button>' + ($c('rows').querySelector('tr[data-id="' + CSS.escape(t.id) + '"]') ? '<button type="button" data-s="select">☑ Select songs</button>' : '') + (pl && pl.ids.includes(t.id) ? '<button type="button" data-s="remove" class="cx-danger">− Remove from ' + esc(pl.name) + '</button>' : '');
+  $c('cxSheetActions').innerHTML = '<button type="button" class="green" data-s="play"' + (ok ? '' : ' disabled') + '>▶ Play</button><button type="button" data-s="next"' + (ok ? '' : ' disabled') + '>⤒ Play next</button><button type="button" data-s="queue"' + (ok ? '' : ' disabled') + '>＋ Add to queue</button><button type="button" data-s="versions">⌕ Find other versions</button>' + (ok && window.AfterhoursRest?.button(t.id) || '') + '<button type="button" data-s="fav" aria-pressed="' + isFav + '">' + (isFav ? '♥︎ Favorited' : '♡ Favorite') + '</button>' + ($c('rows').querySelector('tr[data-id="' + CSS.escape(t.id) + '"]') ? '<button type="button" data-s="select">☑ Select songs</button>' : '') + (pl && pl.ids.includes(t.id) ? '<button type="button" data-s="remove" class="cx-danger">− Remove from ' + esc(pl.name) + '</button>' : '');
   $c('trackActions').innerHTML = '<div class="cx-sheet-label">Add to playlist</div><div class="cx-pl-list">' + playlists.filter(p => !p.autoSync).map(p => { const has = p.ids.includes(t.id); return '<button type="button" class="cx-pl' + (has ? ' on' : '') + '" data-pl="' + esc(p.id) + '" aria-pressed="' + has + '"><span class="cx-check">' + (has ? '✓' : '＋') + '</span><span>' + esc(p.name) + '</span><small>' + songs(p.ids.length) + '</small></button>' }).join('') + '</div><div class="cx-new"><input id="cxNewName" maxlength="60" placeholder="' + (playlists.length ? 'New playlist name' : 'Name your first playlist') + '" aria-label="New playlist name"><button type="button" data-s="create">Create &amp; add</button></div>';
   let rm = $c('cxSheetRemove'); if (!rm) { rm = el('div', 'cx-sheet-remove'); rm.id = 'cxSheetRemove'; $c('trackDialog').append(rm) }
   rm.innerHTML = '<button type="button" data-s="remove-app">Remove from Afterhours</button><small>Hides it on all your devices. Your private vault copy is kept and you can restore it in Settings.</small>';
@@ -528,7 +529,7 @@
  function mobileNav() {
   const nav = $c('mobileNav'); if (!nav) return; const k = kind(view);
   if (window.AfterhoursOutside?.owns(view) && !query()) nav.querySelectorAll('[data-mobile-nav]').forEach(b => { const on = b.dataset.mobileNav === 'home'; b.classList.toggle('active', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current') });
-  if (k === 'playlists' || k === 'pl' || k === 'favorites' || k === 'recent') nav.querySelectorAll('[data-mobile-nav]').forEach(b => { const on = b.dataset.mobileNav === 'playlists'; b.classList.toggle('active', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current') });
+  if (!query() && (k === 'playlists' || k === 'pl' || k === 'favorites' || k === 'recent')) nav.querySelectorAll('[data-mobile-nav]').forEach(b => { const on = b.dataset.mobileNav === 'playlists'; b.classList.toggle('active', on); on ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current') });
  }
  function wirePlus() {
   // Phone "Playlists" tab opens the Playlists page instead of the drawer.
