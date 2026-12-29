@@ -47,6 +47,8 @@ const tests={
    let back=0,clip=0;const old=current.id,seen=e=>{if(!AfterhoursSkip.loading()||current?.id!==old)return;if(AfterhoursBackground.state().silent)clip++;else if(clip&&!audio.paused)back++};for(const n of ['playing','timeupdate'])audio.addEventListener(n,seen);
    __h.previoustrack({});await T.until(()=>current?.id===t.id&&!audio.paused&&audio.currentTime>.3,15000);return {held:hold,clip,back,loop:audio.loop}});
   assert.equal(r.held,false,'the test needs a song that is not in memory');assert(r.clip>0,'the silent clip played '+JSON.stringify(r));assert.equal(r.back,0,'the old song came back '+JSON.stringify(r));assert.equal(r.loop,false)},
+ async 'desktop: a visible button beside the player starts it'(p){
+  await p.setViewportSize({width:1280,height:860});await play(p,'Sung 0');assert(await p.isVisible('.kara-side'));await p.click('.kara-side');await reach(p,'on');assert.equal(await p.getAttribute('.kara-side','aria-pressed'),'true')},
  async 'iphone: the Now Playing button starts it'(p){
   await play(p,'Sung 0');await p.evaluate(()=>document.getElementById('mobileNow')?.click());await sleep(600);await p.click('#lkMore');await p.locator('.expanded-actions [data-karaoke]').scrollIntoViewIfNeeded();await shot(p,'phone-now');await p.click('.expanded-actions [data-karaoke]');await reach(p,'on');assert(await p.evaluate(()=>document.getElementById('lyricsPage').classList.contains('open')));}
 };
