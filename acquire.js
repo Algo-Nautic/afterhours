@@ -226,10 +226,10 @@ html.acq-covered .acq-tray,html.hub-overlay-open .acq-tray{display:none!importan
     try {
       const list = await lookup(query);
       cache.set(query, list);
-      if (my !== token || !el.isConnected) return;
+      if (my !== token || !el.isConnected || q('#search')?.value.trim() !== query) return;
       showResults(el, list, query);
     } catch (e) {
-      if (my === token && el.isConnected) showError(el, e, query);
+      if (my === token && el.isConnected && q('#search')?.value.trim() === query) showError(el, e, query);
     }
   }
 
@@ -340,5 +340,5 @@ html.acq-covered .acq-tray,html.hub-overlay-open .acq-tray{display:none!importan
   q('#discoveryDialog')?.addEventListener('close', () => setTimeout(() => poll(false), 400));
   setTimeout(() => poll(false), 2500);
 
-  window.AfterhoursAcquire = { find: lookup, get: getRecording, statusOf, firstRelease, yearOf, libraryTrack, poll: () => poll(true), search: v => { const s = q('#search'); if (s && s.value.trim() !== String(v).trim()) s.value = v; return search(v); }, tray: () => ({ pending: authorised().filter(x => !libraryTrack(x)).map(x => ({ title: x.title, artist: x.artist, stage: stageOf(x)[0] })), pipeline: pipe ? { online: !!pipe.online, pending: pipe.pending } : null }), _loop: loop };
+  window.AfterhoursAcquire = { find: lookup, get: getRecording, statusOf, firstRelease, yearOf, libraryTrack, poll: () => poll(true), search: (v, { updateInput = true } = {}) => { const s = q('#search'); if (updateInput && s && s.value.trim() !== String(v).trim()) s.value = v; return search(v); }, clear: removePanel, tray: () => ({ pending: authorised().filter(x => !libraryTrack(x)).map(x => ({ title: x.title, artist: x.artist, stage: stageOf(x)[0] })), pipeline: pipe ? { online: !!pipe.online, pending: pipe.pending } : null }), _loop: loop };
 })();
