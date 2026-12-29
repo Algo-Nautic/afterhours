@@ -25,6 +25,8 @@
  .rm .stage-seg{border-color:var(--line);background:#0003}.rm .stage-seg button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
  .rm .experience-ready .mix-length button[aria-pressed=true],.rm .experience-ready .mix-length button.active{background:var(--accent)!important;color:var(--on-accent)!important}
  .rm .experience-ready .sidebar .add,.rm dialog.modal .green{border-radius:99px}
+ .rm #home #rs .rs-head{align-items:center}.rm #home #rs .rs-head button{display:inline-flex;align-items:center;justify-content:center;margin-block:0}
+ .rm .experience-ready :has(>.kara-side){flex-wrap:wrap;gap:6px}.rm .experience-ready :has(>.kara-side)>:is(button,span,small,b){white-space:nowrap}
 
  /* dialogs: one card, one main action */
  .rm dialog.modal::backdrop{background:#050406b8;-webkit-backdrop-filter:none;backdrop-filter:none}
