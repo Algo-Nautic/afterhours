@@ -143,11 +143,14 @@
  // Your tap closes it with the movement; another module that clicks the button wants it gone at once.
  D.addEventListener('click', e => { if (e.isTrusted && !passing && small.matches && isOpen() && e.target.closest?.('#closeRight')) { e.preventDefault(); e.stopPropagation(); G.AfterhoursIOS?.haptic(); run(0); } }, true);
 
+ // The small player's own line: along it scrubs (devices.js), up from it opens Now Playing. Once it opens, the scrub is called off.
+ const line = player?.querySelector('#seek'), off = () => line?.dispatchEvent(new PointerEvent('pointercancel')); let mute = 0;
+ for (const n of ['input', 'change']) addEventListener(n, e => { if (e.target === line && (hand?.on || performance.now() < mute)) e.stopImmediatePropagation(); }, true);
  let hand = null; // the finger: {id, y0, x0, p0, on, last, at, caught, far}
  const busy = el => el.closest?.('#lyricPanel,#queuePanel')?.scrollTop > 0 || el.closest?.('input,textarea,select,.lyric-scroll,[data-no-sheet-drag],.pk-scratch,.pk-scratching,.cx-grip,canvas');
  function press(e, from) {
   if (hand?.on) return; // a second finger changes nothing
-  if (!small.matches || e.touches.length !== 1 || busy(e.target)) { hand = null; return; } const t = e.touches[0];
+  if (!small.matches || e.touches.length !== 1 || (busy(e.target) && e.target !== line)) { hand = null; return; } const t = e.touches[0];
   hand = { id: t.identifier, x0: t.clientX, y0: t.clientY, p0: p, on: false, from, last: t.clientY, at: e.timeStamp, speed: 0 };
   if (frame) { cancelAnimationFrame(frame); frame = 0; hand.on = hand.caught = true; hand.p0 = p; } // caught in mid-air
   else if (from === 'sheet' && sheet.scrollTop > 0) hand = null;
@@ -161,13 +164,13 @@
   const t = hand && mine(e.touches); if (!t) return; const ny = t.clientY - hand.y0, nx = t.clientX - hand.x0;
   if (!hand.on) {
    if (Math.hypot(nx, ny) < 8) return; const wanted = hand.from === 'mini' ? ny < 0 : ny > 0 && sheet.scrollTop <= 0; if (!wanted || Math.abs(ny) < Math.abs(nx) * 1.3 || $('nowArt').classList.contains('pk-scratching')) { hand = null; return; }
-   hand.on = true; hand.y0 = t.clientY; if (still.matches) { hand.still = true; if (e.cancelable) e.preventDefault(); return; } if (hand.from === 'mini' && !isOpen()) { p = hand.p0 = 0; $('mobileMiniOpen').click(); if (!isOpen()) $('mobileMiniOpen').onclick(); if (!isOpen()) { hand = null; return; } } else { p = hand.p0 = 1; }
+   hand.on = true; hand.y0 = t.clientY; if (e.target === line) off(); if (still.matches) { hand.still = true; if (e.cancelable) e.preventDefault(); return; } if (hand.from === 'mini' && !isOpen()) { p = hand.p0 = 0; $('mobileMiniOpen').click(); if (!isOpen()) $('mobileMiniOpen').onclick(); if (!isOpen()) { hand = null; return; } } else { p = hand.p0 = 1; }
   }
   if (e.cancelable) e.preventDefault(); hand.far = Math.max(hand.far || 0, Math.abs(ny)); if (hand.still) { hand.gone = hand.y0 - t.clientY; return; } measure(); const dt = Math.max(1, e.timeStamp - hand.at); hand.speed = mix(hand.speed, (hand.last - t.clientY) / dt * 1000 / geo.y, .6); hand.last = t.clientY; hand.at = e.timeStamp;
   p = clamp(hand.p0 + (hand.y0 - t.clientY) / geo.y); if (!frame) frame = requestAnimationFrame(() => { frame = 0; if (geo) put(); });
  }
  function release(e) {
-  if (hand && !mine(e.changedTouches)) return; const h = hand; hand = null; if (!h?.on) return;
+  if (hand && !mine(e.changedTouches)) return; const h = hand; hand = null; if (!h?.on) return; mute = performance.now() + 100;
   if (h.still) { if (h.from === 'mini' && h.gone > 50) { $('mobileMiniOpen').click(); if (!isOpen()) $('mobileMiniOpen').onclick(); } else if (h.from === 'sheet' && h.gone < -50) run(0); return; } // Reduce Motion: it follows nothing, and fades when you let go
   if (!geo) return; if (h.caught && !(h.far >= 8)) return run(to); // a tap while it moves changes nothing
    cancelAnimationFrame(frame); frame = 0; v = e.timeStamp - h.at > 90 ? 0 : clamp(h.speed, -6, 6); const target = settle(p, v); if (target !== Math.round(h.p0)) G.AfterhoursIOS?.haptic(); run(target);
