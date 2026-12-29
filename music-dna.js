@@ -463,15 +463,83 @@
   var worlds = ["Interstellar", "Tokyo midnight", "Deep ocean", "Event horizon", "Mumbai monsoon", "Northern lights", "Solar flare", "The void", "Infinite tunnel", "Floating Earth"];
   function stage(api2, root, feat, map) {
     const { audio: audio2, current: current2, tracks: tracks2, play: play2, lines } = api2;
-    let scene = get("scene", 0), raf, last = 0, angle = 0, points = [], drag, freeze = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    let scene = get("scene", 0), raf, last = 0, angle = 0, points = [], drag, freeze = motion.matches;
     root.innerHTML = '<div class="spread"><h2>' + (map ? "Music map" : "Worlds") + '</h2><select id="scene" aria-label="Scene">' + worlds.map((s, i) => '<option value="' + i + '">' + s + "</option>").join("") + '</select><button id="motion">' + (freeze ? "Animate" : "Freeze") + '</button><button id="screen">Expand</button></div><div class="space"><canvas id="sky"></canvas><div id="caption"></div></div><p id="legend"></p>';
     const $ = (id) => root.querySelector("#" + id), canvas = $("sky"), ctx = canvas.getContext("2d"), space = canvas.parentElement;
     $("scene").hidden = map;
-    $("scene").value = scene;
-    $("scene").onchange = (e) => {
-      scene = +e.target.value;
-      save("scene", scene);
+    const reduce = () => {
+      if (!motion.matches) return;
+      freeze = true;
+      $("motion").textContent = "Animate";
     };
+    if (!map) motion.addEventListener?.("change", reduce);
+    const picker = $("scene");
+    let manual = scene;
+    let follow = !map && get("worlds-follow", get("scene", null) === null);
+    if (!map) {
+      picker.insertBefore(new Option("Auto · Follow song", "auto"), picker.firstChild);
+      picker.setAttribute("aria-label", "Scene · Auto follows the song");
+      picker.parentElement.querySelector("h2").style.width = "100%";
+    }
+    picker.value = follow ? "auto" : manual;
+    function select(value) {
+      follow = value === "auto";
+      if (!follow) manual = scene = Number(value);
+      picker.value = follow ? "auto" : manual;
+      try {
+        save("worlds-follow", follow);
+        if (!follow) save("scene", manual);
+      } catch { /* Keep the selection for this visit. */ }
+    }
+    picker.onchange = () => select(picker.value);
+    // Energy and brightness describe the whole song. Do not switch on individual drum hits.
+    function chooseWorld(level, bright, bpm, minor) {
+      if (level < .18) return 7;
+      if (level < .36) return bright > .42 ? 5 : 2;
+      if (level < .56) return minor ? 4 : bright > .48 ? 9 : 0;
+      if (level < .76) return bpm >= 118 ? 1 : 3;
+      return bpm >= 136 ? 8 : 6;
+    }
+    function tune(song) {
+      const audio = audio2;
+      const sample = feat(song);
+      const f = sample && !sample.estimated ? sample : null;
+      const measured = Number.isFinite(f?.energy);
+      const level = measured ? Math.min(1, Math.max(0, f.energy)) : 0;
+      const bpm = Number.isFinite(f?.bpm) && f.bpm > 0 ? f.bpm : 0;
+      const bright = Number.isFinite(f?.brightness) ? f.brightness : .4;
+      const minor = f?.keyConfident !== false && (f?.mode === "minor" || String(f?.key).endsWith("m"));
+      const tuned = follow && measured;
+      scene = tuned ? chooseWorld(level, bright, bpm, minor) : manual;
+      const keyed = f?.root >= 0 && f.root < 12 && Number.isInteger(f.root) && f.keyConfident !== false;
+      const hue = keyed ? f.root * 30 : tuned ? 220 + bright * 120 : 18;
+      const speed = tuned ? (.45 + level * .7) * (bpm ? Math.min(1.55, Math.max(.65, bpm / 110)) : 1) : 1;
+      const at = audio.currentTime;
+      const playing = !!song && !freeze && !audio.paused && !audio.ended;
+      // Sonic also synthesizes frames for unmeasured songs. Only use its hardware tap.
+      const sonic = window.AfterhoursSonic;
+      const live = playing && sonic?.live?.() ? sonic.frame() : null;
+      const pulse = f?.pulse;
+      const span = Math.min(audio.duration, 120);
+      const envelope = playing && pulse?.length && at < span
+        ? pulse[Math.floor(at / span * pulse.length)] / 100 : null;
+      // A tempo pulse only estimates beat spacing, not the recording's beat phase.
+      const beat = tuned && playing && bpm ? Math.pow(.5 + .5 * Math.cos(at * bpm * Math.PI / 30), 4) : 0;
+      const base = live?.energy ?? envelope ?? (tuned && playing ? level * .4 : 0);
+      const energy = Math.min(1, base + (tuned ? .28 * (live?.beatPulse ?? beat) : 0));
+      const detail = [worlds[scene]];
+      if (tuned) {
+        detail.push(Math.round(level * 100) + "% energy");
+        if (bpm) detail.push("≈" + Math.round(bpm) + " BPM");
+        if (keyed && f.key) detail.push(f.key);
+      } else if (follow) detail.push("No song analysis");
+      detail.push(freeze ? "Frozen" : live ? "Live audio" : envelope != null ? "Audio envelope" :
+        tuned && playing && bpm ? "Tempo pulse" : "Ambient");
+      const text = detail.join(" · ");
+      if ($("legend").textContent !== text) $("legend").textContent = text;
+      return { speed, hue, energy, tuned };
+    }
     $("motion").onclick = () => {
       freeze = !freeze;
       $("motion").textContent = freeze ? "Animate" : "Freeze";
@@ -500,7 +568,8 @@
     function frame(now) {
       raf = requestAnimationFrame(frame);
       if (now - last < (freeze ? 300 : 33)) return;
-      if (!freeze) time += Math.min(0.08, (now - last) / 1e3);
+      const visual = map ? null : tune(current2());
+      if (!freeze) time += (visual?.speed ?? 1) * Math.min(0.08, (now - last) / 1e3);
       last = now;
       const w = canvas.clientWidth, h = canvas.clientHeight, c = w / 2, d = h / 2, m = Math.min(c, d), t = time;
       if (!w || !h) return;
@@ -510,8 +579,6 @@
       }
       ctx.fillStyle = "#05050b";
       ctx.fillRect(0, 0, w, h);
-      const f = feat(current2()), p = f?.pulse, energy = freeze || audio2.paused ? 0 : api2.signal?.() ?? (p?.[Math.floor(audio2.currentTime / Math.min(audio2.duration, 120) * p.length)] || 0) / 100;
-      const hue = f?.root != null ? f.root * 30 : 18;
       const { index, lines: words } = lines();
       $("caption").textContent = map ? "" : words[index]?.text || current2()?.title || "";
       if (map) {
@@ -531,16 +598,19 @@
         $("legend").textContent = "Drag to rotate \xB7 Tap a song to play \xB7 Tempo sets angle, energy sets radius, key sets color. Gray tracks are unmeasured.";
         return;
       }
-      $("legend").textContent = api2.signal ? "Sonic motion \xB7 " + worlds[scene] : p && audio2.currentTime < 120 ? "Local audio envelope \xB7 " + worlds[scene] : "Ambient animation \xB7 " + worlds[scene];
+      const { energy, hue, tuned } = visual;
+      const tint = (fallback, offset = 0) => tuned ? "hsl(" + (hue + offset) + " 90% 73%)" : fallback;
+      const windows = tint(scene === 1 ? "#fe56d8" : "#ffa55e");
+      const dust = tint("white", 28);
       if (scene !== 7) for (let i = 1; i < 240; i++) circle(rand(i) * w, (rand(i + 12) * h + t * 3) % h, rand(i) * 1.3, "#ffffff70");
       if ([0, 3, 6, 9].includes(scene)) {
-        const r = m * (0.39 + 0.12 * energy), color = scene === 9 ? 205 : scene === 6 ? 26 : hue;
+        const r = m * (0.39 + 0.12 * energy), color = tuned ? hue : scene === 9 ? 205 : scene === 6 ? 26 : hue;
         const g = ctx.createRadialGradient(c, d, 0, c, d, m * 1.3);
         g.addColorStop(0, "hsl(" + color + " 95% 60%)");
         g.addColorStop(1, "transparent");
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, w, h);
-        circle(c, d, r, scene === 9 ? "#21538b" : scene === 6 ? "#ffb343" : "#020206");
+        circle(c, d, r, scene === 9 ? "#21538b" : scene === 6 ? tint("#ffb343", 30) : "#020206");
         for (let i = 0; i < 1100; i++) {
           const a = rand(i) * 6.28 + t * 0.35, b = rand(i + 41), radius = r * (1 + b * (scene === 3 ? 1.8 : 1.1));
           if (scene === 9) {
@@ -558,7 +628,7 @@
           const x = i * w / 48, y = h * (0.22 + 0.55 * rand(i));
           ctx.fillStyle = "#121327";
           ctx.fillRect(x, y, w / 45, h - y);
-          for (let j = y + 6; j < h; j += 12) if (rand(i + j) > 0.35) line(x + 3, j, x + w / 65, j, scene === 1 ? "#fe56d8" : "#ffa55e", 2);
+          for (let j = y + 6; j < h; j += 12) if (rand(i + j) > 0.35) line(x + 3, j, x + w / 65, j, windows, 2);
         }
         for (let i = 0; i < 350; i++) {
           let x = rand(i) * w, y = (rand(100 + i) * h + t * (scene === 1 ? 280 : 85)) % h;
@@ -567,12 +637,12 @@
       } else if (scene === 5 || scene === 2) {
         for (let i = 0; i < w; i += 3) {
           const y = d + m * 0.44 * Math.sin(i * 8e-3 + t) + m * 0.18 * Math.cos(i * 0.02 - t);
-          line(i, y, i, y + (scene === 2 ? 1 : -1) * m * (0.45 + energy + rand(i) * 0.35), "hsla(" + (scene === 2 ? 195 : 140 + i / w * 120) + " 90% 65% / .26)", 3);
+          line(i, y, i, y + (scene === 2 ? 1 : -1) * m * (0.45 + energy + rand(i) * 0.35), "hsla(" + (tuned ? hue + i / w * 60 : scene === 2 ? 195 : 140 + i / w * 120) + " 90% 65% / .26)", 3);
         }
         if (scene === 2) for (let i = 0; i < 80; i++) circle(rand(i) * w, h - (t * 22 + rand(i + 8) * h) % h, rand(i) * 4, "#7fffee90");
       } else for (let i = 0; i < 400; i++) {
         const a = rand(i) * 6.28 + t * 0.12, r = ((rand(i + 7) + t * 0.16) % 1) ** 2 * Math.max(w, h);
-        if (scene === 7) circle(c + Math.cos(a) * r, d + Math.sin(a) * r, rand(i + 6) * 2 + energy, "white");
+        if (scene === 7) circle(c + Math.cos(a) * r, d + Math.sin(a) * r, rand(i + 6) * 2 + energy, dust);
         else line(c + Math.cos(a) * r, d + Math.sin(a) * r, c + Math.cos(a) * (r * 1.12 + energy * 20), d + Math.sin(a) * (r * 1.12 + energy * 20), "hsl(" + (hue + i % 90) + " 90% 65%)", 2);
       }
     }
@@ -585,9 +655,7 @@
       if (Math.abs(dx) > 12) {
         if (map) angle += dx / 90;
         else {
-          scene = (scene + (dx < 0 ? 1 : 9)) % 10;
-          $("scene").value = scene;
-          save("scene", scene);
+          select((scene + (dx < 0 ? 1 : worlds.length - 1)) % worlds.length);
         }
         return;
       }
@@ -597,7 +665,10 @@
       }
     };
     raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      motion.removeEventListener?.("change", reduce);
+      cancelAnimationFrame(raf);
+    };
   }
 
   // listening/link.js
@@ -2102,4 +2173,21 @@ function linkDevices(api) {
     show();
     new MutationObserver(() => show()).observe(cards, {childList:true});
   }
+  window.mountQuickPlay?.({
+    audio, toast, current:()=>current, lookup:trackBy,
+    recent:()=>recent.map(trackBy).filter(Boolean),
+    likes:()=>library().filter(can).filter(t=>favorites.has(t.id)),
+    tracks:()=>library().filter(can), valid:t=>!!t && can(t),
+    start(t){ window.AfterhoursPlayer.play(t); },
+    ids:()=>queue,
+    commit(ids){
+      for(const id of ids)queueAtPrev.delete(id);
+      window.AfterhoursQueue.set(ids);
+    },
+    save(name,items){
+      playlists.push({id:crypto.randomUUID(), name, ids:items.map(t=>t.id)});
+      persist();
+      render();
+    }
+  });
 })();
