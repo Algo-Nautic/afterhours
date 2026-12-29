@@ -3,7 +3,7 @@
 import {spawn} from 'node:child_process';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {fileURLToPath} from 'node:url';
 const HERE=path.dirname(fileURLToPath(import.meta.url)),ROOT=path.dirname(HERE),want=process.argv.slice(2),on=n=>!want.length||want.includes(n);
 const run=(name,args)=>new Promise(r=>{const t=Date.now(),p=spawn(process.execPath,args,{cwd:ROOT});let out='';p.stdout.on('data',d=>out+=d);p.stderr.on('data',d=>out+=d);p.on('close',code=>r({name,ok:code===0,out,s:((Date.now()-t)/1000).toFixed(1)}))});
-const failed=[];const show=(r,quiet)=>{if(!r.ok)failed.push(r.name);if(!r.ok||!quiet)console.log((r.ok?'ok   ':'FAIL ')+r.name+' ('+r.s+' s)');if(!r.ok)console.log((l=>[...l.slice(0,-40).filter(x=>/^FAIL/.test(x)),...l.slice(-40)])(r.out.split('\n')).map(l=>'     '+l).join('\n'))};
+const failed=[];const show=(r,quiet)=>{if(!r.ok)failed.push(r.name);if(!r.ok||!quiet)console.log((r.ok?'ok   ':'FAIL ')+r.name+' ('+r.s+' s)');if(!r.ok)console.log((l=>[...l.slice(0,-40).filter((x,i)=>/^FAIL/.test(x)||/^FAIL/.test(l[i-1])),...l.slice(-40)])(r.out.split('\n')).map(l=>'     '+l).join('\n'))};
 const pool=async(jobs,n)=>{const q=[...jobs];await Promise.all(Array.from({length:n},async()=>{while(q.length)show(await run(...q.shift()),true)}));return jobs.length};
 const cpus=Math.max(2,Math.min(6,os.cpus().length>>1));
 if(on('syntax')){const n=await pool(fs.readdirSync(ROOT).filter(f=>f.endsWith('.js')).map(f=>['syntax '+f,['--check',f]]),cpus);

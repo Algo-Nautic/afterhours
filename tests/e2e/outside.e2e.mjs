@@ -21,7 +21,7 @@ try{
  ok(await p.evaluate(()=>getComputedStyle(document.getElementById('libraryListing')).display==='none'),'the song list makes room');
  ok(await p.evaluate(()=>!!document.querySelector('#outPage .o-own')),'a chart song you own says so');
  const journal=await p.evaluate(()=>JSON.stringify(Object.keys(AfterhoursTasteAdapter.journal().tracks)));
- await p.click('[data-try="ap:11"]');ok(await until(()=>AfterhoursOutside.state().playing&&AfterhoursOutside.state().at>.2),'a preview plays');ok(await p.evaluate(()=>audio.paused),'your song waits');
+ await p.click('.o-row [data-try="ap:11"]');ok(await until(()=>AfterhoursOutside.state().playing&&AfterhoursOutside.state().at>.2),'a preview plays');ok(await p.evaluate(()=>audio.paused),'your song waits');
  ok(await p.evaluate(()=>navigator.mediaSession.metadata.title==='Chart one'),'the lock screen names the preview');
  ok(await p.evaluate(()=>{const a=document.querySelector('.out-bar').getBoundingClientRect(),z=document.querySelector('.player').getBoundingClientRect();return Math.abs(a.top-z.top)<2&&Math.abs(a.width-z.width)<2}),'the bar stands where the player stands');
  ok(await until(()=>AfterhoursOutside.state().id==='ap:12'),'the next preview follows');
