@@ -406,6 +406,32 @@
    "blockers": []
   },
   {
+   "id": "AH-B29",
+   "type": "bug",
+   "title": "Short silence between songs on a slow computer",
+   "description": "With a processor slowed 6 times, the next song sounds 270 to 480 ms late; at full speed the gap is about 40 ms. Desktop path only: the iPhone switches another way",
+   "priority": "P2",
+   "component": "Desktop playback",
+   "status": "open",
+   "dependencies": [],
+   "reproduction": "The gapless check with Emulation.setCPUThrottlingRate 6; at random on GitHub",
+   "expected": "No gap to hear",
+   "actual": "270 to 480 ms of silence",
+   "rootCause": "The next player is started 45 ms before the end. On a slow processor the browser needs several hundred ms to start it. The profile shows no single long task; sleeves.js and sonic.js keep working all the time",
+   "implementation": "Idea: start earlier by as much as the last starts really took, silent until the change; and rest the cover and wave drawing around a change",
+   "acceptanceCriteria": [
+    "Under 120 ms with the processor slowed 6 times",
+    "No doubled sound at full speed"
+   ],
+   "testingRequirements": [
+    "the gapless check, also slowed"
+   ],
+   "evidence": "Measured on 1dc15a4 (289 and 338 ms) and on 84fca97 (273 to 477 ms): not new. The check was corrected first, and proven with a planted silence",
+   "verification": "open",
+   "commitReference": "",
+   "blockers": []
+  },
+  {
    "id": "AH-B15",
    "type": "bug",
    "title": "A broken stream left the song waiting for ever",

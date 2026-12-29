@@ -10,7 +10,9 @@
 
 **Also found:** a song you queued could be missing after a refresh, when Flow had lined up the same one (AH-B28). It showed as a rare failure of "refresh keeps queue". Fixed; the new check fails without the change.
 
-**iPhone simulator with `network.js`:** 12 of 12 playback checks passed. A planted jump makes the two-hour test fail at once.
+**iPhone simulator with `network.js`:** 12 of 12 playback checks passed, before and after merging the new karaoke and search (`4fc61fb`). A planted jump makes the two-hour test fail at once.
+
+**Still open (AH-B29):** on a slow processor the next song comes 0.3 to 0.5 s late on the desktop; about 0.04 s at full speed. GitHub's gapless check fails at random because of it. On `4fc61fb` the karaoke check "skipping with the phone locked" also failed once there; it passes 3 of 3 on the Mac.
 
 **GitHub:** the playback checks now run one browser at a time on four machines, with the same limits. All of them passed on `9ab7b65`, plus karaoke and podcasts, which GitHub did not run before.
 
