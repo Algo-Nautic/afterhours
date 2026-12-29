@@ -237,12 +237,19 @@
       apply: remote => { const before = offsetOf(cur()); offsets = adopt(readOffsets(), remote); writeOffsets(); if (offsetOf(cur()) !== before) applyTiming(); }
     }) || null;
   }
-  function emit() { try { root.dispatchEvent(new CustomEvent('afterhours:lyrics', { detail: { script: curScript, roman: romanOn() } })); } catch { } renderPage(); }
+  function emit() { tabTiming(); try { root.dispatchEvent(new CustomEvent('afterhours:lyrics', { detail: { script: curScript, roman: romanOn() } })); } catch { } renderPage(); }
   function romanBtn() {
     if (!curScript) return '';
     return '<button type="button" class="lyr-rom' + (romanOn() ? ' on' : '') + '" data-lyr="roman" aria-pressed="' + romanOn() + '" title="Switch between ' + esc(curScript) + ' script and English letters">' + (romanOn() ? 'Show ' + esc(curScript) + ' script' : 'Aa · English letters') + '</button>';
   }
   const timingBtn = () => '<button type="button" data-lyr="timing" aria-label="Adjust lyric timing">Timing</button>';
+  // On a phone the Timing button sits at the end of the Lyrics / Up next line; the panel's own one is hidden there (room.css).
+  function tabTiming() {
+    const tabs = $('lyricTab')?.parentElement; if (!tabs) return;
+    let b = tabs.querySelector('.lyr-tabtime');
+    if (!b) { tabs.insertAdjacentHTML('beforeend', timingBtn()); b = tabs.lastElementChild; b.className = 'lyr-tabtime'; b.onclick = onPanelClick; }
+    b.hidden = shown.kind !== 'lines';
+  }
   function showLines(lines) {
     shown = { kind: 'lines', base: lines, id: cur()?.id }; curScript = scriptOf(lines);
     const disp = displayed();

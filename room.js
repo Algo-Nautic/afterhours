@@ -44,18 +44,18 @@
   health: '<path d="M3 12.5h4l2.5-7 4 13 2.5-6h5"/>', clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5.3l3.3 2"/>', home: '<path d="M4 11 12 4l8 7v9h-5.5v-6h-5v6H4z"/>', library: '<path d="M5 4v16M10 4v16M14.5 4.5 19 19.5"/>', grid: '<rect x="4.5" y="4.5" width="6" height="6"/><rect x="13.5" y="4.5" width="6" height="6"/><rect x="4.5" y="13.5" width="6" height="6"/><rect x="13.5" y="13.5" width="6" height="6"/>',
   get: '<path d="M12 4v13M6.5 12l5.5 5.5 5.5-5.5"/>', import: '<path d="M12 16V5M7.5 9 12 4.5 16.5 9M5 20h14"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M18.4 5.6l-2.2 2.2M7.8 16.2l-2.2 2.2"/>',
   visual: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.7"/><circle cx="12" cy="12" r="1"/>', sing: '<circle cx="16" cy="7.5" r="4"/><path d="M12.7 9.8 4.5 18.2l1.6 1.6 8.3-8.2M13.2 4.7l5.6 5.6"/>', mic: '<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>', deck: '<rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".6"/>', tempo: '<path d="M8.5 4h7L18 20H6zM12 15l5-9"/>',
-  close: '<path d="m6 6 12 12M18 6 6 18"/>', undo: '<path d="M8.5 5 4.5 9l4 4M4.5 9H14a5.5 5.5 0 0 1 0 11H9"/>', order: '<path d="M8 4v16M4.5 7.5 8 4l3.5 3.5M16 20V4M12.5 16.5 16 20l3.5-3.5"/>', bin: '<path d="M5 7h14M9.5 7V4.5h5V7M7 7l.8 12.5h8.4L17 7"/>', up: '<path d="M12 20V5M6 11l6-6 6 6"/>', back: '<path d="M14.5 5 7.5 12l7 7"/>', tools: '<path d="M4 6h16M4 12h16M4 18h10"/>'
+  close: '<path d="m6 6 12 12M18 6 6 18"/>', undo: '<path d="M8.5 5 4.5 9l4 4M4.5 9H14a5.5 5.5 0 0 1 0 11H9"/>', order: '<path d="M8 4v16M4.5 7.5 8 4l3.5 3.5M16 20V4M12.5 16.5 16 20l3.5-3.5"/>', bin: '<path d="M5 7h14M9.5 7V4.5h5V7M7 7l.8 12.5h8.4L17 7"/>', up: '<path d="M12 20V5M6 11l6-6 6 6"/>', down: '<path d="M12 4v15M6 13l6 6 6-6"/>', back: '<path d="M14.5 5 7.5 12l7 7"/>', tools: '<path d="M4 6h16M4 12h16M4 18h10"/>'
  };
  const svg = n => `<svg class="rm-i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${P[n] || ''}</svg>`;
  const node = n => { const t = D.createElement('template'); t.innerHTML = svg(n); return t.content.firstChild; };
  // Only signs that belong to a control are drawn: a song or a playlist may be called "▶" and keeps its name.
  function draw(box) {
   if (!box?.isConnected) return; const w = D.createTreeWalker(box, NodeFilter.SHOW_TEXT), all = [];
-  while (w.nextNode()) { const p = w.currentNode.parentNode; if (!p.matches?.('.rm-g,#cxNowFav,.cx-link') && p.matches?.('button,button>i,button>i>*,.ah-ic,button>span[aria-hidden],button>span:first-child:not(:last-child),.cx-check,.experience-pick-play,.rest-link')) all.push(w.currentNode); }
-  for (const t of all) { const r = read(t.data); if (!r) continue; const p = t.parentNode; const g = D.createElement('rm-sign'); g.className = 'rm-g'; g.setAttribute('aria-hidden', 'true'); g.textContent = r[1]; t.replaceWith(node(r[0]), g, r[2]); } // the sign stays, unseen: others compare these words with what they last wrote
+  while (w.nextNode()) { const p = w.currentNode.parentNode; if (!p.matches?.('.rm-g,#cxNowFav,.cx-link') && p.matches?.('button,button>i,button>i>*,.ah-ic,button>span[aria-hidden],button>span:first-child:not(:last-child),.cx-check,.experience-pick-play,.rest-link,.taste-dismiss>span')) all.push(w.currentNode); }
+  for (const t of all) { const r = read(t.data); if (!r) continue; const p = t.parentNode; const g = D.createElement('rm-sign'); g.className = 'rm-g'; g.setAttribute('aria-hidden', 'true'); g.textContent = r[1]; t.replaceWith(node(r[0] === 'get' && p.dataset.expFeedback ? 'down' : r[0]), g, r[2]); } // the sign stays, unseen: others compare these words with what they last wrote
   for (const b of box.querySelectorAll('[data-h=delete],[data-s=remove-app]')) if (!b.querySelector('svg')) b.prepend(node('bin'), ' ');
  }
- const drawn = ['#cxHeader', '#trackDialog', '#mobileLibraryDrawer', '.ah-chips', '#experienceLibraryTools', '#right .expanded-actions', '#right .pk-row', '#right .cx-nowacts', '#queuePanel', '#experienceHome', '#cxShelf', '#home .hero', '#studio', '#oneBox', '.cx-selbar', '#lyricsPage .lyr-head'];
+ const drawn = ['#cxHeader', '#trackDialog', '#mobileLibraryDrawer', '.ah-chips', '#experienceLibraryTools', '#right .expanded-actions', '#right .pk-row', '#right .cx-nowacts', '#queuePanel', '#experienceNowFeedback', '#right .experience-now-tools', '#experienceHome', '#cxShelf', '#home .hero', '#studio', '#oneBox', '.cx-selbar', '#lyricsPage .lyr-head'];
  const inkwell = new MutationObserver(l => { const seen = new Set(); for (const m of l) { const b = m.target.nodeType === 1 && m.target.isConnected && m.addedNodes.length ? m.target : null; if (b) seen.add(b); } for (const b of seen) attempt(() => draw(b)); });
  function ink() { for (const s of drawn) { const b = D.querySelector(s); if (b && !b._ink) { b._ink = true; attempt(() => draw(b)); inkwell.observe(b, { childList: true, subtree: true }); } } }
 
@@ -136,7 +136,9 @@
  let fading = null;
  function fade(target) { clean(); fading?.cancel(); fading = sheet.animate([{ opacity: target ? 0 : 1 }, { opacity: target ? 1 : 0 }], { duration: 180, easing: 'ease' }); p = target; if (!target) fading.onfinish = () => { shut(); fading = null; }; }
  let was = false;
- if (sheet) new MutationObserver(() => { const now = isOpen() && small.matches; if (now === was) return; was = now; if (now) { if (!hand) { p = 0; v = 0; run(1); } } else { p = 0; v = 0; hand = null; clean(); } }).observe(sheet, { attributes: true, attributeFilter: ['class'] });
+ // Now Playing covers the page on a phone: the song's name is then its one first-level heading.
+ const heading = on => { const t = $('nowTitle'); if (!t) return; if (on) { t.setAttribute('role', 'heading'); t.setAttribute('aria-level', '1'); } else { t.removeAttribute('role'); t.removeAttribute('aria-level'); } };
+ if (sheet) new MutationObserver(() => { const now = isOpen() && small.matches; if (now === was) return; was = now; heading(now); if (now) { if (!hand) { p = 0; v = 0; run(1); } } else { p = 0; v = 0; hand = null; clean(); } }).observe(sheet, { attributes: true, attributeFilter: ['class'] });
  // Your tap closes it with the movement; another module that clicks the button wants it gone at once.
  D.addEventListener('click', e => { if (e.isTrusted && !passing && small.matches && isOpen() && e.target.closest?.('#closeRight')) { e.preventDefault(); e.stopPropagation(); G.AfterhoursIOS?.haptic(); run(0); } }, true);
 

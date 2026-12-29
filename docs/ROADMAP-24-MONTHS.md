@@ -1,7 +1,7 @@
 <!-- Generated from backlog.json by scripts/docs.mjs. Do not edit here. -->
 # 24-month roadmap
 
-Updated 2026-12-26. The dates are an order, not a schedule.
+Updated 2026-12-27. The dates are an order, not a schedule.
 
 **The honest starting point.** Afterhours already has nearly every feature on a premium player’s list: gapless and crossfade on computers, synced lyrics, offline songs, smart rules, mixes, DJ, yearly recap, cross-device resume, encrypted sync. What it lacks is proof on a real phone, a safety net for your data, and fewer overlapping ways to do the same thing. So this plan adds little and strengthens a lot. It replaces neither ROADMAP.md nor ROADMAP-2028.md, but where they add more visual modes, this one wins.
 

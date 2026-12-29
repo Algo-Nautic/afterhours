@@ -1,12 +1,24 @@
 # Test results
 
-26 December 2026. Only checks that were really run are listed.
+26 and 27 December 2026. Only checks that were really run are listed.
 
 ## Automated
 
 All suites of `tests/run.mjs` on the version that fixed AH-B15 and AH-B16: **all passed.** 66 scripts, 33 unit suites, 28 browser playback checks, hostile names on 59 screens, 75 screens (15 pages on 5 sizes).
 
 The new checks were also run on the original app to prove that they can fail: damaged file, Reduce Motion, constant restyling and the injected script all fail there. Removing the escaping produces 23 injection failures.
+
+## Redesign, 27 December (`abd50b2`, `8147946`)
+
+| Check | Result |
+|---|---|
+| Browser checks, 72 | 71 passed in the combined run; the reorder check failed once on a loaded Mac and passed 3 of 3 alone |
+| Random histories and hostile names | passed |
+| Screen audit, 15 screens on 5 sizes | passed |
+| Unit suites, 52 | passed |
+| Six findings of an independent review | fixed: sheet stuck when the song changed under the finger, second finger, quick second tap, swipes with Reduce Motion, scrolled lyrics dragging the sheet, artist and album names losing signs. A new browser test fails on the old code |
+| iPhone simulator check of the redesign | not checked yet |
+| Real iPhone | not tested |
 
 ## iPhone simulator, iOS 27.2
 
@@ -26,6 +38,8 @@ Each test song carries its own time in its sound, so the check compares what is 
 | Two-hour soak, `01a3675` | 88 minutes clean, half of them with interruptions. Then 7 short repeats and 1 late reading while the Mac was overloaded (load over 50). Stopped at about 100 minutes, **not passed** |
 | Bare page, no Afterhours code, calmer Mac | exact for over an hour, then through 560 readings after seeks and pauses |
 | Bare page, same check for repeats, overloaded Mac | short repeats of 0.45, 1.05 and 2.17 s in 10 minutes, so overload alone is enough to cause them |
+
+Since `abd50b2` the soak counts only time when the Mac had room to play sound (`tests/lib/spare.cjs`). No clean two-hour run yet (AH-B14).
 
 The measuring tool was corrected on 26 December: it took the click of a starting player for a repeat. `tests/heard.test.cjs` proves that it still catches real repeats from 0.3 s, and the original app still fails.
 

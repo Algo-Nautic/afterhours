@@ -4,7 +4,7 @@
 @property --page-h{syntax:'<number>';inherits:true;initial-value:38}
 @property --page-s{syntax:'<percentage>';inherits:true;initial-value:16%}
 .rm-i{width:1.35em;height:1.35em;flex:none;vertical-align:-.3em;pointer-events:none}
-.rm-bar,.rm-time{display:none}.rm-g{display:none!important}
+.rm-bar,.rm-time,.lyr-tabtime{display:none}.rm-g{display:none!important}
 .rm .top .search{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b5b0a6' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6'/%3E%3Cpath d='m15 15 5 5'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:12px 50%!important;background-size:20px!important;padding-left:42px!important}
 
 @media (max-width:720px){
@@ -237,6 +237,18 @@
  .rm .sidebar .label{margin:22px 0 4px;font:400 13px 'DM Sans',sans-serif;letter-spacing:0;text-transform:none;color:var(--ink-2)}
  .rm .experience-ready .sidebar .nav{padding:0;min-height:48px;border-radius:0;background:none!important;color:var(--ink);font-size:16px;font-weight:500}.rm .experience-ready .sidebar .nav.active{color:var(--lamp)}.rm .sidebar .nav i{color:var(--ink-2);font-size:17px;text-align:left}.rm .sidebar .nav.active i{color:inherit}
  .rm .experience-ready .toast{border-radius:22px!important;-webkit-backdrop-filter:none;backdrop-filter:none}
+ .rm .yb-star{display:none}
+ /* a note: compact, right above the small player, and never in the way of a finger */
+ .rm .toast{left:14px;right:14px;width:fit-content;max-width:calc(100% - 28px);margin-inline:auto;bottom:calc(var(--mobile-nav-h) + var(--mobile-player-h) + env(safe-area-inset-bottom,0px) + 6px);padding:7px 14px;font-size:12.5px;line-height:1.35;text-align:center;pointer-events:none}
+ .rm .toast:has(button){pointer-events:auto}
+ .rm .now-screen-open .toast{bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+ .rm .cx-toast{bottom:calc(var(--mobile-nav-h) + var(--mobile-player-h) + env(safe-area-inset-bottom,0px) + 6px);padding-block:7px;font-size:12.5px}
+ .rm .cx-toast.show:not(:has(button)){pointer-events:none}
+ /* Timing ends the Lyrics / Up next line; it goes with the lyrics */
+ .rm .experience-ready #right .tabs .lyr-tabtime{display:block;margin-left:auto;font-size:14px;font-family:inherit;letter-spacing:0}
+ .rm .experience-ready #right .tabs .lyr-tabtime[hidden]{display:none}
+ .rm .experience-ready #right .tabs:has(#queueTab.active) .lyr-tabtime{visibility:hidden}
+ .rm #right.mobile-open>#lyricPanel>.lyr-top [data-lyr=timing],.rm #right.mobile-open>#lyricPanel>.lyr-top:not(:has(.lyr-rom)){display:none}
 }
 
 /* ---------- Now Playing ---------- */
@@ -258,8 +270,8 @@
  .rm .experience-ready #right #nowQuality.tag{background:none!important;min-width:44px;text-align:right;color:#ffffffd9;font-size:12px}
  .rm #right.mobile-open>.cx-nowhead{margin:0 0 6px;align-items:center;min-height:74px}
  .rm #right.mobile-open .now-title{font-size:clamp(28px,8.6vw,38px);font-weight:500;line-height:1.02;letter-spacing:-.045em;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;padding-bottom:3px}
- .rm #right.mobile-open #nowArtist{margin:4px 0 0;font-size:15px;color:#d4d0c7;display:flex;white-space:nowrap;overflow:hidden}
- .rm #right.mobile-open #nowArtist .cx-link{overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}.rm #right.mobile-open #nowArtist .cx-sep{flex:none;white-space:pre}
+ .rm #right.mobile-open #nowArtist{margin:4px 0 0;font-size:15px;color:#d4d0c7;display:flex;white-space:nowrap!important;overflow:hidden}
+ .rm #right.mobile-open #nowArtist .cx-link{white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}.rm #right.mobile-open #nowArtist .cx-sep{flex:none;white-space:pre}
  .rm .cx-nowacts{margin-right:-12px}.rm .cx-nowacts button{color:var(--ink)}.rm #cxNowFav.on{color:var(--lamp)}.rm .cx-nowacts .rm-i{width:24px;height:24px}.rm #cxNowFav::before{width:25px;height:25px}
  /* the groove */
  .rm .expanded-seek input{-webkit-appearance:none;appearance:none;height:36px;min-height:36px;background:none;margin:0;touch-action:none;outline-offset:-6px;border-radius:18px}
