@@ -15,7 +15,8 @@ Updated 29 December 2026. Everything is on `main`: the playback fixes, the playe
 
 ## Next
 
-1. The best open ideas in [IDEAS.md](IDEAS.md); AH-R09 smaller, faster start.
+1. AH-B29: silence between songs on a slow computer; GitHub's gapless check fails at random because of it. Do not loosen the check.
+2. The best open ideas in [IDEAS.md](IDEAS.md); AH-R09 smaller, faster start.
 
 ## Waiting for the owner
 
