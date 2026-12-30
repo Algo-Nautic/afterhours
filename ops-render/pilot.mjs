@@ -130,37 +130,31 @@ export function findGroup(groups,item){
  const key=norm(item.title)+'|'+artistKey(item.artist),off=g=>item.duration&&g.duration?Math.abs(g.duration-item.duration):0;
  return groups.filter(g=>g.key===key&&off(g)<=3&&sameMarkers(g.title+' '+g.album,item.title+' '+item.album)).sort((a,b)=>off(a)-off(b))[0]||null;
 }
-async function searchGroups(c,text,peers,onGroups=()=>{}){
- let p='';
+// slskd keeps what a search has found to itself until the search has ended (endedAt). So: let it run, end it, and only
+// then read it. Reading earlier gives an empty list, and deleting a running search throws everything away.
+export async function collectResponses({api,text,wait=15000,settle=15000,nap=sleep,now=Date.now}){
+ let s=null;
+ // Only one search may be starting at any moment; another one is refused and may ask again.
+ for(let i=0;!s;i++){try{s=await api('/searches','POST',{searchText:text,searchTimeout:8000,...LIMITS});}catch(e){if(i>=4)throw e;await nap(700);}}
+ check(typeof s.id==='string','Soulseek search was not started');
+ const p='/searches/'+encodeURIComponent(s.id),t0=now();let ended=false,stopped=0;
  try{
-  const s=await rawApi(c,'/searches','POST',{searchText:text,searchTimeout:15000,...LIMITS});check(typeof s?.id==='string','Soulseek search was not started');
-  p='/searches/'+encodeURIComponent(s.id);const t0=Date.now();let groups=[];
-  while(true){
-   const [info,res]=await Promise.all([rawApi(c,p).catch(()=>null),rawApi(c,p+'/responses').catch(()=>null)]);
-   if(res){groups=groupSources(res,peers);onGroups(groups);}
-   const age=Date.now()-t0;if(info?.isComplete||groups.length&&age>=20000||age>=30000)return groups;
-   await sleep(1500);
+  while(!ended){
+   ended=!!(await api(p).catch(()=>null))?.endedAt;if(ended)break;
+   if(!stopped&&now()-t0>=wait){stopped=now();await api(p,'PUT').catch(()=>{});}
+   if(stopped&&now()-stopped>settle)throw Error('Soulseek search did not finish');
+   await nap(700);
   }
- }finally{if(p){await rawApi(c,p,'PUT').catch(()=>{});rawApi(c,p,'DELETE').catch(()=>{});}}
+  const found=await api(p+'/responses').catch(()=>api(p+'/responses'));check(Array.isArray(found),'Soulseek search could not be read');return found;
+ }finally{if(!ended)await api(p,'PUT').catch(()=>{});api(p,'DELETE').catch(()=>{});}
 }
+async function searchGroups(c,text,peers){return groupSources(await collectResponses({api:(...a)=>rawApi(c,...a),text}),peers);}
 // Peers' file names often have no accents or apostrophes, and Soulseek compares words literally.
 export const plainWords=s=>/\p{Script=Latin}/u.test(s)?s.normalize('NFKD').replace(/\p{M}/gu,'').replace(/'/g,' ').replace(/\s+/g,' ').trim():s;
-export async function searchSoulseek({text,username,password,peers,onGroups=()=>{},binary='/slskd/slskd'}){
+export async function searchSoulseek({text,username,password,peers,binary='/slskd/slskd'}){
  const c=await ensureClient({username,password,binary});c.jobs++;touch(c);
- try{let groups=[];for(const words of new Set([text,plainWords(text)])){groups=await searchGroups(c,words,peers,onGroups);if(groups.length)break;}return groups;}
+ try{let groups=[];for(const words of new Set([text,plainWords(text)])){groups=await searchGroups(c,words,peers);if(groups.length)break;}return groups;}
  finally{c.jobs--;touch(c);}
-}
-async function searchOnce(api,searchText,request,peers,stats,deadline){
- const s=await api('/searches','POST',{searchText,searchTimeout:20000,...LIMITS});check(typeof s?.id==='string','Soulseek search was not started');
- const p='/searches/'+encodeURIComponent(s.id),t0=Date.now();let items=[];
- try{while(true){
-  const [info,res]=await Promise.all([api(p).catch(()=>null),api(p+'/responses').catch(()=>null)]);
-  if(res)items=eligibleCandidates(request,res,peers,stats);const age=Date.now()-t0;
-  // Proceed once a free-slot peer is in (3 s), any eligible peer is in (7 s) or the search ends.
-  if(info?.isComplete||(items.some(x=>x.free&&x.quality)&&age>=3000)||(items.some(x=>x.quality)&&age>=7000)||(items.length&&age>=15000)||age>=45000||Date.now()>=deadline-15000)break;
-  await sleep(1200);
- }}finally{await api(p,'PUT').catch(()=>{});api(p,'DELETE').catch(()=>{});}
- return items;
 }
 // Races up to batch.length candidate transfers. The first to finish AND pass finish() wins; the rest are cancelled.
 export async function raceTransfers({api,batch,deadline,finish,stage=()=>{},nap=sleep,startGrace=START_GRACE,stall=STALL,pollMs=2500}){
@@ -236,7 +230,7 @@ async function findCandidates({api,deadline},request,peers,stage){
  for(const searchText of queriesFor(request.title,request.artist)){
   if(Date.now()>deadline-60000)break;
   stage('searching Soulseek');
-  candidates=await searchOnce(api,searchText,request,peers,stats,deadline);
+  candidates=eligibleCandidates(request,await collectResponses({api,text:searchText,wait:12000}),peers,stats);
   for(const k in seen)seen[k]+=stats[k];
   if(candidates.length)break;
  }

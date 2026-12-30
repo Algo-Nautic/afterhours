@@ -1,6 +1,6 @@
 // Free-text Soulseek search: files become songs, and the route is private, polled and never downloads. Mocks only.
 import assert from 'node:assert/strict';
-import {describeFile,groupFiles} from '../ops-render/pilot.mjs';
+import {describeFile,groupFiles,collectResponses} from '../ops-render/pilot.mjs';
 import {createServer} from '../ops-render/server.mjs';
 const d=f=>{const x=describeFile(f);return [x.title,x.artist,x.album]};
 assert.deepEqual(d('@@a\\Music\\Radiohead\\OK Computer\\02 - Karma Police.flac'),['Karma Police','Radiohead','OK Computer']);
@@ -16,6 +16,14 @@ const g=groupFiles(res,any);
 assert.deepEqual(g.map(x=>[x.title,x.duration,x.format,x.peers]),[['Song',200,'FLAC',2],['Song (Live)',200,'MP3 320',1],['Song',300,'MP3 320',1],['Low',200,'MP3 128',1]],'every audio file is listed, pictures are not');
 assert(!JSON.stringify(g).includes('users')&&!g.some(x=>'username' in x),'peers are counted, not named');
 assert.deepEqual(groupFiles(res,new Set(['b'])).map(x=>x.peers),[1,1],'only approved peers');
+
+// slskd shows what it found only once a search has ended: a busy search is ended first, then read, then removed.
+{let t=0,ended=null,log=[],busyOnce=true;const nap=async ms=>{t+=ms;},now=()=>t;
+ const api=async(route,method='GET')=>{log.push(method+' '+route);if(method==='POST'){if(busyOnce){busyOnce=false;throw Error('429');}return {id:'s1'};}if(method==='PUT'){ended=t+1500;return null;}if(method==='DELETE')return null;
+  const over=ended!==null&&t>=ended;if(route.endsWith('/responses'))return over?[{username:'a'}]:[];return {isComplete:ended!==null,endedAt:over?'x':null};};
+ assert.deepEqual(await collectResponses({api,text:'x',nap,now}),[{username:'a'}]);assert(t<20000);assert.equal(log.filter(x=>x.startsWith('POST')).length,2,'a refused start is tried again');
+ assert(log.indexOf('PUT /searches/s1')<log.indexOf('GET /searches/s1/responses')&&log.at(-1)==='DELETE /searches/s1',log.join());
+ await assert.rejects(collectResponses({api:async(r,m)=>m==='POST'?{id:'s'}:null,text:'x',nap,now}),/did not finish/);}
 
 let calls=[],finish,fail=false;const conf={bearer:'k',soulseekUser:'u',soulseekPass:'pw',soulseekPeers:any,allowed:new Set()};
 const server=createServer({config:()=>conf,runSoulseekPilot:async()=>{throw Error('must not download')},searchSoulseek:async o=>{calls.push(o.text);if(fail)throw Error('x');o.onGroups([{title:'early'}]);return new Promise(r=>finish=()=>r([{title:'final',sources:[{username:'secret'}]}]))}});

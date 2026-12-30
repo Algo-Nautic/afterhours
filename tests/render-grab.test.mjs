@@ -55,11 +55,11 @@ try{
  to='https://evil.example/f';await assert.rejects(downloadArchive(hits[0].sources[0],path.join(tmp,'x2'),{request}),/elsewhere/);
 
  // The route: private, authorised, queued once, tried on both sources, and named in /v1/status until it has landed.
- let state={tracks:[],requests:[],playlists:[]},head=0,order=[],soul=true,open;const gate=new Promise(r=>open=r),prepared={file:'/dev/null',bytes:10,quality:'AAC 256',mime:'audio/mp4',sourceSha:'a'.repeat(64),verification:{duration:4}};
+ let state={tracks:[],requests:[],playlists:[]},head=0,asked=[],order=[],soul=true,open;const gate=new Promise(r=>open=r),prepared={file:'/dev/null',bytes:10,quality:'AAC 256',mime:'audio/mp4',sourceSha:'a'.repeat(64),verification:{duration:4}};
  const s=createServer({config:()=>({bearer:'k',owner:'o',stream:'s',media:'m',token:'t',readToken:'r',pass:'p',enabled:true,soulseekUser:'u',soulseekPass:'pw',soulseekPeers:new Set(['any_licensed_peer']),allowed:new Set()}),makeApi:()=>({}),warm:async()=>true,
   loadRemote:async()=>({manifest:structuredClone(state),head}),publishCatalogue:async(_a,_r,next)=>{state=next;return {confirmed:true,commit:++head};},
   publishTrack:async(_a,_r,c)=>{const m=c.row.catalogue_match;state={...state,tracks:[...state.tracks,{requestNumber:c.number,...m,quality:c.quality}]};head++;return {confirmed:true,track:{quality:c.quality,bytes:10}};},
-  searchSoulseek:async()=>[{key:'nightsong|realartist',title:'Night Song',artist:'Real Artist',album:'Al',duration:4,format:'OGG',quality:0,users:new Set(['x']),sources:[{username:'x'}]}],
+  searchSoulseek:async o=>{asked.push(o.text);if(o.text==='down')throw Error('login');return [{key:'nightsong|realartist',title:'Night Song',artist:'Real Artist',album:'Al',duration:4,format:'OGG',quality:0,users:new Set(['x']),sources:[{username:'x'}]}];},
   searchArchive:async()=>[{title:'Open',artist:'B',album:'',duration:4,format:'FLAC',quality:2,origin:'Internet Archive',users:new Set(['ia:x']),sources:[]}],
   runSoulseekGrab:async o=>{order.push(['soulseek',o.item.title,o.sources?.length||0]);await gate;if(!soul)throw Error('Soulseek transfer failed');return {prepared,meta:{title:o.item.title,artist:o.item.artist,album:o.item.album||'Single'}};},
   archiveGrab:async o=>{order.push(['archive',o.item.title]);if(o.item.title==='Nowhere')throw Error('Internet Archive does not have this song');return {prepared:{...prepared,sourceSha:'b'.repeat(64)},meta:{title:o.item.title,artist:o.item.artist,album:'Single'}};}});
@@ -70,6 +70,9 @@ try{
  assert.equal((await post('/v1/grab',one,'Bearer no')).code,401);assert.equal((await post('/v1/grab',{...one,licenseConfirmed:false})).code,422);assert.equal((await post('/v1/grab',{...one,title:''})).code,422);
  await post('/v1/search',{text:'night song'});await new Promise(r=>setTimeout(r,20));const list=await post('/v1/search',{text:'night song'});
  assert.deepEqual([list.state,list.items.map(x=>[x.title,x.format,x.peers,x.origin||''])],['done',[['Night Song','OGG',1,''],['Open','FLAC',1,'Internet Archive']]]);
+ // Soulseek did not answer: the second source is shown, and asking again a little later really asks again.
+ await post('/v1/search',{text:'down'});await new Promise(r=>setTimeout(r,20));const half=await post('/v1/search',{text:'down'});assert.deepEqual([half.state,half.soulseekDown,half.items.length],['done',true,1]);
+ const now=Date.now;Date.now=()=>now()+5000;await post('/v1/search',{text:'down'});await post('/v1/search',{text:'night song'});Date.now=now;assert.deepEqual(asked,['night song','down','down']);
  const a=await post('/v1/grab',one),b=await post('/v1/grab',one);assert.equal(a.code,202);assert.match(a.requestNumber,/^g[0-9a-f]{16}$/);assert.equal(b.requestNumber,a.requestNumber);
  let st=await post('/v1/status');assert.equal(st.job.requestNumber,a.requestNumber);assert.deepEqual(st.queue,[],'the same song waits once');open();
  st=await until(x=>x.recentAttempts.length===1);assert.deepEqual([st.recentAttempts[0].phase,st.recentAttempts[0].publishedNumber],['published',1]);

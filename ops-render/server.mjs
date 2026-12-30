@@ -69,7 +69,7 @@ export function createServer(deps={}){
  const archiveSearch=deps.searchArchive||(mocked?async()=>[]:searchArchive),archiveFor=deps.archiveRequest||(mocked?none:archiveRequest),grabArchive=deps.archiveGrab||(mocked?none:archiveGrab),grabSoulseek=deps.runSoulseekGrab||runSoulseekGrab;
  function searchText(c,text){
   const key=text.toLowerCase();let s=searches.get(key);
-  if(!s||s.state!=='searching'&&Date.now()-s.at>(s.state==='failed'?3000:120000)){
+  if(!s||s.state!=='searching'&&Date.now()-s.at>(s.state==='failed'||s.soulseekDown?3000:120000)){
    if([...searches.values()].filter(x=>x.state==='searching').length>=2)return null;
    s={state:'searching',at:Date.now(),soulseek:[],archive:[]};searches.delete(key);searches.set(key,s);
    for(const [k,x] of searches)if(searches.size>6&&x.state!=='searching')searches.delete(k);

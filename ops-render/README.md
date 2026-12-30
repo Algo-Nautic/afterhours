@@ -76,6 +76,7 @@ Tests: `node tests/render-search.test.mjs`.
 
 - **Formats.** FLAC and MP3 play as they are, AAC is re-wrapped. ALAC, WAV, AIFF, APE, WavPack and TTA become FLAC with the samples compared (32-bit sources are rounded to 24). Ogg, Opus, WMA, Musepack and MP2 are re-encoded to AAC 256, which is never called lossless. A file with a few bad bytes passes if at least 97% of it plays.
 - **Order.** FLAC and MP3 320 before any other format, then free upload slots. Up to 24 copies are tried, three at a time; when no others are left, the importer waits four minutes in the last peers' queues instead of 30 seconds.
+- **Reading a search.** slskd hands over results only after a search has ended, so the importer ends it after 12 to 15 seconds and then reads it (`collectResponses`).
 - **Internet Archive** (`archive.mjs`). No account. Used beside every search and whenever Soulseek cannot fill a request. Only live concerts (`etree`), netlabels and Creative Commons licences; not the self-applied “public domain” mark, stream-only or restricted items. Files come only from `archive.org` servers, and size and SHA-1 must match. It has few chart songs.
 
 Tests: `node tests/render-grab.test.mjs`.
