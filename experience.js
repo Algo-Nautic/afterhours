@@ -18,11 +18,14 @@
  function session(append=false){const pool=recs.map(r=>r.t);if(!pool.length){toast('Add or unlock playable music first');return;}adapter()?.play(pool,append);}
  function getRecommendations(){const a=adapter(),i=root.AfterhoursIntelligence;if(!a||!i)return [];const pool=library(),j=journal(),state=i.model(pool,j,key);return i.recommend(pool.filter(t=>!root.AfterhoursRest?.resting(t.id)),state,key,{mode:'balanced',favorites:a.favorite,current:audio.paused?null:current,limit:12})}
  function paintSuggestions(){const j=journal(),pool=library();const sig=pool.map(t=>key(t)).join('|')+';'+(j.starts||0)+';'+JSON.stringify(j.tasteFeedback||{})+';'+String(current?.id)+';'+audio.paused+';'+new Date().getHours();if(sig===recsSignature)return;recsSignature=sig;recs=getRecommendations();}
- function renderExperience(){if(!ready)return;const j=journal(),pool=library(),req=requestedRows.length,available=requestedRows.filter(playable).length,flac=(req?requestedRows:pool).filter(t=>playable(t)&&t.quality==='FLAC').length,seconds=Math.floor(j.minutesSeconds||0),minutes=Math.floor(seconds/60),h=timeLabel();
+ function memoryLine(j){const seconds=Math.floor(j.minutesSeconds||0),minutes=Math.floor(seconds/60);
+ $x('experienceMemoryValue').textContent=j.starts?(minutes?count(minutes)+' min':count(seconds)+' sec')+' heard':'Your story starts here';
+ $x('experienceMemoryDetail').textContent=j.starts?count(j.starts)+(j.starts===1?' play':' plays')+' · View history →':'View your listening history →';}
+ // quiet: a song started or played on. The numbers move; the picks and shelves stay as they are.
+ function renderExperience(quiet){if(!ready)return;if(quiet===true){memoryLine(journal());return paintNow()}const j=journal(),pool=library(),req=requestedRows.length,available=requestedRows.filter(playable).length,flac=(req?requestedRows:pool).filter(t=>playable(t)&&t.quality==='FLAC').length,h=timeLabel();
  $x('experienceGreeting').textContent=h==='Late night'?'Still up, Jai?':'Good '+h.toLowerCase()+', Jai.';
  $x('home').dataset.hour=h.toLowerCase().replace(' ','-');
- $x('experienceMemoryValue').textContent=j.starts?(minutes?count(minutes)+' min':count(seconds)+' sec')+' heard':'Your story starts here';
- $x('experienceMemoryDetail').textContent=j.starts?count(j.starts)+(j.starts===1?' play':' plays')+' · View history →':'View your listening history →';
+ memoryLine(j);
  $x('experienceLibraryValue').textContent=req?(available+' / '+req+' ready'):pool.length+' playable';
  $x('experienceLibraryDetail').textContent=flac?flac+' FLAC · Browse library →':'Browse your library →';
  $x('experienceLibraryTools').hidden=view==='home'&&!$x('search').value.trim();const arrivals=root.AfterhoursOracle?.newArrivals?.()||[];$x('experienceNew').hidden=!arrivals.length;$x('experienceNew').textContent='▶ Play '+arrivals.length+' new';

@@ -149,9 +149,13 @@
   if (!den) return .4; const mean = num / den, ev = Math.min(1, den / 3.2);
   return .45 + (mean - .45) * ev; // little evidence → stays near neutral
  }
- function rank(c, pool, door, ctx) {
-  const D = DOORS[door] || DOORS.flow, out = [];
+ // Scoring a large library takes real time. The *…Steps versions can stop between songs (yield); the plain ones run to the end.
+ const atOnce = steps => { for (;;) { const r = steps.next(); if (r.done) return r.value; } };
+ const rank = (...a) => atOnce(rankSteps(...a)), doors = (...a) => atOnce(doorSteps(...a)), plan = (...a) => atOnce(planSteps(...a));
+ function* rankSteps(c, pool, door, ctx) {
+  const D = DOORS[door] || DOORS.flow, out = []; let n = 0;
   for (const x of pool) {
+   if (!(++n & 63)) yield;
    if (!x || x.key === c.key || x.fb === 'hide') continue;
    if (D.far && x.artist && c.artist && x.artist.toLowerCase() === c.artist.toLowerCase()) continue;
    const comp = components(c, x, door, ctx); let s = scoreWith(comp, door, ctx.learn);
@@ -164,19 +168,19 @@
  }
  function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
  function reasons(r, max = 2) { const order = ['thought', 'theme', 'memory', 'sonic', 'energy', 'mood', 'meta']; return order.map(k => r.comp[k]).filter(c => c?.why && c.v > .5).sort((a, b) => b.v * b.c - a.v * a.c).slice(0, max).map(c => c.why); }
- function doors(c, pool, ctx) {
+ function* doorSteps(c, pool, ctx) {
   const used = new Set(), res = [];
   const shift = ctx.shift || (c.e ? (c.e.v > .66 ? 'ease' : c.e.v < .36 ? 'lift' : ctx.lateNight ? 'ease' : 'lift') : ctx.lateNight ? 'ease' : 'lift');
   for (const d of ['flow', shift, 'twist', 'rediscover']) {
-   const r = rank(c, pool, d, ctx).find(r => !used.has(r.x.key) && (d !== 'twist' || (r.comp.theme?.v > .3 || r.comp.thought?.v > .5)) && (d !== 'rediscover' || r.comp.memory?.why) && ((d !== 'lift' && d !== 'ease') || r.comp.energy?.why));
+   const r = (yield* rankSteps(c, pool, d, ctx)).find(r => !used.has(r.x.key) && (d !== 'twist' || (r.comp.theme?.v > .3 || r.comp.thought?.v > .5)) && (d !== 'rediscover' || r.comp.memory?.why) && ((d !== 'lift' && d !== 'ease') || r.comp.energy?.why));
    if (r) { used.add(r.x.key); res.push({ ...r, why: reasons(r) }); }
   }
-  for (const r of rank(c, pool, 'wild', ctx)) { if (res.length >= 3) break; if (!used.has(r.x.key)) { used.add(r.x.key); res.push({ ...r, why: reasons(r).length ? reasons(r) : ['a different artist'] }); } }
+  if (res.length < 3) for (const r of yield* rankSteps(c, pool, 'wild', ctx)) { if (res.length >= 3) break; if (!used.has(r.x.key)) { used.add(r.x.key); res.push({ ...r, why: reasons(r).length ? reasons(r) : ['a different artist'] }); } }
   return res;
  }
- function plan(c, pool, ctx, n = 5) {
+ function* planSteps(c, pool, ctx, n = 5) {
   const path = [], seen = new Set([c.key]); let cur = c;
-  for (let i = 0; i < n; i++) { const r = rank(cur, pool.filter(p => !seen.has(p.key)), 'flow', ctx)[0]; if (!r) break; path.push(r); seen.add(r.x.key); cur = r.x; }
+  for (let i = 0; i < n; i++) { const r = (yield* rankSteps(cur, pool.filter(p => !seen.has(p.key)), 'flow', ctx))[0]; if (!r) break; path.push(r); seen.add(r.x.key); cur = r.x; }
   return path;
  }
  // Online learning: nudge component weights toward what made the chosen door different from the others.
@@ -235,11 +239,22 @@
   const h = new Date().getHours(); let thought = st.thought && Date.now() - st.thought.at < 90 * 6e4 ? st.thought : null; if (!thought && st.thought) { st.thought = null; save(); }
   return { trans, recent, recentArtists, df, dfN, now: Date.now(), lateNight: h >= 23 || h < 5, learn: st.learn, thought, salt: String(Math.floor(Date.now() / 36e5)) };
  }
- function compute() {
+ const compute = () => { job++; return atOnce(computeSteps()); };
+ // The same in slices of a few milliseconds, so a song can start and a finger can scroll in between. A newer call replaces it.
+ // MessageChannel, not setTimeout: timers slow down to one a second while the screen is off.
+ let job = 0, step = null; const line = new MessageChannel(); line.port1.onmessage = () => step?.();
+ function computeSoon(then, wait = 0) {
+  const mine = ++job; let steps = null;
+  step = () => { if (mine !== job) return; steps ||= computeSteps(); const end = performance.now() + 5; for (;;) { const r = steps.next(); if (r.done) { step = null; return then(); } if (performance.now() > end) return line.port2.postMessage(0); } };
+  setTimeout(() => { if (mine === job) step(); }, wait);
+ }
+ function* computeSteps() {
   const cur = g('current'); if (!cur) { lastDoors = []; lastPlan = []; return; }
   const j = journal(), lib = library(), ctx = context(j, lib), c = profile(cur, j);
-  const qset = new Set((g('queue') || []).filter(id => id !== flowPick)), pool = lib.filter(t => !qset.has(t.id) && !W.AfterhoursRest?.resting(t.id)).map(t => profile(t, j));
-  lastDoors = doors(c, pool, ctx); lastPlan = plan(c, pool, ctx, 5); forId = cur.id; dirty = false;
+  const qset = new Set((g('queue') || []).filter(id => id !== flowPick)), pool = []; let n = 0;
+  for (const t of lib) { if (!(++n & 63)) yield; if (!qset.has(t.id) && !W.AfterhoursRest?.resting(t.id)) pool.push(profile(t, j)); }
+  const d = yield* doorSteps(c, pool, ctx), p = yield* planSteps(c, pool, ctx, 5);
+  lastDoors = d; lastPlan = p; forId = cur.id; dirty = false;
   return { c, pool, ctx };
  }
  /* --------- queue integration: one auto pick, only when your queue is empty --------- */
@@ -392,18 +407,21 @@
   if (el?.classList.contains('fl-show')) { const s = $('flowAskT'); if (s) s.textContent = Number.isFinite(left) ? Math.max(0, Math.ceil(left)) + 's' : ''; }
   if (!Number.isFinite(left) || a.duration < 60 || a.paused) return;
   const Q = g('queue') || [], free = !Q.length || (Q.length === 1 && Q[0] === flowPick);
-  if (left <= 30 && left > 2 && asked !== cur.id && free && chosenFor !== cur.id) { if (forId !== cur.id || dirty) compute(); showAsk(); }
+  if (left <= 30 && left > 2 && asked !== cur.id && free && chosenFor !== cur.id) { asked = cur.id; if (forId !== cur.id || dirty) computeSoon(showAsk); else showAsk(); }
  }
  /* --------- lifecycle --------- */
- let refreshT = 0;
- function refresh() { clearTimeout(refreshT); refreshT = setTimeout(() => { compute(); syncPick(); if (!painting) { paint(); if ($('flowAsk')?.classList.contains('fl-show')) showAsk(); } }, 60); }
+ let refreshT = 0, trackId = null;
+ function refresh() { clearTimeout(refreshT); refreshT = setTimeout(() => computeSoon(() => { syncPick(); if (!painting) { paint(); if ($('flowAsk')?.classList.contains('fl-show')) showAsk(); } }), 60); }
  function onTrack() {
-  const cur = g('current'); if (!cur || cur.id === forId) return;
+  const cur = g('current'); if (!cur || cur.id === trackId) return; trackId = cur.id;
   // a Flow auto-pick skipped within 20 s teaches the engine too
   if (prevWasAuto && Date.now() - startedAt < 2e4 && prevWasAuto.id !== cur.id) { const d = prevWasAuto.d; st.learn = core.learnFrom(st.learn, { comp: {} }, [d], .1); save(); }
   prevWasAuto = flowPick && cur.id === flowPick && chosenFor !== forId && cur.id !== userPick ? { id: cur.id, d: lastDoors.find(d => d.x.t.id === cur.id) || { comp: {} } } : null;
   if (cur.id === flowPick) flowPick = null; if (cur.id === userPick) userPick = null;
-  startedAt = Date.now(); chosenFor = null; asked = null; hideAsk(); compute(); syncPick(); paint();
+  startedAt = Date.now(); chosenFor = null; asked = null; hideAsk();
+  // Until the new song is worked out, Up next holds the song planned after it, if there is one.
+  const at = lastPlan.findIndex(p => p.x.t.id === cur.id), after = at >= 0 ? lastPlan[at + 1] : null; lastDoors = after ? [{ ...after, why: reasons(after) }] : []; syncPick();
+  computeSoon(() => { syncPick(); paint(); }, 150);
   setTimeout(enrichLyrics, 2500); setTimeout(enrichVibes, 6000);
  }
  function boot() {
