@@ -82,6 +82,48 @@ export function warmSoulseek({username,password,binary}={}){
  return ensureClient({username,password,binary}).then(()=>true,()=>false);
 }
 export const soulseekClientState=()=>!client||client.exited?'cold':'warm';
+// ---------- free-text search: what is on Soulseek for these words, without downloading anything ----------
+const VERSION=/\b(?:live|remix|mix|edit|version|acoustic|unplugged|instrumental|karaoke|cover|remaster(?:ed)?|sped up|slowed|demo)\b/i;
+// "Artist\Album\03 - Song - Live.flac" -> {title:'Song (Live)', artist:'Artist', album:'Album'}. Peers name files freely, so this is a good guess.
+export function describeFile(filename){
+ const seg=String(filename||'').split(/[\\/]+/).filter(Boolean),clean=s=>String(s||'').replace(/_/g,' ').replace(/\s+/g,' ').trim();
+ const name=clean(clean(seg.at(-1)).replace(/\.[a-z0-9]{2,4}$/i,'').replace(/^(?:\d{1,2}-)?(?:0\d(?=\D)|\d{1,3}(?=\s*[-.)]))\s*[-.)]?\s*/,''));
+ const parts=name.split(/\s+-\s+/).map(clean).filter(p=>p&&!/^\d{1,3}\.?$/.test(p));
+ if(parts.length>1&&VERSION.test(parts.at(-1))&&(parts.length>2||!VERSION.test(parts[0]))){const v=parts.pop();parts.push(parts.pop()+' ('+v+')');}
+ return {title:parts.at(-1)||name,artist:parts.length>1?parts[0]:seg.length>3?clean(seg.at(-3)):'',album:seg.length>1?clean(seg.at(-2)):''};
+}
+// The same recording shared by many peers is one line. Only what the importer could download is listed; peers are counted, never named.
+export function groupFiles(responses,peers,limit=40){
+ const groups=[];
+ for(const r of Array.isArray(responses)?responses:[]){
+  const user=String(r.username||'').toLowerCase();if(!peers.has(user)&&!peers.has('any_licensed_peer'))continue;
+  for(const file of r.files||[]){
+   const filename=String(file.filename||''),size=Number(file.size),flac=/\.flac$/i.test(filename);
+   if(!Number.isSafeInteger(size)||size<=0||size>maximum||!flac&&!(/\.mp3$/i.test(filename)&&Number(file.bitRate||file.bitrate||0)>=318))continue;
+   const d=describeFile(filename),duration=Number(file.length)>0?Math.round(Number(file.length)):null,key=norm(d.title)+'|'+artistKey(d.artist);if(!norm(d.title))continue;
+   let g=groups.find(g=>g.key===key&&(g.duration===duration||g.duration&&duration&&Math.abs(g.duration-duration)<=3)&&sameMarkers(g.title+' '+g.album,d.title+' '+d.album));
+   if(!g)groups.push(g={key,...d,duration,flac:false,users:new Set(),path:filename.split(/[\\/]+/).slice(-3).join('/').slice(0,300)});
+   g.users.add(user);g.flac||=flac;
+  }
+ }
+ // A copy whose length is not reported adds nothing when the same song is listed with its length.
+ const timed=new Set(groups.filter(g=>g.duration).map(g=>g.key));
+ return groups.filter(g=>g.duration||!timed.has(g.key)).sort((a,b)=>b.users.size-a.users.size||Number(b.flac)-Number(a.flac)).slice(0,limit)
+  .map(({key,users,...g})=>({...g,title:g.title.slice(0,200),artist:g.artist.slice(0,200),album:g.album.slice(0,200),peers:users.size}));
+}
+export async function searchSoulseek({text,username,password,peers,onItems=()=>{},binary='/slskd/slskd'}){
+ const c=await ensureClient({username,password,binary});c.jobs++;touch(c);let p='';
+ try{
+  const s=await rawApi(c,'/searches','POST',{searchText:text,searchTimeout:15000});check(typeof s?.id==='string','Soulseek search was not started');
+  p='/searches/'+encodeURIComponent(s.id);const t0=Date.now();let items=[];
+  while(true){
+   const [info,res]=await Promise.all([rawApi(c,p).catch(()=>null),rawApi(c,p+'/responses').catch(()=>null)]);
+   if(res){items=groupFiles(res,peers);onItems(items);}
+   const age=Date.now()-t0;if(info?.isComplete||items.length&&age>=15000||age>=30000)return items;
+   await sleep(1200);
+  }
+ }finally{c.jobs--;touch(c);if(p){await rawApi(c,p,'PUT').catch(()=>{});rawApi(c,p,'DELETE').catch(()=>{});}}
+}
 async function searchOnce(api,searchText,request,peers,stats,deadline){
  const s=await api('/searches','POST',{searchText,searchTimeout:20000});check(typeof s?.id==='string','Soulseek search was not started');
  const p='/searches/'+encodeURIComponent(s.id),t0=Date.now();let items=[];

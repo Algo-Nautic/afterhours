@@ -53,6 +53,30 @@ const tests={
   await p.waitForFunction(()=>document.querySelector('#faVersions [data-fv="1"]').textContent==='▶');
   assert.deepEqual(await p.evaluate(()=>[playRequest,current?.id||null,audio.paused]),before,'it waits for you to play it');
  },
+ async 'search: Soulseek can be asked for the typed words, also for a song you own'(p){
+  const found=[{title:'Long 01',artist:'Artist 1',album:'Album 1',duration:60,flac:true,peers:12,path:'Artist 1/Album 1/01 - Long 01.flac'},{title:'Long 01 (Live)',artist:'<b>rips</b>',album:'Bootlegs',duration:64,flac:false,peers:1,path:'rips/Bootlegs/Artist 1 - Long 01 (Live).mp3'}],asks=[],sent=[];let old=false;
+  await p.route(u=>u.hostname==='itunes.apple.com',r=>r.abort());
+  await p.route(u=>u.hostname==='afterhours-https-import.onrender.com',r=>{const q=r.request(),h={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'};if(q.method()==='OPTIONS')return r.fulfill({status:204,headers:h});const at=new URL(q.url()).pathname;
+   if(at==='/v1/search'){if(old)return r.fulfill({status:404,headers:h,json:{error:'Not found'}});asks.push(q.postDataJSON().text);return r.fulfill({headers:h,json:asks.length<2?{state:'searching',items:[]}:{state:'done',items:found}})}
+   if(at==='/v1/request'){sent.push(q.postDataJSON());return r.fulfill({status:202,headers:h,json:{status:'queued',requestNumber:78}})}return r.fulfill({headers:h,json:{busy:false,queue:[78],recentAttempts:[]}})});
+  await p.evaluate(()=>{localStorage['afterhours:importer-key-v1']='"synthetic"';const rec=(n,title,artist,duration,album)=>({id:`00000000-0000-4000-8000-00000000000${n}`,title,artist,duration,releases:[{id:`00000000-0000-4000-8000-00000000001${n}`,title:album}]});
+   AfterhoursStats.metadata=async()=>({recordings:[rec(1,'Long 01','Artist 1',60,'Album 1'),rec(2,'Long 01 (live)','Someone Else',64,'Elsewhere'),rec(3,'Long 01 (live)','Artist 1',64,'On Stage')]})});
+  await p.fill('#search','lo');assert.equal(await p.locator('.fa-ask').isDisabled(),true,'two letters are too few');
+  await p.fill('#search','long 01');await p.waitForSelector('.fa-ask:enabled');
+  assert(await p.locator('#rows tr[data-id]').count()>0,'the song is in the library');assert.match(await p.locator('.fa-ask').innerText(),/Search Soulseek for “long 01”/);
+  assert(await p.evaluate(()=>document.querySelector('.fa-ask').getBoundingClientRect().top<document.querySelector('#rows').getBoundingClientRect().top),'it stands above your own songs');
+  assert.deepEqual(asks,[],'nothing is searched before the tap');
+  await p.click('.fa-ask');await p.waitForSelector('[data-fs="1"]');
+  assert.deepEqual(asks,['long 01','long 01']);assert.deepEqual(await p.locator('.fa-slsk .fa-act').allInnerTexts(),['▶','＋ Get']);
+  assert.match(await p.locator('.fa-slsk .fa-song').nth(1).innerText(),/<b>rips<\/b> · Bootlegs · 1:04 · MP3 320 · 1 person has it/);
+  if(process.env.SHOTS){await p.screenshot({path:process.env.SHOTS+'/soulseek.png'});await p.setViewportSize({width:390,height:844});await sleep(400);await p.screenshot({path:process.env.SHOTS+'/soulseek-phone.png'})}
+  await p.click('[data-fs="1"]');await p.check('#faConsentBox');await p.click('#faConsent [data-yes]');
+  await p.waitForFunction(()=>/Queued/.test(document.querySelector('[data-fs="1"]').textContent));
+  assert.deepEqual(sent.map(x=>[x.title,x.artist,x.duration,x.licenseConfirmed]),[['Long 01 (live)','Artist 1',64,true]],'the artist named in the file path, not in the guess');
+  old=true;await p.fill('#search','long 02');assert.equal(await p.locator('[data-fs]').count(),0,'other words, new search');
+  await p.click('.fa-ask');await p.waitForFunction(()=>/older version/.test(document.querySelector('.fa-slsk .fa-msg').textContent));
+  await p.fill('#search','');await p.waitForSelector('.fa-slsk',{state:'hidden'});
+ },
  async 'rapid skipping 20 songs plays the last one and drops the rest'(p,rig){
   await lib(p);await play(p,L(0));rig.log.length=0;const id=await p.evaluate(async()=>{for(let i=0;i<20;i++){next();await new Promise(r=>setTimeout(r,50))}const id=anchorId();await T.until(()=>current?.id===id&&!audio.paused&&audio.currentTime>0);return id});
   await sleep(600);assert.equal(await p.evaluate(()=>current.id),id);assert(await moving(p));},

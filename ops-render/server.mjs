@@ -5,7 +5,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {ScopedVaultGitHub,loadRemote,publishTrack,publishCatalogue,encrypt,readWorkerProgress,vaultUsage,OVERFLOW} from '../ops-lite/publisher.mjs';
 import {registerDiscovery} from './requests.mjs';
-import {runSoulseekPilot,warmSoulseek} from './pilot.mjs';
+import {runSoulseekPilot,searchSoulseek,warmSoulseek} from './pilot.mjs';
 import {safeEqual,validateRequest,downloadExact,receiveExact,testSoulseekServer,validateAudio,limits} from './core.mjs';
 import {parseOwned,prepareOwned,placeOwned,OwnedError,OWNED_MAX_BYTES} from './owned.mjs';
 const here=path.dirname(fileURLToPath(import.meta.url));
@@ -50,6 +50,18 @@ export function createServer(deps={}){
  // Tests that inject a pilot never spawn slskd: their default warm is a no-op.
  const warmFn=deps.warm||(deps.runSoulseekPilot?()=>Promise.resolve(false):warmSoulseek);let warmedAt=0;
  let warmOkAt=0;const warm=c=>{if(!c.soulseekUser||!c.soulseekPass)return 'unconfigured';const ready=Date.now()-warmOkAt<200000;try{Promise.resolve(warmFn({username:c.soulseekUser,password:c.soulseekPass})).then(ok=>{if(ok)warmOkAt=Date.now();},()=>{});}catch{}return ready?'ready':'warming';};
+ // Free-text searches run beside the queue and are read by asking again, so a phone never waits on one long request.
+ const searchFn=deps.searchSoulseek||searchSoulseek,searches=new Map();
+ function searchText(c,text){
+  const key=text.toLowerCase();let s=searches.get(key);
+  if(!s||s.state!=='searching'&&Date.now()-s.at>(s.state==='failed'?3000:120000)){
+   if([...searches.values()].filter(x=>x.state==='searching').length>=2)return null;
+   s={state:'searching',at:Date.now(),items:[]};searches.delete(key);searches.set(key,s);
+   for(const [k,x] of searches)if(searches.size>6&&x.state!=='searching')searches.delete(k);
+   Promise.resolve().then(()=>searchFn({text,username:c.soulseekUser,password:c.soulseekPass,peers:c.soulseekPeers,onItems:items=>{s.items=items;}})).then(items=>{s.items=items;s.state='done';s.at=Date.now();},()=>{s.state='failed';s.at=Date.now();});
+  }
+  return s;
+ }
  // Every catalogue write (registration, allowance reservation + track publication) runs under one
  // lock and starts from a fresh read, so an in-app request can never overwrite a publish in progress.
  let writeChain=Promise.resolve();
@@ -166,9 +178,15 @@ export function createServer(deps={}){
   if(route==='/ui.js'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'application/javascript','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});return res.end(await fs.readFile(path.join(here,'ui.js')));}
   if(route==='/dashboard.css'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'text/css','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});return res.end(await fs.readFile(path.join(here,'dashboard.css')));}
   if(route==='/style.css'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'text/css','Cache-Control':'no-store'});return res.end(await fs.readFile(path.join(here,'style.css')));}
-  if(!((route==='/v1/import'||route==='/v1/register'||route==='/v1/request'||route==='/v1/catalogue'||route==='/v1/soulseek-pilot'||route==='/v1/upload'||route==='/v1/preflight'||route==='/v1/status'||route==='/v1/warm'||route==='/v1/owned'||route==='/v1/owned-check')&&req.method==='POST'))return json(res,404,{error:'Not found'});
+  if(!((route==='/v1/import'||route==='/v1/register'||route==='/v1/request'||route==='/v1/catalogue'||route==='/v1/soulseek-pilot'||route==='/v1/upload'||route==='/v1/preflight'||route==='/v1/status'||route==='/v1/warm'||route==='/v1/search'||route==='/v1/owned'||route==='/v1/owned-check')&&req.method==='POST'))return json(res,404,{error:'Not found'});
   const c=getConfig();if(!c.bearer||!safeEqual(req.headers.authorization,'Bearer '+c.bearer))return json(res,401,{error:'Unauthorized'});
   if(route==='/v1/warm')return json(res,200,{ok:true,soulseek:warm(c),busy,queue:[...queue]});
+  if(route==='/v1/search'){
+   if(!c.soulseekUser||!c.soulseekPass||!c.soulseekPeers?.size)return json(res,503,{error:'Soulseek login or approved peer source policy is missing'});
+   let text='';try{const body=await readBody(req);if(typeof body.text==='string')text=body.text.normalize('NFKC').replace(/[^\p{L}\p{N}\p{M}\s']/gu,' ').replace(/\s+/g,' ').trim();}catch{}
+   if(text.replace(/\s/g,'').length<3||text.length>120)return json(res,422,{error:'Type 3 to 120 letters'});
+   const s=searchText(c,text);return s?json(res,200,{state:s.state,items:s.items}):json(res,429,{error:'Two searches are already running'});
+  }
   if(route==='/v1/status'){
    // User-initiated refresh; the live current-session poll never queries GitHub repeatedly.
    let worker=null,remoteError=false;

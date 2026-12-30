@@ -64,6 +64,12 @@ Soulseek selection now ranks exact releases above other releases, while allowing
 
 Tests: `node tests/render-request.test.mjs`.
 
+## Free-text search
+
+`POST /v1/search` `{text}` (importer key, same CORS rule) searches Soulseek for 3 to 120 typed letters and downloads nothing. The first call starts the search; ask again with the same text to read it: `{state:'searching'|'done'|'failed', items:[{title, artist, album, duration, flac, peers, path}]}`. Only FLAC and 320 kbps MP3 from approved peers are listed; copies of one recording are one item, and peers are counted, not named. At most two searches run at once (`429`), and an answer is kept for two minutes. Titles and artists are read from file paths. A chosen song still goes through `/v1/request` as an exact recording, so the importer picks the copy.
+
+Tests: `node tests/render-search.test.mjs`.
+
 ## Matching Soulseek copies (Dec 2026)
 
 Soulseek copies of the right song often carry different tags from the MusicBrainz release that was requested: another album or compilation, no subtitle, `99%` for `99 Percent`, `Yo Yo Honey Singh` for `Honey Singh`, or no tags at all. After a download, `matchRecording` with `allowAlternateRelease` accepts the **same recording** on any release when the core title matches (featuring credits, bracketed subtitles and remaster labels ignored), the credited artist matches, ffprobe's duration is within 3 s, and no different-version marker appears (live, remix, instrumental, acoustic, karaoke, cover, sped up, slowed, nightcore, 8d). If the title or artist tag is missing, the file path is used instead (the search already required the path to name both). The track is published under the requested title, artist and album, so it fills the requested slot in the player; the file's own tags stay in the verification record. On start, tracks published earlier under a different album tag are relabelled with the requested album (metadata only). Clean/explicit and remasters count as the same recording.

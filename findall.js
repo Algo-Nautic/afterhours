@@ -7,6 +7,7 @@
 // (AfterhoursTracker.kick), tracked live in the row, and played the moment it lands in the vault.
 // “Get another” on a song you own lists its other versions; one of those is requested as “another”, so owning the
 // song never counts as already having that version. Trending uses download() and status() for its own buttons.
+// “Search Soulseek” stands above every search, also when you own the song: it asks Soulseek itself for the typed words.
 // Typing also wakes Render and logs Soulseek in ahead of the tap (AfterhoursTracker.warm).
 (() => {
   if (window.AfterhoursFind) return;
@@ -51,6 +52,7 @@
 .fa-skel{height:56px;border-radius:12px;margin:3px 0;background:linear-gradient(90deg,#ffffff08,#ffffff15,#ffffff08);background-size:200% 100%;animation:fash 1.2s linear infinite}
 .fa-back{all:unset;cursor:pointer;color:var(--accent,#c3ef87);font-size:14px;white-space:nowrap;flex:none}.fa-h:has(.fa-back){align-items:center}
 #libraryListing:has(.fa-song) #empty{display:none!important}
+.fa-slsk{display:none;margin:6px 0 14px}.fa-slsk.on,.searching .fa-slsk{display:block}.fa-ask:disabled{opacity:.55;cursor:default}.fa-ask{display:block;width:100%;text-align:left;border:1px solid var(--line,#282830);background:#ffffff08;color:var(--text,#f3f1f4);border-radius:12px;min-height:44px;padding:10px 14px;font:500 14px 'DM Sans',sans-serif;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fa-ask b{color:var(--accent,#c3ef87);font-weight:600}.fa-slsk .fa-song{cursor:default}
 @keyframes fash{to{background-position:-200% 0}}
 #faVersions{width:min(560px,calc(100vw - 24px))}#faVersions .fa-song{cursor:default}#faVersions .fa-version-options{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}#faVersions .fa-version-options button{border:1px solid var(--line);border-radius:999px;padding:10px 14px;min-height:44px}#faConsent p{line-height:1.45}#faConsent .row{display:flex;gap:10px;justify-content:flex-end;margin-top:12px}
 @media(max-width:820px){.fa-hint{display:none}.fa-song{grid-template-columns:44px minmax(0,1fr) auto;gap:10px;padding:7px 4px}.fa-song img,.fa-art0{width:44px;height:44px}.fa-album{flex-basis:112px}.fa-album img{width:112px;height:112px}}
@@ -195,7 +197,7 @@
       if (JUNK.test(r.title + ' ' + r.artist) && !JUNK.test(s.title)) continue;
       const dt = s.duration ? Math.abs(r.duration - s.duration) : 0;
       if (s.duration && dt > 6) continue;
-      const ts = exact ? Math.max(sim(r.title, s.title), sim(base(r.title), base(s.title))) : sim(r.title, s.title), as = artistSim(r.artist, s.artist);
+      const ts = exact ? Math.max(sim(r.title, s.title), sim(base(r.title), base(s.title))) : sim(r.title, s.title), as = s.path && N(r.artist).length > 1 && N(s.path).includes(N(r.artist)) ? 1 : artistSim(r.artist, s.artist);
       if (ts < 0.6 || as < 0.45) continue;
       const score = ts * 3 + as * 2 + (exact ? sim(r.title, s.title) : 0) + (s.duration ? (dt <= 2 ? 3 : dt <= 4 ? 1.5 : 0.5) : 0) + 0.3 * Math.log2(1 + (r.releaseCount || r.releases.length));
       if (!best || score > best.score) best = { r, score };
@@ -217,9 +219,10 @@
       const title = strip(s.title);
       // Apple often credits composers first ("Mithoon & Arijit Singh"); MusicBrainz may credit only the singer.
       const parts = [...new Set(String(s.artist).split(/\s*(?:,|&|\bx\b|\bfeat\.?|\bft\.?|\bwith\b)\s*/i).map(x => x.trim()).filter(Boolean))].slice(0, 3);
+      // A Soulseek file may not name its artist: then only the title is asked for, below.
       const tries = parts.map(artist => ({ title, artist }));
       if (parts.length > 1) tries.push({ title, artist: s.artist });
-      if (exact && base(s.title) !== title) tries.push({ title: base(s.title), artist: parts[0] || s.artist });
+      if (exact && s.artist && base(s.title) !== title) tries.push({ title: base(s.title), artist: parts[0] || s.artist });
       for (const t of tries) { const d = await meta('match', t); const m = pick(d.recordings, s, exact); if (m) return m; }
       const d = await meta('discover', { title }); return pick(d.recordings, s, exact);
     })();
@@ -372,10 +375,11 @@
     return [E(s.artist), s.album && E(s.album), s.duration && fmtT(s.duration)].filter(Boolean).join(' · ');
   }
   const songHTML = s => `<div class="fa-song" role="button" tabindex="0" data-fa-row="${list.indexOf(s)}">${s.art ? `<img loading="lazy" alt="" src="${E(s.art)}">` : '<i class="fa-art0"></i>'}<div><strong>${E(s.title)}${s.explicit ? ' <small style="display:inline;font-size:10px">🅴</small>' : ''}</strong><small>${subFor(s)}</small></div>${actFor(s)}</div>`;
-  const otherHTML = (s, i) => `<div class="fa-song" data-fv-row="${i}">${s.art ? `<img loading="lazy" alt="" src="${E(s.art)}">` : '<i class="fa-art0"></i>'}<div><strong>${E(s.title)}</strong><small>${owned(s, true) || wanted[sKey(s)] ? subFor(s, true) : [s.album && E(s.album), s.year, s.duration && fmtT(s.duration)].filter(Boolean).join(' · ')}</small></div>${actFor(s, true, `data-fv="${i}"`)}</div>`;
+  const otherHTML = (s, i, at = 'fv') => `<div class="fa-song">${s.art ? `<img loading="lazy" alt="" src="${E(s.art)}">` : '<i class="fa-art0"></i>'}<div><strong>${E(s.title)}</strong><small>${owned(s, true) || wanted[sKey(s)] ? subFor(s, true) : [at === 'fs' && s.artist && E(s.artist), s.album && E(s.album), s.year, s.duration && fmtT(s.duration), s.note].filter(Boolean).join(' · ')}</small></div>${actFor(s, true, `data-${at}="${i}"`)}</div>`;
   function paintRows() {
     const box = q('#faVersions[open] .fa-songs');
-    if (box) { const had = box.contains(doc.activeElement) && doc.activeElement.dataset.fv; box.innerHTML = others.map(otherHTML).join(''); if (had) box.querySelector(`[data-fv="${had}"]`)?.focus({ preventScroll: true }); }
+    if (box) { const had = box.contains(doc.activeElement) && doc.activeElement.dataset.fv; box.innerHTML = others.map((s, i) => otherHTML(s, i)).join(''); if (had) box.querySelector(`[data-fv="${had}"]`)?.focus({ preventScroll: true }); }
+    if (ask?.found.length) paintFound();
     try { W.dispatchEvent(new CustomEvent('afterhours:find')); } catch {}
     if (!panel) return;
     panel.querySelectorAll('[data-fa-row]').forEach(row => { const s = list[+row.dataset.faRow]; if (s) row.outerHTML = songHTML(s); });
@@ -399,13 +403,13 @@ ${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metada
   function fallback(query, explicit = false) {
     if (!explicit && !isCurrent(query)) return;
     if (versionMode || explicitVersion(query)) { const el = mount(); if (el) { list = []; el.innerHTML = '<div class="fa-msg">Catalogue unavailable. Try again or import your own audio.</div><button class="fa-act" data-fa-import>Import audio</button>'; } return; }
-    if (explicit && input) { input.value = query; W.render?.('library-search'); }
+    if (explicit && input) { input.value = query; offer(query); W.render?.('library-search'); }
     unmount(); try { W.AfterhoursAcquire?.search?.(query, { updateInput: false }); } catch {}
   }
 
   // Never swap rows under a finger: the tap would land on a different song.
   let held = false;
-  doc.addEventListener('pointerdown', e => { held = !!panel?.contains(e.target); }, true);
+  doc.addEventListener('pointerdown', e => { held = !!(panel?.contains(e.target) || ask?.el.contains(e.target)); }, true);
   for (const ev of ['pointerup', 'pointercancel']) doc.addEventListener(ev, () => setTimeout(() => { held = false; }, 60), true);
   const settled = async () => { const t = Date.now(); while (held && Date.now() - t < 3000) await new Promise(r => setTimeout(r, 30)); };
 
@@ -443,6 +447,64 @@ ${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metada
       draw(query, songs, { artists: [], albums: [] }, kind === 'album' ? item.title + ' · ' + item.artist : item.name);
       panel?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
     } catch (e) { if (e?.name !== 'AbortError' && my === token) toastMsg('Couldn’t load that ' + kind + '.'); }
+  }
+
+  // ---------- Search Soulseek: the typed words, asked of Soulseek itself, whatever the library already has ----------
+  let ask = null;   // { el, query, found, run }
+  const nap = ms => new Promise(r => setTimeout(r, ms));
+  // The bar keeps its place from the first letter on (on a phone from the tap on the box), so typing never moves the list.
+  let bar = null;
+  function theBar() {
+    if (bar?.isConnected) return bar;
+    const h = host(); if (!h) return null;
+    bar = doc.createElement('section'); bar.className = 'fa-slsk';
+    bar.innerHTML = '<button type="button" class="fa-ask" disabled>Search Soulseek</button><p class="fa-msg" role="status" hidden></p><div class="fa-songs"></div>';
+    let at = q('#rows')?.closest('table'); while (at && at.parentNode !== h) at = at.parentNode;
+    h.insertBefore(bar, at || h.firstChild);
+    bar.querySelector('.fa-ask').onclick = () => { if (ask) askSoulseek(ask); };
+    bar.querySelector('.fa-songs').onclick = e => { const b = e.target.closest('[data-fs]'), s = b && ask?.found[+b.dataset.fs]; if (s) press(s, { another: true, autoplay: false }); };
+    return bar;
+  }
+  function offer(query) {
+    const el = theBar(); if (!el) return;
+    el.classList.toggle('on', !!query);
+    if (query.replace(/\s/g, '').length < 3) query = '';
+    if ((ask?.query || '') === query) return;
+    if (ask) ask.run++;
+    ask = query ? { el, query, found: [], run: 0 } : null;
+    const b = el.querySelector('.fa-ask'), p = el.querySelector('.fa-msg');
+    b.disabled = !query; b.innerHTML = query ? `Search Soulseek for <b>“${E(query)}”</b>` : 'Search Soulseek';
+    p.textContent = ''; p.hidden = true; el.querySelector('.fa-songs').replaceChildren();
+  }
+  function paintFound() {
+    const box = ask.el.querySelector('.fa-songs'), had = box.contains(doc.activeElement) && doc.activeElement.dataset.fs;
+    box.innerHTML = ask.found.map((s, i) => otherHTML(s, i, 'fs')).join('');
+    if (had) box.querySelector(`[data-fs="${had}"]`)?.focus({ preventScroll: true });
+  }
+  async function askSoulseek(a) {
+    const T = W.AfterhoursTracker, my = ++a.run, here = () => ask === a && a.run === my;
+    const say = m => { const p = a.el.querySelector('.fa-msg'); if (p.textContent !== m) p.textContent = m; p.hidden = !m; };
+    if (!T?.cloudState?.().connected) { say('Connect cloud downloads first, then search again.'); return T?.open?.(); }
+    a.found = []; paintFound(); say('Searching Soulseek…');
+    const until = Date.now() + 150000; let shownFor = '';
+    while (here() && Date.now() < until) {
+      let r = null; try { r = await T.soulseek(a.query); } catch {}
+      if (!here()) return;
+      if (r?.status === 401) return say('The importer key was rejected. Enter it again on the Requests page.');
+      if (r?.status === 404) return say('Your importer is an older version without Soulseek search. Update it, then try again.');
+      if (r?.status === 422) return say(r.data.error || 'Try other words.');
+      if (r?.status !== 200) say(r?.status === 429 ? 'Waiting for another search to finish…' : 'Waking the importer (~1 min the first time)…');
+      else {
+        const items = Array.isArray(r.data.items) ? r.data.items : [], sig = JSON.stringify(items);
+        await settled(); if (!here()) return;
+        if (sig !== shownFor) { shownFor = sig; a.found = items.map(x => ({ title: String(x.title || ''), artist: String(x.artist || ''), album: String(x.album || ''), duration: Number(x.duration) || null, path: String(x.path || ''), note: (x.flac ? 'FLAC' : 'MP3 320') + ' · ' + (Number(x.peers) || 1) + (x.peers > 1 ? ' people have it' : ' person has it') })); paintFound(); }
+        if (r.data.state === 'failed') return say('Soulseek did not answer. Tap to search again.');
+        if (r.data.state === 'done') return say(items.length ? '' : 'Nothing on Soulseek for these words in FLAC or 320 kbps. Try fewer words.');
+        say('Searching Soulseek…');
+      }
+      await nap(r?.status === 200 ? 1500 : 4000);
+    }
+    if (here()) say('The importer did not answer. Tap to search again.');
   }
 
   // One tap on a song's button: get it, try again, or show what is missing.
@@ -486,9 +548,11 @@ ${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metada
 
   let timer = null;
   const input = q('#search');
+  theBar();
   function onInput() {
     clearTimeout(timer); ++token; view = null; shown = 20; more = false;
     const v = input.value.trim();
+    offer(v);
     if (v.length < 2) { versionMode = false; return unmount(); }
     W.AfterhoursAcquire?.clear?.();
     skeleton(v);
@@ -498,8 +562,8 @@ ${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metada
   input?.addEventListener('focus', () => W.AfterhoursTracker?.warm?.());
   input?.addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(timer); const v = input.value.trim(); if (v.length >= 2) run(v); } });
   // app.js clears #search programmatically when switching views; drop the panel with it.
-  setInterval(() => { if (panel && (!input || input.value.trim().length < 2)) clear(); }, 350);
-  function clear() { clearTimeout(timer); versionMode = false; unmount(); W.AfterhoursAcquire?.clear?.(); }
+  setInterval(() => { if ((panel || ask || bar?.classList.contains('on') && !input?.value.trim()) && (!input || input.value.trim().length < 2)) clear(); }, 350);
+  function clear() { clearTimeout(timer); versionMode = false; offer(''); unmount(); W.AfterhoursAcquire?.clear?.(); }
   function versions(s) {
     let d = q('#faVersions');
     if (!d) { d = doc.createElement('dialog'); d.id = 'faVersions'; d.className = 'modal'; doc.body.appendChild(d); }
@@ -525,5 +589,5 @@ ${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metada
   // For lists elsewhere (Trending). s.ref is that list's own id for the song.
   const download = s => press(s, { autoplay: false });
   const status = ref => { const w = Object.values(wanted).find(w => w.s?.ref === ref); return w ? { ...stateOf(w), song: w.s } : null; };
-  W.AfterhoursFind = { search: v => { versionMode = false; if (input) input.value = v; clearTimeout(timer); return run(String(v).trim()); }, versions, clear, _versionKey: versionKey, _sameVersion: sameVersion, get, download, status, have, _ownedCopy: ownedCopy, resolve, wanted: () => ({ ...wanted }), _pick: pick, _strip: strip, _preview: preview };
+  W.AfterhoursFind = { search: v => { versionMode = false; if (input) { input.value = v; offer(String(v).trim()); } clearTimeout(timer); return run(String(v).trim()); }, versions, clear, _versionKey: versionKey, _sameVersion: sameVersion, get, download, status, have, _ownedCopy: ownedCopy, resolve, wanted: () => ({ ...wanted }), _pick: pick, _strip: strip, _preview: preview };
 })();
