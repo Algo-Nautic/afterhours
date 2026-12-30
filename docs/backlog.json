@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated": "2026-12-29",
+ "updated": "2026-12-30",
  "note": "Source of truth. docs/ROADMAP-24-MONTHS.md and docs/BUG-TRACKER.md are generated: node scripts/docs.mjs",
  "items": [
   {
@@ -412,7 +412,7 @@
    "description": "With a processor slowed 6 times, the next song sounds 270 to 480 ms late; at full speed the gap is about 40 ms. Desktop path only: the iPhone switches another way",
    "priority": "P2",
    "component": "Desktop playback",
-   "status": "open",
+   "status": "in progress",
    "dependencies": [],
    "reproduction": "The gapless check with Emulation.setCPUThrottlingRate 6; at random on GitHub",
    "expected": "No gap to hear",
@@ -426,7 +426,7 @@
    "testingRequirements": [
     "the gapless check, also slowed"
    ],
-   "evidence": "Measured on 1dc15a4 (289 and 338 ms) and on 84fca97 (273 to 477 ms): not new. The check was corrected first, and proven with a planted silence",
+   "evidence": "6x slower processor: 240-340 ms before, 30-120 ms after the first change; the first change on a new device is still 0.3-0.5 s. The next song starts as early as this device needs, measured and kept (playback.js). Flow works in slices (flow.js) and the journal redraws once (studio.js): with 12,000 songs the longest task at a change went from 0.9 s to 0.15 s at 4x",
    "verification": "open",
    "commitReference": "",
    "blockers": []

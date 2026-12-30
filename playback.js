@@ -118,7 +118,11 @@
   }
   // ---------- gapless and crossfade ----------
   const CK = 'afterhours:crossfade-v1'; let crossfade = clamp(+read(CK, 0) || 0, 0, 12), gapless = !IOS;
-  const tail = IOS ? null : new Audio(); let tailURL = null, tailFor = null, timer = 0, sync = 0, fader = 0, switching = false, lead = .045;
+  const tail = IOS ? null : new Audio(); let tailURL = null, tailFor = null, timer = 0, sync = 0, fader = 0, switching = false;
+  // How long before the end the next song is started: as long as a start takes on this device. It is measured at every change and
+  // kept, and the second player’s own start, seconds earlier, says when the device is slower than usual right now.
+  const LK = 'afterhours:start-lead-v1', LEAD = .4; let lead = clamp(+read(LK, .045) || .045, .015, LEAD), warm = 0;
+  const learn = took => { if (!(took > 0 && took < 1.5)) return; const up = took + .006 > lead; lead = clamp(lead + (took + .006 - lead) * (up ? .6 : .3), .015, LEAD); write(LK, +lead.toFixed(3)); };
   const tailAlive = () => !!tail && !tail.paused && !tail.ended && tailFor === 'live';
   function stopTail(ms = 0) {
     if (!tail) return; clearInterval(sync); clearInterval(fader); clearTimeout(timer); if (gain !== 1) { gain = 1; apply(); }
@@ -131,7 +135,7 @@
   const ready = t => !!t && (!t.vault || !!V()?.heldNow?.(t.vault));
   const effects = () => { try { return !!W.AfterhoursSonic?.inserted?.(); } catch { return false; } };
   // Same-album neighbours stay gapless even with crossfade on, so albums mixed as one piece are not smeared.
-  const overlap = (c, n) => { const album = c.album && c.album === n.album && !cfgGet().shuffle; return Math.min(!album && crossfade > 0 ? crossfade : 0, a.duration / 3) || lead; };
+  const overlap = (c, n) => { const album = c.album && c.album === n.album && !cfgGet().shuffle; return Math.min(!album && crossfade > 0 ? crossfade : 0, a.duration / 3) || Math.max(lead, Math.min(warm, LEAD)); };
   function able() {
     const s = cfgGet(), c = cur(); if (!tail || !gapless || !c || a.paused || a.seeking || a.loop || !Number.isFinite(a.duration) || a.duration < 5 || !s.autoNext || s.repeat || sleepAtEnd() || effects() || W.AfterhoursPassages?.looping()) return null;
     const n = nextUp(); if (!n || !ready(n)) return null; return n;
@@ -150,7 +154,7 @@
   function prepare(c) {
     stopTail(); const b = c.vault && !W.AfterhoursKaraoke?.state().copy ? V()?.heldNow?.(c.vault) : null, src = b ? (tailURL = URL.createObjectURL(b)) : isStream() ? null : a.currentSrc; if (!src) return;
     tailFor = c.id; tail.src = src; tail.volume = 0; tail.playbackRate = a.playbackRate; tail.preservesPitch = a.preservesPitch;
-    tail.addEventListener('loadedmetadata', () => { if (tailFor !== c.id) return; tail.currentTime = a.currentTime + .03; tail.play().catch(() => stopTail()); }, { once: true });
+    tail.addEventListener('loadedmetadata', () => { if (tailFor !== c.id) return; tail.currentTime = a.currentTime + .03; const t = now(); warm = 0; tail.addEventListener('playing', () => { if (tailFor === c.id) warm = (now() - t) / 1000; }, { once: true }); tail.play().catch(() => stopTail()); }, { once: true });
     clearInterval(sync); sync = setInterval(() => {
       if (tailFor !== c.id) return clearInterval(sync); if (a.paused || a.seeking) { stopTail(); return; } if (tail.paused || tail.seeking) return;
       const d = drift(); if (Math.abs(d) > .12) tail.currentTime = a.currentTime + .02; else tail.playbackRate = a.playbackRate * (Math.abs(d) < .003 ? 1 : 1 - clamp(d * 1.5, -.06, .06));
@@ -159,13 +163,13 @@
   const drift = () => tail.currentTime - a.currentTime;
   function fire(c, x) {
     const n = able(); if (!n || cur()?.id !== c.id || tailFor !== c.id || tail.paused || tail.seeking || Math.abs(drift()) > .06) { note('transition-skipped', { ready: !!n, prepared: tailFor === c.id, drift: tailFor === c.id ? +drift().toFixed(3) : null }); if (tailFor === c.id) stopTail(); return; }
-    clearInterval(sync); clearTimeout(timer); tail.playbackRate = a.playbackRate; tail.muted = a.muted; const from = output(), fading = x > .3; tail.volume = from; tailFor = 'live';
+    clearInterval(sync); clearTimeout(timer); tail.playbackRate = a.playbackRate; tail.muted = a.muted; const from = output(), fading = x > LEAD; tail.volume = from; tailFor = 'live';
     if (fading) gain = 0; const t0 = now(), started = playRequestNow(); ending = switching = true; let ok = true;
     // The normal end-of-song path runs (statistics, sleep timer, queue, Flow), just early enough for the next song to be sounding in time.
     try { a.dispatchEvent(new Event('ended')); } catch { ok = false; } finally { ending = switching = false; }
     if (!ok || playRequestNow() === started) { gain = 1; apply(); stopTail(); return; }
     apply(); note(fading ? 'crossfade' : 'gapless', { overlap: +x.toFixed(3) });
-    const begun = () => { if (!fading) { const took = (now() - t0) / 1000; if (took < .5) lead = clamp(lead * .7 + (took + .006) * .3, .015, .15); } }; a.addEventListener('playing', begun, { once: true });
+    const begun = () => { if (!fading) learn((now() - t0) / 1000); }; a.addEventListener('playing', begun, { once: true });
     clearInterval(fader); fader = setInterval(() => {
       if (tailFor !== 'live') return clearInterval(fader);
       const k = clamp((now() - t0) / (x * 1000), 0, 1); tail.muted = a.muted;
