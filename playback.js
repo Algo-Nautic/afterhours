@@ -121,9 +121,9 @@
   const tail = IOS ? null : new Audio(); let tailURL = null, tailFor = null, timer = 0, sync = 0, fader = 0, switching = false;
   // How long before the end the next song is started: as long as a start takes on this device. That is measured at every change and
   // kept. Before the first change there is only the first Play to go by: all of it for a song in memory, some 40 % for one that had to be read first.
-  const LK = 'afterhours:start-lead-v1', LEAD = .8; let known = read(LK, null) !== null, lead = clamp(+read(LK, .045) || .045, .015, LEAD);
-  const guess = (ms, from) => { if (!known) lead = clamp(ms / 1000 * (from === 'memory' ? 1 : .4), .045, .4); };
-  const learn = took => { if (!(took > 0 && took < 1.5)) return; const up = took + .006 > lead; lead = clamp(lead + (took + .006 - lead) * (!known ? 1 : up ? .6 : .3), .015, LEAD); known = true; write(LK, +lead.toFixed(3)); };
+  const LK = 'afterhours:start-lead-v1', LEAD = .35; let known = read(LK, null) !== null, lead = clamp(+read(LK, .045) || .045, .015, LEAD);
+  const guess = (ms, from) => { if (!known) lead = clamp(ms / 1000 * (from === 'memory' ? 1 : .4), .045, .3); };
+  const learn = took => { if (!(took > 0 && took < 1.5)) return; const up = took + .006 > lead; lead = clamp(lead + (took + .006 - lead) * (!known ? 1 : up ? .6 : .8), .015, LEAD); known = true; write(LK, +lead.toFixed(3)); };
   const tailAlive = () => !!tail && !tail.paused && !tail.ended && tailFor === 'live';
   function stopTail(ms = 0) {
     if (!tail) return; clearInterval(sync); clearInterval(fader); clearTimeout(timer); if (gain !== 1) { gain = 1; apply(); }
@@ -171,10 +171,11 @@
     try { a.dispatchEvent(new Event('ended')); } catch { ok = false; } finally { ending = switching = false; }
     if (!ok || playRequestNow() === started) { gain = 1; apply(); stopTail(); return; }
     apply(); note(fading ? 'crossfade' : 'gapless', { overlap: +x.toFixed(3) });
-    const begun = () => { if (!fading) learn((now() - t0) / 1000); }; a.addEventListener('playing', begun, { once: true });
+    // Started sooner than expected: the old song bows out instead of both sounding.
+    const begun = () => { if (fading) return; learn((now() - t0) / 1000); const left = tail.duration - tail.currentTime; if (tailFor === 'live' && left > .08) soft = { t: now(), ms: Math.min(left, .2) * 1000 }; }; let soft = null; a.addEventListener('playing', begun, { once: true });
     clearInterval(fader); fader = setInterval(() => {
       if (tailFor !== 'live') return clearInterval(fader);
-      const k = clamp((now() - t0) / (x * 1000), 0, 1); tail.muted = a.muted;
+      const k = clamp((now() - t0) / (x * 1000), 0, 1); tail.muted = a.muted; if (soft) tail.volume = Math.min(ceiling(), from * clamp(1 - (now() - soft.t) / soft.ms, 0, 1));
       if (fading) { const q = k * Math.PI / 2; gain = Math.sin(q); tail.volume = Math.min(ceiling(), from * Math.cos(q)); apply(); }
       if (tail.ended || tail.paused || (fading && k === 1)) { clearInterval(fader); gain = 1; apply(); stopTail(); arm(); }
     }, 20);

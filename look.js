@@ -27,11 +27,11 @@
  }
  function read(img) { try { if (!img?.naturalWidth) return; cx.clearRect(0, 0, 16, 16); cx.drawImage(img, 0, 0, 16, 16); paint(tint(cx.getImageData(0, 0, 16, 16).data)); } catch { paint({ h: 38, s: 14 }); } }
  function of(img) { try { if (!img?.naturalWidth) return null; cx.clearRect(0, 0, 16, 16); cx.drawImage(img, 0, 0, 16, 16); return tint(cx.getImageData(0, 0, 16, 16).data); } catch { return null; } }
- cover?.addEventListener('load', e => { if (e.target.tagName === 'IMG') read(e.target); }, true);
+ cover?.addEventListener('load', e => { if (e.target.tagName === 'IMG' && !e.target.closest('.sv-out,.sv-under')) read(e.target); }, true); // not from a cover on its way out, or the next one under it
  for (const i of cover?.querySelectorAll('img') || []) if (i.complete) read(i);
 
  // Until Now Playing is opened its cover has no size and is never drawn: the small one gives the same light.
- $('miniArt')?.addEventListener('load', e => { if (e.target.tagName === 'IMG' && !cover?.offsetWidth) read(e.target); }, true);
+ $('miniArt')?.addEventListener('load', e => { if (e.target.tagName === 'IMG' && !e.target.closest('.sv-out') && !cover?.offsetWidth) read(e.target); }, true);
  for (const i of $('miniArt')?.querySelectorAll('img') || []) if (i.complete) read(i);
 
  const row = right?.querySelector('.expanded-actions');

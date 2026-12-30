@@ -69,7 +69,7 @@
   const g = wx.createLinearGradient(0, 34, 0, 72); g.addColorStop(0, '#0b0a0c22'); g.addColorStop(.55, '#0b0a0c99'); g.addColorStop(1, '#0b0a0cee'); wx.fillStyle = g; wx.fillRect(0, 34, 36, 38);
   const d = wx.getImageData(0, 0, 36, 72); dim(d.data, .05); wx.putImageData(d, 0, 0); sheet.style.setProperty('--wall', 'url(' + wall.toDataURL('image/png') + ')');
  }
- $('nowArt')?.addEventListener('load', e => { if (e.target.tagName === 'IMG') attempt(() => light(e.target)); }, true);
+ $('nowArt')?.addEventListener('load', e => { if (e.target.tagName === 'IMG' && !e.target.closest('.sv-out,.sv-under')) attempt(() => light(e.target)); }, true);
  for (const i of $('nowArt')?.querySelectorAll('img') || []) if (i.complete) attempt(() => light(i));
  // A page about one record is lit by that record.
  const tone = (el, img) => { const t = G.AfterhoursLook?.of?.(img); if (t) { el.style.setProperty('--page-h', t.h); el.style.setProperty('--page-s', t.s + '%'); } };

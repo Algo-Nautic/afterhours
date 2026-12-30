@@ -234,7 +234,7 @@ Updated 2026-12-30. 28 fixed, 1 open. “Fixed” means fixed on this branch; no
 - **Expected:** No gap to hear
 - **Actual:** 270 to 480 ms of silence
 - **Root cause:** The next player is started 45 ms before the end. On a slow processor the browser needs several hundred ms to start it. The profile shows no single long task; sleeves.js and sonic.js keep working all the time
-- **Evidence:** 6x slower processor: 240-340 ms of silence before; now 0-130 ms, and 170-240 ms at the very first change on a new device (was 460-680). Normal speed: 0-70 ms. The next song starts as early as this device needs, measured at each change and kept; the first Play gives the first guess (playback.js). Flow works in slices (flow.js) and the journal redraws once (studio.js): with 12,000 songs the longest task at a change went from 0.9 s to 0.15 s at 4x
+- **Evidence:** Silence between songs, 4x slower processor: 0-80 ms; 6x: 95-210 ms (was 240-340, first change 460-680); normal speed 0-20 ms. The next song starts as early as this device needs, measured at each change and kept, at most 0.35 s; if it starts sooner than expected the old song fades out, so both sound for under 0.2 s. Flow works in slices (flow.js) and the journal redraws once (studio.js): with 12,000 songs the longest task at a change went from 0.9 s to 0.15 s at 4x
 - **Fix:** Idea: start earlier by as much as the last starts really took, silent until the change; and rest the cover and wave drawing around a change
 - **Regression test:** the gapless check, also slowed
 - **Verified:** open
