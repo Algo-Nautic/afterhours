@@ -89,19 +89,31 @@ async function releases(request,env,url){
  list.sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:0);
  const out={artist:{id:pick.id,name:pick.name},releases:list,source:'MusicBrainz'};await put(out);return response(out);
 }
+// Artists that the same people play in one sitting (ListenBrainz, the same foundation as MusicBrainz). It gets the public artist id only.
+// null means it did not answer: the caller then keeps the answer for an hour instead of a week.
+async function similarArtists(id){
+ try{
+  const u=new URL('https://labs.api.listenbrainz.org/similar-artists/json');u.searchParams.set('artist_mbids',id);u.searchParams.set('algorithm','session_based_days_7500_session_300_contribution_5_threshold_10_limit_100_filter_True_skip_30');
+  const r=await fetch(u.href,{headers:{'User-Agent':UA,'Accept':'application/json'},signal:AbortSignal.timeout(6000)});if(!r.ok)return null;const rows=await r.json();if(!Array.isArray(rows))return null;
+  const list=rows.filter(x=>x&&typeof x.name==='string'&&x.name&&UUID.test(x.artist_mbid)&&x.artist_mbid!==id&&Number(x.score)>0).sort((a,b)=>b.score-a.score).slice(0,30),top=list[0]?.score||1;
+  return list.map(x=>({id:x.artist_mbid,name:x.name,match:Math.round(1000*x.score/top)/1000}));
+ }catch{return null}
+}
 async function related(request,env,url){
  if(request.method!=='GET')return response({error:'method'},405);
  const name=(url.searchParams.get('artist')||'').trim();if(!name||name.length>100)return response({error:'invalid_query'},400);
- const key='related:'+name.toLowerCase(),hit=await cacheGet(env,key);if(hit)return response(hit);
+ const key='v2:related:'+name.toLowerCase(),hit=await cacheGet(env,key);if(hit)return response(hit);
  const found=await findArtist(env,name);if(found instanceof Response)return found;const pick=found;
- if(!pick){const out={artist:null,related:[],source:'MusicBrainz'};await cachePut(env,key,out);return response(out);}
+ if(!pick){const out={artist:null,related:[],similar:[],source:'MusicBrainz'};await cachePut(env,key,out);return response(out);}
  if(!await waitGate(env))return response({error:'try_again'},429);
  const l=new URL(`https://musicbrainz.org/ws/2/artist/${pick.id}`);l.searchParams.set('inc','artist-rels+tags+genres');l.searchParams.set('fmt','json');
  const r2=await mbGet(l.href);if(!r2.ok)return response({error:'metadata_unavailable'},503);
- const d=await r2.json(),seen=new Set(),rel=[];
+ const d=await r2.json(),seen=new Set(),rel=[],similar=await similarArtists(pick.id);
  for(const x of d.relations||[]){if(!x.artist?.id||!x.artist.name||x.artist.id===d.id)continue;const type=String(x.type||'related');const fwd=x.direction!=='backward';const attrs=(x.attributes||[]).slice(0,3).join(', ');const label=type==='member of band'?(fwd?'member of':'has member'):type==='is person'?(fwd?'is person behind':'performs as'):type;const k=x.artist.id+':'+type+':'+(fwd?'f':'b');if(seen.has(k))continue;seen.add(k);rel.push({id:x.artist.id,name:x.artist.name,type,relation:attrs?`${label} (${attrs})`:label});if(rel.length>=25)break;}
  const tags=[...(d.tags||[]),...(d.genres||[])].sort((a,b)=>(b.count||0)-(a.count||0)).map(t=>t.name).filter((t,i,a)=>t&&a.indexOf(t)===i).slice(0,12);
- const out={artist:{id:d.id||pick.id,name:d.name||pick.name,tags},related:rel,source:'MusicBrainz'};await cachePut(env,key,out);return response(out);
+ const out={artist:{id:d.id||pick.id,name:d.name||pick.name,tags},related:rel,similar:similar||[],source:'MusicBrainz'};
+ if(similar)await cachePut(env,key,out);else await env.DB.prepare('INSERT OR REPLACE INTO metadata_cache(cache_key,payload,expires) VALUES(?,?,?)').bind(key,JSON.stringify(out),Date.now()+3600000).run();
+ return response(out);
 }
 async function tagSearch(request,env,url){
  if(request.method!=='GET')return response({error:'method'},405);

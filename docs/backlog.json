@@ -1930,6 +1930,46 @@
    "evidence": "45 browser checks with stand-ins; real Apple, Audius and podcast hosts played once in Chromium",
    "commitReference": "agent/claude/new-music",
    "blockers": []
+  },
+  {
+   "id": "AH-R34",
+   "type": "enhancement",
+   "title": "Discovery that follows your taste",
+   "description": "The Discovery Radar and Trending rank by what you finish, skip, heart and hide, and find artists that listeners of your favourites also play",
+   "milestone": "M3 Personalization (7–9)",
+   "epic": "Personalization",
+   "priority": "P2",
+   "status": "done",
+   "userProblem": "The Radar ranked artists by raw starts: skips, hearts and More, Less and Hide did not count, one artist could fill a row, and “related” meant band members",
+   "solution": "taste-engine.js, shared by radar.js and trending.js; similar artists from ListenBrainz through the Worker; seeds and finds rotate by day; best-known songs first; at most two songs an artist",
+   "impact": 5,
+   "confidence": 0.7,
+   "effortDays": 1,
+   "risk": 1,
+   "complexity": "medium",
+   "dependencies": [],
+   "risks": "ListenBrainz may change its address; the Radar then uses MusicBrainz links as before",
+   "acceptanceCriteria": [
+    "An artist you keep skipping is never a starting point",
+    "Hide, Less, More and hearts change what is found",
+    "Every pick says why"
+   ],
+   "testingRequirements": [
+    "tests/taste-engine.test.cjs",
+    "tests/similar-artists.test.mjs",
+    "tests/e2e/radar.e2e.mjs"
+   ],
+   "platformLimitations": "Needs some listening history",
+   "successMetric": "More requests and fewer “Not for me” per scan",
+   "tasks": [
+    "Taste",
+    "Similar artists",
+    "Radar",
+    "Trending"
+   ],
+   "evidence": "Automated-tested with a made-up history; not measured on the owner's real listening",
+   "commitReference": "agent/claude/discovery-taste",
+   "blockers": []
   }
  ]
 }

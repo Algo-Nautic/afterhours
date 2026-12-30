@@ -2,6 +2,7 @@
 // Afterhours Discovery Radar: finds new recordings from real MusicBrainz metadata, ranked by what you actually
 // play. It never requests anything by itself: "Request" opens the existing authorization dialog.
 (() => {
+ const TE = window.AfterhoursTasteEngine;
  const CACHE_KEY = 'radar-v1', FB_KEY = 'radar-feedback-v1', DAY = 864e5, GAP = 1250, BUDGET = 32, RELS_KEY = 'radar-rels-v1', BANNER_KEY = 'radar-banner-v1', REL_ARTISTS = 5, REL_LOOKUPS = 3, REL_MONTHS = 18, PIPE_LIMIT_GB = 5, PIPE_WARN_GB = 4.5;
  const sonicKey = t => t?.vault?.requestNumber ? 'req-' + t.vault.requestNumber : t?.requestedNumber ? 'req-' + t.requestedNumber : t?.id;
  const N = s => String(s ?? '').normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
@@ -22,45 +23,21 @@
  }
  function journal() { const a = window.AfterhoursDiscoveryAdapter; try { return a?.aggregate?.() || a?.journal?.() || { tracks: {} }; } catch { return { tracks: {} }; } }
  function taste() {
-  const jt = journal().tracks || {}, L = lib(), fav = typeof favorites !== 'undefined' ? favorites : new Set();
-  const am = new Map();
-  for (const r of Object.values(jt)) {
-   if (!r?.artist) continue; const k = N(r.artist), a = am.get(k) || { name: r.artist, plays: 0, comp: 0, skips: 0, favs: 0, score: 0 };
-   a.plays += Number(r.count) || 0; a.comp += Number(r.completions) || 0; a.skips += Number(r.skips) || 0; am.set(k, a);
-  }
-  const tagW = new Map(), writerW = new Map(), tagN = new Map(), writerN = new Map();
-  for (const t of L) {
-   const plays = Number(jt[sonicKey(t)]?.count) || 0, liked = fav.has(t.id), w = plays + (liked ? 3 : 0);
-   if (liked) { const k = N(t.artist), a = am.get(k); if (a) a.favs++; else if (t.artist) am.set(k, { name: t.artist, plays: 0, comp: 0, skips: 0, favs: 1, score: 0 }); }
-   if (!w) continue;
-   for (const g of t.vault?.features?.tags || []) { const k = N(g); if (!k) continue; tagW.set(k, (tagW.get(k) || 0) + w); tagN.set(k, g); }
-   for (const x of t.vault?.features?.writers || []) { const k = N(x.name); if (!k) continue; writerW.set(k, (writerW.get(k) || 0) + w); writerN.set(k, x.name); }
-  }
-  for (const a of am.values()) a.score = Math.max(0, a.plays + Math.min(a.comp, a.plays) * .5 - a.skips * 1.5 + a.favs * 4);
-  let tags = [...tagW].map(([k, w]) => ({ key: k, name: tagN.get(k), w })), writers = [...writerW].map(([k, w]) => ({ key: k, name: writerN.get(k), w }));
-  try {
-   const p = window.AfterhoursSound?.profile?.();
-   if (p) {
-    if (p.tags?.length) tags = p.tags.map(([n, w]) => ({ key: N(n), name: n, w: Number(w) || 0 }));
-    if (p.writers?.length) writers = p.writers.map(([n, w]) => ({ key: N(n), name: n, w: Number(w) || 0 }));
-    const mx = Math.max(0, ...[...am.values()].map(a => a.score)) || 1, pm = Math.max(0, ...(p.artists || []).map(x => Number(x[1]) || 0)) || 1;
-    for (const [n, w] of p.artists || []) { const k = N(n), a = am.get(k) || { name: n, plays: 0, comp: 0, skips: 0, favs: 0, score: 0 }; a.score = (Number(w) || 0) / pm * mx; am.set(k, a); }
-   }
-  } catch {}
-  try { const sp = window.AfterhoursSoundprint; if (sp?.artistBoost) for (const a of am.values()) { const b = sp.artistBoost(a.name); if (b && a.score > 0) a.score *= 1 + .12 * b; } } catch {}
-  const artists = [...am.entries()].filter(([, a]) => a.score > 0).map(([key, a]) => ({ key, ...a })).sort((a, b) => b.score - a.score);
-  tags = tags.filter(x => x.key && x.w > 0).sort((a, b) => b.w - a.w); writers = writers.filter(x => x.key && x.w > 0 && !/^(traditional|unknown|anonymous|publicdomain)$/.test(x.key)).sort((a, b) => b.w - a.w);
-  const playedWith = (kind, key) => L.filter(t => (Number(jt[sonicKey(t)]?.count) || 0) > 0 && (kind === 'tag' ? (t.vault?.features?.tags || []).some(g => N(g) === key) : (t.vault?.features?.writers || []).some(x => N(x.name) === key))).length;
-  return { artists, tags, writers, am, playedWith, tagKeys: new Map(tags.map(x => [x.key, x.w])), writerKeys: new Map(writers.map(x => [x.key, x.w])), maxA: artists[0]?.score || 1, maxT: tags[0]?.w || 1, maxW: writers[0]?.w || 1 };
+  const J = journal(), jt = J.tracks || {}, L = lib(), fav = typeof favorites !== 'undefined' ? favorites : new Set();
+  const T = TE.build({ library: L, journal: J, key: sonicKey, liked: t => fav.has(t.id), requests: window.AfterhoursDiscovery?.requests?.() || [] });
+  try { const sp = window.AfterhoursSoundprint; if (sp?.artistBoost) { for (const a of T.artists) { const b = sp.artistBoost(a.name); if (b) a.score *= 1 + .12 * b; } T.artists.sort((a, b) => b.score - a.score); T.maxA = T.artists[0]?.score || 1; } } catch {}
+  T.playedWith = (kind, key) => L.filter(t => (Number(jt[sonicKey(t)]?.count) || 0) > 0 && (kind === 'tag' ? (t.vault?.features?.tags || []).some(g => N(g) === key) : (t.vault?.features?.writers || []).some(x => N(x.name) === key))).length;
+  return T;
  }
  const plain = new WeakMap(); // a song's compared name, worked out once and again only if the song is renamed
- const plainOf = t => { let k = plain.get(t); if (!k || k.t !== t.title || k.a !== t.artist) plain.set(t, k = { t: t.title, a: t.artist, title: N(t.title), artist: N(t.artist) }); return k; };
+ const plainOf = t => { let k = plain.get(t); if (!k || k.t !== t.title || k.a !== t.artist) plain.set(t, k = { t: t.title, a: t.artist, title: N(t.title), artist: N(t.artist), song: TE.songKey(t.title, t.artist), lead: N(TE.lead(t.artist)) }); return k; };
  function ownedSets() {
   const keys = new Set(), titles = new Set(), artists = new Set();
-  for (const t of lib()) { const k = plainOf(t); keys.add(k.title + '|' + k.artist); titles.add(k.title); artists.add(k.artist); }
-  for (const x of window.AfterhoursDiscovery?.requests?.() || []) keys.add(N(x.title) + '|' + N(x.artist));
+  for (const t of lib()) { const k = plainOf(t); keys.add(k.title + '|' + k.artist); keys.add(k.song); titles.add(k.title); artists.add(k.artist); artists.add(k.lead); }
+  for (const x of window.AfterhoursDiscovery?.requests?.() || []) { keys.add(N(x.title) + '|' + N(x.artist)); keys.add(TE.songKey(x.title, x.artist)); }
   return { keys, titles, artists };
  }
+ const has = (owned, x) => owned.keys.has(N(x.title) + '|' + N(x.artist)) || owned.keys.has(TE.songKey(x.title, x.artist));
  const feedback = () => { const f = getL(FB_KEY, null) || {}; return { artists: f.artists || {}, tags: f.tags || {}, ids: f.ids || [] }; };
 
  /* ---------------- junk-version filter ---------------- */
@@ -73,7 +50,7 @@
  function isJunk(r, allowed) { const text = r.title + ' ' + r.artist; return Object.entries(JUNK).some(([k, re]) => re.test(text) && !allowed.has(k)); }
 
  /* ---------------- scan ---------------- */
- const S = { rels: [], relsAt: 0, cands: [], at: 0, seed: null, calls: 0, notes: [], locked: false, error: '', scanning: false, done: 0, total: 0, partial: false };
+ const S = { tried: {}, writer: '', rels: [], relsAt: 0, cands: [], at: 0, seed: null, calls: 0, notes: [], locked: false, error: '', scanning: false, done: 0, total: 0, partial: false };
  let chain = Promise.resolve(), lastCall = 0, token = 0, scanPromise = null;
  function meta(route, params) {
   const run = async () => { const w = lastCall + GAP - Date.now(); if (w > 0) await sleep(w); lastCall = Date.now(); return stats().metadata(route, params); };
@@ -91,30 +68,17 @@
   } catch (e) { if (/unlock/i.test(e.message)) e.locked = true; throw e; }
   finally { S.done = Math.min(S.total, S.done + 1); if (my === token) paint(); }
  }
- const PRIOR = { deeper: 1, writer: .9, related: .8, tag: .6 };
  function scoreCand(c, T, fb, owned) {
-  let best = 0, why = [];
-  for (const s of c.sources) {
-   let aff = .35, p = PRIOR[s.type] || .5;
-   if (s.type === 'deeper' || s.type === 'related') aff = s.seeded ? 1 : .4 + .6 * ((T.am.get(N(s.seed))?.score || 0) / T.maxA);
-   else if (s.type === 'writer') aff = .4 + .6 * ((T.writerKeys.get(N(s.writer)) || 0) / T.maxW);
-   else if (s.type === 'tag') aff = .4 + .6 * ((T.tagKeys.get(N(s.tag)) || 0) / T.maxT);
-   best = Math.max(best, p * aff * 10);
-  }
-  let sc = best + (c.sources.length - 1);
-  const overlap = (c.tags || []).map(g => N(g)).filter(k => T.tagKeys.has(k));
-  sc += Math.min(6, overlap.reduce((n, k) => n + 2 * (T.tagKeys.get(k) / T.maxT), 0));
-  if (c.sources.some(s => s.type === 'writer')) sc += 2;
-  const newArtist = !owned.artists.has(N(c.artist)); if (newArtist) sc += 1.5;
-  const pa = fb.artists[N(c.artist)]; if (pa) sc -= Math.min(10, pa.n * 6);
-  for (const g of c.tags || []) sc -= Math.min(4, (fb.tags[N(g)] || 0) * 1.5);
-  c.score = Math.round(sc * 100) / 100; c.lane = c.sources.some(s => s.type === 'writer') ? 'trail' : newArtist ? 'new' : 'deeper'; c.overlap = overlap.length;
+  const newArtist = !owned.artists.has(N(c.artist)) && !owned.artists.has(N(TE.lead(c.artist)));
+  c.score = TE.fit(c, T, { artists: fb.artists, tags: fb.tags, isNew: newArtist });
+  c.lane = c.sources.some(s => s.type === 'writer') ? 'trail' : newArtist ? 'new' : 'deeper';
   c.reasons = reasonsFor(c, T, newArtist);
  }
  function reasonsFor(c, T, newArtist) {
   const out = [];
   for (const s of c.sources) {
    if (s.type === 'deeper') { const a = T.am.get(N(s.seed)); out.push(s.seeded && !a?.plays ? 'You asked for more by ' + s.seed : s.seed + ' · ' + (a ? plural(a.plays, 'play') + (a.plays && (a.comp || a.skips) ? ', ' + Math.min(100, Math.round(100 * a.comp / a.plays)) + '% finished' : '') : 'in your library')); }
+   else if (s.type === 'similar') { const who = s.seeds?.length ? s.seeds : [s.seed]; out.push('People who play ' + who.slice(0, 2).join(' and ') + ' also play ' + s.via); }
    else if (s.type === 'related') { const a = T.am.get(N(s.seed)); out.push((s.relation ? 'MusicBrainz: ' + s.via + ' ' + s.relation + ' ' : 'Related to ') + s.seed + (a?.plays ? ' · ' + plural(a.plays, 'play') + ' by you' : '')); }
    else if (s.type === 'writer') { const n = T.playedWith('writer', N(s.writer)); out.push('Written by ' + s.writer + (n ? ' — also wrote ' + plural(n, 'song') + ' you\'ve played' : ' — a writer credit from your taste profile')); }
    else if (s.type === 'tag') { const n = T.playedWith('tag', N(s.tag)); out.push('Tagged ' + s.tag + (n ? ' like ' + plural(n, 'track') + ' you play' : ' — one of your top tags')); }
@@ -175,53 +139,56 @@
   try { await scanReleases(my, T, ownedSets(), feedback()); } catch { /* locked, closed or unavailable: try again later */ }
  }
  async function runScan(opts, my) {
-  const seed = opts.seed || null, T = taste(), allowed = allowedKinds(), owned = ownedSets(), fb = feedback(), map = new Map();
-  S.calls = 0; S.done = 0; S.notes = []; S.error = ''; S.locked = false; S.partial = false; S.seed = seed;
+  const writerSeed = String(opts.writer || '').trim(), seed = writerSeed ? null : opts.seed || null, day = Math.floor(Date.now() / DAY), T = taste(), allowed = allowedKinds(), owned = ownedSets(), fb = feedback(), map = new Map();
+  S.calls = 0; S.done = 0; S.notes = []; S.error = ''; S.locked = false; S.partial = false; S.seed = seed; S.writer = writerSeed;
   const seedKey = seed ? N(seed) : '';
-  const deeperList = [...(seed ? [seed] : []), ...T.artists.map(a => a.name).filter(n => N(n) !== seedKey)].slice(0, 6);
-  const relList = [...(seed ? [seed] : []), ...T.artists.map(a => a.name).filter(n => N(n) !== seedKey)].slice(0, 3);
-  const writers = T.writers.slice(0, 3), tags = T.tags.slice(0, 3);
-  S.total = Math.min(BUDGET, REL_ARTISTS + REL_LOOKUPS + deeperList.length + (relList.length ? relList.length + 3 : 0) + writers.length * 3 + tags.length);
+  const from = n => writerSeed ? [] : [...(seed ? [seed] : []), ...TE.seeds(T.artists, n, day).map(a => a.name).filter(x => N(x) !== seedKey)].slice(0, n);
+  const deeperList = from(5), relList = from(5), VIAS = 6;
+  const writers = writerSeed ? [{ name: writerSeed }] : T.writers.slice(0, 2), WORKS = writerSeed ? 10 : 2, tags = writerSeed ? [] : T.tags.slice(0, 2);
+  S.total = Math.min(BUDGET, (seed || writerSeed ? 0 : REL_ARTISTS + REL_LOOKUPS) + deeperList.length + (relList.length ? relList.length + VIAS : 0) + writers.length * (WORKS + 1) + tags.length);
   S.cands = [];
   const add = (r, src) => {
    if (!r?.id || !r.title || !r.artist) return;
-   const key = N(r.title) + '|' + N(r.artist); if (owned.keys.has(key) || isJunk(r, allowed) || fb.ids.includes(r.id)) return;
+   const key = TE.songKey(r.title, r.artist); if (has(owned, r) || isJunk(r, allowed) || fb.ids.includes(r.id)) return;
    const c = map.get(key);
    if (c) { if (!c.sources.some(s => s.type === src.type && (s.seed || s.writer || s.tag) === (src.seed || src.writer || src.tag))) c.sources.push(src); if (!c.duration && r.duration) { c.duration = r.duration; c.releases = r.releases; c.id = r.id; } return; }
-   map.set(key, { id: r.id, title: r.title, artist: r.artist, duration: r.duration || null, releases: r.releases || [], tags: r.tags || [], date: r.date || null, sources: [src] });
+   map.set(key, { id: r.id, title: r.title, artist: r.artist, duration: r.duration || null, releases: r.releases || [], releaseCount: r.releaseCount || 0, tags: r.tags || [], date: r.date || null, sources: [src] });
   };
-  const rescore = () => { const list = [...map.values()]; for (const c of list) scoreCand(c, T, fb, owned); S.cands = list.sort((a, b) => b.score - a.score); };
+  const rescore = () => { const list = [...map.values()]; for (const c of list) scoreCand(c, T, fb, owned); S.cands = list.filter(c => c.score > 0).sort((a, b) => b.score - a.score); };
   const tolerant = async fn => { try { await fn(); } catch (e) { if (e instanceof Stop) { if (e.message === 'closed') throw e; return; } if (e.locked) throw e; S.notes.push(e.message || 'error'); S.fails = (S.fails || 0) + 1; if (S.fails >= 5) throw Object.assign(new Error('Metadata is unavailable right now. Try again later.'), { fatal: true }); } };
   S.fails = 0;
   try {
    // 0. new releases (public release-group metadata for artists you play)
-   if (!seed) await tolerant(() => scanReleases(my, T, owned, fb));
+   if (!seed && !writerSeed) await tolerant(() => scanReleases(my, T, owned, fb));
    // 1. deeper cuts
    for (const name of deeperList) await tolerant(async () => {
     const d = await call('discover', { artist: name }, my), k = N(name);
     for (const r of d.recordings || []) { const a = N(r.artist); if (a === k || (k.length > 3 && (a.includes(k) || k.includes(a)))) add(r, { type: 'deeper', seed: name, seeded: !!seed && N(name) === seedKey }); }
     rescore();
    });
-   // 2. related artists (route may not be deployed yet: skip silently)
+   // 2. artists that people who play your favourites also play; where nobody knows, the people your favourites worked with
    if (relList.length) {
-    const names = [];
+    const near = [], linked = [];
     let relOk = true;
     for (const seedName of relList) { if (!relOk) break; await tolerant(async () => {
-     let d; try { d = await call('related', { artist: seedName }, my); } catch (e) { if (e instanceof Stop || e.locked) throw e; relOk = false; S.notes.pop(); return; }
-     const mine = (d.related || []).filter(x => x?.name && !owned.artists.has(N(x.name)) && N(x.name) !== N(seedName));
-     names.push(mine.map(x => ({ name: x.name, relation: x.relation || '', seed: seedName })));
+     let d; try { d = await call('related', { artist: seedName }, my); } catch (e) { if (e instanceof Stop || e.locked) throw e; relOk = false; return; }
+     if (d.similar?.length) near.push({ seed: seedName, artists: d.similar });
+     else linked.push(...(d.related || []).filter(x => x?.name && !owned.artists.has(N(x.name)) && N(x.name) !== N(seedName)).slice(0, 2).map(x => ({ key: N(x.name), name: x.name, relation: x.relation || '', seed: seedName })));
     }); }
-    const picked = []; for (let i = 0; picked.length < 3 && i < 8; i++) for (const arr of names) { const x = arr[i]; if (x && picked.length < 3 && !picked.some(p => N(p.name) === N(x.name))) picked.push(x); }
+    const picked = TE.neighbours(near, T, { owned: owned.artists, dismissed: fb.artists, tried: S.tried, limit: VIAS });
+    for (const x of linked) if (picked.length < VIAS && !fb.artists[x.key] && !picked.some(p => p.key === x.key)) picked.push(x);
     for (const x of picked) await tolerant(async () => {
-     const d = await call('discover', { artist: x.name }, my), k = N(x.name);
-     for (const r of d.recordings || []) if (N(r.artist) === k || N(r.artist).includes(k)) add(r, { type: 'related', seed: x.seed, via: x.name, relation: x.relation });
+     const d = await call('discover', { artist: x.name }, my); S.tried[x.key] = Date.now();
+     // their best-known songs: the ones that came out on the most records
+     const rs = (d.recordings || []).filter(r => N(r.artist) === x.key || N(TE.lead(r.artist)) === x.key).sort((a, b) => (b.releaseCount || 0) - (a.releaseCount || 0)).slice(0, 8);
+     for (const r of rs) add(r, x.seeds ? { type: 'similar', seed: x.seeds[0], seeds: x.seeds, via: x.name, match: x.match, seeded: !!seed && x.seeds.some(n => N(n) === seedKey) } : { type: 'related', seed: x.seed, via: x.name, relation: x.relation });
      rescore();
     });
    }
    // 3. songwriter network
    for (const w of writers) await tolerant(async () => {
     const d = await call('writer', { name: w.name }, my);
-    const works = (d.works || []).filter(x => x.title && !owned.titles.has(N(x.title))).sort((a, b) => (b.type === 'Song') - (a.type === 'Song')).slice(0, 2);
+    const works = (d.works || []).filter(x => x.title && !owned.titles.has(N(x.title))).sort((a, b) => (b.type === 'Song') - (a.type === 'Song')).slice(0, WORKS);
     for (const wk of works) await tolerant(async () => {
      const dd = await call('discover', { title: wk.title }, my);
      const rs = (dd.recordings || []).filter(r => N(r.title) === N(wk.title)).sort((a, b) => (!!b.duration - !!a.duration) || ((b.releases?.length || 0) - (a.releases?.length || 0))).slice(0, 3);
@@ -241,21 +208,21 @@
   }
   rescore();
   S.at = Date.now(); S.cands = S.cands.slice(0, 80);
-  if (!S.locked) putL(CACHE_KEY, { at: S.at, seed: S.seed, cands: S.cands, calls: S.calls, error: S.error });
+  if (!S.locked) { for (const k in S.tried) if (S.at - S.tried[k] > 14 * DAY) delete S.tried[k]; putL(CACHE_KEY, { v: 2, at: S.at, tried: S.tried, writer: S.writer, seed: S.seed, cands: S.cands, calls: S.calls, error: S.error }); }
  }
  function scan(opts = {}) {
   if (scanPromise) return scanPromise;
-  if (!opts.force) { const c = loadCache(); if (c && Date.now() - c.at < DAY && !opts.seed) { paint(); return Promise.resolve(S.cands); } }
+  if (!opts.force) { const c = loadCache(); if (c && Date.now() - c.at < DAY && !opts.seed && !opts.writer) { paint(); return Promise.resolve(S.cands); } }
   const my = ++token; S.scanning = true; paint();
   scanPromise = runScan(opts, my).catch(e => { if (!(e instanceof Stop)) S.error = e.message || 'Scan failed.'; }).finally(() => { if (my === token || true) { S.scanning = false; scanPromise = null; } paint(); }).then(() => S.cands);
   return scanPromise;
  }
 
- function loadCache() { loadRels(); const c = getL(CACHE_KEY, null); if (c?.cands && c.at) { if (!S.at || S.at < c.at) { S.cands = c.cands; S.at = c.at; S.seed = c.seed || null; S.error = c.error || ''; } return c; } return null; }
+ function loadCache() { loadRels(); const c = getL(CACHE_KEY, null); if (c?.v === 2 && c.cands && c.at) { if (!S.at || S.at < c.at) { S.cands = c.cands; S.at = c.at; S.seed = c.seed || null; S.writer = c.writer || ''; S.tried = c.tried || {}; S.error = c.error || ''; } return c; } return null; }
  function visible() {
   if (!S.cands.length) return [];
   const owned = ownedSets(), fb = feedback();
-  return S.cands.filter(c => !owned.keys.has(N(c.title) + '|' + N(c.artist)) && !fb.ids.includes(c.id));
+  return S.cands.filter(c => c.score > 0 && !has(owned, c) && !fb.ids.includes(c.id));
  }
 
  /* ---------------- UI ---------------- */
@@ -335,11 +302,11 @@
   const T = taste(), list = visible(), rels0 = visibleRels(), hasHist = T.artists.length > 0;
   let h = '';
   if (S.scanning) h += `<div class="rd-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${S.total}" aria-valuenow="${S.done}"><i style="width:${S.total ? Math.round(100 * S.done / S.total) : 0}%"></i></div>`;
-  if (S.seed) h += `<div class="rd-seed">Seeded on ${E(S.seed)} <button class="rd-btn" data-act="unseed" type="button" style="padding:3px 10px;min-height:0">Back to my taste</button></div>`;
+  if (S.seed || S.writer) h += `<div class="rd-seed">${S.writer ? 'Written by ' + E(S.writer) : 'Seeded on ' + E(S.seed)} <button class="rd-btn" data-act="unseed" type="button" style="padding:3px 10px;min-height:0">Back to my taste</button></div>`;
   if (S.locked) return h + `<div class="rd-empty"><h3>Library locked</h3>Unlock your synced private library first. The Radar needs it to reach the public music metadata service. Nothing is scanned or sent while it is locked.</div>`;
   if (!list.length && !rels0.length && !S.scanning) {
    if (S.error) return h + `<div class="rd-empty"><h3>Scan incomplete</h3>${E(S.error)}<br><br><button class="rd-btn" data-act="rescan" type="button">Try again</button></div>`;
-   if (!hasHist && !S.seed) {
+   if (!hasHist && !S.seed && !S.writer) {
     const top = window.AfterhoursDiscoveryAdapter?.topArtist?.() || '';
     return h + `<div class="rd-empty"><h3>The Radar learns from what you play</h3>There is no listening history on this device yet, so there is nothing to personalise from. Play a few songs, or search an artist by name to scan from them.<br><br><input type="text" placeholder="Artist name" aria-label="Artist to scan" value="${E(seedInput || top)}"><button class="rd-btn pri" data-act="manual" type="button">Scan this artist</button></div>`;
    }
@@ -348,7 +315,7 @@
   const rels = visibleRels();
   if (rels.length) h += `<section class="rd-lane" data-lane="releases"><h3>New releases</h3><small>Recent releases by artists you play (MusicBrainz). Requests still need your exact-recording authorization.</small><div class="rd-grid">${rels.map(relCard).join('')}</div></section>`;
   for (const [id, name, sub] of lanes) {
-   const items = list.filter(c => c.lane === id).slice(0, 12); if (!items.length) continue;
+   const items = TE.varied(list.filter(c => c.lane === id), 12, S.seed ? 6 : 2); if (!items.length) continue;
    h += `<section class="rd-lane"><h3>${name}</h3><small>${sub}</small><div class="rd-grid">${items.map(card).join('')}</div></section>`;
   }
   if (S.calls >= BUDGET && !S.scanning) h += `<p class="rd-note">Scan used its ${BUDGET}-request limit to stay polite to MusicBrainz.</p>`;
@@ -435,11 +402,11 @@
  function onKey(e) { if (e.key === 'Escape' && isOpen && !document.querySelector('dialog[open]')) { e.preventDefault(); close(); } }
  function open(opts) {
   build(); const o = typeof opts === 'string' ? { artist: opts } : opts || {};
-  if (isOpen) { focusLane = o.lane || ''; if (o.tab) setTab(o.tab); else paint(); if (!o.artist) return; if (o.artist) scan({ force: true, seed: o.artist }); return; }
+  if (isOpen) { focusLane = o.lane || ''; if (o.tab) setTab(o.tab); else paint(); if (o.artist || o.writer) scan({ force: true, seed: o.artist, writer: o.writer }); return; }
   isOpen = true; prevFocus = document.activeElement; loadCache(); tab = o.tab === 'requests' ? 'requests' : 'discover'; focusLane = o.lane || '';
   root.classList.add('on'); window.AfterhoursHub?.pushOverlay?.(root, null); document.addEventListener('keydown', onKey);
   setTab(tab); root.querySelector('[data-act=close]').focus();
-  if (o.artist) scan({ force: true, seed: o.artist });
+  if (o.artist || o.writer) scan({ force: true, seed: o.artist, writer: o.writer });
   else if (tab === 'discover' && (S.at ? Date.now() - S.at > DAY : taste().artists.length > 0)) scan({ force: true, seed: S.seed && S.at && Date.now() - S.at <= DAY ? S.seed : null });
  }
  function close() {

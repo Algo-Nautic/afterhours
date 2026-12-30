@@ -225,7 +225,8 @@ const tests={
   const go=()=>p.evaluate(id=>{AfterhoursConnect.go('pl:'+id)},made.id),has=q=>p.locator('#cxHeader [data-h='+q+']').count();await go();await sleep(200);
   assert.deepEqual([await has('rule'),await has('offline'),await has('add'),await has('rename')],[1,1,0,0]);assert.equal(await p.locator('#rows .cx-remove').count(),0);
   assert(!(await p.evaluate(()=>{chosen=tracks.find(t=>t.vault);document.getElementById('trackDialog').showModal();dispatchEvent(new Event('afterhours:state'));const t=document.getElementById('trackActions').textContent;document.getElementById('trackDialog').close();return t})).includes('Unheard'),'offered as a place to add songs');
-  await p.evaluate(()=>{audio.muted=true});await p.click('#cxHeader [data-h=play]');await p.waitForFunction(()=>!audio.paused&&audio.currentTime>.2&&playlists.find(p=>p.autoSync).ids.includes(current?.id),null,{timeout:10000});await p.evaluate(()=>audio.pause());
+  const listed=await p.evaluate(()=>{audio.muted=true;return [...playlists.find(p=>p.autoSync).ids]});await p.click('#cxHeader [data-h=play]');await p.waitForFunction(ids=>!audio.paused&&audio.currentTime>.2&&ids.includes(current?.id),listed,{timeout:10000}); // once it counts as heard it leaves an “unheard” list, so compare with the list you pressed play on
+  await p.evaluate(()=>audio.pause());
   // a favourite-only rule follows the heart button
   await p.evaluate(()=>{const [id,r]=Object.entries(AfterhoursTasteAdapter.journal().smartRules)[0];AfterhoursTasteAdapter.rule(id,{...r,favorite:true});AfterhoursLibraryAudit.syncRules()});assert.equal(await p.evaluate(()=>playlists.find(p=>p.autoSync).ids.length),0);
   const one=await p.evaluate(()=>{const t=tracks.filter(t=>t.vault&&t.id!==current?.id).pop(); // not the one just heard
