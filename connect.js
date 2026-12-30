@@ -147,21 +147,23 @@
   }
  }
  function mosaic(list) { const seen = new Set(), pick = []; for (const t of list) { const k = norm(t.album) || t.id; if (!seen.has(k)) { seen.add(k); pick.push(t) } if (pick.length === 4) break } if (!pick.length) return '<div class="cx-mosaic cx-mosaic-empty">♫</div>'; return '<div class="cx-mosaic n' + pick.length + '">' + pick.map(art).join('') + '</div>' }
+ let headMore = ''; // the list whose ··· is open
  function header() {
   const q = query(), k = kind(view), show = !q && ['pl', 'artist', 'album', 'favorites', 'recent', 'playlists'].includes(k);
   let box = $c('cxHeader'); const lib = $c('libraryListing');
   if (!box) { box = el('section', 'cx-header'); box.id = 'cxHeader'; lib.querySelector('.section-head')?.before(box) }
-  lib.classList.toggle('cx-has-header', show); lib.classList.toggle('cx-page', show && k === 'playlists'); box.hidden = !show; if (!show) return;
+  lib.classList.toggle('cx-has-header', show); lib.classList.toggle('cx-page', show && k === 'playlists'); box.hidden = !show; if (!show) { lib.classList.remove('qt-short'); return }
   box.classList.toggle('cx-header-page', k === 'playlists');
-  if (k === 'playlists') { box.innerHTML = playlistsPage(); return }
-  const list = window.list(), ok = list.filter(playable), pl = playlistOf(view);
+  if (k === 'playlists') { box.innerHTML = playlistsPage(); box.classList.toggle('qt-few', playlists.length < 7); return }
+  if (headMore !== view) headMore = ''; box.classList.toggle('qt-open', !!headMore);
+  const list = window.list(), ok = list.filter(playable), pl = playlistOf(view); lib.classList.toggle('qt-short', list.length < 13 && !window.AfterhoursFilters?.active?.().length);
   const smart = pl?.autoSync, kept = pl && window.AfterhoursOfflineLists?.on(pl.id), kicker = { pl: smart ? 'Smart playlist · updates itself' : 'Playlist', artist: 'Artist', album: 'Album', favorites: 'Collection', recent: 'History' }[k];
   const by = k === 'album' && list[0] ? '<span>' + artistLinks(list[0].artist) + '</span>' : '';
   const meta = [songs(list.length), minutes(list), ok.length < list.length ? ok.length + ' playable' : ''].filter(Boolean).join(' · ');
   const backBtn = back.length ? '<button type="button" class="cx-back" data-cx="back" aria-label="Back">‹</button>' : '';
   box.innerHTML = backBtn + mosaic(list) + '<div class="cx-head-copy"><span class="cx-kicker">' + kicker + '</span><h1 class="cx-title">' + esc(label(view)) + '</h1><div class="cx-meta">' + by + '<span>' + esc(meta) + '</span></div><div class="cx-actions">'
-   + '<button type="button" class="green" data-h="play"' + (ok.length ? '' : ' disabled') + '>▶ Play</button><button type="button" data-h="shuffle"' + (ok.length > 1 ? '' : ' disabled') + '>⤨ Shuffle</button><button type="button" data-h="queue"' + (ok.length ? '' : ' disabled') + '>＋ Queue</button>'
-   + '</div><div class="cx-actions cx-actions-2">'
+   + '<button type="button" class="green" data-h="play"' + (ok.length ? '' : ' disabled') + '>▶ Play</button><button type="button" data-h="shuffle"' + (ok.length > 1 ? '' : ' disabled') + '>⤨ Shuffle</button><button type="button" data-cx="head-more" aria-label="More for this list" aria-expanded="' + (headMore === view) + '">···</button>'
+   + '</div><div class="cx-actions cx-actions-2"><button type="button" data-h="queue"' + (ok.length ? '' : ' disabled') + '>＋ Queue</button>'
    + (smart ? '<button type="button" data-h="rule">✎ Edit rule</button>' : pl ? '<button type="button" data-h="add">＋ Add songs</button>' : '')
    + (pl && window.AfterhoursOfflineLists && list.some(t => t.vault) ? '<button type="button" data-h="offline" aria-pressed="' + !!kept + '">' + (kept ? '✓ Kept offline' : '⤓ Keep offline') + '</button>' : '')
    + (list.length ? '<button type="button" data-h="select">☑ Select</button>' : '')
@@ -204,7 +206,7 @@
    if (['home', 'studio'].includes(view)) back.length = 0;
    document.body.dataset.cxView = query() ? 'search' : kind(view);
    decorateRows(); header(); pivots(); emptyState(); sidebar(); shelf(); mobileNav(); selBar(); for (const m of ['Pins', 'OnThisDay', 'TopSongs', 'Rest', 'Outside', 'Trending', 'Podcasts']) window['Afterhours' + m]?.paint();
-   window.AfterhoursSleeve?.page();
+   window.AfterhoursSleeve?.page(); window.AfterhoursQuiet?.mark();
   } catch (e) { console.warn('connect render', e) }
  }
 
@@ -228,6 +230,7 @@
   const c = e.target.closest('[data-cx]'); if (!c) return; const a = c.dataset.cx;
   if (a === 'new-pl') { e.stopPropagation(); askNewPlaylist() }
   else if (a === 'back') { e.stopPropagation(); goBack() }
+  else if (a === 'head-more') { e.stopPropagation(); headMore = headMore ? '' : view; header(); $c('cxHeader').querySelector('[data-cx=head-more]')?.focus({ preventScroll: true }) }
   else if (a === 'pl-sort') { e.stopPropagation(); save('cx-pl-sort', c.dataset.sort); render() }
   else if (a === 'proxy') { e.stopPropagation(); proxy(c.dataset.target) }
   else if (a === 'play-pl') { e.stopPropagation(); const p = playlists.find(p => p.id === c.dataset.pl); if (p) playList(p.ids.map(trackBy).filter(Boolean), 'pl:' + p.id, { shuffle: null }) }
@@ -543,7 +546,7 @@
    $c('cxMenu').addEventListener('click', () => { const b = $c('mobileNav')?.querySelector('[data-mobile-nav="playlists"]'); if (!b) return; drawerPass = true; try { b.click() } finally { drawerPass = false } });
   }
   // Desktop sidebar: "All playlists" entry.
-  const nav = $c('playlistNav'); if (nav && !document.querySelector('.sidebar [data-view="playlists"]')) nav.insertAdjacentHTML('beforebegin', '<button class="nav" data-view="playlists" title="All playlists"><i>▦</i><span>All playlists</span></button>');
+  const nav = $c('playlistNav'); if (nav && !document.querySelector('.sidebar [data-view="playlists"]')) nav.insertAdjacentHTML('beforebegin', '<button class="nav" data-view="playlists" title="All playlists"><i>▦</i><span>Playlists</span></button>');
   const st = $c('settings'); if (st) new MutationObserver(() => { if (st.open) paintRemoved() }).observe(st, { attributes: true, attributeFilter: ['open'] });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && selecting && !document.querySelector('dialog[open]')) stopSelect() });
  }

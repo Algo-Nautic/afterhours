@@ -372,7 +372,7 @@
   let box = $('flowBox'); if (!box) { box = document.createElement('section'); box.id = 'flowBox'; box.className = 'fl'; }
   if (panel.firstElementChild !== box) panel.prepend(box);
   const cv = coverage(), T = st.thought && Date.now() - st.thought.at < 90 * 6e4 ? st.thought : null, cur = g('current');
-  box.innerHTML = '<header class="fl-h"><div><b>Flow ∞</b><small>' + (st.on ? 'choosing your next song from sound, lyrics, mood &amp; history' : 'off — songs follow your list') + '</small></div><button type="button" class="fl-sw" data-fl="toggle" aria-pressed="' + st.on + '">' + (st.on ? 'On' : 'Off') + '</button></header>' +
+  box.innerHTML = '<header class="fl-h"><div><b>Flow ∞</b><small>' + (st.on ? 'choosing your next song from sound, lyrics, mood &amp; history' : 'off — songs follow your list') + '</small></div><button type="button" class="fl-sw" data-fl="toggle" aria-pressed="' + st.on + '">' + (st.on ? 'On' : 'Off') + '</button><button type="button" class="fl-more" data-fl="more" aria-label="More about what comes next" aria-expanded="' + panel.classList.contains('qt-flow') + '">···</button></header>' +
    '<form class="fl-thought" data-fl="thought"><input id="flowThought" maxlength="80" autocomplete="off" placeholder="' + (T ? '' : 'What’s on your mind? rain · gym · missing home · 3am drive') + '" value="' + esc(T ? T.text : '') + '" aria-label="Steer the flow with a thought">' + (T ? '<button type="button" data-fl="clear" aria-label="Clear thought">✕</button>' : '<button type="submit">Steer</button>') + '</form>' +
    (cur ? river() + '<div class="fl-doors" role="group" aria-label="Choose what plays next">' + (lastDoors.length ? lastDoors.map(card).join('') : '<p class="fl-empty">Reading your library…</p>') + '</div>' : '<p class="fl-empty">Play something and Flow will open four doors for what comes next.</p>') +
    '<footer class="fl-f">Reading: <span title="Songs with on-device measured key, tempo and energy">◐ sound ' + cv.sound + '</span> · <span title="Songs whose lyrics were read for themes and words">❝ lyrics ' + cv.lyr + '</span> · <span title="Songs the ✦ Brain rated for energy, mood and themes">✦ vibe ' + cv.vb + '</span> of ' + cv.n + (st.chosen ? ' · tuned by ' + st.chosen + ' choices' : '') + (BR()?.connected?.() ? '' : ' · connect ✦ Brain for vibe reads') + '</footer>';
@@ -381,7 +381,8 @@
   const b = e.target.closest('[data-fl],[data-fl-i]'); if (!b || !b.closest('#flowBox,#flowAsk')) return; e.stopPropagation();
   if (b.dataset.flI != null) return choose(+b.dataset.flI, b.closest('#flowAsk') && e.detail === 2 ? 'now' : 'tap');
   const a = b.dataset.fl;
-  if (a === 'toggle') { st.on = !st.on; save(); if (!st.on && flowPick && flowPick !== userPick) { AfterhoursQueue.unfeed([flowPick]); flowPick = null; } else syncPick(); commit(); }
+  if (a === 'more') { const on = $('queuePanel').classList.toggle('qt-flow'); b.setAttribute('aria-expanded', String(on)); }
+  else if (a === 'toggle') { st.on = !st.on; save(); if (!st.on && flowPick && flowPick !== userPick) { AfterhoursQueue.unfeed([flowPick]); flowPick = null; } else syncPick(); commit(); }
   else if (a === 'clear') { st.thought = null; save(); dirty = true; refresh(); }
   else if (a === 'lock') { const Q = g('queue'); if (!Q) return; if (flowPick && Q[0] === flowPick) { AfterhoursQueue.unfeed([flowPick]); flowPick = null; } const add = lastPlan.map(p => p.x.t.id).filter(id => !Q.includes(id)); AfterhoursQueue.add(add); W.AfterhoursInsight?.picked(add, 'flow'); chosenFor = forId; commit(); toast('Flow path queued · ' + add.length + ' songs'); }
   else if (a === 'ask-x') hideAsk();

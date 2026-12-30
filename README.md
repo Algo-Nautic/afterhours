@@ -197,6 +197,8 @@ Home opens on a pile of sleeves. The top one is what to play now, with the reaso
 
 A cover is one object everywhere: tap it and it travels to its page, **‹** takes it back, and playing a song sends its cover to the player. In Now Playing, flick the cover left for the next song and right for the one before. Playlists and mixes are piles of the covers they really hold. With Reduce Motion nothing travels.
 
+There are four places: Home, Library, Playlists and For you. Everything else is under **More** (☰ on a phone): trending, podcasts, requests, adding music, Ask, the DJ, Music DNA and the other tools. In a list, a song’s menu and Up next, **···** opens what you need less often. Search also takes questions, and ⌘K opens Ask.
+
 ### Pulse
 
 Open Music DNA → Pulse for six weeks of listening. Compare artist time in the final seven local days against the seven before them. Tap any date to replay it, or try Lost rotation for tracks absent from the final week. Only recorded plays contribute. Playback and playlist saving use the first 50 available tracks, with the existing manual queue taking priority.

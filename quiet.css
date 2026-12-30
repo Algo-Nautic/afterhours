@@ -1,0 +1,173 @@
+/* quiet.css: loaded last. The cover is the only loud thing. Six sizes of type (12 14 16 20 28 and the page title), three colours of text,
+   no boxes drawn around things. The colour of the song that is on is kept for Play and for what is playing. What a page can also do
+   shows when you point at it, reach it by keyboard, or open ··· (quiet.js: More). */
+html.rm body.experience-ready{--ink:#f4f1ea;--text:#f4f1ea;--ink-2:#aca79d;--muted:#aca79d;--line:transparent;--edge:transparent;--lamp:hsl(var(--tint-h) calc(26% + var(--tint-s)) 80%);--on-lamp:#15120f;--accent:var(--lamp);--accent2:var(--lamp);--display:'Space Grotesk',system-ui,sans-serif;--t1:12px;--t2:14px;--t3:16px;--t4:20px;--t5:28px}
+
+/* ---------- the frame on a desk ---------- */
+@media (min-width:721px){
+ html.rm body.experience-ready{background:#0f0f10}
+ html.rm body.experience-ready :is(.sidebar,#right,.player){background:#0f0f10!important;border:0!important;box-shadow:none!important}
+ /* four places, your playlists, More, Settings */
+ .sidebar .nav:is([data-view=favorites],[data-view=recent],[data-view=trending],[data-view=podcasts],[title="Import playlist"],#newPlaylist),.sidebar #importBtn,.sidebar .label,.sidebar #requestsNav:has(.req-badge[hidden]){display:none!important}
+ html.rm .experience-ready .sidebar .nav{min-height:44px;border-radius:var(--r1);background:none!important;color:var(--ink-2)!important;font-size:var(--t3);font-weight:500;transition:color .15s,background .15s}
+ html.rm .experience-ready .sidebar .nav i{color:inherit!important}html.rm .experience-ready .sidebar .nav:hover{color:var(--ink)!important;background:var(--surface-1)!important}
+ html.rm .experience-ready .sidebar .nav.active{color:var(--ink)!important}
+ .sidebar #playlistNav{margin-top:var(--s4)}.sidebar #playlistNav .nav i,.sidebar .cx-count{display:none!important}html.rm .experience-ready .sidebar #playlistNav .nav{min-height:38px;font-size:var(--t2)}
+ .sidebar #quietMoreBtn{margin-top:auto}.sidebar:has(#quietMoreBtn){display:flex;flex-direction:column}
+ /* one field at the top: search takes questions too, and ⌘K opens Ask */
+ html.rm body.experience-ready .main>.top>button:not(#profile),html.rm body.experience-ready .main>.top>.ah-chips{display:none!important}
+ html.rm .experience-ready .search{border:0!important;background-color:var(--surface-1)!important;font-size:var(--t3)}html.rm .experience-ready .search:focus{background-color:var(--surface-2)!important;outline:none}
+ html.rm .experience-ready #profile{width:36px;height:36px;background:var(--surface-2);color:var(--ink);font-size:var(--t2)}
+ #experienceLibraryTools{display:none!important}
+}
+@media (min-width:721px) and (max-width:860px){.sidebar #playlistNav{display:none}}
+
+/* ---------- a list of songs ---------- */
+#libraryListing>.section-head{align-items:center!important;gap:var(--s4)}html.rm #libraryListing>.section-head h2{font:500 clamp(40px,4vw,52px)/1.05 var(--display);letter-spacing:-.05em;margin-right:auto}html.rm #libraryListing>.section-head .sub{font-size:var(--t2);color:var(--ink-2)}
+html.rm .experience-ready #playAll{order:3;align-self:center;min-height:44px;margin:0;padding:0 var(--s5) 0 var(--s4);border:0;border-radius:99px;background:var(--lamp)!important;color:var(--on-lamp)!important;font-size:var(--t3);font-weight:600}
+.cx-has-header #playAll,.searching #playAll{display:none!important}
+html.rm .fi-bar button,html.rm .cx-sort button{border:0!important;background:none!important;padding:0;margin-right:var(--s5);color:var(--ink-2)!important;font-size:var(--t2);font-weight:500}html.rm .fi-bar button[aria-pressed=true],html.rm .cx-sort button[aria-pressed=true]{color:var(--ink)!important;box-shadow:inset 0 -2px var(--lamp);border-radius:0}
+html.rm .fi-bar{gap:0}
+.table .sp-glyph{display:none!important}.fi-dot{background:none!important;width:auto!important;height:auto!important;margin-right:4px!important;color:var(--ink-2)!important;font-size:12px!important}
+@media (min-width:721px){
+ html.rm .experience-ready .table thead{display:none}html.rm .experience-ready .table :is(.row,td,th){border:0!important}
+ html.rm .experience-ready .table .row td{padding-block:8px}html.rm .experience-ready .table .row td:nth-child(4){display:none}
+ html.rm .experience-ready .table .row{border-radius:var(--r1);transition:background .12s}html.rm .experience-ready .table .row:hover{background:var(--surface-1)!important}
+ html.rm .experience-ready .table .row td:first-child{color:var(--ink-2);font-size:var(--t2)}html.rm .experience-ready .table .row .track b{font-size:var(--t3);font-weight:500}html.rm .experience-ready .table .row :is(.sub,.album-col,.album-col *,.duration-col){font-size:var(--t2)!important;color:var(--ink-2)!important}
+ html.rm .experience-ready .table .row:is(.active,.current,.playing){background:none!important}html.rm .experience-ready .table .row:is(.active,.current,.playing) :is(.track b,td:first-child,td:first-child button){color:var(--lamp)!important}
+ [data-cx-view=album] .table :is(.album-col,.track>.art){display:none}html.rm .experience-ready .table{table-layout:auto;width:100%}html.rm .experience-ready .table .row td:nth-child(2){width:56%}html.rm .experience-ready .table .album-col{white-space:nowrap;max-width:0;width:26%;overflow:hidden;text-overflow:ellipsis}
+}
+/* the heart of a song you love stays; the empty ones, ··· and the like wait for you */
+@media (min-width:721px) and (hover:hover){
+ .table .row :is([data-action=more],[data-action=fav]:not([aria-pressed=true]):not(.on):not(.loved),.cx-remove){opacity:0;transition:opacity .12s}.table .row:is(:hover,:focus-within,.cx-sel) :is([data-action=more],[data-action=fav],.cx-remove){opacity:1}
+ html.rm .experience-ready :is(.jb-play,.pin-play,.cx-tile-play,.taste-dismiss){opacity:0;transition:opacity .15s,transform .15s!important;transform:translateY(4px)}html.rm .experience-ready :is(.jb-card,.pin-card,.cx-tile,.experience-pick):is(:hover,:focus-within) :is(.jb-play,.pin-play,.cx-tile-play,.taste-dismiss){opacity:1;transform:none}
+}
+/* short lists need no filters */
+.qt-short .fi-bar{display:none!important}
+
+/* ---------- an album, an artist, a playlist ---------- */
+#cxHeader:not(.qt-open) .cx-actions-2{display:none!important}
+html.rm #cxHeader:not(.cx-header-page) .cx-actions button{border:0!important;background:none!important;color:var(--ink);font-size:var(--t3);font-weight:500}html.rm #cxHeader:not(.cx-header-page) .cx-actions button.green{background:var(--lamp)!important;color:var(--on-lamp)!important;font-weight:600;min-height:48px;padding:0 var(--s5) 0 20px}
+html.rm #cxHeader .cx-actions-2{flex-wrap:wrap!important;overflow:visible!important;gap:0 var(--s5)!important}html.rm #cxHeader .cx-actions-2 button{min-height:44px;padding:0;margin:0;font-size:var(--t2)!important;color:var(--ink-2)!important}
+html.rm .cx-meta{font-size:var(--t2);color:var(--ink-2)}
+.cx-morelinks,.cx-plpage-head [data-target=import]{display:none!important}.qt-few .cx-sort{display:none!important}
+html.rm body.experience-ready #cxHeader .cx-plpage-head .cx-actions .green{height:auto!important;min-height:44px;background:none!important;color:var(--ink)!important;font-size:var(--t3);font-weight:500;padding:0;border:0}
+html.rm .cx-pinned button{border:0!important;background:none!important;padding:6px 0}html.rm .cx-pinned i,html.rm .cx-pinned button:nth-child(2) i{background:var(--surface-2)!important;color:var(--ink)!important}
+html.rm .cx-tile-new .cx-mosaic-empty{background:var(--surface-1);border:0;color:var(--ink-2)}
+
+html.rm :is(#cxHeader .cx-title,.cx-plpage-head h1){font-family:var(--display)!important;font-weight:500!important}@media (min-width:721px){html.rm .cx-plpage-head h1{font-size:clamp(40px,4vw,52px);letter-spacing:-.05em}}
+
+/* ---------- Home ---------- */
+#rs .rs-pins,#rs .rs-head button,#rs .rs-view small,.experience-ready #experienceHome>.dna-launch,#home .rm-tools h2{display:none!important}
+.pl .experience-pick-copy small{display:none!important}
+html.rm .pl h1{font-size:var(--t3);font-weight:500}
+html.rm #home :is(.jb,.pins,.otd,.o-shelf,#rs,#cxShelf) h2,html.rm .experience-section-head h2,html.rm #studio .studio-title h2{font:500 var(--t4)/1.2 var(--display)!important;letter-spacing:-.02em!important;color:var(--ink)}
+html.rm #studio .experience-you-tools button{border:0!important;background:none!important;padding:0;margin-right:var(--s4);color:var(--ink-2)!important;font-size:var(--t2);font-weight:500}
+html.rm #home :is(.jb,.pins,.o-shelf,#cxShelf) small{font-size:var(--t2);color:var(--ink-2)}.experience-section-head p{display:none}
+html.rm .experience-home-signals{display:flex!important;flex-direction:column;gap:0}html.rm .experience-home-signals>button{display:flex;flex-direction:row;align-items:baseline;gap:var(--s3);min-height:44px;padding:10px 0;border:0!important;background:none!important;border-radius:0}
+html.rm .experience-home-signals span{font-size:var(--t2);color:var(--ink-2)}html.rm .experience-home-signals strong{margin-left:auto;font:500 var(--t2) 'DM Sans',sans-serif;letter-spacing:0;color:var(--ink)}html.rm .experience-home-signals small{display:none}
+@media (min-width:721px){#home :is(.jb,.pins,#pileNew,.o-shelf,#cxShelf,#rs){margin-top:56px!important}#rs .rs-item{border-radius:var(--r2)}}
+
+/* ---------- the player ---------- */
+@media (min-width:721px){
+ #right>.right-title,#nowArt .vd-open{display:none!important}#right #nowArt{margin-top:0}
+ html.rm #right .now-title{font:500 var(--t5)/1.15 var(--display)!important;letter-spacing:-.03em}html.rm #right #nowArtist{font-size:var(--t2);color:var(--ink-2)}
+ html.rm #right .experience-now-head button{background:none!important;padding:0;margin-right:var(--s4)!important;color:var(--ink-2);font-size:var(--t2);font-weight:500}html.rm #right .experience-now-head button:hover,html.rm #right .sv-about[aria-expanded=true]{background:none!important;color:var(--ink)}
+ html.rm .experience-ready #right .tabs{border:0!important;background:none!important;gap:var(--s5)}html.rm .experience-ready #right .tabs button{flex:none;padding:0;border:0!important;background:none!important;color:var(--ink-2)!important;font:500 var(--t3) var(--display)}html.rm .experience-ready #right .tabs button.active{color:var(--ink)!important}
+ html.rm #right :is(.lyrics,#lyricPanel) button:not(.line):not(.lyr-l){border:0!important;background:none!important;padding:0 var(--s2) 0 0;color:var(--ink)!important;font-size:var(--t2);text-decoration:underline;text-underline-offset:4px;text-decoration-color:#fff4}
+ .player .vol{padding-right:var(--s2)}html.rm #right #lyricPanel{padding-inline:0!important;text-align:left!important}html.rm #right #lyricPanel :is(.empty,.lyr-empty,.lyr-state,p){padding:var(--s3) 0!important;margin:0!important;text-align:left!important}
+ .player .vol .badge,.player #cxMiniAdd,.player .ldt,#right .ldt{display:none!important}
+ html.rm .experience-ready .player #play{width:48px;height:48px;background:var(--ink)!important;color:#0f0f10!important}
+ html.rm .player :is(.desktop,#prev,#next,#mute,#miniFav){color:var(--ink-2)}html.rm .player :is(.desktop,#prev,#next,#mute,#miniFav):hover{color:var(--ink)}html.rm .player [aria-pressed=true]{color:var(--lamp)}
+ html.rm .player input[type=range]::-webkit-slider-thumb{opacity:0;transition:opacity .12s}html.rm .player input[type=range]:is(:hover,:focus-visible)::-webkit-slider-thumb{opacity:1}
+}
+/* where the panel shows the cover and the name, the bar does not say them again */
+@media (min-width:1181px){.player .track{visibility:hidden}}
+@media (max-width:720px){
+ #ahDNA,#dnaMobile{display:none!important}
+}
+
+/* ---------- For you ---------- */
+html.rm .experience-ready :is(.mix-builder,.recommendation-row,.intelligence-card,#intelligenceCard,.discovery-card,.journal,.journal-track){border:0!important;background:none!important;box-shadow:none!important;padding-inline:0}
+.mix-builder .mix-num,.studio-title>span{display:none!important}html.rm .mix-preview-row{border:0!important;padding-block:6px}
+
+/* ---------- sheets and settings ---------- */
+#trackDialog:not(.qt-all) :is([data-s=versions],[data-rest],[data-s=select],[data-s=offline],[data-offline],[data-dg-off],details,.cx-sheet-remove,#trackActions>:not(.cx-sheet-label):not(.cx-pl-list):not(.cx-new)){display:none!important}
+.qt-rest{display:block;width:100%;min-height:48px;margin-top:var(--s2);padding:0;border:0;background:none;color:var(--ink-2);font-size:var(--t2);font-weight:500;text-align:left}.qt-all .qt-rest{display:none}
+html.rm .experience-ready .cx-sheet-actions button:not(.green){border:0!important;background:none!important}html.rm .cx-sheet-label{font:500 var(--t2) 'DM Sans',sans-serif!important;letter-spacing:0!important;text-transform:none!important;color:var(--ink-2)!important}
+html.rm .experience-ready dialog.modal{border:0!important;border-radius:var(--r3)}html.rm .experience-ready dialog.modal h2{font:500 var(--t5)/1.15 var(--display);letter-spacing:-.03em}
+html.rm #settings>h2{margin:0 56px var(--s4) 0!important}#settings>.close{position:absolute;right:16px;top:16px;margin:0!important}.qt-part{clear:both}.qt-part+.qt-part{border-top:1px solid #ffffff12}html.rm #settings .qt-part h3{font:500 var(--t3) 'DM Sans',sans-serif!important;letter-spacing:0!important;color:var(--ink);margin:var(--s5) 0 var(--s1)!important}html.rm #settings .qt-part p{font-size:var(--t2);line-height:1.5;color:var(--ink-2)}.qt-part>summary{display:flex;align-items:center;min-height:56px;font-size:var(--t3);font-weight:500;color:var(--ink);cursor:pointer;list-style:none}.qt-part>summary::-webkit-details-marker{display:none}.qt-part>summary::after{content:'';width:7px;height:7px;margin:-4px 6px 0 auto;border:solid var(--ink-2);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .2s var(--ease)}.qt-part[open]>summary::after{transform:rotate(225deg);margin-top:4px}.qt-part[open]{padding-bottom:var(--s4)}.qt-hid{display:none!important}
+.qt-more .qt-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s5);margin-top:var(--s4)}.qt-more h3{margin:0 0 var(--s1)!important;font:500 var(--t2) 'DM Sans',sans-serif!important;letter-spacing:0!important;color:var(--ink-2)}
+.qt-more section button{display:block;width:100%;min-height:44px;padding:0;border:0;background:none;color:var(--ink);font-size:var(--t3);font-weight:500;text-align:left}.qt-more section button:hover{color:var(--lamp)}.qt-more:focus{outline:none}
+@media (min-width:721px){dialog.qt-more{width:min(680px,92vw)}}@media (max-width:720px){.qt-more .qt-groups{display:block;columns:2;column-gap:var(--s5)}.qt-more section{break-inside:avoid;margin-bottom:var(--s5)}}
+
+/* ---------- how it answers a touch ---------- */
+@media (prefers-reduced-motion:no-preference){
+ .experience-ready button{transition:transform .16s cubic-bezier(.3,1.5,.5,1),color .15s,background-color .15s,opacity .15s}
+ .experience-ready :is(.green,#play,#expandedPlay,#playAll,.pl-do button,.rs-play,.jb-play,.cx-tile-play,.sleep-options button):active{transform:scale(.95)}
+ .experience-ready :is(#prev,#next,#expandedPrev,#expandedNext,#expandedShuffle,#expandedRepeat,.expanded-actions button,.mobile-bottom-nav button):active{transform:scale(.88)}
+}
+.experience-ready :focus-visible:not(dialog):not(.search):not(input):not(textarea){outline:2px solid var(--ink)!important;outline-offset:3px}.experience-ready :is(dialog,.search):focus{outline:none!important}
+/* a field you are in gets brighter; no box around it */
+.experience-ready input:not([type=range],[type=checkbox],[type=radio]):not(#askInput):focus-visible{outline:none!important;box-shadow:inset 0 0 0 1.5px var(--ink-2)!important}
+/* the avatar is a way in to settings, not a badge */
+html.rm body.experience-ready #profile{background:var(--surface-2)!important;color:var(--ink)!important}
+#home>.rm-tools,#home .rm-tools{display:none!important}
+html.rm .mobile-bottom-nav button span{font-size:12px}
+
+/* ---------- behind More: the same quiet clothes ---------- */
+/* Ask */
+html.rm body.experience-ready .ask{background:#0009;backdrop-filter:none;-webkit-backdrop-filter:none}html.rm .ask-box{padding:0!important;background:none!important;animation:askPop .22s var(--ease)!important;box-shadow:0 30px 80px #000c}html.rm .ask-in{background:#19191b!important;border-radius:var(--r3)}
+html.rm .ask-in input{font:500 var(--t4) var(--display)!important;outline:none!important}html.rm .ask-list button i{background:none!important;color:var(--ink-2)}html.rm .ask-list span{font-size:var(--t3);font-weight:500}html.rm .ask-list small{font-size:var(--t2);color:var(--ink-2)}
+html.rm .ask-list button[aria-selected=true]{background:var(--surface-2)!important;box-shadow:none!important}html.rm .ask-list button[aria-selected=true] i{background:none!important;color:var(--ink)!important}html.rm .ask-answer{background:var(--surface-1)!important;border:0!important}
+/* Brain */
+html.rm .brn{backdrop-filter:none;-webkit-backdrop-filter:none}html.rm .brn-p{background:#19191b!important}html.rm .brn-orb{background:var(--lamp)!important;box-shadow:none!important}html.rm .brn:not(.think) .brn-orb{animation:none!important}html.rm .brn :is(.brn-h,.brn-m.a){border-color:transparent!important}html.rm .brn-h h2{font:500 var(--t4) var(--display)}
+/* Music DNA, Daily Radio, Mix lab */
+html.rm body.experience-ready #plus{background:#0f0f10;border:0}html.rm #plus::backdrop{background:#000b;backdrop-filter:none;-webkit-backdrop-filter:none}html.rm body.experience-ready #plus :is(.plusTop,.plusFoot){background:#0f0f10!important;border:0!important}
+html.rm body.experience-ready #plus #plusNav,html.rm body.experience-ready #plus #plusNav>*{background:none!important;border-color:transparent!important;box-shadow:none!important}html.rm body.experience-ready #plus #plusNav button{padding:0 10px;color:var(--ink-2)!important;font-size:var(--t2);font-weight:500}html.rm body.experience-ready #plus #plusNav button[aria-pressed=true],html.rm body.experience-ready #plus #plusNav button[aria-selected=true],html.rm body.experience-ready #plus #plusNav button.on{color:var(--ink)!important}
+html.rm body.experience-ready #plus #surface :is(button,select){border:0!important;background:var(--surface-1)!important;color:var(--ink)!important;font-size:var(--t2);font-weight:500}html.rm body.experience-ready #plus #surface button[aria-pressed=true]{background:var(--ink)!important;color:#141312!important}
+html.rm body.experience-ready #plus :is(#plusPlay,#poster,#apply,#startDJ,#airPlay,#labPlay){background:var(--lamp)!important;color:var(--on-lamp)!important}html.rm body.experience-ready #plus :is(#plusPrev,#plusNext,#plusClose){border:0!important;background:var(--surface-1)!important}
+html.rm body.experience-ready #plus h2{font:500 clamp(32px,4vw,52px)/1.08 var(--display);letter-spacing:-.05em}html.rm #plus :is(h3,h4){font-family:var(--display);font-weight:500}html.rm body.experience-ready #plus .dnaHero{background:var(--surface-1)!important;border:0!important}html.rm body.experience-ready #plus .dnaHero small{color:var(--ink-2)!important;letter-spacing:0;font-size:var(--t2);font-weight:500;text-transform:none}
+html.rm body.experience-ready #plus :is(.numbers>div,article,.sliders label){background:none!important;border:0!important;padding-inline:0}html.rm body.experience-ready #plus .hourBars i{background:var(--lamp)}html.rm body.experience-ready #plus :is(em,.hit em){color:var(--ink-2)}
+/* Quick Play */
+html.rm body.experience-ready #quickPlay{background:#19191b;border:0}html.rm #quickPlay::backdrop{background:#000b;backdrop-filter:none;-webkit-backdrop-filter:none}html.rm body.experience-ready #quickPlay .qp-tabs{background:none}html.rm body.experience-ready #quickPlay .qp-tabs button{background:none!important;color:var(--ink-2)!important}html.rm body.experience-ready #quickPlay .qp-tabs button[aria-pressed=true]{color:var(--ink)!important}
+html.rm body.experience-ready #quickPlay :is(button[aria-pressed=true],.qp-primary):not(.qp-tabs *){background:var(--ink)!important;color:#141312!important}html.rm body.experience-ready #quickPlay input{border:0;background:#262628;outline:none!important}html.rm body.experience-ready #quickPlay .qp-row{border-color:transparent}html.rm body.experience-ready #quickPlay #qpDone{color:var(--ink-2)}html.rm body.experience-ready #quickPlay .qp-feedback:not(:empty){background:var(--surface-2);color:var(--ink)}
+/* Headphones */
+html.rm body.experience-ready #hpDeck{background:#19191b;border:0}html.rm body.experience-ready #hpDeck header{font:500 var(--t2) 'DM Sans',sans-serif;letter-spacing:0;color:var(--ink-2)}html.rm body.experience-ready #hpDeck :is(button,select){border:0;background:var(--surface-2);color:var(--ink);font-size:var(--t3);font-weight:500}html.rm body.experience-ready #hpDeck #hpToggle{background:var(--lamp);color:var(--on-lamp)}html.rm body.experience-ready #hpDeck input{accent-color:var(--lamp)}html.rm body.experience-ready #hpDeck :is(#hpTime,#hpRemote){font:500 var(--t2) 'DM Sans',sans-serif;color:var(--ink-2)}html.rm body.experience-ready #hpDeck #hpSong{font:500 var(--t5)/1.15 var(--display)}
+/* Everything Afterhours can do: a list to read, not a wall of cards */
+html.rm .feat{border:0!important;background:none!important;padding:var(--s2) 0!important;gap:var(--s1)!important}html.rm .feat-grid{gap:var(--s3) var(--s5)!important}html.rm .feat header i{display:none!important}html.rm .feat header b{font:500 var(--t3) 'DM Sans',sans-serif}html.rm .feat p{font-size:var(--t2);color:var(--ink-2)}html.rm .feat summary{padding:0;color:var(--ink-2);font-size:var(--t2);font-weight:500}html.rm .feat footer button{margin:0;padding:0;min-height:44px;border:0;color:var(--ink);font-size:var(--t2);text-decoration:underline;text-underline-offset:4px;text-decoration-color:#fff4}html.rm .feat .tag2.ai{background:var(--surface-2);color:var(--ink-2)}
+html.rm .feat-sec{font:500 var(--t4) var(--display)!important;letter-spacing:-.02em!important;text-transform:none!important;color:var(--ink)!important;margin-top:var(--s5)!important}html.rm .feat-search{border:0!important;background:var(--surface-1)!important;font-size:var(--t3)!important;border-radius:99px!important}
+/* rows of choices everywhere: words, the chosen one brighter */
+html.rm body.experience-ready :is(.feat-chips,.o-chips) button{border:0!important;background:none!important;padding:0;margin-right:var(--s4);min-height:44px;color:var(--ink-2)!important;font-size:var(--t2);font-weight:500}html.rm body.experience-ready :is(.feat-chips,.o-chips) button[aria-pressed=true]{color:var(--ink)!important;box-shadow:inset 0 -2px var(--lamp);border-radius:0}html.rm body.experience-ready .o-chips button[data-all]{color:var(--ink)!important}
+/* the DJ, smart rules, lyrics */
+html.rm .dj-pop{background:#19191b!important;border:0!important;border-radius:var(--r3)!important;padding:var(--s4)!important}html.rm .dj-pop p{font-size:var(--t2);color:var(--ink-2)}html.rm .dj-pop input{border:0!important;background:#262628!important;color:var(--ink)!important;min-height:48px;border-radius:99px!important;padding:0 18px!important}html.rm .dj-pop button{min-height:44px;border:0!important;background:none!important;color:var(--ink-2)!important;font-size:var(--t2)!important;padding:0 var(--s4)!important}html.rm .dj-pop button.go{background:var(--lamp)!important;color:var(--on-lamp)!important}
+html.rm body.experience-ready .taste-dialog,html.rm body.experience-ready .taste-shell{background:#19191b!important;border:0!important}html.rm .taste-shell header span{display:none!important}html.rm .taste-shell h2{font:500 var(--t5)/1.15 var(--display)!important}html.rm .taste-shell h3{font:500 var(--t4) var(--display)!important}html.rm .taste-shell input[type=checkbox]{accent-color:var(--lamp)}html.rm body.experience-ready .taste-shell button{border-color:transparent;background:var(--surface-2);color:var(--ink)}
+html.rm .lyr-page :is(.lyr-act,.lyr-empty button){border:0!important;background:var(--surface-1)!important}
+html.rm .trk :is(.trk-card,.trk-stat,.trk-live,.trk-notif,.trk-empty){border:0!important;background:none!important;padding-inline:0!important}html.rm .trk-pipe .trk-stat b{font:500 var(--t5) var(--display)}
+/* the Ask window */
+html.rm .or-back{background:#000b!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}html.rm .or-panel{padding:0!important;background:none!important;box-shadow:0 30px 80px #000c!important;animation:orIn .22s var(--ease)!important}html.rm .or-in{background:#19191b!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}html.rm .or-panel.thinking .or-in{box-shadow:inset 0 2px var(--lamp)}
+html.rm .or-top b{display:none!important}html.rm body.experience-ready .or-input,html.rm body.experience-ready .or-input:focus-visible{font:500 var(--t4) var(--display);box-shadow:none!important}html.rm .or-foot,html.rm .or-kbd{display:none!important}html.rm .or-list{border:0!important}
+html.rm .or-chips span,html.rm .or-sug .or-chip{border:0!important;background:var(--surface-1)!important;color:var(--ink)!important;font-size:var(--t2);font-weight:500}html.rm .or-sug .or-chip.sel{background:var(--surface-2)!important}html.rm .or-sug .or-chip small{color:var(--ink-2)}
+html.rm .or-g{font:500 var(--t2) 'DM Sans',sans-serif;letter-spacing:0;text-transform:none;color:var(--ink-2)}html.rm .or-row{border:0;min-height:52px}html.rm .or-row .or-ic,html.rm .or-row.vibe .or-ic{background:none!important;color:var(--ink-2)}html.rm .or-row .or-tx b{font-size:var(--t3);font-weight:500}html.rm .or-row .or-tx small{font-size:var(--t2)}html.rm .or-row .or-meta{border:0;color:var(--ink-2)}html.rm .or-x{border:0;background:var(--surface-1)}
+#home #airPlay,html.rm body.experience-ready #plus .airHero{border:0!important}
+
+/* ---------- Up next: your queue first; what Flow would add, small, under it. Steering, the path and the journey open with ··· ---------- */
+#queuePanel:not(.hide){display:flex;flex-direction:column}#queuePanel>*{order:1;margin-top:0}#queuePanel>.experience-queue-tools{order:2}#queuePanel>#flowBox{order:3}#queuePanel>.jr-bar{order:4}
+#queuePanel:not(.qt-flow) :is(.fl-thought,.fl-river,.fl-f,.fl-why,.fl-meter),#queuePanel:not(.qt-flow)>.jr-bar,.experience-queue-copy,.fl-h small{display:none!important}
+html.rm .experience-ready #queuePanel .experience-queue-tools{justify-content:flex-start;gap:var(--s5);margin:var(--s2) 0 var(--s5);padding:0;border:0;background:none}html.rm .experience-ready #queuePanel .experience-queue-tools button{padding:0;background:none!important;color:var(--ink-2)!important;font-size:var(--t2);font-weight:500}
+html.rm #queuePanel .fl{padding:0;background:none;border-radius:0}html.rm .fl-h{gap:var(--s3)}html.rm .fl-h>div{margin-right:auto}html.rm .fl-h b{font:500 var(--t4) var(--display);letter-spacing:-.02em}
+html.rm .fl-h button{min-height:44px;padding:0;border:0;background:none!important;color:var(--ink-2)!important;font-size:var(--t2);font-weight:500}html.rm .fl-h .fl-sw[aria-pressed=true]{color:var(--lamp)!important}html.rm .fl-more{min-width:44px;font-weight:700}
+html.rm .fl-doors{display:block}html.rm .fl-door{display:grid;grid-template-columns:44px minmax(0,1fr);grid-template-rows:auto auto;width:100%;min-height:60px;margin:0;padding:8px 0;border:0!important;border-radius:var(--r1);background:none!important;transform:none!important}html.rm .fl-door .art{grid-area:1/1/3/2;border-radius:4px}html.rm .fl-tt{grid-area:1/2;align-self:end;font-size:var(--t3);font-weight:500}html.rm .fl-ar{grid-area:2/2;font-size:var(--t2);color:var(--ink-2);opacity:1}
+html.rm .fl-dl{display:none!important}.qt-flow .fl-why{grid-column:2}html.rm .fl-door.fl-on .fl-tt{color:var(--lamp)}html.rm .fl-why i{background:none;padding:0;margin-right:var(--s2);color:var(--ink-2)}
+html.rm #right #lyricPanel .lyr-foot{text-align:left!important;justify-content:flex-start!important;margin:0!important;padding:0!important}
+#playAll{white-space:nowrap}[data-cx-view=search] #playAll{display:none!important}@media (max-width:359px){#libraryListing>.section-head .sub{display:none}}
+/* tablets and phones on their side: cover and title next to each other */
+@media (min-width:721px) and (max-width:860px){
+ html.rm #cxHeader:not(.cx-header-page){flex-direction:row;align-items:center!important;gap:var(--s5);padding:0;overflow:visible}html.rm #cxHeader:not(.cx-header-page)>.cx-mosaic{align-self:center;width:min(200px,42svh)!important;height:min(200px,42svh)!important;flex:none;margin-left:44px}html.rm #cxHeader .cx-back{left:0;top:0}
+ html.rm #cxHeader:not(.cx-header-page) .cx-actions:not(.cx-actions-2) button{flex:none!important}
+}
+/* a row of the queue: cover, name, and what you do with it */
+#queuePanel:not(.qt-flow) :is(.fs-dot,.jr-trans,.jr-pin:not([aria-pressed=true])){display:none!important}
+html.rm .cx-qh{font:500 var(--t2) 'DM Sans',sans-serif!important;letter-spacing:0!important;text-transform:none!important;color:var(--ink-2)!important}html.rm .cx-qh button{color:var(--ink-2)!important;font-weight:500}
+@media (min-width:721px){html.rm .cx-qrow{gap:var(--s3)}html.rm .cx-qtext b{font-size:var(--t2);font-weight:500}html.rm .cx-qtext small{font-size:12px;color:var(--ink-2)}}
+@media (min-width:721px) and (hover:hover){.cx-qrow :is(.cx-grip,.cx-qx){width:0!important;min-width:0!important;padding:0!important;margin:0!important;opacity:0;overflow:hidden}.cx-qrow:is(:hover,:focus-within,.ro-held) :is(.cx-grip,.cx-qx){width:32px!important;opacity:1}}

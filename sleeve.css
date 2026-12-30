@@ -68,11 +68,7 @@
 
 /* every page is titled the same way */
 .rm #outPage h1{margin:var(--s2) 0 var(--s2);font:500 clamp(40px,4vw,52px)/1.05 var(--display,'DM Sans',system-ui);letter-spacing:-.05em}
-/* settings: jump to a part */
-.sv-jump{display:flex;gap:var(--s2);margin:var(--s2) 0 var(--s4);padding:var(--s1) 0;overflow-x:auto;scrollbar-width:none}.sv-jump::-webkit-scrollbar{display:none}
-.sv-jump button{flex:none;min-height:44px;padding:0 var(--s3);border:0;border-radius:99px;background:var(--surface-2);color:var(--ink);font-size:14px;font-weight:600;white-space:nowrap}
-#settings button{margin-bottom:var(--s2)}.sv-jump button{margin:0!important}
-#settings :is(h2,h3){scroll-margin-top:72px}
+#settings button{margin-bottom:var(--s2)}
 /* Requests on a phone wears the same clothes as the rest */
 @media (max-width:720px){
  .rm .trk{background:#101012;-webkit-backdrop-filter:none;backdrop-filter:none}.rm .trk-top h2{font:500 40px/1.05 var(--display,'DM Sans',system-ui);letter-spacing:-.05em}.rm .trk-top h2 span{background:none!important;color:inherit!important;-webkit-text-fill-color:currentColor}

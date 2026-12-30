@@ -357,7 +357,7 @@
   paint();
  }
  function openPop() {
-  const r = chip.getBoundingClientRect(), w = Math.min(330, innerWidth - 24); pop.style.left = clamp(r.right - w, 12, innerWidth - w - 12) + 'px'; pop.style.top = (r.bottom + 8) + 'px';
+  const r = chip.getBoundingClientRect(), w = Math.min(330, innerWidth - 24); pop.style.left = clamp(r.right - w, 12, innerWidth - w - 12) + 'px'; pop.style.top = (r.bottom + 8) + 'px'; if (!r.width) { pop.style.left = (innerWidth - w) / 2 + 'px'; pop.style.top = '18vh'; } // its button waits under More
   const inp = pop.querySelector('input'); inp.value = $$('search')?.value || last?.request || ''; pop.classList.add('open'); inp.focus(); inp.select();
  }
  // Oracle: "DJ: late night chill 30 min" or "be my DJ ..." starts a session instead of building a one-shot mix.

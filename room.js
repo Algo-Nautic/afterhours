@@ -56,7 +56,7 @@
   for (const t of all) { const r = read(t.data); if (!r) continue; const p = t.parentNode; const g = D.createElement('rm-sign'); g.className = 'rm-g'; g.setAttribute('aria-hidden', 'true'); g.textContent = r[1]; t.replaceWith(node(r[0] === 'get' && p.dataset.expFeedback ? 'down' : r[0]), g, r[2]); } // the sign stays, unseen: others compare these words with what they last wrote
   for (const b of box.querySelectorAll('[data-h=delete],[data-s=remove-app]')) if (!b.querySelector('svg')) b.prepend(node('bin'), ' ');
  }
- const drawn = ['#cxHeader', '#trackDialog', '#mobileLibraryDrawer', '.ah-chips', '#experienceLibraryTools', '#right .expanded-actions', '#right .pk-row', '#right .cx-nowacts', '#queuePanel', '#experienceNowFeedback', '#right .experience-now-tools', '#experienceHome', '#cxShelf', '#home .hero', '#studio', '#oneBox', '.cx-selbar', '#lyricsPage .lyr-head'];
+ const drawn = ['#cxHeader', '#trackDialog', '#mobileLibraryDrawer', '.ah-chips', '#experienceLibraryTools', '#right .expanded-actions', '#right .pk-row', '#right .cx-nowacts', '#queuePanel', '#experienceNowFeedback', '#right .experience-now-head', '#right .experience-now-tools', '#experienceHome', '#cxShelf', '#home .hero', '#studio', '#oneBox', '.cx-selbar', '#lyricsPage .lyr-head'];
  const inkwell = new MutationObserver(l => { const seen = new Set(); for (const m of l) { const b = m.target.nodeType === 1 && m.target.isConnected && m.addedNodes.length ? m.target : null; if (b) seen.add(b); } for (const b of seen) attempt(() => draw(b)); });
  function ink() { for (const s of drawn) { const b = D.querySelector(s); if (b && !b._ink) { b._ink = true; attempt(() => draw(b)); inkwell.observe(b, { childList: true, subtree: true }); } } }
 

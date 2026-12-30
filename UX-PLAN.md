@@ -41,3 +41,10 @@ Afterhours should feel like one intelligent music player, not a gallery of AI mo
 - Queue ordering preserves IDs and duplicates, and does not start or skip playback.
 - Requested collection count is not inflated by duplicate vault entries or demo audio.
 - Phone controls remain legible, scrollable, keyboard-accessible, and free of overlay collisions.
+
+## Quiet by default
+
+- The cover is the only loud thing. The colour of the song that is on is kept for Play and for what is playing.
+- Six sizes of type and three colours of text. No outlines around things; space does the grouping.
+- A page shows one main action. The rest opens with ···, or shows on hover and keyboard focus. On touch screens everything a row can do stays visible.
+- A new tool goes under More by itself (a button in `.ah-chips`, `#experienceLibraryTools` or `.dna-launch`). It does not get a place on every screen.

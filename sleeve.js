@@ -102,12 +102,6 @@
  // The desktop panel: what is measured and tuned about a song opens under one button.
  const head = D.querySelector('.experience-now-head'), right = $('right');
  if (head && right) { const b = D.createElement('button'); b.type = 'button'; b.className = 'sv-about'; b.setAttribute('aria-expanded', 'false'); b.textContent = 'About'; b.setAttribute('aria-label', 'About this song'); b.onclick = () => b.setAttribute('aria-expanded', String(right.classList.toggle('sv-open'))); head.append(b); }
- // Settings are long: a row with the names of their parts, made each time from the headings that are there.
- const box = $('settings'); if (box) new MutationObserver(() => {
-  if (!box.open) return; const parts = [...box.querySelectorAll('h3')].filter(h => h.offsetHeight && h.textContent.trim() && !h.closest('dialog dialog')); let row = box.querySelector('.sv-jump'); if (parts.length < 4) return row?.remove();
-  if (!row) { row = D.createElement('div'); row.className = 'sv-jump'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Parts of settings'); (box.querySelector('h2') || box.firstElementChild).after(row); }
-  row.replaceChildren(...parts.map(h => { const b = D.createElement('button'); b.type = 'button'; b.textContent = h.textContent.trim(); b.onclick = () => { h.tabIndex = -1; h.scrollIntoView({ block: 'start', behavior: still.matches ? 'instant' : 'smooth' }); h.focus({ preventScroll: true }); }; return b; }));
- }).observe(box, { attributes: true, attributeFilter: ['open'] });
  // The record in the sleeve of the list that is playing comes out and turns.
  const turn = () => { const h = header(); h?.classList.toggle('sv-on', !audio.paused && G.AfterhoursConnect?.context()?.v === view); };
  for (const n of ['playing', 'pause']) audio.addEventListener(n, turn);
