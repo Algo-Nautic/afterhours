@@ -19,7 +19,11 @@ Afterhours is a static, mobile-first private music player. Production is the `ma
 | Mobile interaction | `mobile.js`, `mobile.css` |
 | Top and order of Home | `pile.js`, `pile.css` |
 | Covers that travel, piles, desktop player panel | `sleeve.js`, `sleeve.css` |
-| The quiet layer: type, colour, what is shown at once, More, settings in five parts | `quiet.js`, `quiet.css` (loaded last) |
+| The quiet layer: type, colour, what is shown at once, More, settings in five parts | `quiet.js`, `quiet.css` |
+| Now Playing on a phone as a rail of covers, and the covers that come next | `deck.js` |
+| The crate in Library, cover shelves on Playlists and artist pages, shelves that lean, holding a cover on Home | `riffle.js` |
+| Settings as record spines, the sleep dial | `panel.js` |
+| Styles of these three | `hands.css` (loaded last) |
 | Listening insights and smart UI | `studio.js`, `studio.css` |
 | Public-metadata discovery | `discovery.js` |
 | Listening synchronization | `stats.js`, `stats-worker/` |

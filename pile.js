@@ -82,9 +82,9 @@
  stack.addEventListener('pointerdown', e => { if (e.button || !pile.length) return; const x = e.target.closest('.pl-sleeve[data-at="0"]'); if (x) hold = { x, id: e.pointerId, from: e.clientX, y: e.clientY, at: e.timeStamp, dx: 0, last: [e.clientX, e.timeStamp], v: 0 }; });
  stack.addEventListener('pointermove', e => {
   if (!hold || e.pointerId !== hold.id) return; const dx = e.clientX - hold.from; if (!hold.on) { if (Math.hypot(dx, e.clientY - hold.y) < 8) return; if (Math.abs(dx) < Math.abs(e.clientY - hold.y)) return void (hold = null); hold.on = true; stack.setPointerCapture(e.pointerId); hold.x.classList.add('held'); }
-  const dt = e.timeStamp - hold.last[1]; if (dt > 0) hold.v = .6 * hold.v + .4 * (e.clientX - hold.last[0]) / dt; hold.last = [e.clientX, e.timeStamp]; hold.dx = dx; hold.x.style.setProperty('--hx', (pile.length > 1 ? dx : dx / 4) + 'px');
+  const dt = e.timeStamp - hold.last[1]; if (dt > 0) hold.v = .6 * hold.v + .4 * (e.clientX - hold.last[0]) / dt; hold.last = [e.clientX, e.timeStamp]; hold.dx = dx; hold.x.style.setProperty('--hx', (pile.length > 1 ? dx : dx / 4) + 'px'); stack.classList.add('pulled'); stack.style.setProperty('--p', pile.length > 1 ? Math.min(1, Math.abs(dx) / (hold.x.offsetWidth * .9)).toFixed(3) : 0); // the ones under it come forward as it leaves
  });
- const drop = e => { if (!hold || e.pointerId !== hold.id) return; const h = hold; hold = null; h.x.classList.remove('held'); h.x.style.removeProperty('--hx');
+ const drop = e => { if (!hold || e.pointerId !== hold.id) return; const h = hold; hold = null; h.x.classList.remove('held'); h.x.style.removeProperty('--hx'); stack.classList.remove('pulled'); stack.style.removeProperty('--p');
   if (!h.on) return e.type === 'pointerup' && play(); if (e.timeStamp - h.last[1] > 90) h.v = 0;
   if (e.type === 'pointerup' && (Math.abs(h.dx) > h.x.offsetWidth * .3 || Math.abs(h.v) > .5 && h.v * h.dx > 0)) next(Math.sign(h.dx)); };
  stack.addEventListener('pointerup', drop); stack.addEventListener('pointercancel', drop); stack.addEventListener('dragstart', e => e.preventDefault());

@@ -49,7 +49,7 @@
  function fold() {
   if (!set?.open) return; const t = set.querySelector(':scope>h2'); if (t) t.textContent = 'Settings'; const kids = [...set.children]; let part = null, first = null; const HOME = { tasteHistorySettings: 'Library', clearDemo: 'Library', cxRemovedRow: 'Library' };
   for (const el of kids) {
-   if (el.matches('.close,.qt-part,script,style') || el === set.querySelector(':scope>h2')) { if (el.matches('.qt-part')) part = null; continue; }
+   if (el.matches('.close,.qt-part,.st-spines,script,style') || el === set.querySelector(':scope>h2')) { if (el.matches('.qt-part')) part = null; continue; }
    if (el.matches('hr')) { el.remove(); part = null; continue; }
    // A heading takes what follows it; a block with its own heading is a part by itself; everything loose is everyday playback.
    const inner = !el.matches('h3') && el.querySelector('h3'); if (el.matches('h3')) { part = make(groupOf(el.textContent.trim())); part.append(el); continue; }
@@ -64,7 +64,7 @@
   const now = [...set.querySelectorAll(':scope>.qt-part')], old = now.find(d => d.dataset.name === name); if (old) return old; const d = D.createElement('details'), s = D.createElement('summary'), rank = n => { const i = PARTS.indexOf(n); return i < 0 ? 99 : i; };
   d.className = 'qt-part'; d.dataset.name = name; d.name = 'settings'; s.append(name); d.append(s); const after = now.filter(x => rank(x.dataset.name) <= rank(name)).at(-1) || set.querySelector(':scope>h2'); after ? after.after(d) : set.prepend(d); return d;
  }
- if (set) new MutationObserver(l => { if (l.some(m => m.type === 'attributes' || [...m.addedNodes].some(n => n.nodeType === 1 && !n.matches('.qt-part')))) fold(); }).observe(set, { attributes: true, attributeFilter: ['open'], childList: true });
+ if (set) new MutationObserver(l => { if (l.some(m => m.type === 'attributes' || [...m.addedNodes].some(n => n.nodeType === 1 && !n.matches('.qt-part,.st-spines')))) fold(); }).observe(set, { attributes: true, attributeFilter: ['open'], childList: true });
 
  // ---------- the library plays from its own title ----------
  const head = D.querySelector('#libraryListing>.section-head'), whole = $('playAll'); if (head && whole) { whole.textContent = '▶ Play'; whole.setAttribute('aria-label', 'Play the whole collection'); head.append(whole); }

@@ -2,17 +2,17 @@
 #home{container-type:inline-size}
 #home .pl{display:grid;gap:0 var(--s5);margin:0;overflow-x:clip}
 .pl h1{font:600 var(--t-l)/1.3 'DM Sans',system-ui,sans-serif;letter-spacing:0;color:var(--ink-2);margin:0 0 var(--s3)}
-.pl-stack{--w:min(66cqi,34svh,272px);position:relative;height:var(--w);margin:var(--s2) 0 var(--s4);touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.pl-stack{--p:0;--w:min(66cqi,34svh,272px);position:relative;height:var(--w);margin:var(--s2) 0 var(--s4);touch-action:pan-y;-webkit-user-select:none;user-select:none}
 .pl-sleeve{position:absolute;left:0;top:0;width:var(--w);height:var(--w);border-radius:6px;overflow:hidden;background:var(--solid);box-shadow:0 1px 0 #ffffff2b inset,0 10px 26px #0009,0 0 0 1px #0006;transform-origin:50% 60%;transition:transform var(--slow) var(--ease),opacity .2s;-webkit-touch-callout:none}
 .pl-sleeve .art{width:100%!important;height:100%!important;border-radius:0!important;pointer-events:none;font-size:72px}
 /* a song not yet listened to by sonic.js has a plain sleeve: it gets a paper label with its album */
 .pl-sleeve:has(.art[data-provisional])::before{content:attr(data-label);position:absolute;z-index:1;left:9%;bottom:9%;max-width:70%;padding:9px 12px 10px;background:#e9e4d6;color:#1c1a17;font:600 15px/1.2 'DM Sans',system-ui,sans-serif;transform:rotate(-1.2deg);box-shadow:0 1px 3px #0008}
 .pl-sleeve::after{z-index:2;content:'';position:absolute;inset:0;background:#0d0d0f;opacity:0;transition:opacity var(--slow);pointer-events:none}
 .pl-sleeve[data-at="0"]{z-index:5;cursor:grab;transform:translateX(var(--hx,0)) rotate(calc(var(--hx,0px)/1px*.04deg))}
-.pl-sleeve.held{transition:none;cursor:grabbing}
-.pl-sleeve[data-at="1"]{z-index:4;transform:translate(calc(var(--w)*.13),-1%) rotate(calc(3deg + var(--tilt)/2)) scale(.97)}.pl-sleeve[data-at="1"]::after{opacity:.22}
-.pl-sleeve[data-at="2"]{z-index:3;transform:translate(calc(var(--w)*.25),0) rotate(calc(6deg + var(--tilt)/2)) scale(.94)}.pl-sleeve[data-at="2"]::after{opacity:.42}
-.pl-sleeve[data-at="3"]{z-index:2;transform:translate(calc(var(--w)*.36),2%) rotate(calc(9deg + var(--tilt)/2)) scale(.91)}.pl-sleeve[data-at="3"]::after{opacity:.6}
+.pl-sleeve.held,.pl-stack.pulled .pl-sleeve,.pl-stack.pulled .pl-sleeve::after{transition:none}.pl-sleeve.held{cursor:grabbing}
+.pl-sleeve[data-at="1"]{z-index:4;transform:translate(calc(var(--w)*.13*(1 - var(--p))),calc(-1%*(1 - var(--p)))) rotate(calc((3deg + var(--tilt)/2)*(1 - var(--p)))) scale(calc(.97 + .03*var(--p)))}.pl-sleeve[data-at="1"]::after{opacity:calc(.22*(1 - var(--p)))}
+.pl-sleeve[data-at="2"]{z-index:3;transform:translate(calc(var(--w)*(.25 - .12*var(--p))),0) rotate(calc(6deg - 3deg*var(--p) + var(--tilt)/2)) scale(calc(.94 + .03*var(--p)))}.pl-sleeve[data-at="2"]::after{opacity:calc(.42 - .2*var(--p))}
+.pl-sleeve[data-at="3"]{z-index:2;transform:translate(calc(var(--w)*(.36 - .11*var(--p))),calc(2%*(1 - var(--p)))) rotate(calc(9deg - 3deg*var(--p) + var(--tilt)/2)) scale(calc(.91 + .03*var(--p)))}.pl-sleeve[data-at="3"]::after{opacity:calc(.6 - .18*var(--p))}
 .pl-sleeve[data-at="4"]{z-index:1;opacity:0;transform:translate(calc(var(--w)*.4),2%) rotate(12deg) scale(.88)}
 .pl-sleeve[data-gone],.pl-sleeve[data-at=away]{z-index:6;opacity:0;transform:translate(calc(var(--dx,-1)*110%),4%) rotate(calc(var(--dx,-1)*14deg));transition-duration:.34s,.3s}
 .pl h2{font-family:var(--display,'DM Sans',system-ui,sans-serif);color:var(--ink);font-size:clamp(28px,8vw,34px);line-height:1.08;letter-spacing:-.03em;margin:0;text-wrap:balance;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
