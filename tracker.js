@@ -268,7 +268,7 @@
 <div class="trk-top"><h2>Your <span>requests</span></h2><button class="trk-btn" data-trk-refresh>↻ Refresh</button><button class="trk-x" aria-label="Close">✕</button></div>
 <div class="trk-live" aria-live="polite">${live}</div>
 <form class="trk-live trk-yt" data-trk-yt><span style="font-size:18px">◉</span><b>Inhale from YouTube</b><span class="muted">· paste a video link and we fetch that song in full quality</span><div class="trk-key"><input type="url" inputmode="url" placeholder="https://youtu.be/…" aria-label="YouTube link"><button class="trk-btn go">Inhale</button></div></form>
-${notifState === 'default' ? '<div class="trk-notif"><span>🔔 Get a notification the moment a song lands in your library.</span><button class="trk-btn go" data-trk-notify>Turn on</button></div>' : notifState === 'denied' ? '<div class="trk-notif"><span>Notifications are blocked for this site — you will still see an in-app banner. Enable them in browser settings to get alerts.</span></div>' : ''}
+${notifState === 'default' ? '<div class="trk-notif"><span>Get a notification the moment a song lands in your library.</span><button class="trk-btn go" data-trk-notify>Turn on</button></div>' : notifState === 'denied' ? '<div class="trk-notif"><span>Notifications are blocked for this site — you will still see an in-app banner. Enable them in browser settings to get alerts.</span></div>' : ''}
 <div class="trk-pipe">${stat(pending.length, 'waiting for you')}${stat(arrived.length, 'arrived')}${stat(cloud ? (cloud.queue?.length || 0) : null, 'queued in cloud')}${stat(cloud ? (cloud.busy ? 1 : 0) : null, 'downloading now')}${stat(cloud?.catalogue?.tracks, 'songs in cloud')}</div>
 <div class="trk-h">In progress · ${pending.length}</div>
 ${pending.length ? pending.map(x => {

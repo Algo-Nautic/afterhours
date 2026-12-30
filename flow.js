@@ -217,7 +217,8 @@
  const save = () => ls.set(LS, st);
  let lastDoors = [], lastPlan = [], forId = null, flowPick = null, userPick = null /* a door you tapped: yours, not Flow's */, asked = null, startedAt = 0, prevWasAuto = null, dirty = false;
 
- function library() { try { return (TA()?.library?.() || g('tracks') || []).filter(t => { try { return g('playable')(t); } catch { return true; } }); } catch { return []; } }
+ // The demo songs are for a library that is still empty.
+ function library() { try { const l = (TA()?.library?.() || g('tracks') || []).filter(t => { try { return g('playable')(t); } catch { return true; } }); return l.some(t => !t.demo) ? l.filter(t => !t.demo) : l; } catch { return []; } }
  function journal() { try { return TA()?.journal?.() || {}; } catch { return {}; } }
  function profile(t, j) {
   const k = keyOf(t), r = j.tracks?.[k] || {}, f = (() => { try { return S()?.isReal?.(t) ? S().features(t) : null; } catch { return null; } })();

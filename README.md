@@ -195,6 +195,8 @@ Music DNA reads available journal events, merging device and synced entries by e
 
 Home opens on a pile of sleeves. The top one is what to play now, with the reason: the song you stopped in the middle of, or the first pick from your listening. **Play** starts it and goes on down the pile; **Another**, or a flick, passes it, and **Back** takes that back. Below come Jump back in (filled up with the albums you last heard), New this week, your pins, Daily Radio and playlists. The numbers are last.
 
+A cover is one object everywhere: tap it and it travels to its page, **‹** takes it back, and playing a song sends its cover to the player. In Now Playing, flick the cover left for the next song and right for the one before. Playlists and mixes are piles of the covers they really hold. With Reduce Motion nothing travels.
+
 ### Pulse
 
 Open Music DNA → Pulse for six weeks of listening. Compare artist time in the final seven local days against the seven before them. Tap any date to replay it, or try Lost rotation for tracks absent from the final week. Only recorded plays contribute. Playback and playlist saving use the first 50 available tracks, with the existing manual queue taking priority.
