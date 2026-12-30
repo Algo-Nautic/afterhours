@@ -28,24 +28,25 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 | 13 | AH-R03 | Exact seeking in Safari on Mac | P1 | 4 | 0.8 | 2 | 2 | 11.3 | blocked |
 | 14 | AH-R06 | Favourites and playlists survive a lost device | P0 | 5 | 0.85 | 4 | 2 | 10.6 | done |
 | 15 | AH-R08 | Weekly health summary on the device | P2 | 2 | 0.7 | 2 | 1 | 9.9 | done |
-| 16 | AH-R20 | Key and token rotation in the app | P1 | 4 | 0.8 | 3 | 2 | 9.2 | in progress |
-| 17 | AH-R16 | Offline by habit | P2 | 4 | 0.7 | 3 | 2 | 8.1 | done |
-| 18 | AH-R12 | Search that is one box | P1 | 4 | 0.7 | 5 | 2 | 6.3 | in progress |
-| 19 | AH-R09 | Smaller, faster start | P2 | 3 | 0.8 | 4 | 2 | 6 | todo |
-| 20 | AH-R22 | Ask in words, answered from your library | P3 | 2 | 0.6 | 4 | 1 | 6 | todo |
-| 21 | AH-R30 | Large text and VoiceOver | P1 | 3 | 0.8 | 4 | 2 | 6 | in progress |
-| 22 | AH-R24 | Equalizer: computers only | P4 | 1 | 0.8 | 2 | 1 | 5.7 | todo |
-| 23 | AH-R14 | Smart playlists that keep themselves | P2 | 3 | 0.7 | 4 | 2 | 5.2 | done |
-| 24 | AH-R23 | Fix wrong titles and duplicates in place | P2 | 3 | 0.7 | 5 | 2 | 4.7 | todo |
-| 25 | AH-R04 | Exact seeking for variable-rate MP3 | P2 | 2 | 0.8 | 3 | 2 | 4.6 | todo |
-| 26 | AH-R29 | Remove what nobody uses | P2 | 3 | 0.6 | 6 | 2 | 3.7 | todo |
-| 27 | AH-R05 | Seek at once on a song that is still downloading | P1 | 4 | 0.6 | 6 | 3 | 3.3 | todo |
-| 28 | AH-R27 | Database growth limit | P3 | 2 | 0.7 | 4 | 3 | 2.3 | todo |
-| 29 | AH-R18 | Remote control between your devices | P3 | 2 | 0.5 | 6 | 2 | 2 | todo |
-| 30 | AH-R21 | Merge the intelligence engines | P2 | 3 | 0.6 | 10 | 3 | 1.9 | todo |
-| 31 | AH-R10 | Even loudness on iPhone | P2 | 3 | 0.4 | 5 | 3 | 1.8 | todo |
-| 32 | AH-R31 | Architecture: explicit modules | P3 | 3 | 0.6 | 15 | 3 | 1.5 | todo |
-| 33 | AH-R11 | Gapless albums on iPhone | P2 | 3 | 0.4 | 8 | 3 | 1.4 | todo |
+| 16 | AH-R35 | Covers you can handle on every screen | P2 | 4 | 0.7 | 2 | 2 | 9.9 | done |
+| 17 | AH-R20 | Key and token rotation in the app | P1 | 4 | 0.8 | 3 | 2 | 9.2 | in progress |
+| 18 | AH-R16 | Offline by habit | P2 | 4 | 0.7 | 3 | 2 | 8.1 | done |
+| 19 | AH-R12 | Search that is one box | P1 | 4 | 0.7 | 5 | 2 | 6.3 | in progress |
+| 20 | AH-R09 | Smaller, faster start | P2 | 3 | 0.8 | 4 | 2 | 6 | todo |
+| 21 | AH-R22 | Ask in words, answered from your library | P3 | 2 | 0.6 | 4 | 1 | 6 | todo |
+| 22 | AH-R30 | Large text and VoiceOver | P1 | 3 | 0.8 | 4 | 2 | 6 | in progress |
+| 23 | AH-R24 | Equalizer: computers only | P4 | 1 | 0.8 | 2 | 1 | 5.7 | todo |
+| 24 | AH-R14 | Smart playlists that keep themselves | P2 | 3 | 0.7 | 4 | 2 | 5.2 | done |
+| 25 | AH-R23 | Fix wrong titles and duplicates in place | P2 | 3 | 0.7 | 5 | 2 | 4.7 | todo |
+| 26 | AH-R04 | Exact seeking for variable-rate MP3 | P2 | 2 | 0.8 | 3 | 2 | 4.6 | todo |
+| 27 | AH-R29 | Remove what nobody uses | P2 | 3 | 0.6 | 6 | 2 | 3.7 | todo |
+| 28 | AH-R05 | Seek at once on a song that is still downloading | P1 | 4 | 0.6 | 6 | 3 | 3.3 | todo |
+| 29 | AH-R27 | Database growth limit | P3 | 2 | 0.7 | 4 | 3 | 2.3 | todo |
+| 30 | AH-R18 | Remote control between your devices | P3 | 2 | 0.5 | 6 | 2 | 2 | todo |
+| 31 | AH-R21 | Merge the intelligence engines | P2 | 3 | 0.6 | 10 | 3 | 1.9 | todo |
+| 32 | AH-R10 | Even loudness on iPhone | P2 | 3 | 0.4 | 5 | 3 | 1.8 | todo |
+| 33 | AH-R31 | Architecture: explicit modules | P3 | 3 | 0.6 | 15 | 3 | 1.5 | todo |
+| 34 | AH-R11 | Gapless albums on iPhone | P2 | 3 | 0.4 | 8 | 3 | 1.4 | todo |
 
 # M1 Reliability (months 1–3)
 
@@ -349,6 +350,22 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 - **Success:** More requests and fewer “Not for me” per scan
 - **Tasks:** 1. Taste 2. Similar artists 3. Radar 4. Trending
 - **Evidence:** Automated-tested with a made-up history; not measured on the owner's real listening
+
+## AH-R35 Covers you can handle on every screen
+
+*Epic: Personalization · P2 · done in agent/claude/discovery-taste*
+
+- **Problem:** Home felt good under the finger; the player and the other pages were lists and buttons that only changed
+- **Solution:** deck.js: a rail of covers in Now Playing; riffle.js: a crate in Library and shelves; panel.js: settings spines and a sleep dial
+- **Impact:** 4/5 · **Complexity:** medium · **Effort:** 2 days · **Risk:** 2/3
+- **Depends on:** none
+- **Risks:** 3D covers may drop frames on an old iPhone; only the covers near the middle are in the page
+- **Accepted when:** The rail follows the finger one to one and plays the song you were heading for; Every gesture also has a button or a key; The list does not move while you type a search; Reduce Motion works
+- **Tested by:** tests/hands.test.cjs; tests/e2e/hands.e2e.mjs; tests/e2e/playback.e2e.mjs
+- **Platform limits:** Safari on iPhone has no vibration for web pages
+- **Success:** The owner uses the rail and the crate on the phone
+- **Tasks:** 1. Rail 2. Crate and shelves 3. Spines and dial 4. Home gestures
+- **Evidence:** Automated-tested; feel and frame rate on a real iPhone: physical device required
 
 # M4 Ecosystem (10–12)
 

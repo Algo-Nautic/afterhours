@@ -1,0 +1,100 @@
+/* hands.css: what you can take hold of. The rail of sleeves in Now Playing (deck.js), crates and shelves (riffle.js), the settings
+   spines and the sleep dial (panel.js). Values come from look.css. Loaded last. */
+
+/* ---------- Now Playing: a rail of sleeves ---------- */
+.dk,.dk-next{display:none}
+@media (max-width:720px) and (orientation:portrait){
+ .rm .experience-ready #right.mobile-open{overflow:hidden auto;--room:clamp(210px,calc(100dvh - 346px - env(safe-area-inset-bottom,0px)),118vw);--sz:min(calc(100vw - 78px),calc(var(--room) - 72px));--top:clamp(60px,calc(var(--room) - var(--sz) - 26px),112px);--np-art:calc(var(--top) + var(--sz) + 26px)}
+ .rm #right.mobile-open>.dk{display:block;order:1;position:relative!important;z-index:1;width:var(--sz);height:0;margin:calc(var(--top) + env(safe-area-inset-top,0px)) auto 0}
+ .rm #right.mobile-open>#nowArt{z-index:2;width:var(--sz)!important;height:var(--sz);margin:0 auto 26px!important;-webkit-mask:none;mask:none;overflow:visible;touch-action:pan-y;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+ .rm #right.mobile-open>#nowArt::after{display:none}
+ .dk-s{position:absolute;left:0;top:0;width:var(--sz);height:var(--sz);touch-action:pan-y;will-change:translate;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+ .dk-top{z-index:4;pointer-events:none}.dk:has(.dk-top){z-index:3}
+ .rm #right.mobile-open :is(#nowArt,.dk-s)>.art{width:100%!important;height:100%!important;margin:0!important;border-radius:5px!important;box-shadow:0 1px 0 #ffffff30 inset,0 18px 40px #0009,0 2px 8px #0007!important;font-size:90px}
+ .dk-s::after{content:'';position:absolute;inset:0;border-radius:5px;background:#0b0a0c;opacity:var(--dark,0);pointer-events:none}
+ /* paused, the sleeve lies back; it stands up again when the music does */
+ .rm #right.mobile-open :is(#nowArt,.dk-top)>.art{transition:scale .5s cubic-bezier(.3,1.5,.5,1),opacity .2s}
+ html.rm:not(.ah-playing) #right.mobile-open:not(.rm-moving) :is(#nowArt,.dk-top)>.art{scale:.93}
+ #nowArt.dk-held{cursor:grabbing}.rm #right.rm-scrub .dk{opacity:.2}.dk{transition:opacity .2s}#right:has(.pk-scratching) .dk{opacity:0}
+ .rm #right.mobile-open>#nowArt.pk-scratching .art{width:100%!important;border-radius:50%!important}
+ .rm-time{top:calc(var(--top) + env(safe-area-inset-top,0px) + var(--sz)/2 - 56px)}
+ .rm .stage-ly .stage-line{padding:44px 18px 18px;background:linear-gradient(0deg,#0b0a0cd9,#0b0a0c00);border-radius:0 0 5px 5px}
+ .rm #right.mobile-open .now-title{font-size:clamp(26px,7.6vw,34px)}
+ /* what comes next */
+ .dk-next:not([hidden]){display:flex;gap:12px;margin:10px -24px 0;padding:4px 24px 6px;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding:0 24px;scrollbar-width:none;overscroll-behavior-x:contain}.dk-next::-webkit-scrollbar{display:none}
+ .dk-next button{flex:0 0 92px;min-width:0;padding:0;border:0;background:none;color:#d4d0c7;text-align:left;scroll-snap-align:start}
+ .rm .dk-next .art{width:92px!important;height:92px!important;font-size:30px;box-shadow:0 6px 16px #0007!important}
+ .dk-next b{display:block;margin-top:7px;font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+@media (max-width:720px) and (orientation:portrait) and (max-height:760px){
+ /* a short phone: Karaoke and Vinyl stand beside the cover as round buttons */
+ .rm .experience-ready #right.mobile-open{--sz:min(calc(100vw - 124px),calc(var(--room) - 72px));--top:60px}
+ #right.mobile-open .right-title :is(.kara-direct,.vx-open){font-size:0!important;width:44px;height:44px;min-height:44px;padding:0!important;justify-content:center;gap:0}
+ #right.mobile-open .right-title .kara-direct::before{content:'';width:20px;height:20px;background:currentColor;-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat;--i:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='16' cy='7.5' r='4'/%3E%3Cpath d='M12.7 9.8 4.5 18.2l1.6 1.6 8.3-8.2'/%3E%3C/svg%3E")}
+}
+@media (max-width:720px) and (orientation:portrait) and (max-height:620px){.rm .experience-ready #right.mobile-open{--room:clamp(190px,calc(100dvh - 292px),118vw)}}
+/* slower the further the finger is from the line (devices.js) */
+.rm-fine .rm-time::after{content:'Fine';display:block;margin-top:6px;font:500 17px 'DM Sans',sans-serif;letter-spacing:0}
+
+/* ---------- the crate at the top of Library ---------- */
+.rf{position:relative;margin:var(--s2) 0 var(--s5);--sz:210px}.rf[hidden]{display:none}
+.rf-of{display:flex;gap:22px}.rf-of button{min-height:44px;min-width:44px;padding:0;border:0;background:none;color:var(--ink-2);font:500 var(--t3,16px) 'DM Sans',sans-serif}.rf-of button[aria-pressed=true]{color:var(--ink);box-shadow:inset 0 -2px var(--lamp)}
+.rf-view{position:relative;height:calc(var(--sz) + 34px);margin:0 calc(-1*var(--ah-pad,0px));overflow:auto hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-tap-highlight-color:transparent}.rf-view::-webkit-scrollbar{display:none}
+.rf-view.rf-pulled{scroll-snap-type:none}@media (hover:hover){.rf-view{cursor:grab}.rf-pulled,.rf-pulled *{cursor:grabbing!important}}
+.rf-stage{position:sticky;left:0;z-index:1;height:100%;perspective:760px;perspective-origin:50% 42%;overflow:hidden}
+/* one place to stop for every record */
+.rf-track{position:relative;height:100%}.rf-slots{position:absolute;left:0;top:0;display:flex;height:1px;pointer-events:none}.rf-slots i{flex:none;width:var(--step,96px);scroll-snap-align:center}
+.rf-s{position:absolute;left:calc(50% - var(--sz)/2);top:10px;width:var(--sz);height:var(--sz);padding:0;border:0;background:none;will-change:transform;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.rm .rf-s .art{width:100%!important;height:100%!important;border-radius:4px!important;font-size:70px;box-shadow:0 1px 0 #ffffff2b inset,0 12px 26px #000a!important;pointer-events:none}
+.rf-s::after{content:'';position:absolute;inset:0;border-radius:4px;background:#0b0a0c;opacity:var(--dark,0);pointer-events:none}
+.experience-ready .rf-s[data-go]:active .art{scale:.97}.rf-s .art{transition:scale .2s}
+.rf-front{display:grid;grid-template-columns:minmax(0,1fr) 52px;align-items:center;gap:var(--s4);margin-top:2px}
+.rf-name{min-height:52px;padding:0;border:0;background:none;color:var(--ink);text-align:left;overflow:hidden}.rf-name b,.rf-name small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rf-name b{font:500 24px/1.2 var(--display);letter-spacing:-.03em}.rf-name small{margin-top:2px;font-size:14px;color:var(--ink-2)}
+html.rm .rf-play{width:52px;height:52px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:var(--lamp);color:var(--on-lamp);font-size:19px}html.rm .rf-play:hover{color:var(--on-lamp)}
+.rf-few .rf-abc{display:none}.rf-abc{position:relative;height:44px;margin-top:var(--s2)}.rf-letters{position:absolute;inset:0 8px;pointer-events:none}
+.rf-letters span{position:absolute;top:50%;transform:translate(-50%,-50%);font:500 12px 'DM Sans',sans-serif;color:var(--ink-2);transition:transform .22s var(--ease),color .15s}.rf-letters .on{color:var(--lamp);transform:translate(-50%,-50%) scale(1.5)}
+.rf-abc input{position:absolute;inset:0;width:100%;height:44px;margin:0;opacity:0;touch-action:none;cursor:ew-resize}.rf-abc:has(input:focus-visible){outline:2px solid var(--ink);outline-offset:2px;border-radius:8px}
+.rf-big{position:absolute;z-index:60;left:50%;top:calc(44px + var(--sz)/2);transform:translate(-50%,-40%) scale(.8);font:500 128px/1 var(--display);letter-spacing:-.06em;color:#fff;text-shadow:0 4px 40px #000;opacity:0;transition:opacity .16s,transform .3s var(--ease);pointer-events:none}.rf-sliding .rf-big{opacity:1;transform:translate(-50%,-50%)}.rf-sliding .rf-stage{opacity:.45}.rf-stage{transition:opacity .16s}
+@media (min-width:721px){.rf-front{grid-template-columns:minmax(0,340px) 52px;justify-content:center}.rf-name{text-align:center}.rf-of{justify-content:center}}
+
+/* ---------- shelves ---------- */
+html.rm #cxHeader .rf-small .jb-open{display:block;width:100%;min-height:0;padding:0!important}.rf-small .jb-open :is(b,small){display:block}
+.rf-other{margin:var(--s4) 0 var(--s5)!important}.rf-other h2{font:500 var(--t4,20px)/1.2 var(--display)!important;letter-spacing:-.02em!important}
+.rf-small{margin-bottom:var(--s4)}.rm .rf-small .jb-card{flex-basis:104px}.rm .rf-small .jb-open .art{width:104px!important;height:104px!important}.rm .rf-small .jb-open b{margin-top:8px;font-size:14px;font-weight:500}
+@media (min-width:721px){#libraryListing .cx-pinned{grid-template-columns:minmax(0,1fr)}}#libraryListing .cx-pinned>*{min-width:0}
+/* pushed, a shelf leans the way it goes; standing playlists tip like books */
+.rf-lean{perspective:900px}.rf-lean>*{rotate:y calc(var(--lean,0)*1.5deg);will-change:rotate}.rf-lean>.cx-tile{rotate:z calc(var(--lean,0)*-.32deg);transform-origin:50% 100%}.cx-header-page .rf-lean>.cx-tile{rotate:none}
+.rf-pulled{cursor:grabbing;scroll-snap-type:none!important}.rf-pulled *{pointer-events:none}.jb-row,.pins-row,.cx-shelf-row,.o-cards{overscroll-behavior-x:contain}
+/* held, a cover lets its record out */
+#home .jb-open{position:relative;z-index:0;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}#home .jb-open .art{position:relative;z-index:1}
+#home .jb-open::before{content:'';position:absolute;left:3%;top:0;width:94%;aspect-ratio:1;border-radius:50%;opacity:0;background:radial-gradient(circle,#0b0b0d 0 2.2%,var(--lamp,var(--accent)) 2.6% 16%,#0000 16.5%),conic-gradient(from 20deg,#fff0 0 8%,#ffffff2e 12%,#fff0 17% 50%,#ffffff22 60%,#fff0 66%),repeating-radial-gradient(circle,#141416 0 1.5px,#1f1f23 2px 3px);box-shadow:0 8px 24px #000a;transition:translate .5s cubic-bezier(.3,1.3,.5,1),opacity .12s .3s}
+#home .rf-out{z-index:4}#home .rf-out .jb-open::before{translate:46% 0;opacity:1;transition-delay:0s;animation:sv-turn 2.4s linear infinite}#home .rf-out .jb-open .art{transform:translateX(-6%) rotate(-2deg)!important;transition:transform .4s cubic-bezier(.3,1.4,.5,1)}
+
+/* ---------- settings: spines ---------- */
+.st-spines{display:none}
+@media (max-width:720px){
+ html.rm #settings[open]{min-height:min(620px,78dvh);align-content:start}
+ .st-spines{display:flex;align-items:flex-end;gap:4px;height:132px;margin:0 0 var(--s4)}.rm #settings .qt-part>summary{display:none}.rm #settings .qt-part+.qt-part{border:0}
+ html.rm .experience-ready #settings .st-spines button{position:relative;flex:0 0 48px;min-width:0;height:120px;margin:0;padding:0;border:0;border-radius:3px;overflow:hidden;background:linear-gradient(90deg,#0006,#0000 16%,#0000 84%,#0005),hsl(var(--h,30) 26% 25%);color:#f4f1ea;transition:flex-grow .42s cubic-bezier(.25,1.2,.4,1),height .3s var(--ease)}
+ #settings .st-spines button:nth-child(1){--h:22}#settings .st-spines button:nth-child(2){--h:205}#settings .st-spines button:nth-child(3){--h:335}#settings .st-spines button:nth-child(4){--h:150}#settings .st-spines button:nth-child(5){--h:262}
+ .rm #settings .st-spines button:nth-child(even){height:112px}
+ .st-spines span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(-90deg);font:500 15px/1 var(--display);letter-spacing:-.01em;white-space:nowrap;transition:transform .42s cubic-bezier(.25,1.1,.4,1),font-size .3s}
+ html.rm .experience-ready #settings .st-spines button[aria-selected=true]{flex-grow:1;height:132px;background:var(--lamp);color:var(--on-lamp)}
+ .st-spines [aria-selected=true] span{transform:translate(-50%,-50%);font-size:20px}
+}
+
+/* ---------- the sleep dial ---------- */
+@property --a{syntax:'<angle>';inherits:true;initial-value:180deg}
+.sd{position:relative;width:min(310px,82vw);aspect-ratio:1;margin:var(--s3) auto var(--s4);--a:180deg;transition:--a .22s cubic-bezier(.3,1.5,.5,1)}
+.sd-dial{position:absolute;inset:34px;border-radius:50%;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}.sd-held .sd-dial{cursor:grabbing}.sd-dial i{position:absolute;border-radius:50%;pointer-events:none}
+.sd-arc{inset:0;background:conic-gradient(var(--lamp,var(--accent)) var(--a),#ffffff1c 0);-webkit-mask:radial-gradient(closest-side,#0000 calc(100% - 13px),#000 calc(100% - 12px));mask:radial-gradient(closest-side,#0000 calc(100% - 13px),#000 calc(100% - 12px))}
+.sd-two .sd-arc{background:conic-gradient(var(--ink) calc(var(--a) - 360deg),var(--lamp,var(--accent)) 0)}
+.sd-disc{inset:18px;rotate:var(--a);background:conic-gradient(from 20deg,#fff0 0 8%,#ffffff26 12%,#fff0 17% 50%,#ffffff1c 60%,#fff0 66%),repeating-radial-gradient(circle,#111113 0 1.5px,#1c1c20 2px 4px);box-shadow:0 14px 34px #000a}
+.sd-knob{inset:0;rotate:var(--a)}.sd-knob::after{content:'';position:absolute;left:50%;top:-9px;width:30px;height:30px;margin-left:-15px;border-radius:50%;background:#f4f1ea;box-shadow:0 3px 10px #000a;transition:scale .2s}.sd-held .sd-knob::after{scale:1.22}
+.sd-say{position:absolute;inset:29%;border-radius:50%;display:grid;place-content:center;text-align:center;background:var(--lamp,var(--accent));color:var(--on-lamp,#15120f);pointer-events:none}.sd-say b{font:500 46px/1 var(--display,'DM Sans');letter-spacing:-.05em;font-variant-numeric:tabular-nums}.sd-say small{font-size:13px}
+.sd input{position:absolute;inset:auto 0 0;opacity:0;height:1px;pointer-events:none}.sd:has(input:focus-visible) .sd-dial{outline:2px solid var(--ink);outline-offset:14px}
+html.rm .experience-ready #sleepDialog .sd-rim{position:absolute;width:44px;height:44px;min-height:44px;margin:-22px;padding:0;border:0;background:none;color:var(--ink-2);font:500 15px 'DM Sans',sans-serif}
+.sd-rim[data-sleep="60"]{left:50%;top:6px}.sd-rim[data-sleep="15"]{left:calc(100% - 6px);top:50%}.sd-rim[data-sleep="30"]{left:50%;top:calc(100% - 6px)}.sd-rim[data-sleep="45"]{left:6px;top:50%}
+html.rm .experience-ready #sleepDialog .sd-go{display:block;width:100%;min-height:52px;margin:0 0 var(--s3);border:0;border-radius:99px;background:var(--lamp,var(--accent));color:var(--on-lamp,#15120f);font-size:16px;font-weight:600}
+@media (prefers-reduced-motion:reduce){.sd,.st-spines *,.rf-letters span,.rf-big,#home .jb-open::before,.dk-top>.art,#nowArt>.art{transition:none!important}#home .rf-out .jb-open::before{animation:none}}

@@ -66,7 +66,10 @@
       if (!drag || e.pointerId !== drag.pointer) return;
       const r = slider.getBoundingClientRect();
       const pad = slider.id === 'expandedSeek' && matchMedia('(max-width:720px)').matches ? 22 : 0; // half the thumb of room.css: its line starts there
-      const fraction = Math.max(0, Math.min(1, (e.clientX - r.left - pad) / (r.width - 2 * pad)));
+      // Now Playing: slide the finger away from the line and the same movement goes slower, for finding an exact place.
+      const away = pad ? Math.max(r.top - e.clientY, e.clientY - r.bottom, 0) : 0, rate = away > 130 ? .12 : away > 60 ? .4 : 1;
+      if (rate !== drag.rate) { if (drag.rate || rate < 1) { drag.from = {x:e.clientX, f:drag.at / drag.duration}; window.AfterhoursIOS?.haptic?.(); } drag.rate = rate; if (pad) document.getElementById('right')?.classList.toggle('rm-fine', rate < 1); }
+      const fraction = Math.max(0, Math.min(1, drag.from ? drag.from.f + (e.clientX - drag.from.x) * rate / (r.width - 2 * pad) : (e.clientX - r.left - pad) / (r.width - 2 * pad)));
       drag.at = fraction * drag.duration;
       slider.value = fraction * Number(slider.max);
       slider.style.setProperty('--progress', fraction * 100 + '%');
@@ -81,13 +84,14 @@
       if (!ready() || e.button !== 0 || !e.isPrimary || !slider.setPointerCapture) return;
       slider.setPointerCapture(e.pointerId);
       e.preventDefault();
-      drag = {pointer:e.pointerId, duration:audio.duration, source:audio.currentSrc};
+      drag = {pointer:e.pointerId, duration:audio.duration, source:audio.currentSrc, rate:1, at:audio.currentTime};
       move(e);
     });
     slider.addEventListener('pointermove', move);
     const cancel = () => {
       if (!drag) return;
       drag = null;
+      document.getElementById('right')?.classList.remove('rm-fine');
       preview.hidden = true;
       if (slider.id === "seek" && window.AfterhoursPocket) slider.style.removeProperty("--progress");
       if (ready()) {

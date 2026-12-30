@@ -1970,6 +1970,47 @@
    "evidence": "Automated-tested with a made-up history; not measured on the owner's real listening",
    "commitReference": "agent/claude/discovery-taste",
    "blockers": []
+  },
+  {
+   "id": "AH-R35",
+   "type": "enhancement",
+   "title": "Covers you can handle on every screen",
+   "description": "The player, Library, Playlists, settings and the sleep timer are moved with the finger, like the covers on Home",
+   "milestone": "M3 Personalization (7–9)",
+   "epic": "Personalization",
+   "priority": "P2",
+   "status": "done",
+   "userProblem": "Home felt good under the finger; the player and the other pages were lists and buttons that only changed",
+   "solution": "deck.js: a rail of covers in Now Playing; riffle.js: a crate in Library and shelves; panel.js: settings spines and a sleep dial",
+   "impact": 4,
+   "confidence": 0.7,
+   "effortDays": 2,
+   "risk": 2,
+   "complexity": "medium",
+   "dependencies": [],
+   "risks": "3D covers may drop frames on an old iPhone; only the covers near the middle are in the page",
+   "acceptanceCriteria": [
+    "The rail follows the finger one to one and plays the song you were heading for",
+    "Every gesture also has a button or a key",
+    "The list does not move while you type a search",
+    "Reduce Motion works"
+   ],
+   "testingRequirements": [
+    "tests/hands.test.cjs",
+    "tests/e2e/hands.e2e.mjs",
+    "tests/e2e/playback.e2e.mjs"
+   ],
+   "platformLimitations": "Safari on iPhone has no vibration for web pages",
+   "successMetric": "The owner uses the rail and the crate on the phone",
+   "tasks": [
+    "Rail",
+    "Crate and shelves",
+    "Spines and dial",
+    "Home gestures"
+   ],
+   "evidence": "Automated-tested; feel and frame rate on a real iPhone: physical device required",
+   "commitReference": "agent/claude/discovery-taste",
+   "blockers": []
   }
  ]
 }

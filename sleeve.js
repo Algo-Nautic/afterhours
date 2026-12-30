@@ -2,7 +2,7 @@
 // sleeve.js: a cover is one object. Tap it and it travels to its page, and back again with ‹; play a song and its cover goes to the
 // player; when the song changes the old cover is taken off the pile and the next one lies there. In Now Playing the cover can be
 // flicked away: left for the next song, right for the one before. Every movement follows something you did, a new one replaces the
-// one before it, nothing waits for it, and with Reduce Motion things simply change.
+// one before it, nothing waits for it, and with Reduce Motion things simply change. On an upright phone Now Playing is a rail: deck.js.
 (function (G) {
  // Pure. Does letting go here change the song? dx in px, v in px/ms, w the width of the cover.
  const thrown = (dx, v, w) => Math.abs(dx) > w * .32 || Math.abs(v) > .5 && v * dx > 0 && Math.abs(dx) > 24;
@@ -65,7 +65,7 @@
   const goal = HOSTS.map($).find(x => x && top(x) && seen(x.getBoundingClientRect()) && (small.matches || x.id === 'nowArt'));
   if (h && h.id === id && performance.now() - h.at < 4000 && goal && fly(h, top(goal), goal, { ms: 460 })) return true;
   const d = performance.now() - dirAt < 3000 ? dir : 1; dirAt = 0;
-  for (const n of HOSTS) { const x = $(n); if (x && old[n] && seen(x.getBoundingClientRect())) off(x, old[n], d); }
+  for (const n of HOSTS) { const x = $(n); if (n === 'nowArt' && G.AfterhoursDeck?.on()) continue; if (x && old[n] && seen(x.getBoundingClientRect())) off(x, old[n], d); }
   return true;
  }
 
@@ -77,7 +77,7 @@
  function lay(d) { // what lies under the cover: the song you would get
   now.querySelector('.sv-under')?.remove(); const t = other(d), u = D.createElement('div'); u.className = 'sv-under'; u.innerHTML = t ? art(t) : ''; now.append(u); hold.side = d; hold.t = t;
  }
- now?.addEventListener('pointerdown', e => { if (e.button || !e.isPrimary || !current || e.target.closest('button,a,input')) return; hold = { id: e.pointerId, x: e.clientX, y: e.clientY, last: [e.clientX, e.timeStamp], v: 0, dx: 0 }; });
+ now?.addEventListener('pointerdown', e => { if (G.AfterhoursDeck?.on() || e.button || !e.isPrimary || !current || e.target.closest('button,a,input')) return; hold = { id: e.pointerId, x: e.clientX, y: e.clientY, last: [e.clientX, e.timeStamp], v: 0, dx: 0 }; });
  now?.addEventListener('pointermove', e => {
   if (!hold || e.pointerId !== hold.id) return; const dx = e.clientX - hold.x, dy = e.clientY - hold.y;
   if (!hold.box) {
