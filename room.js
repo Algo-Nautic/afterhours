@@ -146,6 +146,9 @@
  // The small player's own line: along it scrubs (devices.js), up from it opens Now Playing. Once it opens, the scrub is called off.
  const line = player?.querySelector('#seek'), off = () => line?.dispatchEvent(new PointerEvent('pointercancel')); let mute = 0;
  for (const n of ['input', 'change']) addEventListener(n, e => { if (e.target === line && (hand?.on || performance.now() < mute)) e.stopImmediatePropagation(); }, true);
+ // Nor does it press what happens to pass under the finger: a quick second tap used to hit the title on its way up, which opened the
+ // album and shut the player again. The way out stays open.
+ let dead = 0; addEventListener('click', e => { if (e.isTrusted && small.matches && sheet?.contains(e.target) && !e.target.closest('#closeRight') && (frame || performance.now() < dead)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
  let hand = null; // the finger: {id, y0, x0, p0, on, last, at, caught, far}
  const busy = el => el.closest?.('#lyricPanel,#queuePanel')?.scrollTop > 0 || el.closest?.('input,textarea,select,.lyric-scroll,[data-no-sheet-drag],.pk-scratch,.pk-scratching,.cx-grip,canvas');
  function press(e, from) {
@@ -173,7 +176,7 @@
   if (hand && !mine(e.changedTouches)) return; const h = hand; hand = null; if (!h?.on) return; mute = performance.now() + 100;
   if (h.still) { if (h.from === 'mini' && h.gone > 50) { $('mobileMiniOpen').click(); if (!isOpen()) $('mobileMiniOpen').onclick(); } else if (h.from === 'sheet' && h.gone < -50) run(0); return; } // Reduce Motion: it follows nothing, and fades when you let go
   if (!geo) return; cancelAnimationFrame(frame); frame = 0; // a drawing still due from the finger would keep run() from starting
-  if (h.caught && !(h.far >= 8)) return run(to); // a tap while it moves changes nothing
+  if (h.caught && !(h.far >= 8)) { dead = performance.now() + 350; return run(to); } // a tap while it moves changes nothing
   v = e.timeStamp - h.at > 90 ? 0 : clamp(h.speed, -6, 6); const target = settle(p, v); if (target !== Math.round(h.p0)) G.AfterhoursIOS?.haptic(); run(target);
  }
  for (const [el, from] of [[player, 'mini'], [sheet, 'sheet']]) if (el) { el.addEventListener('touchstart', e => press(e, from), { passive: true }); el.addEventListener('touchmove', pull, { passive: false }); el.addEventListener('touchend', release); el.addEventListener('touchcancel', release); }

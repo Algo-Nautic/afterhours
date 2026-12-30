@@ -156,7 +156,7 @@
   box.classList.toggle('cx-header-page', k === 'playlists');
   if (k === 'playlists') { box.innerHTML = playlistsPage(); box.classList.toggle('qt-few', playlists.length < 7); return }
   if (headMore !== view) headMore = ''; box.classList.toggle('qt-open', !!headMore);
-  const list = window.list(), ok = list.filter(playable), pl = playlistOf(view); lib.classList.toggle('qt-short', list.length < 13 && !window.AfterhoursFilters?.active?.().length);
+  const list = window.list(), ok = list.filter(playable), pl = playlistOf(view); lib.classList.toggle('qt-short', list.length < (window.AfterhoursQuiet?.short ?? 13) && !window.AfterhoursFilters?.active?.().length);
   const smart = pl?.autoSync, kept = pl && window.AfterhoursOfflineLists?.on(pl.id), kicker = { pl: smart ? 'Smart playlist · updates itself' : 'Playlist', artist: 'Artist', album: 'Album', favorites: 'Collection', recent: 'History' }[k];
   const by = k === 'album' && list[0] ? '<span>' + artistLinks(list[0].artist) + '</span>' : '';
   const meta = [songs(list.length), minutes(list), ok.length < list.length ? ok.length + ' playable' : ''].filter(Boolean).join(' · ');

@@ -68,5 +68,5 @@
 
  // ---------- the library plays from its own title ----------
  const head = D.querySelector('#libraryListing>.section-head'), whole = $('playAll'); if (head && whole) { whole.textContent = '▶ Play'; whole.setAttribute('aria-label', 'Play the whole collection'); head.append(whole); }
- G.AfterhoursQuiet = Object.freeze({ more, mark, fold }); try { mark(); } catch {}
+ G.AfterhoursQuiet = { more, mark, fold, short: 13 }; // lists shorter than this need no filters try { mark(); } catch {}
 })(typeof window === 'undefined' ? globalThis : window);
