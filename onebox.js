@@ -35,6 +35,8 @@
  let rows = [], text = '';
  const clear = () => { input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })); input.blur(); };
  function read(s) {
+  const personal = W.AfterhoursPersonalSearch?.parseIntent(s);
+  if (personal) return [{kind:'personal',enter:true,icon:'◴',label:personal.history?'Musical Time Machine':'Private smart search',sub:'Review actual listening history or verified metadata',go:()=>W.AfterhoursPersonalSearch.open(s)}];
   const A = W.AfterhoursAsk; if (!A || s.length < 2) return [];
   const p = A.parse(s), low = s.toLowerCase(), hit = /^(playQ|queueQ)$/.test(p.type) ? A.match(p.arg) : null;
   let mood = null; try { mood = W.AfterhoursOracle?.parse?.(s); } catch {}

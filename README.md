@@ -216,3 +216,17 @@ Teach each Daily Radio station separately with More, Less and Never. Undo your l
 Open Podcasts from Quick Actions and follow a show. The app checks for episodes on launch, on return to the foreground and on reconnect when the last successful check is at least three hours old. Use Check now for an earlier refresh. Cached listings remain available if the directory fails. Publisher availability determines whether a stream plays. Closed apps do not poll for new episodes.
 
 Quick Play supports arrow keys and Enter, adapts to the phone keyboard and cancels stale searches. On narrow screens swipe Daily Radio to browse stations. Landscape phones keep the pile beside its title. See [listening features](docs/TASTE-JOURNAL.md) for volume matching, automatic visuals and saved moments.
+
+
+### Intelligence and Apple Watch upgrade
+
+- **Predictive DJ:** starts on your request; ranks using recent listening outcomes near the current hour, queue-tail compatibility and recent artist diversity, excluding unavailable offline tracks. No external recommendation service is required.
+- **Smart transitions:** Settings → Playback and storage → Smart transitions. On supported desktop browsers, real measured tempo, harmonic key and energy choose a short overlap; incompatible, unknown and same-album pairs follow the gapless path when available. This is not phase-synchronized beat mixing or time stretching.
+- **Adaptive sound:** Settings → Adaptive EQ. On desktop with live analysis enabled, measured spectral balance chooses small attenuation-only shelf cuts. Existing Auto-Level remains independent. iPhone/iPad audio routing is unchanged.
+- **Living artwork:** only the current visible cover follows live signal or already measured tempo, including restrained mobile motion; Calm, reduced motion, data saver and background/pause stop motion. Unknown, non-live tracks remain still.
+- **Private smart search and Musical Time Machine:** compound local search, explicit date ranges, recorded listening-hour filters and evidence-based mixes. Pick dates for personal eras rather than inventing a history; unavailable or unverifiable recordings are excluded. Use Ask, Oracle, the normal search box, or Time Warp → Choose dates.
+- **Apple Watch (P0):** optional native iPhone host plus paired WatchConnectivity remote. See [Apple companion setup](apple/README.md), limitations and required physical-device validation. The normal browser/PWA stays unchanged.
+
+### Vinyl and Crate
+
+Open **Vinyl** from Now Playing or **Crate** beside the library count. Turn the record to preview a position and release to seek. One revolution spans the track. The slider also supports keyboard seeking. Crate shows playable covers from the current search, playlist or filtered collection. Tap a sleeve to play, or use **Play next** to keep the current song going. **Up next** lists queued tracks and supports removal and undo. All controls use the existing player and queue.

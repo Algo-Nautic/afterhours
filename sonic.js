@@ -428,7 +428,8 @@
   function setLive(v) {
     v = !!v; const was = liveWanted; liveWanted = v; lsSet(LIVE_KEY, v);
     if (v) ensureTap();
-    else if (was && tapped) toastMsg('Live analysis off. Fully takes effect after reload.');
+    else if (was && tapped) { setAdaptiveTone(null); toastMsg('Live analysis off. Fully takes effect after reload.'); }
+    emit('live', live());
     const cb = $id('sonicLive'); if (cb) cb.checked = v && !isIOS;
     return v;
   }
@@ -658,7 +659,31 @@
   // Shared audio graph for effect modules (fx.js). Returns null until the live tap exists.
   // Chain: media source -> analyser -> [vocal remover, karaoke.js] -> [effect insert] -> destination. Only one insert at a time.
   // graph(true) builds it even when live analysis is off in Settings.
-  let insertNodes = null, vocalNode = null;
+  let insertNodes = null, vocalNode = null, toneNodes = null;
+  // Adaptive tone is a separate, attenuation-only final stage. It never replaces
+  // a user effect or enables a live tap, and the analyzer sees the raw signal.
+  // Do not route iOS through AudioContext merely to adjust tone.
+  function setAdaptiveTone(profile, immediate = false) {
+    if (!tapped || (profile && !liveWanted)) return false;
+    if (!toneNodes && !profile) return !!(tapped && liveWanted);
+    if (!toneNodes) {
+      try {
+        const low = ctx.createBiquadFilter(), high = ctx.createBiquadFilter();
+        low.type = 'lowshelf'; low.frequency.value = 220;
+        high.type = 'highshelf'; high.frequency.value = 4500;
+        low.gain.value = high.gain.value = 0;
+        low.connect(high); high.connect(ctx.destination);
+        toneNodes = { low, high }; rewire();
+      } catch { return false; }
+    }
+    const change = (param, value) => {
+      const n = Number.isFinite(value) ? clamp(value, -3, 0) : 0;
+      try { param.cancelScheduledValues(ctx.currentTime); if (immediate) param.setValueAtTime(n, ctx.currentTime); else param.setTargetAtTime(n, ctx.currentTime, .08); }
+      catch { param.value = n; }
+    };
+    change(toneNodes.low.gain, profile?.low); change(toneNodes.high.gain, profile?.high);
+    return true;
+  }
   function graph(force) { ensureTap(force); return tapped ? { ctx, source: srcNode, analyser } : null; }
   function setInsert(input, output) {
     if (!tapped) return false;
@@ -676,9 +701,13 @@
     let end = analyser; try { analyser.disconnect(); } catch {}
     if (vocalNode) { try { vocalNode.disconnect(); } catch {} end.connect(vocalNode); end = vocalNode; }
     if (insertNodes) { end.connect(insertNodes.input); end = insertNodes.output; }
-    end.connect(ctx.destination);
+    // Existing effect outputs may already be connected to the old destination.
+    // Remove that edge before adding the tone path; parallel paths would double gain.
+    try { end.disconnect(ctx.destination); } catch {}
+    if (toneNodes) { try { end.disconnect(toneNodes.low); } catch {} }
+    end.connect(toneNodes ? toneNodes.low : ctx.destination);
     if (ctx.state === 'suspended') ctx.resume().catch(() => {});
     return true;
   }
-  window.AfterhoursSonic = { exportFeatures, importFeatures, setLibrary, isReal, live, setLive, frame, features, analyzed, all, hue, compat, on, sonicKey, analyze, progress, graph, setInsert, setVocal, inserted: () => !!(insertNodes || vocalNode) };
+  window.AfterhoursSonic = { exportFeatures, importFeatures, setLibrary, isReal, live, setLive, frame, features, analyzed, all, hue, compat, on, sonicKey, analyze, progress, graph, setInsert, setVocal, setAdaptiveTone, inserted: () => !!(insertNodes || vocalNode) };
 })();

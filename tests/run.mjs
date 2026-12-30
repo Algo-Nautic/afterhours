@@ -17,5 +17,5 @@ if(on('karaoke'))show(await run('karaoke, live and on the iPhone path',['tests/e
 if(on('chaos')){const r=await run('random commands and failures',['tests/e2e/chaos.e2e.mjs']);show(r);if(r.ok)console.log(r.out.trim().split('\n').map(l=>'     '+l).join('\n'))}
 if(on('looks')){const r=await run('screens look as saved',['tests/e2e/looks.e2e.mjs']);show(r)}
 if(on('inject'))show(await run('hostile names on every screen',['tests/e2e/inject.e2e.mjs']));
-if(on('ui'))show(await run('screen audit, 15 screens on 5 sizes',['tests/e2e/ui-audit.mjs']));
+if(on('ui')){show(await run('screen audit, 15 screens on 5 sizes',['tests/e2e/ui-audit.mjs']));show(await run('living sleeve motion and accessibility',['tests/e2e/sleeve-motion.e2e.mjs']));}
 console.log(failed.length?failed.length+' failed: '+failed.join(', '):'all checks passed');process.exit(failed.length?1:0);
