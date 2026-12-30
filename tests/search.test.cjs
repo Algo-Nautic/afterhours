@@ -51,6 +51,18 @@ assert.deepStrictEqual(names('karma'), ['Karma Police'], 'edited metadata is re-
   assert.equal(F._sameVersion(T('My Name Is', 'Eminem'), T('My Name Is', 'Eminem', 'Instrumental versions')), false);
   assert.equal(F._sameVersion(T('Song (Acoustic)', 'Artist'), T('Song', 'Artist', 'Acoustic sessions')), true);
 
+  // Another version: owning the song is not owning the version, and the original is never sent instead of it.
+  global.tracks = [{ ...T('Night Changes', 'One Direction', 'Four'), duration: 226, src: 'x' }]; global.requestedRows = [];
+  const own = (title, duration, album = 'Four') => !!F._ownedCopy({ ...T(title, 'One Direction', album), duration });
+  assert.deepStrictEqual([own('Night Changes', 227), own('Night Changes', 240), own('Night Changes (Acoustic)', 226), own('Night Changes', 226, 'Acoustic sessions')], [true, false, false, false]);
+  const rec = (id, title, duration, album) => ({ id, title, artist: 'One Direction', duration, releases: [{ id: 'r' + id, title: album }] });
+  const want = { ...T('Night Changes (Acoustic)', 'One Direction', 'Four'), duration: 226 }, plain = rec('1', 'Night Changes', 226, 'Four');
+  assert.strictEqual(F._pick([plain], want, true), null, 'the original is not the acoustic version');
+  assert.strictEqual(F._pick([plain, rec('2', 'Night Changes (acoustic version)', 228, 'Four')], want, true).r.id, '2');
+  assert.strictEqual(F._pick([plain, rec('3', 'Night Changes', 227, 'Acoustic sessions')], want, true).r.id, '3', 'the release can name the version');
+  assert.strictEqual(F._pick([rec('4', 'Night Changes (live)', 226, 'Four')], { ...want, title: 'Night Changes' }, true), null);
+  delete global.tracks; delete global.requestedRows;
+
   // A failed network request for an old query must never invoke fallback during the new query's debounce.
   const handlers = {};
   const input = { value: '', addEventListener: (event, fn) => { handlers[event] = fn; } };

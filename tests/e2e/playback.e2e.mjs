@@ -25,11 +25,33 @@ const tests={
   const playbackBefore=await p.evaluate(()=>({request:playRequest,id:current?.id||null,paused:audio.paused}));
   await p.click('#cxSheetActions [data-s=versions]');await p.click('#faVersions [data-version=Instrumental]');
   assert.equal(await p.inputValue('#search'),'Long 01 Fixture Artist Instrumental');
-  await p.waitForSelector('.fa-song [data-fa-import]');
+  await p.waitForSelector('.fa-song .fa-act');
   assert.equal(await p.locator('.fa-song').count(),1,'only the requested version is displayed');
   assert.equal(await p.locator('.fa-song .fa-act.lib').count(),0,'an instrumental album is not the original recording');
-  await p.click('.fa-song [data-fa-import]');await p.waitForSelector('#importDialog[open]');
+  assert.match(await p.locator('.fa-song .fa-act').innerText(),/Get/,'it can be downloaded');
+  await p.click('.fa-note [data-fa-import]');await p.waitForSelector('#importDialog[open]');
   assert.deepEqual(await p.evaluate(()=>({request:playRequest,id:current?.id||null,paused:audio.paused})),playbackBefore,'discovery leaves the existing player untouched');
+ },
+ async 'search: another version of a song you own is sent to the importer'(p){
+  const song=(trackName,collectionName,collectionId,secs)=>({wrapperType:'track',kind:'song',trackName,artistName:'Artist 1',collectionName,artistId:101,collectionId,trackTimeMillis:secs*1000}),sent=[];
+  await p.route(u=>u.hostname==='itunes.apple.com',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({results:[song('Long 01','Album 1',201,60),song('Long 01 (Acoustic)','Sessions',202,61),song('Something else','Album 1',201,99)]})}));
+  await p.route(u=>u.hostname==='afterhours-https-import.onrender.com',r=>{const q=r.request(),h={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'};if(q.method()==='OPTIONS')return r.fulfill({status:204,headers:h});const at=new URL(q.url()).pathname;if(at==='/v1/request'){sent.push(q.postDataJSON());return r.fulfill({status:202,headers:h,json:{status:'queued',requestNumber:77}})}return r.fulfill({headers:h,json:{busy:false,queue:[77],recentAttempts:[]}})});
+  await p.evaluate(()=>{localStorage['afterhours:importer-key-v1']='"synthetic"';const rec=(n,title,duration,album)=>({id:`00000000-0000-4000-8000-00000000000${n}`,title,artist:'Artist 1',duration,releases:[{id:`00000000-0000-4000-8000-00000000001${n}`,title:album}]});
+   AfterhoursStats.metadata=async()=>({recordings:[rec(1,'Long 01',60,'Album 1'),rec(2,'Long 01',61,'Acoustic Sessions'),rec(3,'Long 01 (acoustic)',61,'Sessions')]})});
+  await p.fill('#search','long 01');
+  await p.click('.fa-song [data-fa-versions]');await p.waitForSelector('#faVersions [data-fv]');
+  assert.deepEqual(await p.locator('#faVersions .fa-song strong').allInnerTexts(),['Long 01','Long 01 (Acoustic)'],'versions of this song only');
+  assert.deepEqual(await p.locator('#faVersions .fa-act').allInnerTexts(),['▶','＋ Get'],'yours plays, the other can be fetched');
+  if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/versions.png'});
+  await p.click('#faVersions [data-fv="1"]');await p.check('#faConsentBox');await p.click('#faConsent [data-yes]');
+  await p.waitForFunction(()=>/Queued/.test(document.querySelector('#faVersions [data-fv="1"]').textContent));
+  assert.deepEqual(sent.map(x=>[x.title,x.album,x.duration,x.licenseConfirmed]),[['Long 01 (acoustic)','Sessions',61,true]],'the exact version is asked for, once');
+  assert.equal(await p.evaluate(()=>!!AfterhoursTracker.inLibrary(AfterhoursDiscovery.requests()[0])),false,'the copy you had does not count as its arrival');
+  const before=await p.evaluate(()=>[playRequest,current?.id||null,audio.paused]);
+  // It lands: the number the importer gave is what counts.
+  await p.evaluate(()=>{const t={...tracks.find(t=>t.title==='Long 01'),id:'landed',title:'Long 01 (acoustic)',album:'Sessions',duration:61};t.vault={...t.vault,requestNumber:77};tracks=[...tracks,t]});
+  await p.waitForFunction(()=>document.querySelector('#faVersions [data-fv="1"]').textContent==='▶');
+  assert.deepEqual(await p.evaluate(()=>[playRequest,current?.id||null,audio.paused]),before,'it waits for you to play it');
  },
  async 'rapid skipping 20 songs plays the last one and drops the rest'(p,rig){
   await lib(p);await play(p,L(0));rig.log.length=0;const id=await p.evaluate(async()=>{for(let i=0;i<20;i++){next();await new Promise(r=>setTimeout(r,50))}const id=anchorId();await T.until(()=>current?.id===id&&!audio.paused&&audio.currentTime>0);return id});

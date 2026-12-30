@@ -14,6 +14,7 @@ Updated 29 December 2026. Everything is on `main`: the playback fixes, the playe
 - `node scripts/vault-backup.mjs` copies every encrypted file to `~/Afterhours-Vault-Backup`; `--check` re-reads them all. R2 was considered and turned down by the owner: storage must stay free.
 
 - Discovery (AH-R34): `taste-engine.js` is the one taste for the Discovery Radar and Trending. The Worker's `/v1/related` also returns `similar` artists from ListenBrainz; its popularity address has a bot check, so do not use it. Flow, DJ and the mixes still rank in their own way (AH-R21).
+- 30 December 2026: a song you own has “Get another” in search and “Get another version” in its menu (`findall.js`). Such a request carries `another: true`, and only its request number says it has arrived, never its name. Trending and its Home shelf have a download button for chart songs. Automated-tested; no real Soulseek download was made in the tests.
 
 ## Next
 
