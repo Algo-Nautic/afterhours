@@ -85,12 +85,13 @@
       slider.setPointerCapture(e.pointerId);
       e.preventDefault();
       drag = {pointer:e.pointerId, duration:audio.duration, source:audio.currentSrc, rate:1, at:audio.currentTime};
+      slider.classList.add('sk-held'); // the finger has it: app.js and mobile.js do not write the playing position into it
       move(e);
     });
     slider.addEventListener('pointermove', move);
     const cancel = () => {
       if (!drag) return;
-      drag = null;
+      drag = null; slider.classList.remove('sk-held');
       document.getElementById('right')?.classList.remove('rm-fine');
       preview.hidden = true;
       if (slider.id === "seek" && window.AfterhoursPocket) slider.style.removeProperty("--progress");
