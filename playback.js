@@ -45,7 +45,7 @@
   });
   addEventListener('afterhours:loaded', e => {
     if (!session || session.id !== e.detail.id || session.ms !== null) return;
-    session.ms = Math.round(e.detail.ms); m.starts.push({ s: session.source, ms: session.ms, d: Date.now() }); saveM(); guess(session.ms); note('sound', { ms: session.ms, source: session.source });
+    session.ms = Math.round(e.detail.ms); m.starts.push({ s: session.source, ms: session.ms, d: Date.now() }); saveM(); guess(session.ms, session.source); note('sound', { ms: session.ms, source: session.source });
   });
   addEventListener('afterhours:loadfail', () => { m.failures++; saveM(); note('failed', { online: navigator.onLine }); });
   a.addEventListener('waiting', () => { if (session?.ms !== null && session && !a.seeking && !a.paused && !stalledAt) { stalledAt = now(); note('buffering', { at: Math.round(a.currentTime) }); } buffering(); });
@@ -120,9 +120,9 @@
   const CK = 'afterhours:crossfade-v1'; let crossfade = clamp(+read(CK, 0) || 0, 0, 12), gapless = !IOS;
   const tail = IOS ? null : new Audio(); let tailURL = null, tailFor = null, timer = 0, sync = 0, fader = 0, switching = false;
   // How long before the end the next song is started: as long as a start takes on this device. That is measured at every change and
-  // kept. Before the first change there is only the first Play to go by: starting from memory takes some 40 % of that.
+  // kept. Before the first change there is only the first Play to go by: all of it for a song in memory, some 40 % for one that had to be read first.
   const LK = 'afterhours:start-lead-v1', LEAD = .8; let known = read(LK, null) !== null, lead = clamp(+read(LK, .045) || .045, .015, LEAD);
-  const guess = ms => { if (!known) lead = clamp(ms / 1000 * .4, .045, .4); };
+  const guess = (ms, from) => { if (!known) lead = clamp(ms / 1000 * (from === 'memory' ? 1 : .4), .045, .4); };
   const learn = took => { if (!(took > 0 && took < 1.5)) return; const up = took + .006 > lead; lead = clamp(lead + (took + .006 - lead) * (!known ? 1 : up ? .6 : .3), .015, LEAD); known = true; write(LK, +lead.toFixed(3)); };
   const tailAlive = () => !!tail && !tail.paused && !tail.ended && tailFor === 'live';
   function stopTail(ms = 0) {
