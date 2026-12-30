@@ -98,6 +98,7 @@ All on-device, all reversible, all in the ✦ orb:
 | `void.js` | Fullscreen WebGL visualizer and kinetic lyrics (next-line preview, tap a line to jump, ❝ / Y opens a scrollable list of all lines) |
 | `lyrics.js` | Automatic lyrics (on by default, switch in Settings), the full-screen Lyrics page (❝ Lyrics tab in the top bar), and an Aa toggle that shows Hindi/Punjabi/other Indian-script lyrics in Hinglish-style English letters (on device): verified LRCLIB match (title, primary artist, duration ±3 s), device-local cache, "Wrong lyrics?" and paste-your-own |
 | `galaxy.js` | 3D sonic map of the library |
+| `taste-engine.js` | What you like, from finishes, skips, hearts, More/Less/Hide and recency (pure functions); ranks the Discovery Radar and Trending |
 | `sound.js`, `radar.js`, `acquire.js` | Your Sound taste profile, Discovery Radar, and search-to-request (MusicBrainz matches → explicit authorization → private pipeline) with an Incoming tray |
 | `soundprint.js` | Private context model of the sound you finish vs skip (hour, session momentum), with plain-language reasons; real-data sound glyphs on library rows |
 | `sleeves.js`, `stage.js` | Living sleeves (generative cover art drawn from each track's measured sound; plain provisional sleeves until analysed) and the living Now Playing stage (Vivid/Calm) |

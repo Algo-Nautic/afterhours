@@ -73,6 +73,9 @@ The STATS_BEARER is shared by all your devices, so any of your devices can delet
 ### What MusicBrainz sees
 Only through your Worker, never from the browser: artist names, recording/release titles and tag words used in lookups, from the Worker's IP with the User-Agent `AfterhoursPersonalMusic/1.0`. No listening counts, timestamps, device ids or secrets.
 
+### What ListenBrainz sees
+The same foundation as MusicBrainz, and also only through your Worker: the public MusicBrainz id of an artist whose similar artists the Discovery Radar looks up (`/v1/related`). Nothing else; answers are cached for a week.
+
 ### What LRCLIB sees (automatic lyrics)
 On by default; turn off with **Settings → Lyrics → Find lyrics automatically**. When it is on and a track has no lyrics of its own, the browser asks `lrclib.net` for that recording: artist, title, album and duration, sent from your IP with no cookies or referrer. No ids, listening history or secrets. Results (and "not found" markers) are cached in the IndexedDB database `afterhours-lyrics` on this device only; lyrics you paste stay there too. Switch: localStorage `afterhours:lyrics-online` (`0` = off).
 

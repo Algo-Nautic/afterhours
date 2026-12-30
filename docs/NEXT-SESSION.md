@@ -13,6 +13,8 @@ Updated 29 December 2026. Everything is on `main`: the playback fixes, the playe
 - Before songs go past `afterhours-stream-2`: give both GitHub tokens access to the new repos. The app and the importer are released, and `GITHUB_OVERFLOW_REPOS` is not set on Render. The new importer has read the vault and downloaded, but has not published a song yet: check the first one.
 - `node scripts/vault-backup.mjs` copies every encrypted file to `~/Afterhours-Vault-Backup`; `--check` re-reads them all. R2 was considered and turned down by the owner: storage must stay free.
 
+- Discovery (AH-R34): `taste-engine.js` is the one taste for the Discovery Radar and Trending. The Worker's `/v1/related` also returns `similar` artists from ListenBrainz; its popularity address has a bot check, so do not use it. Flow, DJ and the mixes still rank in their own way (AH-R21).
+
 ## Next
 
 1. AH-B29: silence between songs on a slow computer; GitHub's gapless check fails at random because of it. Do not loosen the check.

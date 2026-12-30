@@ -21,14 +21,20 @@
  // Artists you really played: name -> plays.
  function loved(plays) { const m = new Map(); for (const r of Object.values(plays || {})) for (const n of names(r?.artist)) m.set(n, (m.get(n) || 0) + (Number(r.count) || 0)); return m; }
  // Songs by artists you play come first, most played first; the rest keep the chart’s order.
- function order(rows, love) { const score = r => Math.max(0, ...names(r.by).map(n => love.get(n) || 0)); return rows.map(r => ({ ...r, yours: score(r) })).sort((a, b) => b.yours - a.yours || a.rank - b.rank); }
+ // With a taste (taste-engine.js): favourites lead, then your genres move up, and artists you skip or hid go last.
+ function order(rows, love, T, E) {
+  const score = r => Math.max(0, ...names(r.by).map(n => love.get(n) || 0)), said = r => names(r.by).map(n => T.am.get(n)?.score || 0);
+  const place = r => { if (!T) return [r.yours, r.rank]; const s = said(r), hi = Math.max(0, ...s); return Math.min(0, ...s) < 0 && !hi ? [-1, r.rank] : [hi, r.rank - 40 * E.genre(r.genre, T)]; };
+  return rows.map(r => ({ ...r, yours: score(r) })).map(r => ({ r, p: place(r) })).sort((a, b) => b.p[0] - a.p[0] || a.p[1] - b.p[1] || a.r.rank - b.r.rank).map(x => x.r);
+ }
  const genres = rows => { const m = new Map(); for (const r of rows) if (r.genre) m.set(r.genre, (m.get(r.genre) || 0) + 1); return [...m].sort((a, b) => b[1] - a[1]).map(x => x[0]).slice(0, 8); };
  if (typeof module !== 'undefined' && module.exports) module.exports = { chart, free, loved, order, genres };
  const O = G.AfterhoursOutside; if (typeof window === 'undefined' || !O) return;
  let data = get('trending-v1', null), want = get('want-v1', []), tab = 'chart', genre = '', busy = false, failed = false, tried = 0; if (data?.country !== O.country) data = null; if (!Array.isArray(want)) want = [];
  const plays = () => { try { return G.AfterhoursTasteAdapter?.journal()?.tracks; } catch { return null; } };
  const mine = r => { try { return G.AfterhoursAcquire?.libraryTrack?.({ title: r.title, artist: r.by }) || null; } catch { return null; } };
- const wanted = id => want.some(x => x.id === id), rowsNow = () => order(data?.chart || [], loved(plays()));
+ const taste = () => { try { const a = G.AfterhoursTasteAdapter, E = G.AfterhoursTasteEngine; return a && E ? E.build({ library: a.library(), journal: a.journal(), key: a.key, liked: a.favorite }) : null; } catch { return null; } };
+ const wanted = id => want.some(x => x.id === id), rowsNow = () => order(data?.chart || [], loved(plays()), taste(), G.AfterhoursTasteEngine);
  async function refresh(force) {
   if (busy || document.hidden || (globalThis.AfterhoursNetwork?.offline() ?? navigator.onLine === false) || !force && data && Date.now() - data.at < HOURS * 36e5 || !force && Date.now() - tried < 6e4) return; busy = true; tried = Date.now(); again();
   const [a, b] = await Promise.allSettled([O.json(`https://itunes.apple.com/${O.country}/rss/topsongs/limit=100/json`).then(chart), O.json('https://api.audius.co/v1/tracks/trending?limit=50&time=week').then(free)]);
