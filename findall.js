@@ -551,8 +551,16 @@ ${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metada
   let timer = null;
   const input = q('#search');
   theBar();
-  function onInput() {
-    clearTimeout(timer); ++token; view = null; shown = 20; more = false;
+  // Cancel immediately, including the gap before the next debounced lookup.
+  // Detach the shared promise too, so typing ab → abc → ab starts a fresh request.
+  let composing = false;
+  function cancelLookup() {
+    clearTimeout(timer); ++token;
+    flying = null; ctrl?.abort(); ctrl = null;
+  }
+  function onInput(event) {
+    cancelLookup(); view = null; shown = 20; more = false;
+    if (composing || event?.isComposing) return;
     const v = input.value.trim();
     offer(v);
     if (W.AfterhoursPersonalSearch?.isPrivateDraft(v)) { ctrl?.abort(); versionMode = false; W.AfterhoursAcquire?.clear?.(); return unmount(); }
@@ -561,12 +569,14 @@ ${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metada
     skeleton(v);
     timer = setTimeout(() => { if (isCurrent(v)) { const early = preview(v); if (early.length) draw(v, early, groups(early, v)); run(v); } }, pause());
   }
+  input?.addEventListener('compositionstart', () => { composing = true; cancelLookup(); });
+  input?.addEventListener('compositionend', () => { composing = false; onInput(); });
   input?.addEventListener('input', onInput);
   input?.addEventListener('focus', () => W.AfterhoursTracker?.warm?.());
-  input?.addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(timer); const v = input.value.trim(); if (v.length >= 2) run(v); } });
+  input?.addEventListener('keydown', e => { if (e.key === 'Enter' && !composing && !e.isComposing) { clearTimeout(timer); const v = input.value.trim(); if (v.length >= 2) run(v); } });
   // app.js clears #search programmatically when switching views; drop the panel with it.
   setInterval(() => { if ((panel || ask || bar?.classList.contains('on') && !input?.value.trim()) && (!input || input.value.trim().length < 2)) clear(); }, 350);
-  function clear() { clearTimeout(timer); versionMode = false; offer(''); unmount(); W.AfterhoursAcquire?.clear?.(); }
+  function clear() { cancelLookup(); versionMode = false; offer(''); unmount(); W.AfterhoursAcquire?.clear?.(); }
   function versions(s) {
     let d = q('#faVersions');
     if (!d) { d = doc.createElement('dialog'); d.id = 'faVersions'; d.className = 'modal'; doc.body.appendChild(d); }
@@ -592,5 +602,17 @@ ${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metada
   // For lists elsewhere (Trending). s.ref is that list's own id for the song.
   const download = s => press(s, { autoplay: false });
   const status = ref => { const w = Object.values(wanted).find(w => w.s?.ref === ref); return w ? { ...stateOf(w), song: w.s } : null; };
-  W.AfterhoursFind = { search: v => { versionMode = false; if (input) { input.value = v; offer(String(v).trim()); } clearTimeout(timer); return run(String(v).trim()); }, versions, clear, _versionKey: versionKey, _sameVersion: sameVersion, get, download, status, have, _ownedCopy: ownedCopy, resolve, wanted: () => ({ ...wanted }), _pick: pick, _strip: strip, _preview: preview };
+  function search(v) {
+    const query = String(v).trim();
+    // A focused draft belongs to the keyboard. Never replay an older query over it.
+    if (input && (composing || (doc.activeElement === input && input.value && !isCurrent(query)))) return;
+    versionMode = false;
+    if (input) {
+      if (!isCurrent(query)) input.value = v;
+      offer(query);
+    }
+    clearTimeout(timer);
+    return run(query);
+  }
+  W.AfterhoursFind = { search, versions, clear, _versionKey: versionKey, _sameVersion: sameVersion, get, download, status, have, _ownedCopy: ownedCopy, resolve, wanted: () => ({ ...wanted }), _pick: pick, _strip: strip, _preview: preview };
 })();

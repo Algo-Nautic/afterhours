@@ -3,7 +3,7 @@
 // karaoke-model.js (a trained network, in a worker) makes a copy of the song without voices, in memory, and the player moves to it at the
 // same place. The part you are listening to is done first, so the copy starts after a few seconds and is replaced by the whole one later.
 // The next song is made ahead and starts without voices (ready(), asked by playTrack).
-// A browser without WebGPU gets the basic filter in karaoke-dsp.js, which only turns down what is in the middle of the stereo picture:
+// iOS and browsers without WebGPU get the basic filter in karaoke-dsp.js, which only turns down what is in the middle of the stereo picture:
 // live in Sonic's Web Audio chain on computers and Android, as a copy on iPhone (Web Audio goes silent there when the phone locks).
 // Nothing is uploaded or saved. Karaoke stays on from song to song and is off again when the app is opened anew.
 (() => {
@@ -12,10 +12,10 @@
  const KEY = 'afterhours:karaoke-guide', LONGEST = 12 * 60, S = () => W.AfterhoursSonic, V = () => W.AfterhoursVault, cur = () => (typeof current !== 'undefined' ? current : null);
  let on = false, state = 'off', turn = 0, guide = 0; // guide: how much of the singer stays, 0 to 1
  try { guide = Math.max(0, Math.min(1, +localStorage.getItem(KEY) || 0)); } catch {}
- const TEXT = { off: '', working: 'Taking the vocals out…', on: 'Vocals removed', basic: 'Basic filter: this browser can’t run the full vocal remover, so some of the voice stays and some of the music drops', mono: 'Mono recording: this browser can’t separate the vocals, so it plays as it is', long: 'Too long for karaoke on this device: playing as it is', failed: 'Couldn’t remove the vocals from this song', unsupported: 'Karaoke isn’t available in this browser' };
+ const TEXT = { off: '', working: 'Taking the vocals out…', on: 'Vocals removed', basic: IOS ? 'Stereo filter active. Some vocals may remain.' : 'Basic filter: this browser can’t run the full vocal remover, so some of the voice stays and some of the music drops', mono: 'Mono recording: this browser can’t separate the vocals, so it plays as it is', long: 'Too large for karaoke on this device: playing as it is', failed: 'Couldn’t remove the vocals from this song', unsupported: 'Karaoke isn’t available in this browser' };
  let detail = ''; const set = (s, d = '') => { state = s; detail = d; paint(); };
  // Can this browser run the network? Asked once. null: not known yet.
- let full = null, asked = null; const able = () => asked ||= (async () => { try { full = !!await navigator.gpu?.requestAdapter(); } catch { full = false; } return full; })();
+ let full = null, asked = null; const able = () => asked ||= (async () => { try { full = !IOS && !!await navigator.gpu?.requestAdapter(); } catch { full = false; } return full; })();
  const copying = () => IOS || full;
 
  // ---------- live ----------
@@ -33,7 +33,9 @@
  function liveOff() { if (!node) return; S().setVocal(null); node.port.postMessage({ stop: true }); node = null; }
 
  // ---------- in memory ----------
- let worker = null, job = 0, url = null, served = false; const jobs = new Map(), copies = new Map(); // song id -> promise of the voice-free copy (null: mono)
+ // WebKit may terminate the page under memory pressure before a GPU error can be caught.
+ // Serialize non-cancellable decodes and release the worker immediately on skip or stop.
+ let pending = Promise.resolve(), cancelCut = null, url = null, served = false;
  const onCopy = () => { const s = a.currentSrc || a.src; return !!s && (s === url || served && s === objectURL); }; // our swap, or the copy playTrack started with
  // The player moves to another copy of the song it is on, at the same place. background.js does it on iPhone.
  function use(blob) {
@@ -43,21 +45,34 @@
  }
  const original = async t => t.vault ? V().holdBlob(t.vault) : t.blob || (await fetch(t.src)).blob();
  function cut(L, R, rate) {
-  if (!worker) { worker = new Worker('karaoke-dsp.js');
-   worker.onmessage = ({ data: d }) => { const j = jobs.get(d.id); jobs.delete(d.id); d.error ? j?.no(Error(d.error)) : j?.ok(d.wav && new Blob([d.wav], { type: 'audio/wav' })); };
-   worker.onerror = () => { worker.terminate(); worker = null; for (const j of jobs.values()) j.no(Error('karaoke worker')); jobs.clear(); }; }
-  return new Promise((ok, no) => { const id = ++job; jobs.set(id, { ok, no }); worker.postMessage({ id, L, R, rate }, [L.buffer, R.buffer]); });
+  return new Promise((resolve, reject) => {
+   const worker = new Worker('karaoke-dsp.js');
+   const finish = (error, wav) => {
+    worker.terminate();
+    if (cancelCut === cancel) cancelCut = null;
+    if (error) reject(error);
+    else resolve(wav && new Blob([wav], { type: 'audio/wav' }));
+   };
+   const cancel = cancelCut = () => finish(Error('cancelled'));
+   worker.onmessage = ({ data }) => finish(data.error, data.wav);
+   worker.onerror = worker.onmessageerror = () => finish(Error('karaoke worker'));
+   try { worker.postMessage({ id: 1, L, R, rate }, [L.buffer, R.buffer]); } catch (e) { finish(e); }
+  });
  }
- function copy(t) {
-  let p = copies.get(t.id); if (p) return p;
-  p = (async () => {
-   const blob = await original(t); if (!blob) throw Error('no audio');
-   let b = await new OfflineAudioContext(2, 1, 44100).decodeAudioData(await blob.arrayBuffer()); if (b.numberOfChannels < 2) return null;
-   const L = b.getChannelData(0).slice(), R = b.getChannelData(1).slice(), rate = b.sampleRate; b = null; return cut(L, R, rate);
-  })();
-  copies.set(t.id, p); p.catch(() => { if (copies.get(t.id) === p) copies.delete(t.id); });
-  while (copies.size > 2) copies.delete(copies.keys().next().value); // this song and the next
-  return p;
+ async function copy(t, same) {
+  if (!same()) return;
+  const blob = await original(t);
+  if (!same()) return;
+  if (!blob) throw Error('no audio');
+  if (blob.size > 48 * 1024 * 1024) throw RangeError('size');
+  const bytes = await blob.arrayBuffer();
+  if (!same()) return;
+  let b = await new OfflineAudioContext(2, 1, 24000).decodeAudioData(bytes);
+  if (!same() || b.numberOfChannels < 2) return null;
+  if (b.duration > LONGEST) throw RangeError('duration');
+  const L = b.getChannelData(0).slice(), R = b.getChannelData(1).slice(), rate = b.sampleRate;
+  b = null;
+  return cut(L, R, rate);
  }
 
  // ---------- the network ----------
@@ -102,17 +117,27 @@
  const long = t => (t.duration || a.duration || 0) > LONGEST;
  const skipping = () => !!W.AfterhoursSkip?.loading?.(); // on the lock screen the silent clip plays while the next song loads: the old one is still “current”
  async function memoryOn(my) {
-  const t = cur(); if (!t) return set('working'); if (onCopy()) return set('basic'); if (long(t)) return set('long');
-  set('working'); let b; const same = () => my === turn && cur()?.id === t.id;
-  try { b = await copy(t); } catch { if (same()) set('failed'); return; }
-  if (!same()) return; if (skipping()) { busy = null; return; }
-  if (b && !onCopy()) use(b);
-  set(b ? 'basic' : 'mono');
-  let n = null; try { n = upcoming(1)[0]; } catch {} // only now, so the song you hear comes first
-  if (n?.vault && n.id !== t.id && !long(n)) copy(n).catch(() => {});
+  cancelCut?.();
+  const t = cur(); busy = t?.id;
+  if (!t) return set('working');
+  if (onCopy()) return set('basic');
+  if (long(t)) return set('long');
+  set('working');
+  const same = () => my === turn && cur()?.id === t.id;
+  const task = pending.then(() => copy(t, same));
+  pending = task.then(() => {}, () => {});
+  try {
+   const b = await task;
+   if (!same()) return;
+   if (skipping()) { busy = null; return; }
+   if (b && !onCopy()) use(b);
+   set(b ? 'basic' : 'mono');
+  } catch (e) {
+   if (same()) set(e instanceof RangeError ? 'long' : 'failed');
+  }
  }
  async function memoryOff() {
-  copies.clear(); clearTimeout(rest); rest = setTimeout(close, 60000); const t = cur(), my = turn; if (!t || !onCopy()) return;
+  cancelCut?.(); busy = null; clearTimeout(rest); rest = setTimeout(close, 60000); const t = cur(), my = turn; if (!t || !onCopy()) return;
   try { const b = await original(t); if (b && my === turn && cur()?.id === t.id && onCopy()) { use(b); served = false; plain = url; url = null; } } catch { toast('Couldn’t bring the vocals back. Play the song again.'); }
  }
 
@@ -143,6 +168,13 @@
  function mount() {
   if (!$('kara-css')) { const s = document.createElement('style'); s.id = 'kara-css'; s.textContent = css; document.head.append(s); }
   // On a computer the row above is hidden: the button sits beside Visualize in the side panel.
+  const header = document.querySelector('#right .right-title');
+  if (header && !header.querySelector('.kara-direct')) {
+   const shortcut = document.createElement('button');
+   shortcut.type = 'button'; shortcut.className = 'kara-direct'; shortcut.dataset.karaoke = '';
+   shortcut.textContent = 'Karaoke'; shortcut.setAttribute('aria-label', 'Karaoke: remove the vocals');
+   header.append(shortcut); paint();
+  }
   const side = document.querySelector('.experience-now-head');
   if (side && !side.querySelector('[data-karaoke]')) { const b = document.createElement('button'); b.type = 'button'; b.className = 'kara-side'; b.dataset.karaoke = ''; b.setAttribute('aria-label', 'Karaoke: remove the vocals'); b.setAttribute('aria-pressed', 'false'); b.innerHTML = '<span aria-hidden="true">🎤</span> Karaoke'; side.lastElementChild.before(b); paint(); }
   const lyr = document.querySelector('.expanded-actions [data-cx="np-lyrics"]');

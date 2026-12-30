@@ -105,6 +105,12 @@ const tests={
   assert.equal(await p.locator('#mobileNav [data-mobile-nav]').count(),4);assert.equal(await p.locator('[data-mobile-nav=search]').count(),0);
   for(const way of ['#search']){await p.evaluate(()=>{view='home';document.getElementById('search').value='';document.getElementById('search').blur();render();scrollTo(0,0)});await sleep(150);await p.click(way);await sleep(150);
    const at=()=>p.evaluate(()=>{const s=document.getElementById('search'),t=document.querySelector('#libraryListing .table');return [Math.round(s.getBoundingClientRect().top),Math.round(s.getBoundingClientRect().width),Math.round(t.getBoundingClientRect().top),document.activeElement===s,scrollY]}),was=await at();assert(was[3],'the keyboard stays');
+   // Earlier callers may finish while the user is still typing. Only a real edit can shorten the draft.
+   await p.keyboard.type('abc');
+   await p.evaluate(()=>{AfterhoursFind.search('ab');AfterhoursAcquire.search('a')});
+   assert.equal(await p.inputValue('#search'),'abc');
+   await p.keyboard.press('Backspace');assert.equal(await p.inputValue('#search'),'ab');
+   await p.fill('#search','');
    let text='';for(const ch of 'fire kid x'){await p.keyboard.type(ch);text+=ch;await sleep(60);assert.deepEqual(await at(),was,way+', after “'+text+'”')}assert.equal(await p.inputValue('#search'),text);
    for(let i=text.length;i;i--){await p.keyboard.press('Backspace');await sleep(40);assert.deepEqual(await at(),was,way+', after deleting to '+(i-1))}
    await p.evaluate(()=>document.getElementById('search').blur());await sleep(80);assert.deepEqual((await at()).slice(0,3),was.slice(0,3),'closing the keyboard moves nothing')}

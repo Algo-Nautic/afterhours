@@ -31,7 +31,6 @@ const network=async(p,phone)=>{
  console.log('     first '+first+' ms, all 100 s '+all+' ms, kept '+JSON.stringify(x))};
 const tests={
  ...(MAC?{async 'model: every voice goes, the band stays, the next song starts without'(p){await network(p)},
- async 'iphone model: the same as a copy, without Web Audio'(p){await network(p,true);assert(await p.evaluate(()=>!AfterhoursSonic.graph()))},
  async 'model: seeking, skipping about and pausing'(p){await play(p,'Voiced 0');await p.evaluate(()=>{AfterhoursKaraoke.set(true);audio.currentTime=45});await whole(p,'Voiced 0');assert(await p.evaluate(()=>audio.currentTime>44&&current.title==='Voiced 0'));
   await p.evaluate(async()=>{for(const n of ['Voiced 1','Voiced 2','Voiced 0','Voiced 2']){playTrack(T.byTitle(n));await new Promise(r=>setTimeout(r,400))}});await whole(p,'Voiced 2');clean(await kept(p),'after skipping');
   await p.evaluate(()=>{audio.pause();AfterhoursKaraoke.set(false)});await p.waitForFunction(()=>!AfterhoursKaraoke.state().copy);assert(await p.evaluate(()=>audio.paused),'paused stays paused')},
@@ -49,6 +48,24 @@ const tests={
   await p.evaluate(()=>AfterhoursSonic.setLive(false));await p.reload();await p.waitForFunction(()=>window.AfterhoursKaraoke&&tracks.some(t=>t.vault));await p.evaluate(()=>{const t=tracks.find(t=>t.title==='Sung 0');playTrack(t)});await p.waitForFunction(()=>audio.currentTime>.2);
   await p.evaluate(()=>AfterhoursKaraoke.set(true));await reach(p,'basic');assert.equal(await p.evaluate(()=>AfterhoursSonic.live()),false);},
  async 'live: quick on and off ends off'(p){await play(p,'Sung 0');await p.evaluate(()=>{for(let i=0;i<7;i++)AfterhoursKaraoke.set(i%2===0);AfterhoursKaraoke.set(false)});await sleep(600);assert.deepEqual(await p.evaluate(()=>[AfterhoursSonic.inserted(),AfterhoursKaraoke.state().state,audio.paused]),[false,'off',false]);},
+ async 'iphone: a GPU-capable phone uses one stereo filter and releases it on cancel'(p){
+  await play(p,'Sung 0');
+  await p.evaluate(()=>{
+   window.probes=window.active=window.peak=0;
+   Object.defineProperty(navigator,'gpu',{value:{requestAdapter(){probes++;return {}}}});
+   const Base=Worker;
+   window.Worker=class extends Base {
+    constructor(u,...args){super(u,...args);if(/karaoke-dsp/.test(u)){this.dsp=true;peak=Math.max(peak,++active)}}
+    terminate(){if(this.dsp)active--;super.terminate()}
+   };
+   AfterhoursKaraoke.set(true);
+  });
+  await reach(p,'basic');gone(await file(p),'phone filter');
+  assert.deepEqual(await p.evaluate(()=>[probes,peak,active,AfterhoursKaraoke.state().full]),[0,1,0,false]);
+  await p.evaluate(()=>AfterhoursKaraoke.set(false));await p.waitForFunction(()=>!AfterhoursKaraoke.state().copy&&!audio.paused);
+  await p.evaluate(()=>{AfterhoursKaraoke.set(true);AfterhoursKaraoke.set(false)});await sleep(500);
+  assert.deepEqual(await p.evaluate(()=>[active,AfterhoursKaraoke.state().state,audio.paused]),[0,'off',false]);
+ },
  async 'iphone: moves to a voice-free copy at the same place, for the next song too, and back'(p){
   await words(p);await play(p,'Sung 0');await p.evaluate(()=>{queue=[T.byTitle('Sung 1').id];audio.currentTime=4});await sleep(500);
   const jump=await p.evaluate(async()=>{const t0=performance.now(),c0=audio.currentTime;AfterhoursKaraoke.toggle();await T.until(()=>AfterhoursKaraoke.state().copy&&audio.readyState>=3&&!audio.paused&&!audio.seeking);return audio.currentTime-c0-(performance.now()-t0)/1000});assert(Math.abs(jump)<.8,'moved in time by '+jump);

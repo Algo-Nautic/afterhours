@@ -1,5 +1,5 @@
 /* Listening-first experience, one editorial record sleeve and quiet contextual actions. */
-.experience-ready{--bg:#111412;--panel:#181d19;--card:#202720;--line:#313b32;--muted:#9da9a0;--text:#f3f5ec;--accent:#c3ef87;--accent2:#a8d172}
+.experience-ready{--bg:#111412;--panel:#181d19;--card:#202720;--line:#313b32;--muted:#9da9a0;--text:#f3f5ec;--accent:#ff845f;--accent2:#ffb495}
 .experience-ready .hub-label,.experience-ready .hub-sidebar,.experience-ready .hub-menu,.experience-ready .hub-orb{display:none!important}
 .experience-ready .main{padding-top:22px}
 .experience-ready .top{gap:10px;margin-bottom:23px}.experience-ready .search{max-width:none;flex:1;border-radius:12px;background:#202721;border-color:#354137}

@@ -96,3 +96,22 @@ body button.vx-open {
   #libraryListing #listTitle {flex-basis:100%}
 }
 @media(max-width:720px){#right .experience-now-head .vx-open{display:none!important}}
+/* Keep the controls and first result stationary as Library becomes Search results. */
+@media(max-width:720px){
+  html.rm #libraryListing > .section-head {column-gap:8px;row-gap:0}
+  #libraryListing > .section-head #count {display:none}
+  html.rm #libraryListing > .section-head #listTitle {font-size:clamp(28px,8vw,36px);flex:1 1 0;min-width:0}
+  html.rm .experience-ready #libraryListing #playAll {padding-inline:12px}
+  .searching #libraryListing > .section-head {min-height:44px}
+}
+
+/* Companion to the Vinyl control, above the artwork on phones. */
+#right .kara-direct {display:none}
+@media(max-width:720px){
+  #right.mobile-open .right-title .kara-direct {
+    display:inline-flex;align-items:center;justify-content:center;position:absolute;
+    left:8px;top:48px;min-height:44px;padding:0 14px;border:0;border-radius:24px;
+    font-size:14px;font-weight:600;background:#101013dc;color:white
+  }
+  #right.mobile-open .right-title .kara-direct[aria-pressed=true] {background:var(--lamp);color:var(--on-lamp)}
+}
