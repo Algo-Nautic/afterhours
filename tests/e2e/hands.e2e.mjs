@@ -49,5 +49,5 @@ const tests={
 };
 const todo=Object.entries(tests).filter(([n])=>!process.argv[2]||n.includes(process.argv[2])),vault=buildVault({long:6,short:0,longSeconds:40,filler:60});let bad=0;
 // Three browsers side by side: these checks wait for a state, they do not measure time.
-await Promise.all([0,1,2].map(async k=>{for(const [n,f] of todo.filter((_,i)=>i%3===k)){const rig=await startRig({vault,net:{ttfb:40,mbps:300}}),b=await launch(rig,{context:{viewport:PHONE}});let p;try{p=await open(b.ctx,rig);await f(p);assert.deepEqual(p.errors,[]);console.log('ok   '+n)}catch(e){bad++;console.log('FAIL '+n+'\n     '+String(e.stack||e).split('\n').slice(0,6).join('\n     '))}finally{await b.close().catch(()=>{});rig.stop()}}}));
+const lanes=+process.env.LANES||3;await Promise.all(Array.from({length:lanes},(_,k)=>k).map(async k=>{for(const [n,f] of todo.filter((_,i)=>i%lanes===k)){const rig=await startRig({vault,net:{ttfb:40,mbps:300}}),b=await launch(rig,{context:{viewport:PHONE}});let p;try{p=await open(b.ctx,rig);await f(p);assert.deepEqual(p.errors,[]);console.log('ok   '+n)}catch(e){bad++;console.log('FAIL '+n+'\n     '+String(e.stack||e).split('\n').slice(0,6).join('\n     '))}finally{await b.close().catch(()=>{});rig.stop()}}}));
 console.log(bad?bad+' of '+todo.length+' failed':todo.length+' hand checks passed');process.exit(bad?1:0);
