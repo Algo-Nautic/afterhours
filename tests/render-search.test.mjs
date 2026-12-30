@@ -1,0 +1,33 @@
+// Free-text Soulseek search: files become songs, and the route is private, polled and never downloads. Mocks only.
+import assert from 'node:assert/strict';
+import {describeFile,groupFiles} from '../ops-render/pilot.mjs';
+import {createServer} from '../ops-render/server.mjs';
+const d=f=>{const x=describeFile(f);return [x.title,x.artist,x.album]};
+assert.deepEqual(d('@@a\\Music\\Radiohead\\OK Computer\\02 - Karma Police.flac'),['Karma Police','Radiohead','OK Computer']);
+assert.deepEqual(d('@@a\\x\\Radiohead - OK Computer - 06 - Karma_Police.mp3'),['Karma Police','Radiohead','x']);
+assert.deepEqual(d('m\\Jay-Z\\Black\\99 Problems.flac'),['99 Problems','Jay-Z','Black'],'a number can be part of the name');
+assert.deepEqual(d('m\\Jay-Z\\Black\\1-09 99 Problems.flac'),['99 Problems','Jay-Z','Black']);
+assert.deepEqual(d('m\\Oasis\\B\\01. Wonderwall - Live.flac'),['Wonderwall (Live)','Oasis','B']);
+assert.deepEqual(d('song.mp3'),['song','','']);
+const file=(filename,o={})=>({filename,size:5e6,bitRate:320,length:200,...o}),any=new Set(['any_licensed_peer']);
+const res=[{username:'A',files:[file('m\\X\\Al\\01 - Song.mp3'),file('m\\X\\Al\\01 - Song.flac',{length:202}),file('m\\X\\Al\\02 - Song (Live).mp3'),file('m\\X\\Al\\Low.mp3',{bitRate:128}),file('m\\X\\Al\\cover.jpg')]},
+ {username:'B',files:[file('m\\X\\Other\\Song.mp3',{length:undefined}),file('m\\X\\Other\\Song.mp3',{length:201}),file('m\\X\\Other\\Song.mp3',{length:300})]}];
+const g=groupFiles(res,any);
+assert.deepEqual(g.map(x=>[x.title,x.duration,x.flac,x.peers]),[['Song',200,true,2],['Song (Live)',200,false,1],['Song',300,false,1]]);
+assert(!JSON.stringify(g).includes('users')&&!g.some(x=>'username' in x),'peers are counted, not named');
+assert.deepEqual(groupFiles(res,new Set(['b'])).map(x=>x.peers),[1,1],'only approved peers');
+
+let calls=[],finish,fail=false;const conf={bearer:'k',soulseekUser:'u',soulseekPass:'pw',soulseekPeers:any,allowed:new Set()};
+const server=createServer({config:()=>conf,runSoulseekPilot:async()=>{throw Error('must not download')},searchSoulseek:async o=>{calls.push(o.text);if(fail)throw Error('x');o.onItems([{title:'early'}]);return new Promise(r=>finish=()=>r([{title:'final'}]))}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const post=async(text,auth='Bearer k')=>{const r=await fetch('http://127.0.0.1:'+server.address().port+'/v1/search',{method:'POST',headers:{Authorization:auth,Origin:'https://algo-nautic.github.io'},body:JSON.stringify({text})});return {status:r.status,cors:r.headers.get('access-control-allow-origin'),...await r.json()}},tick=()=>new Promise(r=>setTimeout(r,10));
+assert.equal((await post('karma police','Bearer no')).status,401);
+for(const bad of ['ab','--- !','x'.repeat(121),7])assert.equal((await post(bad)).status,422);
+assert.deepEqual(calls,[]);
+let r=await post(' Karma -Police! ');assert.equal(r.status,200);assert.equal(r.state,'searching');assert.equal(r.cors,'https://algo-nautic.github.io');await tick();
+r=await post('karma police');assert.deepEqual([r.state,r.items],['searching',[{title:'early'}]]);assert.deepEqual(calls,['Karma Police'],'asking again reads the same search');
+const done=finish;await post('second one');await tick();assert.equal((await post('third one')).status,429);
+done();await tick();r=await post('karma police');assert.deepEqual([r.state,r.items],['done',[{title:'final'}]]);
+fail=true;await post('broken one');await tick();assert.equal((await post('broken one')).state,'failed');
+conf.soulseekPass='';assert.equal((await post('karma police')).status,503);
+server.close();console.log('render-search ok');
