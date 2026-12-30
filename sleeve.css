@@ -1,0 +1,86 @@
+/* sleeve.css: covers as objects (sleeve.js), piles for playlists and mixes, the desktop player panel, and the last old colours. */
+.sv-fly{position:fixed;z-index:1200;overflow:hidden;pointer-events:none;box-shadow:0 18px 44px #000a;will-change:left,top,width,height}
+.sv-fly>*{width:100%!important;height:100%!important;margin:0!important;border-radius:0!important;min-width:0!important}
+.sv-wait :is(.cx-mosaic,.pin-cover),.sv-wait>.art,.cx-tile.sv-wait .cx-mosaic,.jb-card.sv-wait .art{visibility:hidden}
+#nowArt,#miniArt{position:relative}#miniArt{overflow:hidden;border-radius:6px}#nowArt{touch-action:pan-y}
+@media (min-width:721px){#nowArt{overflow:hidden;border-radius:var(--r1);cursor:grab}#nowArt.sv-held{cursor:grabbing}}
+.sv-out,.sv-under{position:absolute;inset:0;z-index:2;pointer-events:none}.sv-under{z-index:1;background:var(--solid)}.sv-out{z-index:3;box-shadow:0 0 34px #000b;will-change:transform}
+:is(.sv-out,.sv-under)>.art{width:100%!important;height:100%!important;margin:0!important;border-radius:0!important}
+.sv-under::after{content:'';position:absolute;inset:0;background:#0006}
+
+/* a pile: the first cover in front, the others behind it to the right */
+.sv-pile,.cx-header-page .cx-tile .cx-mosaic:not(.cx-mosaic-empty),.station .sv-fan{--f:76%;position:relative!important;display:block!important;overflow:visible!important;aspect-ratio:1;height:auto!important;background:none!important;border-radius:0!important;box-shadow:none!important;-webkit-mask:none!important;mask:none!important}
+:is(.cx-header-page .cx-tile .cx-mosaic,.station .sv-fan)>.art{position:absolute!important;left:0;bottom:2%;width:var(--f)!important;height:var(--f)!important;border-radius:4px!important;box-shadow:0 1px 0 #ffffff24 inset,0 6px 18px #0009,0 0 0 1px #0005;transform-origin:50% 100%;transition:transform var(--slow) var(--ease)}
+:is(.cx-header-page .cx-tile .cx-mosaic,.station .sv-fan)>.art:nth-of-type(1){z-index:4}
+:is(.cx-header-page .cx-tile .cx-mosaic,.station .sv-fan)>.art:nth-of-type(2){z-index:3;transform:translate(9%,-6%) rotate(4deg)}
+:is(.cx-header-page .cx-tile .cx-mosaic,.station .sv-fan)>.art:nth-of-type(3){z-index:2;transform:translate(17%,-10%) rotate(8deg)}
+:is(.cx-header-page .cx-tile .cx-mosaic,.station .sv-fan)>.art:nth-of-type(4){z-index:1;transform:translate(24%,-13%) rotate(12deg)}
+:is(.cx-tile:is(:hover,:focus-visible,:active) .cx-mosaic,.station:is(:hover,:focus-visible,.active) .sv-fan)>.art:nth-of-type(2){transform:translate(13%,-8%) rotate(6deg)}
+:is(.cx-tile:is(:hover,:focus-visible,:active) .cx-mosaic,.station:is(:hover,:focus-visible,.active) .sv-fan)>.art:nth-of-type(3){transform:translate(23%,-13%) rotate(12deg)}
+:is(.cx-tile:is(:hover,:focus-visible,:active) .cx-mosaic,.station:is(:hover,:focus-visible,.active) .sv-fan)>.art:nth-of-type(4){transform:translate(31%,-16%) rotate(18deg)}
+.cx-header-page .cx-tile{transform:none!important}.cx-header-page .cx-tile .cx-tile-play{z-index:6;right:auto!important;left:calc(76% - 50px);bottom:58px!important;top:auto!important}
+
+/* For you: four mixes, four piles */
+#studio .studio-hero{min-height:0!important;margin:0!important;padding:var(--s2) 0 0!important;border:0!important;background:none!important;box-shadow:none!important;overflow:visible}#studio .studio-hero::before,#studio .studio-hero::after{display:none!important}
+#studio .studio-hero h1{margin:0!important;font-size:clamp(40px,4vw,52px)!important;font-weight:500;letter-spacing:-.05em!important;line-height:1.05!important}
+#studio .station-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--s5)}
+#studio .station{display:block;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:none!important;box-shadow:none!important;overflow:visible;text-align:left;color:var(--ink)}#studio .station::before,#studio .station::after{display:none!important}
+#studio .station strong{display:block;margin:var(--s3) 0 2px;font:600 18px/1.25 var(--display,'DM Sans',system-ui);letter-spacing:-.02em;color:var(--ink);white-space:normal}#studio .station small{display:block;font-size:13px;color:var(--ink-2)}
+#studio .station.active strong{color:var(--lamp,var(--accent))}#studio .station:not(.active) .sv-fan{opacity:.8}#studio .station:hover .sv-fan{opacity:1}
+@media (max-width:720px){#studio .station-grid{grid-template-columns:1fr 1fr;gap:var(--s5) var(--s4)}}
+
+/* the desktop pages of an album, artist or playlist */
+@media (min-width:721px){
+ #cxHeader:not(.cx-header-page){align-items:center;gap:var(--s5);margin:var(--s2) 0 var(--s5);padding:0;border:0;border-radius:0;background:none;position:relative}
+ #cxHeader:not(.cx-header-page) .cx-back{position:static;align-self:flex-start;flex:none}
+ #cxHeader:not(.cx-header-page)>.cx-mosaic{width:clamp(180px,17vw,260px);height:auto;aspect-ratio:1;border-radius:6px}
+ #cxHeader:not(.cx-header-page)>.cx-mosaic.n1{overflow:visible;margin-right:calc(clamp(180px,17vw,260px)*.3);background:none;box-shadow:none}
+ #cxHeader>.cx-mosaic.n1>.art{position:relative;z-index:1;border-radius:6px!important;box-shadow:0 14px 34px #000a;grid-area:1/1}
+ /* the record: it looks out of its sleeve, and comes further out and turns while this list plays */
+ #cxHeader>.cx-mosaic.n1::after{content:'';grid-area:1/1;width:94%;aspect-ratio:1;align-self:center;border-radius:50%;background:radial-gradient(circle,#0b0b0d 0 2.2%,var(--lamp,var(--accent)) 2.6% 15%,#0000 15.5%),conic-gradient(from 20deg,#ffffff00 0 8%,#ffffff24 12%,#ffffff00 17% 50%,#ffffff1c 60%,#ffffff00 66%),repeating-radial-gradient(circle,#141416 0 1.5px,#1d1d20 2px 3px);box-shadow:0 8px 24px #0009;translate:24% 0;transition:translate .7s var(--ease)}
+ #cxHeader.sv-on>.cx-mosaic.n1::after{translate:38% 0;animation:sv-turn 1.8s linear infinite}
+ #cxHeader:not(.cx-header-page) .cx-kicker{display:none}#cxHeader:not(.cx-header-page) .cx-title{font-size:clamp(36px,3.8vw,68px);line-height:1;letter-spacing:-.05em;margin:0 0 var(--s3)}
+ #cxHeader:not(.cx-header-page) .cx-actions-2 button{border-color:transparent;background:none;padding-inline:0;margin-right:var(--s4);color:var(--ink-2)}#cxHeader:not(.cx-header-page) .cx-actions-2 button:hover{color:var(--ink)}
+ .cx-header-page .cx-shelf-row{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))!important;gap:var(--s5)!important}
+ .cx-header-page .cx-tile{padding:0!important;border:0!important;background:none!important}
+
+ /* the player: the cover, the song, the words. The rest is one button away */
+ #right:not(.sv-open) :is(#cxFrom,#sonicDna,#sonicLibPill,#experienceNowReason,.experience-feedback,.experience-now-tools,.taste-history-open){display:none!important}
+ #right .experience-now{margin:var(--s2) 0 var(--s4)!important;padding:0!important;border:0!important;background:none!important}
+ #right .experience-now-head{display:flex;flex-wrap:wrap;justify-content:flex-start!important;gap:6px!important}#right .experience-now-head>span{display:none}
+ #right .experience-now-head button{min-height:40px;margin:0!important;padding:0 11px;border:0!important;border-radius:99px;background:var(--surface-2)!important;color:var(--ink);font-size:13px;font-weight:600}
+ #right .sv-about[aria-expanded=true]{background:var(--ink)!important;color:#141416}
+ #right .now-title{font-family:var(--display,'DM Sans',system-ui)!important;font-size:24px;font-weight:600;letter-spacing:-.02em}
+}
+@media (max-width:720px){.sv-about{display:none!important}}
+@keyframes sv-turn{to{rotate:360deg}}
+/* how long a song took to load says its piece, then leaves */
+:is(.player,#right) .ldt.done{animation:lk-leave .5s 2.4s forwards}
+
+/* dialogs come from where they belong: up from the thumb on phones, forward on a desk */
+@media (prefers-reduced-motion:no-preference){dialog.modal[open]{animation:sv-in .24s var(--ease,ease)}dialog.modal[open]::backdrop{animation:sv-dim .24s}@media (max-width:720px){dialog.modal[open]{animation:sv-up .34s var(--ease,ease)}}
+ :is(.jb-open,.pin-open,.cx-tile,.station,.o-card):active :is(.art,.cx-mosaic,.out-art,.sv-fan){scale:.97}}
+@keyframes sv-in{from{opacity:0;scale:.97}}@keyframes sv-up{from{translate:0 60px;opacity:.3}}@keyframes sv-dim{from{opacity:0}}
+#sleepDialog .sleep-options{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2)}#sleepDialog .sleep-options button{min-height:52px;border:0!important;border-radius:var(--r1);background:var(--surface-2)!important;color:var(--ink)!important;font-size:16px;font-weight:600}
+#sleepDialog [data-sleep=off]{grid-column:1/-1;background:none!important;color:var(--ink-2)!important}
+.rm .experience-ready .cx-sheet-actions button.green{padding:0 var(--s4);border-radius:99px}.cx-sheet-actions button.green .rm-i{color:inherit!important}
+@media (prefers-reduced-motion:reduce){:is(.player,#right) .ldt.done{display:none!important}#cxHeader.sv-on>.cx-mosaic.n1::after{animation:none}#cxHeader>.cx-mosaic.n1::after,.sv-fan>.art,.cx-mosaic>.art{transition:none!important}}
+
+/* every page is titled the same way */
+.rm #outPage h1{margin:var(--s2) 0 var(--s2);font:500 clamp(40px,4vw,52px)/1.05 var(--display,'DM Sans',system-ui);letter-spacing:-.05em}
+/* settings: jump to a part */
+.sv-jump{display:flex;gap:var(--s2);margin:var(--s2) 0 var(--s4);padding:var(--s1) 0;overflow-x:auto;scrollbar-width:none}.sv-jump::-webkit-scrollbar{display:none}
+.sv-jump button{flex:none;min-height:44px;padding:0 var(--s3);border:0;border-radius:99px;background:var(--surface-2);color:var(--ink);font-size:14px;font-weight:600;white-space:nowrap}
+#settings button{margin-bottom:var(--s2)}.sv-jump button{margin:0!important}
+#settings :is(h2,h3){scroll-margin-top:72px}
+/* Requests on a phone wears the same clothes as the rest */
+@media (max-width:720px){
+ .rm .trk{background:#101012;-webkit-backdrop-filter:none;backdrop-filter:none}.rm .trk-top h2{font:500 40px/1.05 var(--display,'DM Sans',system-ui);letter-spacing:-.05em}.rm .trk-top h2 span{background:none!important;color:inherit!important;-webkit-text-fill-color:currentColor}
+ .rm .trk :is(.trk-live,.trk-stat,.trk-card,.trk-empty,.trk-notif){border-color:transparent;background:var(--surface-1)}
+ .rm .trk :is(.trk-x,.trk-btn){min-height:44px;border:0;background:var(--surface-2);color:var(--ink)}.rm .trk .trk-x{width:44px;padding:0;display:grid;place-items:center}.rm .trk .trk-btn.go{background:var(--lamp,var(--accent));color:var(--on-lamp,#1a1010)}
+ .rm .trk .trk-h{margin:var(--s5) 0 var(--s2);font-size:20px;letter-spacing:-.02em;text-transform:none;color:var(--ink)}.rm .trk .trk-stat small{font-size:13px;color:var(--ink-2)}
+}
+/* the last of the old green and lavender */
+.experience-ready #queuePanel .experience-queue-tools button,.experience-ready #queuePanel .experience-queue-fill{border-color:transparent!important;background:var(--surface-2)!important;color:var(--ink)!important}
+.experience-ready .experience-pick .taste-dismiss{border-color:var(--edge)!important;color:var(--ink-2)!important}
+#settings #hpOpen{border:0!important;background:var(--surface-2)!important;color:var(--ink)!important}

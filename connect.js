@@ -204,6 +204,7 @@
    if (['home', 'studio'].includes(view)) back.length = 0;
    document.body.dataset.cxView = query() ? 'search' : kind(view);
    decorateRows(); header(); pivots(); emptyState(); sidebar(); shelf(); mobileNav(); selBar(); for (const m of ['Pins', 'OnThisDay', 'TopSongs', 'Rest', 'Outside', 'Trending', 'Podcasts']) window['Afterhours' + m]?.paint();
+   window.AfterhoursSleeve?.page();
   } catch (e) { console.warn('connect render', e) }
  }
 

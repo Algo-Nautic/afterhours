@@ -22,7 +22,7 @@
   return px;
  }
  // Pure. The icon for a control's words, by their first sign: "▶ Play" is [play, "▶", " Play"].
- const GLYPHS = { '🎤': 'sing', '▶': 'play', 'Ⅱ': 'pause', '⤨': 'shuffle', '↻': 'again', '＋': 'plus', '−': 'minus', '♡': 'heart', '♥': 'loved', '···': 'more', '⋯': 'more', '≡': 'queue', '❝': 'lyrics', '✳': 'radio', '☾': 'moon', '⤒': 'next-up', '☑': 'select', '✎': 'edit', '⧉': 'copy', '⤓': 'keep', '✓': 'check', '⚑': 'pin', '✦': 'ask', '♪': 'note', '♫': 'note', 'ⓘ': 'info', '✣': 'rules', '✺': 'map', '✚': 'health', '◷': 'clock', '◴': 'clock', '⌂': 'home', '▤': 'library', '▦': 'grid', '⇣': 'get', '↓': 'get', '⇧': 'import', '⚙': 'gear', '◉': 'visual', '◎': 'mic', '▢': 'deck', '♩': 'tempo', '⌖': 'moments', '✕': 'close', '×': 'close', '↶': 'undo', '↕': 'order', '⌫': 'bin', '↑': 'up' };
+ const GLYPHS = { '🎤': 'sing', '⌕': 'find', '▶': 'play', 'Ⅱ': 'pause', '⤨': 'shuffle', '↻': 'again', '＋': 'plus', '−': 'minus', '♡': 'heart', '♥': 'loved', '···': 'more', '⋯': 'more', '≡': 'queue', '❝': 'lyrics', '✳': 'radio', '☾': 'moon', '⤒': 'next-up', '☑': 'select', '✎': 'edit', '⧉': 'copy', '⤓': 'keep', '✓': 'check', '⚑': 'pin', '✦': 'ask', '♪': 'note', '♫': 'note', 'ⓘ': 'info', '✣': 'rules', '✺': 'map', '✚': 'health', '◷': 'clock', '◴': 'clock', '⌂': 'home', '▤': 'library', '▦': 'grid', '⇣': 'get', '↓': 'get', '⇧': 'import', '⚙': 'gear', '◉': 'visual', '◎': 'mic', '▢': 'deck', '♩': 'tempo', '⌖': 'moments', '✕': 'close', '×': 'close', '↶': 'undo', '↕': 'order', '⌫': 'bin', '↑': 'up' };
  function read(text) { const s = String(text).trimStart(), g = Object.keys(GLYPHS).find(k => s.startsWith(k)); if (!g) return null; const sign = String(text).length - s.length + g.length + (s[g.length] === '\uFE0E' ? 1 : 0); return [GLYPHS[g], text.slice(0, sign), text.slice(sign)]; }
  if (typeof module !== 'undefined' && module.exports) module.exports = { settle, spring, dim, lum, read };
  if (typeof window === 'undefined') return;
@@ -33,7 +33,7 @@
 
  // ---------- icons ----------
  const F = ' fill="currentColor" stroke="none"', P = {
-  play: `<path${F} d="M8 5.2v13.6a.9.9 0 0 0 1.4.75l10.2-6.8a.9.9 0 0 0 0-1.5L9.4 4.45A.9.9 0 0 0 8 5.2z"/>`, pause: `<path${F} d="M7 5h3.4v14H7zM13.6 5H17v14h-3.4z"/>`,
+  find: '<circle cx="11" cy="11" r="6"/><path d="m15.5 15.5 4.5 4.5"/>', play: `<path${F} d="M8 5.2v13.6a.9.9 0 0 0 1.4.75l10.2-6.8a.9.9 0 0 0 0-1.5L9.4 4.45A.9.9 0 0 0 8 5.2z"/>`, pause: `<path${F} d="M7 5h3.4v14H7zM13.6 5H17v14h-3.4z"/>`,
   shuffle: '<path d="M3 7h3.5c5 0 6 10 11 10H21M3 17h3.5c1.8 0 3-1.3 4-3M14 9.5C15 8 16 7 17.5 7H21M18.5 4.5 21 7l-2.5 2.5M18.5 14.5 21 17l-2.5 2.5"/>', again: '<path d="M19.5 12a7.5 7.5 0 1 1-2.3-5.4M19.5 3.5v4h-4"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>', heart: '<path d="M12 19.5S4 14.8 4 9.3A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.3c0 5.5-8 10.2-8 10.2z"/>', loved: `<path${F} d="M12 20S3.5 15 3.5 9.2A4.6 4.6 0 0 1 12 6.6a4.6 4.6 0 0 1 8.5 2.6C20.5 15 12 20 12 20z"/>`,
   more: `<g${F}><circle cx="5.5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18.5" cy="12" r="1.6"/></g>`, queue: '<path d="M4 6.5h16M4 12h9M4 17.5h9"/><path d="M17 11.5v7l4-3.5z"/>',

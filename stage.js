@@ -234,6 +234,7 @@ void main(){
  // ---------- track change ----------
  let lastId;
  function dropArt() {
+  if (window.AfterhoursSleeve?.song()) return; // sleeve.js shows the change
   if (!vivid() || rmQ.matches) return;
   for (const id of ['nowArt', 'miniArt']) {
    const el = $id(id); if (!el) continue;
