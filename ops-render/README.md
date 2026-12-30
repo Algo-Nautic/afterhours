@@ -66,15 +66,26 @@ Tests: `node tests/render-request.test.mjs`.
 
 ## Free-text search
 
-`POST /v1/search` `{text}` (importer key, same CORS rule) searches Soulseek for 3 to 120 typed letters and downloads nothing. The first call starts the search; ask again with the same text to read it: `{state:'searching'|'done'|'failed', items:[{title, artist, album, duration, flac, peers, path}]}`. Only FLAC and 320 kbps MP3 from approved peers are listed; copies of one recording are one item, and peers are counted, not named. At most two searches run at once (`429`), and an answer is kept for two minutes. Titles and artists are read from file paths. A chosen song still goes through `/v1/request` as an exact recording, so the importer picks the copy.
+`POST /v1/search` `{text}` (importer key, same CORS rule) searches Soulseek for 3 to 120 typed letters and downloads nothing. The first call starts the search; ask again with the same text to read it: `{state:'searching'|'done'|'failed', items:[{title, artist, album, duration, flac, peers, path}]}`. Every audio format from approved peers is listed (`format`), up to 200 MB a file and 200 songs, and openly shared songs on the Internet Archive follow with `origin`; copies of one recording are one item, and peers are counted, not named. At most two searches run at once (`429`), and an answer is kept for two minutes. Titles and artists are read from file paths. If Soulseek does not answer, the Archive's songs are still listed (`soulseekDown`).
 
 Tests: `node tests/render-search.test.mjs`.
+
+## Songs as they were listed, and the second source
+
+`POST /v1/grab` `{title, artist, album, duration, text, origin?, catalogue?, licenseConfirmed, licenseBasis}` queues one song from that list, or a catalogue song without a MusicBrainz recording. It answers `202 {requestNumber:'g…'}`; that id stands in `/v1/status` (`queue`, `job`, `recentAttempts`), and the finished attempt names the real request in `publishedNumber`. The copies the search found are used while it is remembered, else the words are searched again. A waiting song is lost when the service restarts; the player then sends it again under the same id. The song is named by the file's own tags, unless they hide its version, and joins “Discovery Requests”.
+
+- **Formats.** FLAC and MP3 play as they are, AAC is re-wrapped. ALAC, WAV, AIFF, APE, WavPack and TTA become FLAC with the samples compared (32-bit sources are rounded to 24). Ogg, Opus, WMA, Musepack and MP2 are re-encoded to AAC 256, which is never called lossless. A file with a few bad bytes passes if at least 97% of it plays.
+- **Order.** FLAC and MP3 320 before any other format, then free upload slots. Up to 24 copies are tried, three at a time; when no others are left, the importer waits four minutes in the last peers' queues instead of 30 seconds.
+- **Reading a search.** slskd hands over results only after a search has ended, so the importer ends it after 12 to 15 seconds and then reads it (`collectResponses`).
+- **Internet Archive** (`archive.mjs`). No account. Used beside every search and whenever Soulseek cannot fill a request. Only live concerts (`etree`), netlabels and Creative Commons licences; not the self-applied “public domain” mark, stream-only or restricted items. Files come only from `archive.org` servers, and size and SHA-1 must match. It has few chart songs.
+
+Tests: `node tests/render-grab.test.mjs`.
 
 ## Matching Soulseek copies (Dec 2026)
 
 Soulseek copies of the right song often carry different tags from the MusicBrainz release that was requested: another album or compilation, no subtitle, `99%` for `99 Percent`, `Yo Yo Honey Singh` for `Honey Singh`, or no tags at all. After a download, `matchRecording` with `allowAlternateRelease` accepts the **same recording** on any release when the core title matches (featuring credits, bracketed subtitles and remaster labels ignored), the credited artist matches, ffprobe's duration is within 3 s, and no different-version marker appears (live, remix, instrumental, acoustic, karaoke, cover, sped up, slowed, nightcore, 8d). If the title or artist tag is missing, the file path is used instead (the search already required the path to name both). The track is published under the requested title, artist and album, so it fills the requested slot in the player; the file's own tags stay in the verification record. On start, tracks published earlier under a different album tag are relabelled with the requested album (metadata only). Clean/explicit and remasters count as the same recording.
 
-Search uses the artist plus core title, then the core title alone. Peers that report no length stay eligible, and ffprobe checks the real duration. Peers with a free upload slot are tried first. A transfer that hasn't started after 60 s, or makes no progress for 60 s, is cancelled and the next of up to six candidates is tried, within a nine-minute budget. Each outcome is logged as `Request <n> published|failed at <phase>: <error>`, and `/v1/status` includes the observed and approved tags (`recordingMismatch`) when a downloaded file is rejected.
+Search uses the artist plus core title, then the core title alone. Peers that report no length stay eligible, and ffprobe checks the real duration. Peers with a free upload slot are tried first. A transfer that hasn't started after 30 s, or makes no progress for 60 s, is cancelled and the next candidates are tried, within a nine-minute budget. Each outcome is logged as `Request <n> published|failed at <phase>: <error>`, and `/v1/status` includes the observed and approved tags (`recordingMismatch`) when a downloaded file is rejected.
 
 Tests: `node tests/render-match.test.mjs`.
 

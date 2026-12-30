@@ -18,6 +18,8 @@ Updated 29 December 2026. Everything is on `main`: the playback fixes, the playe
 - 30 December 2026: “Search Soulseek” stands above every search, also for songs you own (`findall.js`). It asks the importer (`POST /v1/search`, `searchSoulseek` in `ops-render/pilot.mjs`) for the typed words; peers are counted, never named, and nothing is downloaded until you tap Get. It needs the importer from this commit or later. Automated-tested with mocks; no real Soulseek search was made in the tests.
 - 31 December 2026: the hands (AH-R35). Now Playing on a phone is a rail of covers (`deck.js`), Library has a crate of albums and artists (`riffle.js`), settings are record spines and the sleep timer is a dial (`panel.js`); styles in `hands.css`. The crate is put away while the search box has the focus, so the list does not jump. Automated-tested (`tests/e2e/hands.e2e.mjs`); how it feels on an iPhone: physical device required.
 
+- 31 December 2026: every audio format on Soulseek is listed and can be downloaded, without a MusicBrainz recording (`POST /v1/grab`), and the Internet Archive is the second source (`ops-render/archive.mjs`). The app works with an older importer, but both need the importer from this commit. Automated-tested with real audio files and a mocked network; the Archive was also searched live.
+
 ## Next
 
 1. AH-B29: silence between songs on a slow computer; GitHub's gapless check fails at random because of it. Do not loosen the check.

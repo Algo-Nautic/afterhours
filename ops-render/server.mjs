@@ -5,7 +5,9 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {ScopedVaultGitHub,loadRemote,publishTrack,publishCatalogue,encrypt,readWorkerProgress,vaultUsage,OVERFLOW} from '../ops-lite/publisher.mjs';
 import {registerDiscovery} from './requests.mjs';
-import {runSoulseekPilot,searchSoulseek,warmSoulseek} from './pilot.mjs';
+import {createHash} from 'node:crypto';
+import {runSoulseekPilot,runSoulseekGrab,searchSoulseek,warmSoulseek,publicItem,findGroup} from './pilot.mjs';
+import {searchArchive,archiveRequest,archiveGrab} from './archive.mjs';
 import {safeEqual,validateRequest,downloadExact,receiveExact,testSoulseekServer,validateAudio,limits} from './core.mjs';
 import {parseOwned,prepareOwned,placeOwned,OwnedError,OWNED_MAX_BYTES} from './owned.mjs';
 const here=path.dirname(fileURLToPath(import.meta.url));
@@ -14,11 +16,21 @@ const here=path.dirname(fileURLToPath(import.meta.url));
 const MAX_MONTHLY_RAW=Math.round((Number(process.env.MONTHLY_RAW_LIMIT_GB)>0?Number(process.env.MONTHLY_RAW_LIMIT_GB):2.5)*1e9);
 // The player (GitHub Pages) calls /v1/request and /v1/status directly with the importer key.
 const APP_ORIGINS=new Set(['https://algo-nautic.github.io',...(process.env.APP_ORIGINS||'').split(',').map(x=>x.trim()).filter(Boolean)]);
-const KNOWN_ERRORS=['Expected source SHA-256','Album, artist, title or recording duration','Source host is not','Recording must be in','Source SHA-256 differs','Only genuine FLAC','Source must return','Source exceeds','Existing lossless','Confirm permission','Source resolves','Source transfer','Monthly prototype import budget','Concurrent update','GitHub ','Invalid source URL','Only ordinary HTTPS','Recording must','Source changed','Unapproved source quality','Private vault capacity','Soulseek pilot','Soulseek client','Soulseek transfer','Soulseek search','Soulseek completed','No exact authorized','No authorized','A valid, explicitly authorized'];
+const KNOWN_ERRORS=['Expected source SHA-256','Album, artist, title or recording duration','Source host is not','Recording must be in','Source SHA-256 differs','Only genuine FLAC','Source must return','Source exceeds','Existing lossless','Confirm permission','Source resolves','Source transfer','Monthly prototype import budget','Concurrent update','GitHub ','Invalid source URL','Only ordinary HTTPS','Recording must','Source changed','Unapproved source quality','Private vault capacity','Soulseek pilot','Soulseek client','Soulseek transfer','Soulseek search','Soulseek completed','No exact authorized','No authorized','Downloaded copy','Internet Archive','A valid, explicitly authorized'];
 const publicError=e=>{if(e instanceof OwnedError)return e.message;const msg=String(e?.message||'');return KNOWN_ERRORS.some(prefix=>msg.startsWith(prefix))?msg.slice(0,300):'Import could not be verified. No unverified recording was published.';};
 const check=(v,m)=>{if(!v)throw Error(m);};
 const json=(r,code,body)=>{r.writeHead(code,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});r.end(JSON.stringify(body));};
 const readBody=async req=>{const b=[];let n=0;for await(const c of req){n+=c.length;if(n>32768)throw Error('Request is too large');b.push(c);}return JSON.parse(Buffer.concat(b).toString('utf8'));};/* join first: a letter such as é can be split between two packets */
+const GRAB_BASIS='user_authorized_soulseek_download_and_private_cloud_storage';
+// A tapped song: its names as listed, the words that found it and where it was seen. The id is the same for the same song.
+export function parseGrab(b){
+ const clean=(v,n)=>typeof v==='string'?v.normalize('NFC').replace(/[\u0000-\u001f\u007f]/g,' ').replace(/\s+/g,' ').trim().slice(0,n):'';
+ check(b&&b.licenseConfirmed===true&&b.licenseBasis===GRAB_BASIS,'Confirm permission for this exact source and private storage');
+ const duration=Number(b.duration),item={title:clean(b.title,290),artist:clean(b.artist,290),album:clean(b.album,290),duration:Number.isFinite(duration)&&duration>0&&duration<=7200?Math.round(duration):null,catalogue:b.catalogue===true,archive:b.origin==='Internet Archive',text:searchWords(b.text).slice(0,120)};
+ check(item.title&&(item.artist||!item.catalogue),'Recording must have a title and an artist');
+ return {...item,id:'g'+createHash('sha256').update(JSON.stringify([item.title,item.artist,item.album,item.duration,item.archive].map(x=>typeof x==='string'?x.toLowerCase():x))).digest('hex').slice(0,16)};
+}
+const searchWords=v=>typeof v==='string'?v.normalize('NFKC').replace(/[^\p{L}\p{N}\p{M}\s']/gu,' ').replace(/\s+/g,' ').trim():'';
 const config=()=>({
  bearer:process.env.INGEST_BEARER||'',
  owner:process.env.GITHUB_OWNER||'',
@@ -52,13 +64,19 @@ export function createServer(deps={}){
  let warmOkAt=0;const warm=c=>{if(!c.soulseekUser||!c.soulseekPass)return 'unconfigured';const ready=Date.now()-warmOkAt<200000;try{Promise.resolve(warmFn({username:c.soulseekUser,password:c.soulseekPass})).then(ok=>{if(ok)warmOkAt=Date.now();},()=>{});}catch{}return ready?'ready':'warming';};
  // Free-text searches run beside the queue and are read by asking again, so a phone never waits on one long request.
  const searchFn=deps.searchSoulseek||searchSoulseek,searches=new Map();
+ // Tests that replace Soulseek never reach the second source either, unless they bring their own.
+ const mocked=!!(deps.searchSoulseek||deps.runSoulseekPilot),none=async()=>{throw Error('Internet Archive does not have this song');};
+ const archiveSearch=deps.searchArchive||(mocked?async()=>[]:searchArchive),archiveFor=deps.archiveRequest||(mocked?none:archiveRequest),grabArchive=deps.archiveGrab||(mocked?none:archiveGrab),grabSoulseek=deps.runSoulseekGrab||runSoulseekGrab;
  function searchText(c,text){
   const key=text.toLowerCase();let s=searches.get(key);
-  if(!s||s.state!=='searching'&&Date.now()-s.at>(s.state==='failed'?3000:120000)){
+  if(!s||s.state!=='searching'&&Date.now()-s.at>(s.state==='failed'||s.soulseekDown?3000:120000)){
    if([...searches.values()].filter(x=>x.state==='searching').length>=2)return null;
-   s={state:'searching',at:Date.now(),items:[]};searches.delete(key);searches.set(key,s);
+   s={state:'searching',at:Date.now(),soulseek:[],archive:[]};searches.delete(key);searches.set(key,s);
    for(const [k,x] of searches)if(searches.size>6&&x.state!=='searching')searches.delete(k);
-   Promise.resolve().then(()=>searchFn({text,username:c.soulseekUser,password:c.soulseekPass,peers:c.soulseekPeers,onItems:items=>{s.items=items;}})).then(items=>{s.items=items;s.state='done';s.at=Date.now();},()=>{s.state='failed';s.at=Date.now();});
+   const own=s;let down=false;
+   const peers=Promise.resolve().then(()=>searchFn({text,username:c.soulseekUser,password:c.soulseekPass,peers:c.soulseekPeers,onGroups:g=>{own.soulseek=g;}})).then(g=>{own.soulseek=g;},()=>{down=true;});
+   const second=Promise.resolve().then(()=>archiveSearch({text})).then(g=>{own.archive=g;},()=>{});
+   Promise.all([peers,second]).then(()=>{own.soulseekDown=down;own.state=down&&!own.archive.length&&!own.soulseek.length?'failed':'done';own.at=Date.now();});
   }
   return s;
  }
@@ -77,6 +95,18 @@ export function createServer(deps={}){
    check(result.confirmed,'Publication was not confirmed');return result;
   });
  }
+ // A song that has no catalogue request yet: entry and upload allowance are written together, then the audio.
+ function publishPlaced(api,opts,meta,prepared,how){
+  return withWriteLock(async()=>{
+   const fresh=await readRemote(api,opts),place=placeOwned(fresh.manifest,meta,prepared,how);
+   if(place.existing)return {status:'in_library',requestNumber:Number(place.existing.requestNumber)||null,title:place.existing.title,artist:place.existing.artist,album:place.existing.album,quality:place.existing.quality,bytes:place.existing.bytes};
+   const usage=reserveUsage(fresh.manifest,prepared.bytes),reservation=await commitMeta(api,fresh,{...place.manifest,renderImportUsage:usage});
+   check(reservation.confirmed,'Could not confirm import allowance reservation');
+   const reserved=await readRemote(api,opts);check(reserved.head===reservation.commit,'Concurrent update; stop and retry');
+   const result=await commitTrack(api,reserved,place.candidate,prepared.file,{renderImportUsage:usage});check(result.confirmed,'Publication was not confirmed');
+   const as=place.candidate.row.catalogue_match;return {status:'published',requestNumber:place.candidate.number,title:as.title,artist:as.artist,album:as.album,quality:prepared.quality,bytes:prepared.bytes};
+  });
+ }
  // Files the owner already has. Up to two are received at once; checking and publishing run one at a time.
  let ownedChain=Promise.resolve(),receiving=0;
  async function importOwned(c,req){
@@ -85,16 +115,7 @@ export function createServer(deps={}){
    const file=path.join(tmp,'source');receiving++;try{await receiveExact(req,file,sha,{limit:OWNED_MAX_BYTES});}finally{receiving--;}
    const run=ownedChain.then(async()=>{
     const prepared=await prepareOwned(file,sha),api=makeApi(c,true),opts={stream:c.stream,media:c.media,overflow:c.overflow,pass:c.pass,write:true};
-    return withWriteLock(async()=>{
-     const fresh=await readRemote(api,opts),place=placeOwned(fresh.manifest,meta,prepared);
-     if(place.existing)return {status:'in_library',title:place.existing.title,artist:place.existing.artist,album:place.existing.album,quality:place.existing.quality};
-     // Catalogue entry and upload allowance are written together, then the audio.
-     const usage=reserveUsage(fresh.manifest,prepared.bytes),reservation=await commitMeta(api,fresh,{...place.manifest,renderImportUsage:usage});
-     check(reservation.confirmed,'Could not confirm import allowance reservation');
-     const reserved=await readRemote(api,opts);check(reserved.head===reservation.commit,'Concurrent update; stop and retry');
-     const result=await commitTrack(api,reserved,place.candidate,prepared.file,{renderImportUsage:usage});check(result.confirmed,'Publication was not confirmed');
-     const as=place.candidate.row.catalogue_match;return {status:'published',requestNumber:place.candidate.number,title:as.title,artist:as.artist,album:as.album,quality:prepared.quality,bytes:prepared.bytes};
-    });
+    return publishPlaced(api,opts,meta,prepared);
    });
    ownedChain=run.catch(()=>{});return await run;
   }finally{await fs.rm(tmp,{recursive:true,force:true}).catch(()=>{});}
@@ -110,7 +131,7 @@ export function createServer(deps={}){
    check(request?.versions?.length,'Recording must be in the approved exact-request catalogue');
    if(remote.manifest.tracks.some(t=>Number(t.requestNumber)===n)){stage('already published');return;}
    tmp=await fs.mkdtemp(path.join(os.tmpdir(),'afterhours-render-'));
-   const outcome=await runPilot({request,tmp,stage,username:c.soulseekUser,password:c.soulseekPass,peers:c.soulseekPeers});
+   const outcome=await runPilot({request,tmp,stage,username:c.soulseekUser,password:c.soulseekPass,peers:c.soulseekPeers}).catch(e=>archiveFor({request,tmp,stage}).catch(()=>{throw e;}));
    stage('verified',{quality:outcome.candidate.quality});
    const result=await publishVerified(api,opts,outcome.candidate,outcome.file,outcome.bytes);
    scan={tracks:result.uploadedTracks,requests:remote.manifest.requests.length,checkedAt:new Date().toISOString()};
@@ -119,9 +140,31 @@ export function createServer(deps={}){
   }catch(e){const failedPhase=job.phase;stage('failed',{lastPhase:failedPhase,error:publicError(e),...(e.recordingMismatch?{recordingMismatch:e.recordingMismatch}:{})});console.log('Request',n,'failed at',failedPhase+':',String(e?.message||e).slice(0,300));}
   finally{if(tmp)await fs.rm(tmp,{recursive:true,force:true}).catch(()=>{});if(job.phase==='published')console.log('Request',n,'published',job.quality||'');recentAttempts.unshift({requestNumber:n,phase:job.phase,quality:job.quality,error:job.error||null,...(job.recordingMismatch?{recordingMismatch:job.recordingMismatch}:{}),updatedAt:job.updatedAt});if(recentAttempts.length>30)recentAttempts.pop();busy=false;}
  }
+ // A song tapped in the search list. It needs no MusicBrainz recording: what was listed is what is fetched.
+ const grabs=new Map(),GRABBED={id:'afterhours-discovery',name:'Discovery Requests',record:{soulseek:{basis:GRAB_BASIS}},matchType:'listed_file'};
+ async function importGrab(c,id){
+  const {item,sources}=grabs.get(id);let tmp=null,done=null;
+  busy=true;job={phase:'searching',requestNumber:id,bytes:null,quality:null,error:null,lastPhase:null,recordingMismatch:null,updatedAt:new Date().toISOString()};
+  try{
+   tmp=await fs.mkdtemp(path.join(os.tmpdir(),'afterhours-grab-'));
+   const peers=()=>grabSoulseek({item,sources:item.archive?null:sources,tmp,stage,username:c.soulseekUser,password:c.soulseekPass,peers:c.soulseekPeers}),second=()=>grabArchive({item,sources:item.archive?sources:null,tmp,stage});
+   const [one,other]=item.archive?[second,peers]:[peers,second];
+   const {prepared,meta}=await one().catch(e=>other().catch(()=>{throw e;}));
+   stage('publishing',{quality:prepared.quality});
+   done=await publishPlaced(makeApi(c,true),{stream:c.stream,media:c.media,overflow:c.overflow,pass:c.pass,write:true},meta,prepared,GRABBED);
+   labels[id]={title:done.title,artist:done.artist};
+   if(done.status==='published')recentPublished=[{requestNumber:done.requestNumber,title:done.title,artist:done.artist,quality:done.quality,bytes:done.bytes},...recentPublished].slice(0,12);
+   stage('published',{quality:done.quality,bytes:done.bytes,publishedNumber:done.requestNumber});
+  }catch(e){const failedPhase=job.phase;stage('failed',{lastPhase:failedPhase,error:publicError(e)});console.log('Grab',id,'failed at',failedPhase+':',String(e?.message||e).slice(0,300));}
+  finally{
+   if(tmp)await fs.rm(tmp,{recursive:true,force:true}).catch(()=>{});
+   recentAttempts.unshift({requestNumber:id,phase:job.phase,quality:job.quality,error:job.error||null,...(done?{publishedNumber:done.requestNumber}:{}),updatedAt:job.updatedAt});if(recentAttempts.length>30)recentAttempts.pop();
+   grabs.delete(id);busy=false;
+  }
+ }
  async function drain(){
   if(draining)return;draining=true;
-  try{while(queue.length){if(busy){await sleep(3000);continue;}const c=getConfig();if(!c.enabled||!c.token)break;await importQueued(c,queue.shift());}}
+  try{while(queue.length){if(busy){await sleep(3000);continue;}const c=getConfig();if(!c.enabled||!c.token)break;const n=queue.shift();await (typeof n==='string'?importGrab(c,n):importQueued(c,n));}}
   finally{draining=false;}
  }
  const enqueue=n=>{if(!queue.includes(n)&&!(busy&&job.requestNumber===n))queue.push(n);drain();return queue.indexOf(n)+1;};
@@ -178,14 +221,14 @@ export function createServer(deps={}){
   if(route==='/ui.js'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'application/javascript','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});return res.end(await fs.readFile(path.join(here,'ui.js')));}
   if(route==='/dashboard.css'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'text/css','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});return res.end(await fs.readFile(path.join(here,'dashboard.css')));}
   if(route==='/style.css'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'text/css','Cache-Control':'no-store'});return res.end(await fs.readFile(path.join(here,'style.css')));}
-  if(!((route==='/v1/import'||route==='/v1/register'||route==='/v1/request'||route==='/v1/catalogue'||route==='/v1/soulseek-pilot'||route==='/v1/upload'||route==='/v1/preflight'||route==='/v1/status'||route==='/v1/warm'||route==='/v1/search'||route==='/v1/owned'||route==='/v1/owned-check')&&req.method==='POST'))return json(res,404,{error:'Not found'});
+  if(!((route==='/v1/import'||route==='/v1/register'||route==='/v1/request'||route==='/v1/catalogue'||route==='/v1/soulseek-pilot'||route==='/v1/upload'||route==='/v1/preflight'||route==='/v1/status'||route==='/v1/warm'||route==='/v1/search'||route==='/v1/grab'||route==='/v1/owned'||route==='/v1/owned-check')&&req.method==='POST'))return json(res,404,{error:'Not found'});
   const c=getConfig();if(!c.bearer||!safeEqual(req.headers.authorization,'Bearer '+c.bearer))return json(res,401,{error:'Unauthorized'});
   if(route==='/v1/warm')return json(res,200,{ok:true,soulseek:warm(c),busy,queue:[...queue]});
   if(route==='/v1/search'){
    if(!c.soulseekUser||!c.soulseekPass||!c.soulseekPeers?.size)return json(res,503,{error:'Soulseek login or approved peer source policy is missing'});
-   let text='';try{const body=await readBody(req);if(typeof body.text==='string')text=body.text.normalize('NFKC').replace(/[^\p{L}\p{N}\p{M}\s']/gu,' ').replace(/\s+/g,' ').trim();}catch{}
+   let text='';try{text=searchWords((await readBody(req)).text);}catch{}
    if(text.replace(/\s/g,'').length<3||text.length>120)return json(res,422,{error:'Type 3 to 120 letters'});
-   const s=searchText(c,text);return s?json(res,200,{state:s.state,items:s.items}):json(res,429,{error:'Two searches are already running'});
+   const s=searchText(c,text);return s?json(res,200,{state:s.state,items:[...s.soulseek,...s.archive].map(publicItem),...(s.soulseekDown?{soulseekDown:true}:{})}):json(res,429,{error:'Two searches are already running'});
   }
   if(route==='/v1/status'){
    // User-initiated refresh; the live current-session poll never queries GitHub repeatedly.
@@ -232,6 +275,19 @@ export function createServer(deps={}){
     warm(c);const position=enqueue(r.number);
     return json(res,202,{status:busy&&job.requestNumber===r.number?'downloading':'queued',requestNumber:r.number,position});
    }catch(e){return json(res,422,{error:publicError(e)});}
+  }
+  if(route==='/v1/grab'){
+   // One song from the search list, or one no exact recording was found for: queued behind the others.
+   if(!c.enabled||!c.token)return json(res,409,{error:'Cloud publishing disabled'});
+   if(!c.soulseekUser||!c.soulseekPass||!c.soulseekPeers?.size)return json(res,503,{error:'Soulseek login or approved peer source policy is missing'});
+   let item;try{item=parseGrab(await readBody(req));}catch(e){return json(res,422,{error:publicError(e)});}
+   const had=recentAttempts.find(a=>a.requestNumber===item.id);if(had?.phase==='published')return json(res,200,{status:'in_library',requestNumber:item.id,publishedNumber:had.publishedNumber});
+   if(!grabs.has(item.id)){
+    if(grabs.size>=200)return json(res,429,{error:'Two hundred songs are already waiting'});
+    const s=searches.get(item.text.toLowerCase());grabs.set(item.id,{item,sources:s?findGroup(item.archive?s.archive:s.soulseek,item)?.sources:null});labels[item.id]={title:item.title,artist:item.artist};
+   }
+   if(!item.archive)warm(c);const position=enqueue(item.id);
+   return json(res,202,{status:busy&&job.requestNumber===item.id?'downloading':'queued',requestNumber:item.id,position});
   }
   if(route==='/v1/catalogue'){try{const api=makeApi(c,false),remote=await readRemote(api,{stream:c.stream,media:c.media,overflow:c.overflow,pass:c.pass,write:false});const available=new Set(remote.manifest.tracks.map(t=>Number(t.requestNumber)));const missing=remote.manifest.requests.filter(r=>!available.has(Number(r.number))).map(r=>({number:Number(r.number),title:r.title,artist:r.artist,album:r.versions?.[0]?.album||'',eligible:!!r.versions?.length}));return json(res,200,{available:remote.manifest.tracks.length,requested:remote.manifest.requests.length,missing,publishingEnabled:c.enabled,soulseekConfigured:!!(c.soulseekUser&&c.soulseekPass&&c.soulseekPeers?.size)});}catch{return json(res,422,{error:'Unable to read private catalogue'});}}
   if(route==='/v1/preflight'){try{const remote=await readRemote(makeApi(c,false),{stream:c.stream,media:c.media,overflow:c.overflow,pass:c.pass,write:false});scan={tracks:remote.manifest.tracks.length,requests:remote.manifest.requests.length,checkedAt:new Date().toISOString()};const publisher=await probePublisher(c,remote);soulseekProbe ||= await probeSoulseek();return json(res,200,{ok:true,...scan,vaults:remote.used===undefined?undefined:vaultUsage(remote),writeConfigured:!!c.token,publisher,soulseek:soulseekProbe,publishingEnabled:c.enabled});}catch{return json(res,422,{error:'Unable to authenticate or verify the private vaults'});}}
