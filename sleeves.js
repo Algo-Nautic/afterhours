@@ -273,7 +273,7 @@
     const t = trackOf(el); if (!t) return;
     const w = el.getBoundingClientRect().width; if (!w) return;
     const size = bucket(w), ver = version(t), key = skey(t) + '|' + ver + '|' + size;
-    el._slBig = w >= 180; if (el._slBig) bigEls.add(el); else bigEls.delete(el);
+    el._slBig = w >= 180; if (el._slBig) { bigEls.add(el); kick(); } else bigEls.delete(el);
     if (el.dataset.slk === key) return;
     request(t, size, el, el._slBig).then(u => { if (u && el.isConnected && version(trackOf(el) || t) === ver) apply(el, u, key, ver, t); });
   }
@@ -295,31 +295,67 @@
   /* ---------- reveal when a track gets analysed ---------- */
   let featTimer = 0;
   function recheck() { document.querySelectorAll('.art.sl-art[data-slv]').forEach(el => { if (el._slVis) want(el); }); }
-  function onFeatures() { clearTimeout(featTimer); featTimer = setTimeout(() => { recheck(); syncMS(); }, 300); }
+  function onFeatures() { clearTimeout(featTimer); featTimer = setTimeout(() => { recheck(); syncMS(); kick(); }, 300); }
   const waitSonic = () => { if (SONIC()?.on) SONIC().on('features', onFeatures); else setTimeout(waitSonic, 400); };
   waitSonic();
 
   /* ---------- beat-reactive hero ---------- */
-  let raf = 0, smooth = 0;
-  function target() { let best = null, area = 0; for (const e of bigEls) { if (!e.isConnected) { bigEls.delete(e); io.unobserve(e); ro?.unobserve(e); e._slAdopted = false; continue; } if (!e._slVis) continue; const w = e.offsetWidth; if (w * e.offsetHeight > area) { area = w * e.offsetHeight; best = e; } } return best; }
-  function setBeat(el, pulse) {
-    const img = el.querySelectorAll('img.sl'), tr = pulse > 0.004 ? 'scale(' + (1 + 0.028 * pulse).toFixed(4) + ')' : '', fl = pulse > 0.004 ? 'brightness(' + (1 + 0.14 * pulse).toFixed(3) + ')' : '';
-    el.dataset.beat = tr; img.forEach(i => { if (!i.classList.contains('bleed')) { i.style.transform = tr; i.style.filter = fl; } });
+  const motion = window.AfterhoursSleeveMotion;
+  const neutral = { scale: 1, brightness: 1 };
+  let raf = 0, smooth = neutral, lastTick = 0, lastEl = null, lastTrack = null;
+  function target() {
+    let best = null, area = 0;
+    const active = typeof current !== 'undefined' ? current : null;
+    for (const e of bigEls) {
+      if (!e.isConnected) { bigEls.delete(e); io.unobserve(e); ro?.unobserve(e); e._slAdopted = false; continue; }
+      if (!active || e.dataset.tid !== String(active.id) || !e._slVis) continue;
+      const r = e.getBoundingClientRect();
+      const visible = Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, 0)) * Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0));
+      if (visible > area) { area = visible; best = e; }
+    }
+    return best;
   }
-  let lastEl = null;
-  function loop() {
+  function setMotion(el, value) {
+    const tr = value.scale > 1.001 ? 'scale(' + value.scale.toFixed(4) + ')' : '';
+    const fl = value.brightness > 1.001 ? 'brightness(' + value.brightness.toFixed(3) + ')' : '';
+    el.dataset.beat = tr;
+    el.querySelectorAll('img.sl:not(.bleed)').forEach(i => { i.style.transform = tr; i.style.filter = fl; });
+  }
+  function stop() {
+    if (raf) cancelAnimationFrame(raf);
+    raf = 0; lastTick = 0; smooth = neutral; lastTrack = null;
+    if (lastEl) setMotion(lastEl, neutral);
+    lastEl = null;
+  }
+  function loop(now) {
     raf = 0;
-    if (!audio || audio.paused || document.hidden || reduced.matches || phone.matches || saveData()) { if (lastEl) { setBeat(lastEl, 0); lastEl = null; } return; }
+    const active = typeof current !== 'undefined' ? current : null;
+    const live = !!SONIC()?.live?.(), measured = !!active && real(active);
+    const vivid = window.AfterhoursStage?.mode?.() !== 'calm';
+    if (!motion?.allowed({ playing: !!audio && !audio.paused && !audio.ended, visible: !document.hidden, vivid, reduced: reduced.matches, saveData: saveData(), live, measured })) { stop(); return; }
+    if (lastTick && now - lastTick < 32) { raf = requestAnimationFrame(loop); return; }
     const el = target();
-    if (lastEl && lastEl !== el) setBeat(lastEl, 0);
-    lastEl = el;
-    if (el) { let f; try { f = SONIC()?.frame(); } catch { } const pp = f ? f.beatPulse || 0 : 0; smooth += (pp - smooth) * 0.45; setBeat(el, smooth); }
+    if (!el) { stop(); return; }
+    if (lastEl !== el || lastTrack !== active?.id) {
+      if (lastEl) setMotion(lastEl, neutral);
+      smooth = neutral; lastEl = el; lastTrack = active?.id;
+    }
+    const f = live ? SONIC()?.frame?.() : null;
+    const next = motion.sample({ live, measured, frame: f, traits: measured ? feat(active) : null, time: audio.currentTime, mobile: phone.matches });
+    smooth = motion.ease(smooth, next, lastTick ? now - lastTick : 33);
+    lastTick = now; setMotion(el, smooth);
     raf = requestAnimationFrame(loop);
   }
-  function kick() { if (!raf && !reduced.matches && !phone.matches) raf = requestAnimationFrame(loop); }
-  ['play', 'playing'].forEach(ev => audio?.addEventListener(ev, kick));
-  document.addEventListener('visibilitychange', kick);
-  reduced.addEventListener?.('change', () => { if (reduced.matches && lastEl) { setBeat(lastEl, 0); lastEl = null; } });
+  function kick() { if (!raf && !document.hidden && !audio?.paused) raf = requestAnimationFrame(loop); }
+  ['play', 'playing', 'loadedmetadata', 'seeked'].forEach(ev => audio?.addEventListener(ev, kick));
+  ['pause', 'ended', 'emptied'].forEach(ev => audio?.addEventListener(ev, stop));
+  document.addEventListener('visibilitychange', () => document.hidden ? stop() : kick());
+  reduced.addEventListener?.('change', () => reduced.matches ? stop() : kick());
+  phone.addEventListener?.('change', kick);
+  document.addEventListener('scroll', kick, { capture: true, passive: true });
+  navigator.connection?.addEventListener?.('change', () => saveData() ? stop() : kick());
+  new MutationObserver(() => window.AfterhoursStage?.mode?.() === 'calm' ? stop() : kick())
+    .observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 
   /* ---------- media session artwork ---------- */
   let msKey = '', msTimer = 0;

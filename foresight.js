@@ -17,7 +17,16 @@
   const db = f.energy * 30 - 38;
   return 10 ** (Math.max(-12, Math.min(0, -18 - db)) / 20);
  }
- if (typeof module !== 'undefined' && module.exports) module.exports = { estimate, measuredTrim };
+ // Measured spectral centroid is a coarse balance proxy, not a genre or
+ // headphone model. Only very dark/bright recordings get a small shelf cut.
+ function measuredTone(f) {
+  if (!f || f.estimated || !Number.isFinite(f.brightness) || f.brightness < 0 || f.brightness > 1) return null;
+  const b = f.brightness;
+  const low = -3 * Math.max(0, (.25 - b) / .25);
+  const high = -3 * Math.max(0, (b - .75) / .25);
+  return { low: low || 0, high: high || 0 };
+ }
+ if (typeof module !== 'undefined' && module.exports) module.exports = { estimate, measuredTrim, measuredTone };
  if (typeof window === 'undefined') return;
 
  const W = window, $ = id => document.getElementById(id), LVL = 'afterhours:autolevel';
@@ -26,7 +35,8 @@
  const q = () => { try { return Array.isArray(queue) ? queue : []; } catch { return []; } };
  const byId = id => { try { return trackBy(id); } catch { return null; } };
  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
- let root, proposal = null, undoQ = null, onKey, mo, enabled = true, sessionOnly = false;
+ let root, proposal = null, undoQ = null, onKey, mo, enabled = true, sessionOnly = false, toneEnabled = false;
+ try { toneEnabled = JSON.parse(localStorage.getItem('afterhours:adaptive-tone-v1')) === true; } catch {}
  try {
   const saved = JSON.parse(localStorage.getItem(LVL));
   enabled = saved !== false && saved?.on !== false;
@@ -83,8 +93,24 @@
    if (el) el.textContent = message + (sessionOnly ? ' Changes apply only to this visit.' : '');
   }
  }
- function applyLevel(immediate = false) {
-  const t = currentSong();
+ function applyTone(t, immediate = false) {
+  const box = $('adaptiveToneSwitch'), status = $('adaptiveToneStatus'), sonic = S();
+  const profile = toneEnabled && t && sonic?.isReal?.(t) ? measuredTone(feat(t)) : null;
+  const applied = !!sonic?.setAdaptiveTone?.(profile, immediate);
+  if (box) { box.checked = toneEnabled; box.disabled = isIOS; }
+  if (status) status.textContent = isIOS ? 'Not supported on iPhone or iPad; system audio stays untouched.'
+   : !toneEnabled ? 'Off. No adaptive EQ is applied.'
+   : !sonic?.live?.() || !applied ? 'Waiting for supported live audio analysis. Your audio is unchanged.'
+   : !profile ? 'No measurement yet. Flat EQ.'
+   : profile.low === 0 && profile.high === 0 ? 'Measured balance: flat EQ.'
+   : 'Measured spectral balance: ' + (profile.low < 0 ? 'bass ' + profile.low.toFixed(1) : 'treble ' + profile.high.toFixed(1)) + ' dB. No boosts.';
+ }
+ function setTone(on) {
+  toneEnabled = !!on && !isIOS;
+  try { localStorage.setItem('afterhours:adaptive-tone-v1', JSON.stringify(toneEnabled)); } catch {}
+  applyTone(currentSong());
+ }
+ function applyLevel(immediate = false, t = currentSong()) {
   const factor = enabled && t && S()?.isReal?.(t) ? measuredTrim(feat(t)) : null;
   if (!supported()) message = isIOS ? 'Unavailable on iPhone and iPad. Use your device volume controls.' : 'Volume adjustment is unavailable in this browser.';
   else {
@@ -95,7 +121,7 @@
    else if (factor === 1) message = 'Measured. No reduction needed.';
    else message = 'Measured. This song is reduced by ' + (-20 * Math.log10(factor)).toFixed(1) + ' dB.';
   }
-  showLevel();
+  showLevel(); applyTone(t, immediate);
  }
  function setLevel(on) {
   if (!supported()) return;
@@ -107,15 +133,18 @@
   const panel = $('settings');
   if (panel && !$('autoLevelSwitch')) {
    const row = document.createElement('section');
-   row.innerHTML = '<label class="fs-switch"><input type="checkbox" id="autoLevelSwitch" aria-describedby="autoLevelStatus"> Auto-Level</label><p id="autoLevelStatus" class="fs-note" role="status"></p>';
+   row.innerHTML = '<label class="fs-switch"><input type="checkbox" id="autoLevelSwitch" aria-describedby="autoLevelStatus"> Auto-Level</label><p id="autoLevelStatus" class="fs-note" role="status"></p><label class="fs-switch"><input type="checkbox" id="adaptiveToneSwitch" aria-describedby="adaptiveToneStatus"> Adaptive EQ</label><p id="adaptiveToneStatus" class="fs-note" role="status"></p>';
    const heading = panel.querySelector('h2');
    if (heading) heading.after(row); else panel.prepend(row);
    $('autoLevelSwitch').onchange = e => setLevel(e.target.checked);
+   $('adaptiveToneSwitch').onchange = e => setTone(e.target.checked);
   }
   const a = $('audio');
   // Apply before a new source starts. Changes to an already playing song glide instead.
+  // Only change trim at the media source boundary, not while the previous track may still be audible.
   a?.addEventListener('loadstart', () => applyLevel(true));
-  for (const event of ['loadedmetadata','play']) a?.addEventListener(event, () => applyLevel());
+  for (const event of ['loadedmetadata','play','playing']) a?.addEventListener(event, () => applyLevel());
+  S()?.on?.('live', () => applyTone(currentSong()));
   S()?.on?.('features', key => {
    const t = currentSong();
    if (t && key === S()?.sonicKey?.(t)) applyLevel();

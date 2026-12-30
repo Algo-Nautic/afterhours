@@ -239,6 +239,7 @@ Format: put everything the listener should read inside <reply>…</reply> (no ca
 energy: 0 = ambient/sleep, .5 = mid, 1 = peak-hour. valence: 0 = dark/sad, 1 = euphoric. bright: timbre brightness. Omit anything the request doesn't imply. include/exclude must be exact names from the artist list. "similar" means "like what's playing".
 Most tracks have no audio measurements, so ALSO use your knowledge of the songs: "tracks" = catalog # of the 8–25 songs that best fit the request, best first (fewer if few fit). Never invent numbers.`;
  async function interpret(text, { mode = 'vibe', state = null, signal } = {}) {
+  if (W.AfterhoursPersonalSearch?.parseIntent(text)) throw Error('Use private smart search for this request.');
   const lib = all(), cur = g('current'), f = cur && feat(cur), L = listening(), now = new Date();
   const artists = [...new Set(lib.map(t => t.artist).filter(Boolean))], shown = [...new Set([cur?.artist, ...L.top.map(x => x[0]), ...artists.filter(a => norm(text).includes(norm(a))), ...artists])].filter(Boolean).slice(0, 50);
   const cat = catalog(pick(lib, { query: text, limit: 100, current: cur, boostArtists: L.top.map(x => x[0]) }), feat);
@@ -275,6 +276,7 @@ Most tracks have no audio measurements, so ALSO use your knowledge of the songs:
  }
  async function ask(text, { prompt } = {}) {
   text = String(text || '').trim(); if (!text || busy) return;
+  if (W.AfterhoursPersonalSearch?.parseIntent(text)) { close(); W.AfterhoursPersonalSearch.open(text); return; }
   if (!root) open();
   const ctx = context(text);
   chat.push({ role: 'user', content: text }); const turn = { role: 'assistant', content: '', pending: true }; chat.push(turn); paint();

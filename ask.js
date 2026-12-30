@@ -83,6 +83,7 @@
   return { days, rows: [...m].sort((a, b) => b[1] - a[1]).slice(0, 8) };
  }
  function run(text) {
+  if (W.AfterhoursPersonalSearch?.parseIntent(text)) { close(); W.AfterhoursPersonalSearch.open(text); return; }
   const p = parse(text), c = cur(); remember(p.text); answer = null;
   switch (p.type) {
    case 'next': g('next')?.(); return close();
@@ -115,6 +116,8 @@
  }
  function build(text) {
   const s = text.trim(), p = parse(s), out = [];
+  const personal = W.AfterhoursPersonalSearch?.parseIntent(s);
+  if (personal) return [{icon:'◴',label:personal.history?'Open Musical Time Machine':'Open private smart search',sub:'Review your actual recorded history and metadata',go:()=>{close();W.AfterhoursPersonalSearch.open(s);}}];
   const d = describe(p); if (d && s) out.push({ icon: d[0], label: d[1], sub: 'Command', go: () => run(s) });
   if (p.type === 'playQ' || p.type === 'queueQ') for (const b of best(p.arg).slice(0, 5)) out.push({ icon: p.type === 'playQ' ? '▶' : '+', label: b.t.title, sub: `${p.type === 'playQ' ? 'Play' : 'Queue'} · ${b.t.artist || ''}`, go: () => { remember(s); if (p.type === 'playQ') g('playTrack')?.(b.t); else { AfterhoursQueue.add([b.t.id]); commit(); say(`Queued · ${b.t.title}`); } close(); } });
   if (p.type === 'search' && s) {

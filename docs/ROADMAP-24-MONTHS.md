@@ -5,7 +5,7 @@ Updated 2026-12-30. The dates are an order, not a schedule.
 
 **The honest starting point.** Afterhours already has nearly every feature on a premium player’s list: gapless and crossfade on computers, synced lyrics, offline songs, smart rules, mixes, DJ, yearly recap, cross-device resume, encrypted sync. What it lacks is proof on a real phone, a safety net for your data, and fewer overlapping ways to do the same thing. So this plan adds little and strengthens a lot. It replaces neither ROADMAP.md nor ROADMAP-2028.md, but where they add more visual modes, this one wins.
 
-**Not worth building:** CarPlay and Watch apps, social features, an own cache server, more visualizers, an equalizer on iPhone (it would break lock-screen playback).
+**Owner priority update (2026-12-30):** Apple Watch remote integration is P0; real-device validation is a release gate for native distribution. CarPlay, social features, an own cache server, more visualizers and an iPhone Web Audio equalizer remain out of scope.
 
 ## Ranking
 

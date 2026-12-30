@@ -213,7 +213,7 @@ html.acq-covered .acq-tray,html.hub-overlay-open .acq-tray{display:none!importan
 
   async function search(query, force) {
     query = String(query || '').trim();
-    if (query.length < 3) return removePanel();
+    if (query.length < 3 || window.AfterhoursPersonalSearch?.parseIntent(query)) return removePanel();
     const state = matchState(query);
     if (state === 'strong') return removePanel();
     const my = ++token;
@@ -265,7 +265,7 @@ html.acq-covered .acq-tray,html.hub-overlay-open .acq-tray{display:none!importan
     // findall.js shows the full catalogue (and falls back to search() itself when it can't).
     if (window.AfterhoursFind) return removePanel();
     const v = q('#search')?.value.trim() || '';
-    if (v.length < 3) return removePanel();
+    if (v.length < 3 || window.AfterhoursPersonalSearch?.isPrivateDraft(v)) return removePanel();
     timer = setTimeout(() => search(v), 650);
   }
   q('#search')?.addEventListener('input', onInput);

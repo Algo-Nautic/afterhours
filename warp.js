@@ -26,8 +26,7 @@
 
  function load() {
   let evs = []; try { evs = (W.AfterhoursTasteAdapter?.journal?.()?.events || []).filter(e => e && Number.isFinite(e.startedAt)); } catch {}
-  preview = evs.length < 3; perDay = new Map();
-  if (preview) { const now = Date.now(); evs = Array.from({ length: 160 }, (_, i) => ({ title: 'Preview', artist: 'not your data', startedAt: now - i * 3.1e6 - Math.random() * 2e6, localHour: (21 + i * 0.37) % 24, listenedSeconds: 60 + Math.random() * 240, earlySkip: Math.random() < .15, fake: true })); }
+  preview = evs.length === 0; perDay = new Map();
   newest = evs.reduce((m, e) => Math.max(m, e.startedAt), 0);
   stars = evs.map(e => { const hr = Number.isFinite(e.localHour) ? e.localHour + new Date(e.startedAt).getMinutes() / 60 : new Date(e.startedAt).getHours();
    const z = (newest - e.startedAt) / DAY * 40; const dk = new Date(e.startedAt).toDateString(); perDay.set(dk, (perDay.get(dk) || 0) + 1);
@@ -39,8 +38,8 @@
  function hud() {
   const zAt = Math.max(0, cam + 6), stamp = newest - zAt / 40 * DAY;
   const n = perDay.get(new Date(stamp).toDateString()) || 0;
-  root.querySelector('.warp-hud b').textContent = fmtDay(stamp);
-  root.querySelector('.warp-hud span').textContent = preview ? 'Animated preview' : `${n} play${n === 1 ? '' : 's'} that day · ${stars.length} recorded in all`;
+  root.querySelector('.warp-hud b').textContent = preview ? 'No recorded plays yet' : fmtDay(stamp);
+  root.querySelector('.warp-hud span').textContent = preview ? 'Your history appears here after listening' : `${n} play${n === 1 ? '' : 's'} that day · ${stars.length} recorded in all`;
  }
  function draw(now) {
   raf = requestAnimationFrame(draw); if (document.hidden || !ctx) return;
@@ -52,7 +51,7 @@
   for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2 - Math.PI / 2; ctx.beginPath(); ctx.moveTo(w / 2, h / 2); ctx.lineTo(w / 2 + Math.cos(a) * w, h / 2 + Math.sin(a) * w); ctx.stroke(); }
   const d0 = Math.ceil(cam / 40);
   for (let d = Math.max(0, d0); d < d0 + 12; d++) { const p = proj(1.5, 0, d * 40); if (!p) continue; const R = 1.5 * p.f * 4; ctx.strokeStyle = `rgba(195,239,135,${Math.min(.35, .9 / p.dz)})`; ctx.beginPath(); ctx.arc(w / 2, h / 2, R, 0, 7); ctx.stroke();
-   if (R < w) { ctx.fillStyle = `rgba(195,239,135,${Math.min(.6, 2 / p.dz)})`; ctx.font = `600 ${11 * dpr}px Space Grotesk`; ctx.textAlign = 'center'; const ts = newest - d * DAY; ctx.fillText(new Date(ts).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), w / 2, h / 2 - R - 6 * dpr); } }
+   if (!preview && R < w) { ctx.fillStyle = `rgba(195,239,135,${Math.min(.6, 2 / p.dz)})`; ctx.font = `600 ${11 * dpr}px Space Grotesk`; ctx.textAlign = 'center'; const ts = newest - d * DAY; ctx.fillText(new Date(ts).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), w / 2, h / 2 - R - 6 * dpr); } }
   const labels = [['00', 0], ['06', 6], ['12', 12], ['18', 18]]; ctx.fillStyle = '#ffffff44'; ctx.font = `700 ${10 * dpr}px Space Grotesk`;
   for (const [t, hr] of labels) { const a = hr / 24 * Math.PI * 2 - Math.PI / 2; ctx.fillText(t, w / 2 + Math.cos(a) * Math.min(w, h) * .46, h / 2 + Math.sin(a) * Math.min(w, h) * .46); }
   const pulse = reduced() ? 0 : (fr.beatPulse || 0);
@@ -62,6 +61,7 @@
    const f = Math.min(cv.width, cv.height) * .55 / d.z, x = w / 2 + Math.cos(d.a) * d.r * f * 4, y = h / 2 + Math.sin(d.a) * d.r * f * 4;
    ctx.fillStyle = `rgba(160,200,255,${Math.min(.5, 1.5 / d.z)})`; ctx.fillRect(x, y, 1.2 * dpr, 1.2 * dpr); }
   for (const s of stars) {
+   s.vis = false;
    const p = proj(s.r, s.a, s.z); if (!p || p.x < -20 || p.x > w + 20 || p.y < -20 || p.y > h + 20) continue;
    const al = Math.min(1, 7 / p.dz) * (s.e.earlySkip ? .35 : 1) * (reduced() ? 1 : .75 + .25 * Math.sin(now / 400 + s.tw));
    const rad = Math.min(14 * dpr, Math.max(.8, (1.5 + s.s * 3.5) * p.f * .08)) * dpr * (1 + pulse * .5);
@@ -88,9 +88,9 @@
   if (!$('warp-css')) { const s = document.createElement('style'); s.id = 'warp-css'; s.textContent = css; document.head.appendChild(s); }
   root = document.createElement('div'); root.className = 'warp'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', 'Time Warp');
   load();
-  root.innerHTML = `<canvas></canvas><div class="warp-hud" aria-live="polite"><b></b><span></span>${preview ? `<br><em>PREVIEW · NOT YOUR DATA</em><br><span>Time Warp fills in as you listen — ${(W.AfterhoursTasteAdapter?.journal?.()?.events || []).length} plays recorded so far.</span>` : ''}</div>
+  root.innerHTML = `<canvas></canvas><div class="warp-hud" aria-live="polite"><b></b><span></span></div>
   <button class="warp-close" type="button" aria-label="Close Time Warp">✕</button>
-  <div class="warp-jump"><button type="button" data-j="now">Now</button><button type="button" data-j="week">−1 week</button><button type="button" data-j="month">−1 month</button></div>
+  <div class="warp-jump"><button type="button" data-j="period">Choose dates</button><button type="button" data-j="now">Now</button><button type="button" data-j="week">−1 week</button><button type="button" data-j="month">−1 month</button></div>
   <div class="warp-help">Scroll, drag or pinch to travel through time · angle = hour of day · tap a star</div>`;
   document.body.appendChild(root); cv = root.querySelector('canvas'); ctx = cv.getContext('2d'); size();
   root.addEventListener('wheel', e => { e.preventDefault(); vel += e.deltaY * .004; }, { passive: false });
@@ -100,7 +100,7 @@
   root.addEventListener('touchmove', e => { if (e.touches.length === 2) { const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); if (pinch) vel += (d - pinch) * .02; pinch = d; } }, { passive: true });
   root.addEventListener('touchend', () => pinch = null);
   root.querySelector('.warp-close').onclick = close;
-  root.querySelector('.warp-jump').onclick = e => { const j = e.target.closest('button')?.dataset.j; if (j === 'now') cam = -6; if (j === 'week') cam = Math.min(maxZ, cam + 7 * 40); if (j === 'month') cam = Math.min(maxZ, cam + 30 * 40); vel = 0; showCard(null); };
+  root.querySelector('.warp-jump').onclick = e => { const j = e.target.closest('button')?.dataset.j; if (j === 'period') { close(); W.AfterhoursPersonalSearch?.open(); return; } if (j === 'now') cam = -6; if (j === 'week') cam = Math.min(maxZ, cam + 7 * 40); if (j === 'month') cam = Math.min(maxZ, cam + 30 * 40); vel = 0; showCard(null); };
   onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } else if (e.key === 'ArrowUp') { vel += 1.5; e.stopPropagation(); e.preventDefault(); } else if (e.key === 'ArrowDown') { vel -= 1.5; e.stopPropagation(); e.preventDefault(); } };
   addEventListener('keydown', onKey, true); addEventListener('resize', size);
   W.AfterhoursHub?.pushOverlay(root, () => {});

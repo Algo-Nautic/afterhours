@@ -3,6 +3,32 @@
 // Uses Oracle's parser, measured features, Soundprint, Journey (if present) and the real journal. Never autoplays.
 // With ✦ Brain connected, the request and free-text steers are read by the LLM into measured targets.
 (function (root) {
+ // Learn from completed/skipped outcomes near the current local listening hour, with a
+ // conservative Bayesian prior. Build the index once per plan instead of scanning per song.
+ function hourAffinity(events, hour, now = Date.now()) {
+  const index = new Map();
+  for (const e of (Array.isArray(events) ? events : []).slice(0, 1000)) {
+   if (!e?.trackKey || !(e.completed || e.earlySkip) || !Number.isFinite(e.startedAt) || e.startedAt > now) continue;
+   const h = Number.isInteger(e.localHour) && e.localHour >= 0 && e.localHour < 24 ? e.localHour : new Date(e.startedAt).getHours();
+   const distance = Math.min(Math.abs(h - hour), 24 - Math.abs(h - hour));
+   if (distance > 3) continue;
+   const w = (1 - distance / 4) * Math.pow(.5, (now - e.startedAt) / (60 * 864e5));
+   const r = index.get(e.trackKey) || { weight: 0, signed: 0 };
+   r.weight += w; r.signed += w * (e.earlySkip ? -1 : 1); index.set(e.trackKey, r);
+  }
+  return index;
+ }
+ function affinityScore(index, key) {
+  const v = index.get(key);
+  return v ? v.signed / (v.weight + 3) : 0;
+ }
+ function queueAnchor(ids, lookup, current) {
+  for (let i = ids.length - 1; i >= 0; i--) {
+   const t = lookup(ids[i]); if (t && !t.missing) return t;
+  }
+  return current || null;
+ }
+ if (typeof module !== 'undefined' && module.exports) module.exports = { hourAffinity, affinityScore, queueAnchor };
  if (typeof window === 'undefined') return;
  const W = window, AHEAD = 5, SKEY = 'afterhours:dj-settings';
  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -62,8 +88,8 @@
   const j = journal(), all = lib(), cov = coverage(), p = S.parsed, tg = targetOf(S), tgt = tg.t, sk = recentSkips(j);
   const inQ = new Set(queue), cid = anchor(), recentIds = new Set((recent || []).slice(0, 12));
   const exclArt = new Set(p.exclude || []), incArt = new Set(p.include || []), avoid = new Set(S.steer.avoid);
-  const fb = j.tasteFeedback || {};
-  let pool = all.filter(t => !inQ.has(t.id) && t.id !== cid && !S.rejected.has(t.id) && !exclArt.has(t.artist) && !avoid.has(t.artist) && fb[keyOf(t)]?.value !== 'hide' && !sk.tracks.has(keyOf(t)) && !W.AfterhoursRest?.resting(t.id));
+  const fb = j.tasteFeedback || {}, affinities = hourAffinity(j.events, new Date().getHours());
+  let pool = all.filter(t => !inQ.has(t.id) && !W.AfterhoursPlayback?.blocked?.(t) && t.id !== cid && !S.rejected.has(t.id) && !exclArt.has(t.artist) && !avoid.has(t.artist) && fb[keyOf(t)]?.value !== 'hide' && !sk.tracks.has(keyOf(t)) && !W.AfterhoursRest?.resting(t.id));
   const fresh = pool.filter(t => !recentIds.has(t.id)); if (fresh.length >= n) pool = fresh;
   if (incArt.size) { const r = pool.filter(t => incArt.has(t.artist)); if (r.length) pool = r; }
   if (p.brainTracks?.length) { const bt = new Map(p.brainTracks.map((id, i) => [id, i])), r = pool.filter(t => bt.has(t.id)).sort((a, b) => bt.get(a.id) - bt.get(b.id)); if (r.length) pool = r; }
@@ -71,7 +97,11 @@
   if (p.neverPlayed) { const r = pool.filter(t => !history(t, j).n); if (r.length) pool = r; }
   if (p.forgotten) { const cut = Date.now() - 14 * 864e5, r = pool.filter(t => { const h = history(t, j); return !h.last || h.last < cut; }); if (r.length) pool = r; }
   const out = [], artists = new Map(), spc = (() => { try { return sp()?.context?.(); } catch { return null; } })();
-  let prev = opts.prev || (typeof current !== 'undefined' ? current : null), prevF = prev && real(prev) ? feat(prev) : null;
+  // New picks are appended, so learn the transition from the actual queue tail,
+  // not the currently sounding track. Preserve manually queued items.
+  let prev = opts.prev || queueAnchor(queue, id => { const t = trackBy(id); return t && playable(t) && !W.AfterhoursPlayback?.blocked?.(t) ? t : null; }, typeof current !== 'undefined' ? current : null);
+  let prevF = prev && real(prev) ? feat(prev) : null;
+  for (const id of queue.slice(-4)) { const a = trackBy(id)?.artist; if (a) artists.set(a, (artists.get(a) || 0) + .5); }
   const startE = prevF ? prevF.energy : null;
   for (let i = 0; i < n && pool.length; i++) {
    const glide = { ...tgt }; if (startE != null && tgt.energy != null && !S.steer.stay) glide.energy = startE + (tgt.energy - startE) * Math.min(1, (out.length + 1) / 3);
@@ -84,13 +114,14 @@
     if (f) { fit = fitOf(f, glide); s = fit * (S.steer.surprise ? .6 : 1) + histS * .5; } else s = .38 + histS;
     let spr = { value: 0, confidence: 0, reason: null };
     if (f) { try { const c = spc ? { ...spc, prev: prevF?.keyConfident && prevF.camelot ? { camelot: prevF.camelot } : spc.prev } : undefined; spr = sp()?.score?.(t, c) || spr; } catch {} s += .25 * spr.value * spr.confidence; }
+    const hour = affinityScore(affinities, keyOf(t)); s += .24 * hour;
     let comp = null; if (f && prevF) { try { comp = sonic().compat(prev, t); s += .25 * (comp - .5); } catch {} }
     const jy = prev ? journeyScore(prev, t) : null; if (jy) s += .15 * (jy.v - .5);
     s -= .3 * (artists.get(t.artist) || 0) + (prev && t.artist === prev.artist ? .2 : 0);
     s -= .3 * (sk.artists.get(t.artist) || 0) / 2;
     const tf = fb[keyOf(t)]?.value; if (tf === 'more') s += .1; else if (tf === 'less') s -= .15;
     if (S.steer.surprise) s += (h.n ? .0 : .22) + Math.random() * .25 - (h.n > 5 ? .1 : 0); else s += Math.random() * .02;
-    if (!best || s > best.s) best = { t, s, f, fit, h, fav, spr, comp, jy, measured };
+    if (!best || s > best.s) best = { t, s, f, fit, h, fav, spr, comp, jy, measured, hour };
    }
    if (!best) break;
    pool.splice(pool.indexOf(best.t), 1); artists.set(best.t.artist, (artists.get(best.t.artist) || 0) + 1);
@@ -114,6 +145,7 @@
    const bits = []; if (b.fav) bits.push('a favourite'); if (h.n) bits.push('played ' + h.n + (h.n === 1 ? ' time' : ' times') + ', finished ' + Math.round(h.comp * 100) + '%');
    reason = bits.length ? 'Not measured yet; ' + bits.join(', ') : 'Not measured and never played; included to fill the plan';
   }
+  if (b.hour >= .25) reason += '. You often finish this track around this time.';
   return { id: b.t.id, t: b.t, label, reason, e: b.measured ? f.energy : null };
  }
 

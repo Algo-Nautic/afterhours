@@ -78,7 +78,7 @@
    const m = /^(.+?)\s+(?:-|–|by)\s+(.+)$/i.exec(q), route = m ? 'match' : 'discover', params = m ? { title: m[1].trim(), artist: m[2].trim() } : { title: q };
    acq.status = 'loading'; if (isOpen) refresh();
    try {
-    const wait = acq.last + 1300 - Date.now(); if (wait > 0) await new Promise(r => setTimeout(r, wait)); acq.last = Date.now();
+    const wait = acq.last + 1300 - Date.now(); if (wait > 0) await new Promise(r => setTimeout(r, wait)); if (acq.want !== q) return; acq.last = Date.now();
     const d = await window.AfterhoursStats.metadata(route, params), seen = new Set();
     if (acq.want !== q) return;
     acq.items = (d.recordings || []).filter(r => r?.id && r.title && r.artist && !ACQ_JUNK.test(r.title + ' ' + r.artist)).filter(r => { const k = norm(r.title) + '|' + norm(r.artist); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 4);
@@ -363,6 +363,7 @@
   return (bits.join(' · ') || 'Mix') + ' · ' + n + ' tracks' + (mins ? ' · ' + mins + ' min' : '');
  }
  function runParsed(p, opts = {}) {
+  if (window.AfterhoursPersonalSearch?.parseIntent(p.raw)) { window.AfterhoursPersonalSearch.open(p.raw); return null; }
   const cur = typeof current !== 'undefined' ? current : null;
   const ctx = { j: journal(), cur, sp: window.AfterhoursSoundprint?.context?.() };
   if (p.similar && !cur) { toast('Play something first, then ask for more like it'); return null; }
@@ -389,6 +390,7 @@
  function brainPicks(p) { const ids = p?.brainTracks || []; if (!ids.length) return []; const cur = typeof current !== 'undefined' ? current : null; return ids.map(trackBy).filter(t => t && playable(t) && t.id !== cur?.id && !window.AfterhoursRest?.resting(t.id)).map(t => ({ t })); }
  // Plan a flow for a vibe without touching playback (used by Brain's local fallback for "queue …").
  function preview(text, n) {
+  const personal = window.AfterhoursPersonalSearch?.preview(text, n); if (personal) return personal;
   const cur = typeof current !== 'undefined' ? current : null, p = parse(text, { cur });
   const bt = brainPicks(p), { picked } = bt.length >= 3 ? { picked: bt } : selectTracks(p, { j: journal(), cur, sp: window.AfterhoursSoundprint?.context?.() });
   if (!picked.length) return [];
@@ -396,6 +398,7 @@
   const inQ = new Set(queueNow()), keep = bt.length >= 3 ? new Set(pool.map(t => t.id)) : null; return (seq.length ? seq : pool).filter(t => !keep || keep.has(t.id)).filter(t => t.id !== cur?.id && !inQ.has(t.id)).slice(0, n || p.count || 8);
  }
  function vibe(text, opts = {}) {
+  if (window.AfterhoursPersonalSearch?.parseIntent(text)) { window.AfterhoursPersonalSearch.open(text); return null; }
   const cur = typeof current !== 'undefined' ? current : null;
   const p = parse(text, { cur });
   if (opts.minutes && !p.minutes) p.minutes = opts.minutes;
@@ -614,9 +617,15 @@
    return groups;
   }
   if (cmdOnly) { groups.push({ name: 'Do', items: cmdItems(qq) }); return groups; }
+  const personal = window.AfterhoursPersonalSearch?.parseIntent(q);
+  if (personal) {
+   clearTimeout(acq.timer); acq.want = '';
+   return [{ name: 'Private search', items: [{ type: 'personal', text: q, title: personal.history ? 'Revisit your real listening history' : 'Build an evidence-based mix', sub: 'Review dates and matching tracks on this device', ic: '◴' }] }];
+  }
   const cur = typeof current !== 'undefined' ? current : null;
   const gm = /^(?:find more(?: by)?|discover|grow|find)\s+(.+)$/i.exec(q);
   if (gm) groups.push({ name: 'Grow', items: [{ type: 'grow', text: gm[1].trim(), artist: /^find more|^grow/i.test(q), title: (/^find more|^grow/i.test(q) ? 'Find more by ' : 'Discover ') + gm[1].trim(), sub: 'Opens Discovery - you approve every recording', ic: '✚' }] });
+  if (window.AfterhoursPersonalSearch?.isPrivateDraft(q)) { clearTimeout(acq.timer); acq.want = ''; }
   const p = parse(q, { cur });
   const doItems = cmdItems(qq).filter(i => fuzzy(qq, [[i.c.t, 1]]) >= 0 || qq.length > 2).slice(0, 4);
   const exact = doItems.length && fuzzy(qq, [[doItems[0].c.t, 1]]) >= 0 && (norm(doItems[0].c.t).startsWith(norm(qq)) || norm(doItems[0].c.k).split('').length && doItems[0].c.k.split(' ').includes(qq.toLowerCase()));
@@ -640,7 +649,7 @@
   if (wl.length) groups.push({ name: 'Wishlist', items: wl.map(x => ({ type: 'wish', title: x.t.title, sub: x.t.artist + ' · not in library yet', ic: '◌' })) });
   const ps = (playlists || []).map(pl => ({ pl, s: fuzzy(q, [[pl.name, 1]]) })).filter(x => x.s >= 0).sort((a, b) => b.s - a.s).slice(0, 4);
   const qt = (/^(.+?)\s+(?:-|–|by)\s+(.+)$/i.exec(q) || [])[1] || q;
-  if (q.length >= 3 && window.AfterhoursStats?.metadata && !lib.some(t => norm(t.title) === norm(qt) || (norm(qt).length > 3 && norm(t.title).includes(norm(qt))))) {
+  if (q.length >= 3 && !window.AfterhoursPersonalSearch?.isPrivateDraft(q) && window.AfterhoursStats?.metadata && !lib.some(t => norm(t.title) === norm(qt) || (norm(qt).length > 3 && norm(t.title).includes(norm(qt))))) {
    acqSchedule(q);
    const rows = acq.q === q ? acq.items.map(r => ({ type: 'acq', r, st: acqState(r), title: r.title, sub: r.artist + ' · ' + (r.duration ? fmt(r.duration) : 'duration unknown') + (r.releases?.[0]?.title ? ' · ' + r.releases[0].title : '') + (acqState(r) ? ' · ' + acqState(r) : ' · Enter to request'), ic: '⬇' })) : [];
    if (!rows.length) rows.push({ type: 'info', title: acq.q === q && acq.status === 'error' ? acq.msg : acq.q === q ? 'No other versions found online' : 'Searching public music metadata…', ic: '⬇' });
@@ -653,7 +662,7 @@
  function refresh() {
   const q = input.value;
   const cur = typeof current !== 'undefined' ? current : null;
-  const p = q.trim() && !q.trim().startsWith('>') ? parse(q, { cur }) : null;
+  const p = q.trim() && !q.trim().startsWith('>') && !window.AfterhoursPersonalSearch?.parseIntent(q) ? parse(q, { cur }) : null;
   chipsEl.innerHTML = p ? p.chips.map(c => `<span class="${esc(c.k)}">${esc(c.t)}</span>`).join('') : '';
   const groups = compute(q);
   items = []; let html = '';
@@ -695,6 +704,7 @@
    close(); playTrack(it.t); return;
   }
   if (it.type === 'info') return;
+  if (it.type === 'personal') { close(); window.AfterhoursPersonalSearch?.open(it.text); return; }
   if (it.type === 'acq') { if (it.st) return toast(it.st); close(); setTimeout(() => window.AfterhoursDiscovery?.request ? window.AfterhoursDiscovery.request(it.r) : toast('Discovery is not available here'), 0); return; }
   if (it.type === 'grow') { close(); setTimeout(() => growHandoff(it.text, it.artist), 0); return; }
   if (it.type === 'newarr') { close(); setTimeout(() => commands().find(c => c.id === 'new').run(), 0); return; }
