@@ -320,7 +320,7 @@
   const meta = [c.duration ? fmt(c.duration) : 'Duration unknown', rel?.title ? rel.title + (rel.date ? ' · ' + rel.date : '') : 'No release metadata', ...(c.tags || []).slice(0, 2)].filter(Boolean).join(' · ');
   return `<div class="rd-card" data-id="${E(c.id)}"><div><strong>${E(c.title)}</strong><div class="rd-sub">${E(c.artist)}</div><div class="rd-sub">${E(meta)}</div></div>
   <ul class="rd-why">${c.reasons.map(r => '<li>' + E(r) + '</li>').join('')}</ul>${credits.has(c.id) ? '<div class="rd-cred">' + credits.get(c.id) + '</div>' : ''}
-  <div class="rd-acts"><button class="rd-btn pri" data-act="request" ${dis ? 'disabled' : ''} type="button">Request</button><button class="rd-btn" data-act="credits" type="button">Credits</button><button class="rd-btn" data-act="seed" type="button">Seed from this</button><button class="rd-btn" data-act="dismiss" type="button">Not for me</button></div>
+  <div class="rd-acts"><button class="rd-btn pri" data-act="request" ${dis ? 'disabled' : ''} type="button">⤓ Download</button><button class="rd-btn" data-act="credits" type="button">Credits</button><button class="rd-btn" data-act="seed" type="button">Seed from this</button><button class="rd-btn" data-act="dismiss" type="button">Not for me</button></div>
   ${dis ? '<div class="rd-note">Cannot request: MusicBrainz has no ' + (!c.duration ? 'exact duration' : 'release') + ' for this recording.</div>' : ''}</div>`;
  }
  function relCard(r) {
@@ -328,7 +328,7 @@
   const meta = [r.type, r.date, rec?.duration ? fmt(rec.duration) : ''].filter(Boolean).join(' · ');
   return `<div class="rd-card" data-id="${E(r.id)}"><div><span class="rd-new">New · ${E(newAge(r.date))}</span><strong>${E(r.title)}</strong><div class="rd-sub">${E(r.artist)}</div><div class="rd-sub">${E(meta)}</div></div>
   <ul class="rd-why"><li>${E('New ' + String(r.type).toLowerCase() + ' by ' + r.artist + ', an artist you play')}</li></ul>${rec && credits.has(rec.id) ? '<div class="rd-cred">' + credits.get(rec.id) + '</div>' : ''}
-  <div class="rd-acts"><button class="rd-btn pri" data-act="request" ${rec ? '' : 'disabled'} type="button">Request</button>${rec ? '<button class="rd-btn" data-act="credits" type="button">Credits</button>' : ''}<button class="rd-btn" data-act="seed" type="button">Seed from this</button><button class="rd-btn" data-act="dismiss" type="button">Not for me</button></div>
+  <div class="rd-acts"><button class="rd-btn pri" data-act="request" ${rec ? '' : 'disabled'} type="button">⤓ Download</button>${rec ? '<button class="rd-btn" data-act="credits" type="button">Credits</button>' : ''}<button class="rd-btn" data-act="seed" type="button">Seed from this</button><button class="rd-btn" data-act="dismiss" type="button">Not for me</button></div>
   ${rec ? '' : '<div class="rd-note">Cannot request yet: no exact recording with a duration and release was found for this title. Use Discovery to pick a specific track.</div>'}</div>`;
  }
  function paintDiscover() {

@@ -150,6 +150,8 @@ html.acq-covered .acq-tray,html.hub-overlay-open .acq-tray{display:none!importan
     const k = keyOf(t), [a, b] = rows();
     return a.concat(b).find(x => isPlayable(x) && keyOf(x) === k) || null;
   }
+  // A request for another version of a song you own is only there once that version is (tracker.js knows its number).
+  const landed = x => x.another ? window.AfterhoursTracker?.inLibrary?.(x) || null : libraryTrack(x), markOf = x => x.another ? x.id : keyOf(x);
   const isRequested = r => authorised().some(x => (r.id && x.recordingId === r.id) || keyOf(x) === keyOf(r));
 
   // ---------- search panel ----------
@@ -278,16 +280,16 @@ html.acq-covered .acq-tray,html.hub-overlay-open .acq-tray{display:none!importan
     if (pipe.online && pipe.pending > 0) return ['Searching Soulseek', 'Pipeline is online'];
     return ['Requested', 'Waiting for your library pipeline'];
   }
-  function snack(t) {
-    const announce = () => { if (window.AfterhoursTracker?.arrived) { try { window.AfterhoursTracker.arrived(t); } catch {} } else { try { toast('Now in your library: ' + t.title); } catch {} } };
+  function snack(t, request = t) {
+    const announce = () => { if (window.AfterhoursTracker?.arrived) { try { window.AfterhoursTracker.arrived(t, request); } catch {} } else { try { toast('Now in your library: ' + t.title); } catch {} } };
     if (!tray) return announce(); // the tray isn't drawn yet: still say it arrived
     const d = doc.createElement('div');
     d.className = 'acq-snack';
     d.innerHTML = `<span>Now in your library: <b>${E(t.title)}</b></span><button class="acq-btn ghost">Play</button>`;
-    d.querySelector('button').onclick = () => { try { playTrack(libraryTrack(t) || t); } catch {} d.remove(); };
+    d.querySelector('button').onclick = () => { try { playTrack(isPlayable(t) ? t : libraryTrack(t) || t); } catch {} d.remove(); };
     tray.prepend(d);
     setTimeout(() => d.remove(), 12000);
-    if (window.AfterhoursTracker?.arrived) { try { window.AfterhoursTracker.arrived(t); } catch {} } else { try { toast('Now in your library: ' + t.title); } catch {} }
+    if (window.AfterhoursTracker?.arrived) { try { window.AfterhoursTracker.arrived(t, request); } catch {} } else { try { toast('Now in your library: ' + t.title); } catch {} }
   }
   function drawTray(pending) {
     if (!tray) {
@@ -307,21 +309,21 @@ html.acq-covered .acq-tray,html.hub-overlay-open .acq-tray{display:none!importan
     busy = true;
     try {
       const items = authorised();
-      let pending = items.filter(x => !libraryTrack(x));
+      let pending = items.filter(x => !landed(x));
       if (!light && pending.length && window.AfterhoursVault?.refresh && Date.now() - lastRefresh > 120000) {
         lastRefresh = Date.now();
-        try { if (window.AfterhoursRefreshLibrary) await window.AfterhoursRefreshLibrary(); else { await AfterhoursVault.refresh(); render(); } pending = items.filter(x => !libraryTrack(x)); } catch {}
+        try { if (window.AfterhoursRefreshLibrary) await window.AfterhoursRefreshLibrary(); else { await AfterhoursVault.refresh(); render(); } pending = items.filter(x => !landed(x)); } catch {}
       }
       if (!light) { try { pipe = (await window.AfterhoursStats?.pipeline?.()) || null; } catch { pipe = null; } }
       // arrivals
       let seen = readSeen();
       const first = seen === null;
       if (first) seen = new Set();
-      const arrived = items.filter(x => libraryTrack(x) && !seen.has(keyOf(x)));
+      const arrived = items.filter(x => landed(x) && !seen.has(markOf(x)));
       if (arrived.length) {
-        arrived.forEach(x => seen.add(keyOf(x)));
+        arrived.forEach(x => seen.add(markOf(x)));
         writeSeen(seen);
-        if (!first) arrived.slice(0, 3).forEach(x => snack(libraryTrack(x) || x));
+        if (!first) arrived.slice(0, 3).forEach(x => snack(landed(x) || x, x));
       } else if (first) writeSeen(seen);
       drawTray(pending);
       if (panel?.__list) showResults(panel, panel.__list, panel.__q);
@@ -335,10 +337,10 @@ html.acq-covered .acq-tray,html.hub-overlay-open .acq-tray{display:none!importan
   cover();
 
   // While hidden, keep checking (desktop browsers allow it) so arrival notifications can fire.
-  const loop = setInterval(() => { if (!doc.hidden) { poll(false); const v = q('#search')?.value.trim() || ''; if (v.length < 3 && panel) removePanel(); } else if (authorised().some(x => !libraryTrack(x))) poll(false); }, 45000);
+  const loop = setInterval(() => { if (!doc.hidden) { poll(false); const v = q('#search')?.value.trim() || ''; if (v.length < 3 && panel) removePanel(); } else if (authorised().some(x => !landed(x))) poll(false); }, 45000);
   doc.addEventListener('visibilitychange', () => { if (!doc.hidden) poll(false); });
   q('#discoveryDialog')?.addEventListener('close', () => setTimeout(() => poll(false), 400));
   setTimeout(() => poll(false), 2500);
 
-  window.AfterhoursAcquire = { find: lookup, get: getRecording, statusOf, firstRelease, yearOf, libraryTrack, poll: () => poll(true), search: (v, { updateInput = true } = {}) => { const s = q('#search'); if (updateInput && s && s.value.trim() !== String(v).trim()) s.value = v; return search(v); }, clear: removePanel, tray: () => ({ pending: authorised().filter(x => !libraryTrack(x)).map(x => ({ title: x.title, artist: x.artist, stage: stageOf(x)[0] })), pipeline: pipe ? { online: !!pipe.online, pending: pipe.pending } : null }), _loop: loop };
+  window.AfterhoursAcquire = { find: lookup, get: getRecording, statusOf, firstRelease, yearOf, libraryTrack, poll: () => poll(true), search: (v, { updateInput = true } = {}) => { const s = q('#search'); if (updateInput && s && s.value.trim() !== String(v).trim()) s.value = v; return search(v); }, clear: removePanel, tray: () => ({ pending: authorised().filter(x => !landed(x)).map(x => ({ title: x.title, artist: x.artist, stage: stageOf(x)[0] })), pipeline: pipe ? { online: !!pipe.online, pending: pipe.pending } : null }), _loop: loop };
 })();

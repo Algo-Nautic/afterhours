@@ -28,6 +28,10 @@ try{
  await p.click('.out-bar [data-out=close]');ok(await until(()=>!audio.paused&&current.title==='Long 00'),'closing it lets your song go on');ok(await p.evaluate(()=>navigator.mediaSession.metadata.title==='Long 00'),'and the lock screen shows your song again');
  ok(await p.evaluate(()=>JSON.stringify(Object.keys(AfterhoursTasteAdapter.journal().tracks)))===journal,'previews are not in your history');
  await p.click('[data-want="ap:12"]');await p.click('[data-tab=want]');ok(await p.evaluate(()=>document.querySelectorAll('#outPage .o-row').length===1),'a wanted song is on your list');
+ // download: from the list, the exact length found, then progress in the button
+ await p.evaluate(()=>{window.asked=[];AfterhoursStats.metadata=async(k,q)=>{asked.push(q);return {recordings:[]}};localStorage['afterhours:onetap-consent-v1']='1';AfterhoursConnect.go('trending')});await p.click('[data-tab=chart]');
+ ok(await p.evaluate(()=>document.querySelectorAll('#outPage [data-get]').length===3),'every chart song you do not own can be downloaded');if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/download.png'});
+ await p.click('[data-get="ap:11"]');ok(await until(()=>document.querySelector('[data-get="ap:11"]').textContent==='Not found'),'a song that cannot be found says so');ok(await p.evaluate(()=>asked[0]?.title==='Chart one'&&AfterhoursFind.status('ap:11').song.artist==='A'),'the right song is looked for');
  // podcasts
  await p.evaluate(()=>AfterhoursConnect.go('podcasts'));ok(await until(()=>document.querySelector('#outPage [data-show="7"]')),'top shows');
  await p.fill('.po-find input','test');ok(await until(()=>document.querySelector('#outPage [data-show="8"]')),'search finds shows');ok(await p.evaluate(()=>document.querySelector('.po-find input').value==='test'&&document.activeElement.matches('.po-find input')),'typing is not interrupted');

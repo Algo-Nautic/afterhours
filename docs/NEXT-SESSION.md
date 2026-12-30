@@ -13,6 +13,8 @@ Updated 29 December 2026. Everything is on `main`: the playback fixes, the playe
 - Before songs go past `afterhours-stream-2`: give both GitHub tokens access to the new repos. The app and the importer are released, and `GITHUB_OVERFLOW_REPOS` is not set on Render. The new importer has read the vault and downloaded, but has not published a song yet: check the first one.
 - `node scripts/vault-backup.mjs` copies every encrypted file to `~/Afterhours-Vault-Backup`; `--check` re-reads them all. R2 was considered and turned down by the owner: storage must stay free.
 
+- 30 December 2026: a song you own has “Get another” in search and “Get another version” in its menu (`findall.js`). Such a request carries `another: true`, and only its request number says it has arrived, never its name. Trending and its Home shelf have a download button for chart songs. Automated-tested; no real Soulseek download was made in the tests.
+
 ## Next
 
 1. AH-B29: silence between songs on a slow computer; GitHub's gapless check fails at random because of it. Do not loosen the check.
