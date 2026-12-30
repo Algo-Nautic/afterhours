@@ -55,11 +55,22 @@ function chunkProgressive(session,id,i,onPiece){
 // App shell: always the network first, so an update is never hidden. The saved copy is used only when the network
 // fails (or a page load gets no answer for 5 s), which lets the app open offline.
 const SHELL='afterhours-shell-v1',ASSET=/\.(?:js|css|png|webmanifest|json)$/;
-async function shell(req,url){
+async function shell(req,url,event){
  const c=await caches.open(SHELL),nav=req.mode==='navigate',id=nav?new URL('./',self.registration.scope).href:url.href,head=req.method==='HEAD';
  const saved=async()=>head?c.match(id+'?head'):await c.match(id)||(nav?null:await c.match(id,{ignoreSearch:true}));
- const net=fetch(req).then(res=>{if(res.ok&&res.type==='basic'&&head)c.put(id+'?head',new Response(null,{status:200,headers:res.headers})).catch(()=>{});
-  else if(res.ok&&res.type==='basic'){const copy=res.clone();(async()=>{for(const k of await c.keys(id,{ignoreSearch:true}))if(k.url!==id&&!k.url.endsWith('?head'))await c.delete(k);await c.put(id,copy)})().catch(()=>{})}return res});
+ // Keep the last working stylesheet until its replacement is safely cached.
+ // Track the write even if the navigation timeout returns a cached page first.
+ let done;
+ event.waitUntil(new Promise(resolve=>{done=resolve}));
+ const net=fetch(req);
+ net.then(async res=>{
+  if(!res.ok||res.type!=='basic')return;
+  if(head)return c.put(id+'?head',new Response(null,{status:200,headers:res.headers}));
+  const copy=res.clone();
+  const previous=await c.keys(id,{ignoreSearch:true});
+  await c.put(id,copy);
+  for(const k of previous)if(k.url!==id&&!k.url.endsWith('?head'))await c.delete(k);
+ }).then(done,done);
  if(!nav)return net.catch(async err=>{const hit=await saved();if(hit)return hit;throw err});
  let timer;const slow=new Promise(r=>{timer=setTimeout(async()=>r(await saved()),5000)});
  try{return await Promise.race([net,slow.then(hit=>hit||net)])}catch(err){const hit=await saved();if(hit)return hit;throw err}finally{clearTimeout(timer);net.catch(()=>{})}
@@ -69,7 +80,7 @@ self.addEventListener('fetch',e=>{
  if(url.origin!==self.location.origin)return;
  if(!url.pathname.startsWith(prefix)){
   const rel=url.pathname.slice(scope.pathname.length),own=url.pathname.startsWith(scope.pathname)&&!rel.startsWith('ops-');
-  if(own&&(e.request.mode==='navigate'?rel===''||rel==='index.html':ASSET.test(rel))&&(e.request.method==='GET'||e.request.method==='HEAD'))e.respondWith(shell(e.request,url));
+  if(own&&(e.request.mode==='navigate'?rel===''||rel==='index.html':ASSET.test(rel))&&(e.request.method==='GET'||e.request.method==='HEAD'))e.respondWith(shell(e.request,url,e));
   return}
  e.respondWith((async()=>{
   const id=url.pathname.slice(prefix.length),known=sessions.get(id),s=known||await recover(id,e.clientId);if(!s)return new Response('Vault stream expired',{status:404});
