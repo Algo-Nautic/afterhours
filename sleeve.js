@@ -91,7 +91,7 @@
   if (!hold || e.pointerId !== hold.id) return; const h = hold; hold = null; if (!h.box) return; now.classList.remove('sv-held'); flicked = performance.now();
   if (e.timeStamp - h.last[1] > 90) h.v = 0; const go = e.type === 'pointerup' && thrown(h.dx, h.v, now.offsetWidth), d = h.dx < 0 ? 1 : -1, ms = still.matches ? 1 : go ? 300 : 260;
   const a = h.box.animate([{ transform: h.box.style.transform }, { transform: go ? `translateX(${-d * 116}%) rotate(${-d * 9}deg)` : 'none' }], { duration: ms, easing: go ? 'cubic-bezier(.3,.2,.4,1)' : EASE, fill: 'forwards' });
-  if (go) { const was = current?.id; dir = d; dirAt = performance.now(); if (d > 0) { if (h.t) done = h.t.id; next(); } else { dirAt = 0; if (audio.currentTime > 3) audio.currentTime = 0; previous(); } setTimeout(() => { if (current?.id === was) done = null; }, 1200); }
+  if (go) { const was = current?.id; dir = d; dirAt = performance.now(); if (d > 0) { if (h.t) done = h.t.id; next(); } else { dirAt = 0; if (audio.currentTime > 3) AfterhoursPlayer.seek(0); previous(); } setTimeout(() => { if (current?.id === was) done = null; }, 1200); }
   const end = () => { h.box.remove(); const u = now.querySelector('.sv-under'); if (!u) return; if (!go || !h.t || current?.id === h.t.id) u.remove(); else setTimeout(() => u.remove(), 900); }; a.onfinish = end; setTimeout(end, ms + 300);
  };
  now?.addEventListener('pointerup', drop); now?.addEventListener('pointercancel', drop); now?.addEventListener('dragstart', e => e.preventDefault());
