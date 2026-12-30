@@ -10,10 +10,12 @@ import {promisify} from 'node:util';
 import {createHash,timingSafeEqual} from 'node:crypto';
 import {isIP,createConnection} from 'node:net';
 import {qualityFor,hashFile} from '../ops-lite/publisher.mjs';
+import {prepareOwned} from './owned.mjs';
 
 const exec=promisify(execFile),SHA=/^[0-9a-f]{64}$/i,MAX_BYTES=100*1024*1024;
 const check=(v,m)=>{if(!v)throw Error(m);};
-const norm=s=>String(s||'').normalize('NFKC').trim().toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+// Accents do not make another song: Beyoncé and Beyonce are one name.
+const norm=s=>String(s||'').normalize('NFKD').trim().toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
 export const safeEqual=(a,b)=>typeof a==='string'&&typeof b==='string'&&a.length>0&&b.length>0&&timingSafeEqual(createHash('sha256').update(a).digest(),createHash('sha256').update(b).digest());
 export function publicIPv4(ip){
  if(isIP(ip)!==4)return false;const [a,b,c]=ip.split('.').map(Number);
@@ -69,6 +71,7 @@ export const coreTitle=s=>withoutFeaturing(s).replace(/\s*[(\[][^)\]]*[)\]]/g,' 
 const versionMarkers=s=>new Set((String(s||'').toLowerCase().match(/\b(?:live|remix|karaoke|cover|instrumental|acoustic|sped up|slowed|nightcore|8d)\b/g)||[]));
 function sameVersion(wanted,actual){const a=versionMarkers(wanted),b=versionMarkers(actual);return [...a].every(x=>b.has(x))&&[...b].every(x=>a.has(x));}
 const artistNorm=s=>norm(String(s||'').replace(/%/g,' percent ').replace(/&/g,' and '));
+export const creditedArtists=x=>String(x||'').split(/\s+(?:feat\.?|ft\.?|featuring|and|x|vs\.?|with)\s+|[&,;/]/i).map(s=>s.trim()).filter(Boolean);
 function permittedArtist(expected,actual){const a=artistNorm(expected),b=artistNorm(actual);if(!a||!b)return false;if(a===b)return true;const split=x=>String(x||'').split(/\s+(?:feat\.?|ft\.?|featuring|and|x|vs\.?|with)\s+|[&,;/]/i).map(artistNorm).filter(Boolean);if(split(actual).includes(a)||split(expected).includes(b))return true;const short=a.length<b.length?a:b,long=a.length<b.length?b:a;return short.length>=5&&long.includes(short);}
 function sameTitle(wanted,actual){const a=norm(coreTitle(wanted)),b=norm(coreTitle(actual));if(!a||!b)return false;if(a===b||norm(withoutFeaturing(wanted))===norm(withoutFeaturing(actual)))return true;const short=a.length<b.length?a:b,long=a.length<b.length?b:a;return short.length>=6&&long.startsWith(short)&&short.length/long.length>=0.6;}
 // Exact release first. With allowAlternateRelease (Soulseek), the same recording on any release is accepted:
@@ -79,24 +82,30 @@ export function matchRecording(info,request,{allowAlternateRelease=false,pathHin
  const title=norm(info.title),artist=norm(info.artist),album=norm(info.album);
  const exact=(request.versions||[]).find(v=>title===norm(v.title||request.title)&&artist===norm(v.artist||request.artist)&&album===norm(v.album)&&Number.isFinite(Number(v.duration))&&Math.abs(Number(info.duration)-Number(v.duration))<=2);
  if(exact||!allowAlternateRelease)return exact;
- const hint=norm(pathHint);
+ const hint=norm(pathHint),hinted=a=>!!hint&&[a,...creditedArtists(a)].some(x=>artistNorm(x).length>1&&hint.includes(artistNorm(x)));
  return (request.versions||[]).find(v=>{
   const wantTitle=v.title||request.title,wantArtist=v.artist||request.artist;
   const titleOk=info.title?sameTitle(wantTitle,info.title):!!hint&&hint.includes(norm(coreTitle(wantTitle)));
-  const artistOk=info.artist?permittedArtist(wantArtist,info.artist)||!!hint&&hint.includes(artistNorm(wantArtist))&&sameTitle(wantTitle,info.title||''):!!hint&&hint.includes(artistNorm(wantArtist));
+  const artistOk=info.artist?permittedArtist(wantArtist,info.artist)||hinted(wantArtist)&&sameTitle(wantTitle,info.title||''):hinted(wantArtist);
   return titleOk&&artistOk&&Number.isFinite(Number(v.duration))&&Math.abs(Number(info.duration)-Number(v.duration))<=3&&sameVersion(wantTitle+' '+(v.album||''),(info.title||pathHint)+' '+(info.album||''));
  });
 }
 export async function validateAudio(file,request,expected,options={}){
- const {stdout}=await exec('ffprobe',['-v','error','-show_entries','format=duration,bit_rate:format_tags=title,artist,album:stream=codec_name,codec_type,bit_rate','-of','json',file],{timeout:15000,maxBuffer:1024*1024});
+ const {stdout}=await exec('ffprobe',['-v','error','-show_entries','format=duration,bit_rate:format_tags=title,artist,album:stream=codec_name,codec_type,bit_rate:stream_tags=title,artist,album','-of','json',file],{timeout:15000,maxBuffer:1024*1024});
  const p=JSON.parse(stdout),f=p.format||{},streams=(p.streams||[]).filter(x=>x.codec_type==='audio');check(streams.length===1,'Expected one audio stream');
- const stream=streams[0],tags={};for(const [k,v] of Object.entries(f.tags||{}))tags[k.toLowerCase()]=v;
+ const stream=streams[0],tags={};for(const [k,v] of [...Object.entries(stream.tags||{}),...Object.entries(f.tags||{})])tags[k.toLowerCase()]=v;
  const info={...tags,codec:stream.codec_name,audio_bitrate:Number(stream.bit_rate||f.bit_rate||0),duration:Number(f.duration),valid:true};
  check(Number.isFinite(info.duration)&&info.duration>0&&info.duration<=7200,'Invalid recording duration');
- const q=qualityFor(info);check(q,'Only genuine FLAC or qualifying 320 kbps MP3 sources are accepted');
+ const q=qualityFor(info);check(q||options.anyFormat,'Only genuine FLAC or qualifying 320 kbps MP3 sources are accepted');
  const version=matchRecording(info,request,options);if(!version){const clip=x=>String(x||'').slice(0,180);const e=Error('Album, artist, title or recording duration differs from the exact approved request');e.recordingMismatch={observed:{title:clip(info.title),artist:clip(info.artist),album:clip(info.album),duration:info.duration},approved:(request.versions||[]).slice(0,6).map(v=>({title:clip(v.title||request.title),artist:clip(v.artist||request.artist),album:clip(v.album),duration:Number(v.duration)}))};throw e;}
+ const match={title:version.title||request.title,artist:version.artist||request.artist,album:version.album,duration:Number(version.duration),matchType:norm(info.album)===norm(version.album)?'exact_release':'alternate_release'};
+ if(!q){
+  // Any other format: made playable first (see prepareOwned), then stored like a file of the owner's own.
+  const p=await prepareOwned(file,expected,{any:true}).catch(e=>{throw Error('Downloaded copy is not usable: '+String(e.message).slice(0,120));});
+  return {number:Number(request.number),quality:p.quality,mime:p.mime,owned:true,sourceSha:expected,file:p.file,bytes:p.bytes,row:{status:'verified_local',verification:p.verification,catalogue_match:match}};
+ }
  await exec('ffmpeg',['-nostdin','-threads','1','-v','error','-xerror','-i',file,'-map','0:a:0','-f','null','-'],{timeout:90000,maxBuffer:1024*1024});
  const h=await hashFile(file);check(h.sha256===expected,'Source changed during verification');
- return {number:Number(request.number),quality:q.quality,mime:q.mime,row:{status:'verified_local',verification:{...info,...h},catalogue_match:{title:version.title||request.title,artist:version.artist||request.artist,album:version.album,duration:Number(version.duration),matchType:norm(info.album)===norm(version.album)?'exact_release':'alternate_release'}}};
+ return {number:Number(request.number),quality:q.quality,mime:q.mime,row:{status:'verified_local',verification:{...info,...h},catalogue_match:match}};
 }
 export const limits={maxBytes:MAX_BYTES,maxDurationSeconds:7200,concurrentRequests:1};

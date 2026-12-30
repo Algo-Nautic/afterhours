@@ -13,21 +13,21 @@ const file=(filename,o={})=>({filename,size:5e6,bitRate:320,length:200,...o}),an
 const res=[{username:'A',files:[file('m\\X\\Al\\01 - Song.mp3'),file('m\\X\\Al\\01 - Song.flac',{length:202}),file('m\\X\\Al\\02 - Song (Live).mp3'),file('m\\X\\Al\\Low.mp3',{bitRate:128}),file('m\\X\\Al\\cover.jpg')]},
  {username:'B',files:[file('m\\X\\Other\\Song.mp3',{length:undefined}),file('m\\X\\Other\\Song.mp3',{length:201}),file('m\\X\\Other\\Song.mp3',{length:300})]}];
 const g=groupFiles(res,any);
-assert.deepEqual(g.map(x=>[x.title,x.duration,x.flac,x.peers]),[['Song',200,true,2],['Song (Live)',200,false,1],['Song',300,false,1]]);
+assert.deepEqual(g.map(x=>[x.title,x.duration,x.format,x.peers]),[['Song',200,'FLAC',2],['Song (Live)',200,'MP3 320',1],['Song',300,'MP3 320',1],['Low',200,'MP3 128',1]],'every audio file is listed, pictures are not');
 assert(!JSON.stringify(g).includes('users')&&!g.some(x=>'username' in x),'peers are counted, not named');
 assert.deepEqual(groupFiles(res,new Set(['b'])).map(x=>x.peers),[1,1],'only approved peers');
 
 let calls=[],finish,fail=false;const conf={bearer:'k',soulseekUser:'u',soulseekPass:'pw',soulseekPeers:any,allowed:new Set()};
-const server=createServer({config:()=>conf,runSoulseekPilot:async()=>{throw Error('must not download')},searchSoulseek:async o=>{calls.push(o.text);if(fail)throw Error('x');o.onItems([{title:'early'}]);return new Promise(r=>finish=()=>r([{title:'final'}]))}});
+const server=createServer({config:()=>conf,runSoulseekPilot:async()=>{throw Error('must not download')},searchSoulseek:async o=>{calls.push(o.text);if(fail)throw Error('x');o.onGroups([{title:'early'}]);return new Promise(r=>finish=()=>r([{title:'final',sources:[{username:'secret'}]}]))}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const post=async(text,auth='Bearer k')=>{const r=await fetch('http://127.0.0.1:'+server.address().port+'/v1/search',{method:'POST',headers:{Authorization:auth,Origin:'https://algo-nautic.github.io'},body:JSON.stringify({text})});return {status:r.status,cors:r.headers.get('access-control-allow-origin'),...await r.json()}},tick=()=>new Promise(r=>setTimeout(r,10));
 assert.equal((await post('karma police','Bearer no')).status,401);
 for(const bad of ['ab','--- !','x'.repeat(121),7])assert.equal((await post(bad)).status,422);
 assert.deepEqual(calls,[]);
 let r=await post(' Karma -Police! ');assert.equal(r.status,200);assert.equal(r.state,'searching');assert.equal(r.cors,'https://algo-nautic.github.io');await tick();
-r=await post('karma police');assert.deepEqual([r.state,r.items],['searching',[{title:'early'}]]);assert.deepEqual(calls,['Karma Police'],'asking again reads the same search');
+r=await post('karma police');assert.deepEqual([r.state,r.items.map(x=>x.title)],['searching',['early']]);assert.deepEqual(calls,['Karma Police'],'asking again reads the same search');
 const done=finish;await post('second one');await tick();assert.equal((await post('third one')).status,429);
-done();await tick();r=await post('karma police');assert.deepEqual([r.state,r.items],['done',[{title:'final'}]]);
+done();await tick();r=await post('karma police');assert.deepEqual([r.state,r.items.map(x=>x.title)],['done',['final']]);assert(!JSON.stringify(r).includes('secret'),'peers are never named');
 fail=true;await post('broken one');await tick();assert.equal((await post('broken one')).state,'failed');
 conf.soulseekPass='';assert.equal((await post('karma police')).status,503);
 server.close();console.log('render-search ok');

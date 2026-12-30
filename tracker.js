@@ -182,7 +182,7 @@
   // Retry: send the same request again (the importer re-queues it).
   async function retry(id) { const map = sentMap(); delete map[id]; lsSet(SENT_LS, map); await sendPending(); }
   let repaintFn = null; const repaint = () => { try { repaintFn?.(); } catch {} };
-  const inFlight = () => { const map = sentMap(); return reqs().some(x => map[reqId(x)]?.number && !inLibrary(x)); };
+  const inFlight = () => { const map = sentMap(); return reqs().some(x => map[reqId(x)]?.number && !inLibrary(x)) || !!W.AfterhoursFind?.grabbing?.(); };
   // A sent request the idle importer has no record of (not queued, not running, no recent attempt) was lost,
   // e.g. by a restart before its auto-download flag was saved. Re-send it; the importer re-queues it.
   const resent = {};
@@ -210,6 +210,8 @@
   }
   // One look at a free-text Soulseek search: the first starts it, the next ones read what it has found so far.
   const soulseek = text => cloudPost('/v1/search', { text });
+  // One song exactly as listed there, or one that has no exact MusicBrainz recording. The answer's number names it in /v1/status.
+  const grab = body => cloudPost('/v1/grab', body);
   const cloudState = () => ({ connected: !!importerKey(), cloud, error: cloudErr, sent: sentMap(), reqId });
   const PHASE_STEP = p => /publish|encrypt|reserv|verif|check/.test(p) ? 3 : /search|soulseek|transfer|download|candidate|client/i.test(p) ? 2 : 1;
   async function refresh(force) {
@@ -599,5 +601,5 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
   }
   if (!mountFeatChip() || !q('#lyricsChip')) { const mo = new MutationObserver(() => { if (q('#lyricsChip') && q('#featuresChip') && q('#lyricsChip').nextElementSibling !== q('#featuresChip')) q('#lyricsChip').after(q('#featuresChip')); if (mountFeatChip() && q('#lyricsChip')) mo.disconnect(); }); mo.observe(doc.body, { childList: true, subtree: true }); setTimeout(() => mo.disconnect(), 15000); }
 
-  W.AfterhoursTracker = { open: openTracker, features: openFeatures, close: closeOverlay, arrived, inLibrary, notify: askNotify, loadHistory: () => loadHist.slice(), kick, warm, soulseek, retry, cloudState, refreshLibrary: () => refresh(true) };
+  W.AfterhoursTracker = { open: openTracker, features: openFeatures, close: closeOverlay, arrived, inLibrary, notify: askNotify, loadHistory: () => loadHist.slice(), kick, warm, soulseek, grab, retry, cloudState, refreshLibrary: () => refresh(true) };
 })();

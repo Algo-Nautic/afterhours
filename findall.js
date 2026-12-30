@@ -7,7 +7,9 @@
 // (AfterhoursTracker.kick), tracked live in the row, and played the moment it lands in the vault.
 // “Get another” on a song you own lists its other versions; one of those is requested as “another”, so owning the
 // song never counts as already having that version. Trending uses download() and status() for its own buttons.
-// “Search Soulseek” stands above every search, also when you own the song: it asks Soulseek itself for the typed words.
+// “Search Soulseek” stands above every search, also when you own the song: it asks Soulseek itself for the typed words,
+// and the openly shared music on the Internet Archive with it. A song from that list is fetched as it was listed, in any
+// format (AfterhoursTracker.grab); so is a catalogue song MusicBrainz does not know.
 // Typing also wakes Render and logs Soulseek in ahead of the tap (AfterhoursTracker.warm).
 (() => {
   if (window.AfterhoursFind) return;
@@ -236,7 +238,7 @@
       let d = q('#faConsent');
       if (!d) {
         d = doc.createElement('dialog'); d.id = 'faConsent'; d.className = 'modal';
-        d.innerHTML = `<h2>Get songs in one tap</h2><p>Tapping a song you don't have yet finds that exact recording, downloads it from Soulseek peers through your cloud importer, stores it encrypted in your private vault and plays it when it lands.</p><p><b>Each tap is your authorization for that one recording:</b> you confirm you have permission to download it and to store and stream it privately.</p><label class="discovery-license"><input type="checkbox" id="faConsentBox"> I understand, and I'll only tap songs I'm authorized to get.</label><div class="row"><button type="button" data-no>Not now</button><button type="button" class="green" data-yes disabled>Get it</button></div>`;
+        d.innerHTML = `<h2>Get songs in one tap</h2><p>Tapping a song you don't have yet finds that exact recording, downloads it from Soulseek peers or the Internet Archive through your cloud importer, stores it encrypted in your private vault and plays it when it lands.</p><p><b>Each tap is your authorization for that one recording:</b> you confirm you have permission to download it and to store and stream it privately.</p><label class="discovery-license"><input type="checkbox" id="faConsentBox"> I understand, and I'll only tap songs I'm authorized to get.</label><div class="row"><button type="button" data-no>Not now</button><button type="button" class="green" data-yes disabled>Get it</button></div>`;
         doc.body.appendChild(d);
         d.querySelector('#faConsentBox').onchange = e => { d.querySelector('[data-yes]').disabled = !e.target.checked; };
       }
@@ -267,10 +269,14 @@
     if (wanted[k] && !/fail|nomatch/.test(wanted[k].phase)) { if (W.AfterhoursTracker?.open && !wanted[k].id) return; return; }
     W.AfterhoursTracker?.warm?.();
     if (!(await consent())) return;
+    if (s.listed && !noGrab) { wanted[k] = { s, phase: 'sending', at: Date.now(), asked: Date.now(), autoplay, another, grab: grabOf(s) }; saveWanted(); paintRows(); return sendGrab(k); }
     wanted[k] = { s, phase: 'matching', at: Date.now(), asked: Date.now(), autoplay, another }; saveWanted(); paintRows();
     try {
       const m = await resolve(s, another);
-      if (!m) { Object.assign(wanted[k], { phase: 'nomatch' }); saveWanted(); paintRows(); return; }
+      if (!m) {
+        if (!s.artist || noGrab) { Object.assign(wanted[k], { phase: 'nomatch' }); saveWanted(); paintRows(); return; }
+        Object.assign(wanted[k], { phase: 'sending', at: Date.now(), grab: grabOf(s) }); saveWanted(); paintRows(); return sendGrab(k);
+      }
       const { r, rel } = m, id = r.id + ':' + rel.id;
       // If an earlier request already brought this recording in, just play it.
       const mine = another ? ownedCopy({ ...r, album: rel.title }) : libraryTrack(r);
@@ -297,11 +303,33 @@
     }
   }
 
+  // ---------- songs fetched as they were listed, without a MusicBrainz recording ----------
+  let noGrab = false;   // an importer from before /v1/grab
+  const grabOf = s => ({ title: s.listed ? s.title : strip(s.title), artist: s.listed ? s.artist : firstArtist(s.artist), album: s.album || '', duration: s.duration || null, text: s.listed || '', ...(s.origin ? { origin: s.origin } : {}), ...(s.listed ? {} : { catalogue: true }),
+    licenseConfirmed: true, licenseBasis: 'user_authorized_soulseek_download_and_private_cloud_storage' });
+  const grabbing = () => Object.values(wanted).some(w => w.grab && w.number && !/fail|nomatch/.test(w.phase));
+  async function sendGrab(k) {
+    const w = wanted[k], T = W.AfterhoursTracker; if (!w?.grab || w.number) return;
+    if (!T?.cloudState?.().connected) { if (w.phase !== 'nokey') { w.phase = 'nokey'; saveWanted(); paintRows(); } return; }
+    w.triedAt = Date.now(); let r = null; try { r = await T.grab(w.grab); } catch {}
+    if (wanted[k] !== w) return;
+    if (r?.status === 404) {
+      noGrab = true; delete wanted[k]; saveWanted();
+      if (w.s.listed) return get(w.s, { another: w.another, autoplay: w.autoplay });
+      wanted[k] = { s: w.s, phase: 'nomatch', at: Date.now() };
+    } else if (r?.status === 200 || r?.status === 202) Object.assign(w, { number: r.data.requestNumber, sentAt: Date.now(), phase: 'queued' }, r.data.publishedNumber ? { done: r.data.publishedNumber } : {});
+    else if (r?.status === 401) w.phase = 'nokey';
+    else if (r && r.status < 500 && r.status !== 429 || r?.status === 503 && r.data?.error) Object.assign(w, { phase: 'fail', error: r.data?.error || 'The importer refused this song' });
+    else w.phase = 'waking';
+    saveWanted(); paintRows();
+    if (w.number) T.kick?.();
+  }
+
   // Map importer state onto a wanted song. Phases: matching, nomatch, sending, nokey, queued, searching, downloading, saving, ready, fail.
   function phaseOf(w) {
-    if (!w.id) return w;
-    const st = W.AfterhoursTracker?.cloudState?.() || {}, sent = st.sent?.[w.id], c = st.cloud;
-    if (sent?.error) return { phase: 'fail', error: sent.error };
+    if (!w.id && !w.number) return w;
+    const st = W.AfterhoursTracker?.cloudState?.() || {}, sent = w.number ? w : st.sent?.[w.id], c = st.cloud;
+    if (sent?.error && !w.number) return { phase: 'fail', error: sent.error };
     if (!sent?.number) return { phase: !st.connected || /rejected/i.test(st.error || '') ? 'nokey' : st.error ? 'waking' : 'sending' };
     const n = sent.number;
     if (c?.job?.requestNumber === n && c.busy) {
@@ -319,26 +347,34 @@
     return { phase: c ? 'queued' : 'waking' };
   }
   let lastRefresh = 0;
+  const lastCloud = () => W.AfterhoursTracker?.cloudState?.().cloud;
+  const forgotten = w => { const st = W.AfterhoursTracker?.cloudState?.() || {}, c = st.cloud; return !!c && !st.error && Date.now() - w.sentAt > 30000 && c.job?.requestNumber !== w.number && !(c.queue || []).includes(w.number); };
+  const numbered = n => { let rows = []; try { rows = (tracks || []).concat(requestedRows || []); } catch {} return rows.find(x => isOk(x) && Number(x.vault?.requestNumber) === Number(n)) || null; };
   function tick() {
     let changed = false;
     for (const k in wanted) {
       const w = wanted[k];
-      const lib = w.id ? w.another ? W.AfterhoursTracker?.inLibrary?.({ id: w.id, another: true }) : libraryTrack({ title: w.title, artist: w.artist }) || libraryTrack(w.s) : null;
+      if (w.grab && !w.number && !/fail|nomatch/.test(w.phase) && Date.now() - (w.triedAt || 0) > 5000) { sendGrab(k); continue; }
+      const seen = w.number && lastCloud()?.recentAttempts?.find(a => a.requestNumber === w.number);
+      if (seen?.phase === 'published' && seen.publishedNumber) w.done = seen.publishedNumber;
+      // The importer restarted and forgot this song: ask again, three times at most.
+      if (w.number && !w.done && !seen && forgotten(w)) { if ((w.again = (w.again || 0) + 1) > 3) Object.assign(w, { phase: 'fail', error: 'The importer lost this song, tap to retry' }); else { delete w.number; w.triedAt = 0; } changed = true; continue; }
+      const lib = w.done ? numbered(w.done) : w.number ? null : w.id ? w.another ? W.AfterhoursTracker?.inLibrary?.({ id: w.id, another: true }) : libraryTrack({ title: w.title, artist: w.artist }) || libraryTrack(w.s) : null;
       if (lib) {
         delete wanted[k]; saveWanted(); changed = true;
         const asked = w.asked || w.at, mine = w.autoplay && lastLoadStart <= asked && Date.now() - asked < 20 * 60000;
         if (mine) { try { playTrack(lib); } catch {} } else toastMsg('Ready: ' + lib.title + ' · tap it to play');
         continue;
       }
-      if (!w.id || /fail|nomatch/.test(w.phase)) continue;
-      const p = phaseOf(w);
+      if (!w.id && !w.number || /fail|nomatch/.test(w.phase)) continue;
+      const p = w.done ? { phase: 'saving' } : phaseOf(w);
       if (p.phase === 'saving' && Date.now() - lastRefresh > 5000) { lastRefresh = Date.now(); W.AfterhoursTracker?.refreshLibrary?.(); }
       if (p.phase !== w.phase || p.pct !== w.pct || p.pos !== w.pos || p.error !== w.error) { Object.assign(w, { pct: undefined, pos: undefined, error: undefined }, p); changed = true; }
     }
     if (changed) { saveWanted(); paintRows(); }
   }
   setInterval(() => { if (!doc.hidden && Object.keys(wanted).length) tick(); }, 1000);
-  if (Object.values(wanted).some(w => w.id && !/fail|nomatch/.test(w.phase))) setTimeout(() => W.AfterhoursTracker?.kick?.(), 3000);
+  if (Object.values(wanted).some(w => (w.id || w.number) && !/fail|nomatch/.test(w.phase))) setTimeout(() => W.AfterhoursTracker?.kick?.(), 3000);
 
   // ---------- rendering ----------
   let panel = null, list = [], view = null, token = 0, shown = 20, more = false, versionMode = false;
@@ -459,11 +495,12 @@ ${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metada
     if (bar?.isConnected) return bar;
     const h = host(); if (!h) return null;
     bar = doc.createElement('section'); bar.className = 'fa-slsk';
-    bar.innerHTML = '<button type="button" class="fa-ask" disabled>Search Soulseek</button><p class="fa-msg" role="status" hidden></p><div class="fa-songs"></div>';
+    bar.innerHTML = '<button type="button" class="fa-ask" disabled>Search Soulseek</button><p class="fa-msg" role="status" hidden></p><div class="fa-songs"></div><button type="button" class="fa-more" hidden>Show more</button>';
     let at = q('#rows')?.closest('table'); while (at && at.parentNode !== h) at = at.parentNode;
     h.insertBefore(bar, at || h.firstChild);
     bar.querySelector('.fa-ask').onclick = () => { if (ask) askSoulseek(ask); };
     bar.querySelector('.fa-songs').onclick = e => { const b = e.target.closest('[data-fs]'), s = b && ask?.found[+b.dataset.fs]; if (s) press(s, { another: true, autoplay: false }); };
+    bar.querySelector('.fa-more').onclick = () => { if (ask) { ask.shown += 30; paintFound(); } };
     return bar;
   }
   function offer(query) {
@@ -473,21 +510,22 @@ ${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metada
     if (query.replace(/\s/g, '').length < 3) query = '';
     if ((ask?.query || '') === query) return;
     if (ask) ask.run++;
-    ask = query ? { el, query, found: [], run: 0 } : null;
+    ask = query ? { el, query, found: [], run: 0, shown: 30 } : null;
     const b = el.querySelector('.fa-ask'), p = el.querySelector('.fa-msg');
     b.disabled = !query; b.innerHTML = query ? `Search Soulseek for <b>“${E(query)}”</b>` : 'Search Soulseek';
-    p.textContent = ''; p.hidden = true; el.querySelector('.fa-songs').replaceChildren();
+    p.textContent = ''; p.hidden = true; el.querySelector('.fa-songs').replaceChildren(); el.querySelector('.fa-more').hidden = true;
   }
   function paintFound() {
     const box = ask.el.querySelector('.fa-songs'), had = box.contains(doc.activeElement) && doc.activeElement.dataset.fs;
-    box.innerHTML = ask.found.map((s, i) => otherHTML(s, i, 'fs')).join('');
+    box.innerHTML = ask.found.slice(0, ask.shown).map((s, i) => otherHTML(s, i, 'fs')).join('');
+    ask.el.querySelector('.fa-more').hidden = ask.found.length <= ask.shown;
     if (had) box.querySelector(`[data-fs="${had}"]`)?.focus({ preventScroll: true });
   }
   async function askSoulseek(a) {
     const T = W.AfterhoursTracker, my = ++a.run, here = () => ask === a && a.run === my;
     const say = m => { const p = a.el.querySelector('.fa-msg'); if (p.textContent !== m) p.textContent = m; p.hidden = !m; };
     if (!T?.cloudState?.().connected) { say('Connect cloud downloads first, then search again.'); return T?.open?.(); }
-    a.found = []; paintFound(); say('Searching Soulseek…');
+    a.found = []; a.shown = 30; paintFound(); say('Searching Soulseek…');
     const until = Date.now() + 150000; let shownFor = '';
     while (here() && Date.now() < until) {
       let r = null; try { r = await T.soulseek(a.query); } catch {}
@@ -499,9 +537,9 @@ ${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metada
       else {
         const items = Array.isArray(r.data.items) ? r.data.items : [], sig = JSON.stringify(items);
         await settled(); if (!here()) return;
-        if (sig !== shownFor) { shownFor = sig; a.found = items.map(x => ({ title: String(x.title || ''), artist: String(x.artist || ''), album: String(x.album || ''), duration: Number(x.duration) || null, path: String(x.path || ''), note: (x.flac ? 'FLAC' : 'MP3 320') + ' · ' + (Number(x.peers) || 1) + (x.peers > 1 ? ' people have it' : ' person has it') })); paintFound(); }
+        if (sig !== shownFor) { shownFor = sig; a.found = items.map(x => ({ title: String(x.title || ''), artist: String(x.artist || ''), album: String(x.album || ''), duration: Number(x.duration) || null, path: String(x.path || ''), listed: a.query, origin: x.origin ? String(x.origin) : '', note: String(x.format || (x.flac ? 'FLAC' : 'MP3 320')) + ' · ' + (x.origin ? String(x.origin) : (Number(x.peers) || 1) + (x.peers > 1 ? ' people have it' : ' person has it')) })); paintFound(); }
         if (r.data.state === 'failed') return say('Soulseek did not answer. Tap to search again.');
-        if (r.data.state === 'done') return say(items.length ? '' : 'Nothing on Soulseek for these words in FLAC or 320 kbps. Try fewer words.');
+        if (r.data.state === 'done') return say(items.length ? r.data.soulseekDown ? 'Soulseek did not answer. These come from the Internet Archive.' : '' : 'Nothing on Soulseek or the Internet Archive for these words. Try fewer words.');
         say('Searching Soulseek…');
       }
       await nap(r?.status === 200 ? 1500 : 4000);
@@ -614,5 +652,5 @@ ${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metada
     clearTimeout(timer);
     return run(query);
   }
-  W.AfterhoursFind = { search, versions, clear, _versionKey: versionKey, _sameVersion: sameVersion, get, download, status, have, _ownedCopy: ownedCopy, resolve, wanted: () => ({ ...wanted }), _pick: pick, _strip: strip, _preview: preview };
+  W.AfterhoursFind = { search, versions, clear, _versionKey: versionKey, _sameVersion: sameVersion, get, download, status, have, _ownedCopy: ownedCopy, resolve, wanted: () => ({ ...wanted }), grabbing, _pick: pick, _strip: strip, _preview: preview };
 })();

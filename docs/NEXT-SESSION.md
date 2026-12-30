@@ -17,6 +17,8 @@ Updated 29 December 2026. Everything is on `main`: the playback fixes, the playe
 - 30 December 2026: a song you own has “Get another” in search and “Get another version” in its menu (`findall.js`). Such a request carries `another: true`, and only its request number says it has arrived, never its name. Trending and its Home shelf have a download button for chart songs. Automated-tested; no real Soulseek download was made in the tests.
 - 30 December 2026: “Search Soulseek” stands above every search, also for songs you own (`findall.js`). It asks the importer (`POST /v1/search`, `searchSoulseek` in `ops-render/pilot.mjs`) for the typed words; peers are counted, never named, and nothing is downloaded until you tap Get. It needs the importer from this commit or later. Automated-tested with mocks; no real Soulseek search was made in the tests.
 
+- 31 December 2026: every audio format on Soulseek is listed and can be downloaded, without a MusicBrainz recording (`POST /v1/grab`), and the Internet Archive is the second source (`ops-render/archive.mjs`). The app works with an older importer, but both need the importer from this commit. Automated-tested with real audio files and a mocked network; the Archive was also searched live.
+
 ## Next
 
 1. AH-B29: silence between songs on a slow computer; GitHub's gapless check fails at random because of it. Do not loosen the check.

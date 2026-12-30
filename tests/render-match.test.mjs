@@ -1,7 +1,7 @@
 // Soulseek copies are the same recording with different tags: accept those, reject other versions and songs.
 import assert from 'node:assert/strict';
 import {matchRecording,coreTitle} from '../ops-render/core.mjs';
-import {eligibleCandidates} from '../ops-render/pilot.mjs';
+import {eligibleCandidates,queriesFor} from '../ops-render/pilot.mjs';
 const alt={allowAlternateRelease:true};
 const req=(title,artist,album,duration)=>({title,artist,versions:[{title,artist,album,duration}]});
 const mama=req('Does Ya Mama Know? (Dance Like That)','99 Percent','Rap Throwback',180);
@@ -28,6 +28,11 @@ assert.deepEqual(c.map(x=>x.filename),['@@x\\99 Percent - Does Ya Mama Know.mp3'
 console.log('render-match ok');
 // Rejection reasons are counted for the "not found" message.
 const stats={};
-eligibleCandidates(mama,[{username:'p',files:[{filename:'x\\99 Percent - Does Ya Mama Know.m4a',size:5e6},{filename:'x\\Other - Song.mp3',size:5e6,bitRate:320},{filename:'x\\99 Percent - Does Ya Mama Know (Live).mp3',size:5e6,bitRate:320},{filename:'x\\99 Percent - Does Ya Mama Know.mp3',size:5e6,bitRate:320,length:300}]}],new Set(['any_licensed_peer']),stats);
+eligibleCandidates(mama,[{username:'p',files:[{filename:'x\\99 Percent - Does Ya Mama Know.jpg',size:5e6},{filename:'x\\Other - Song.mp3',size:5e6,bitRate:320},{filename:'x\\99 Percent - Does Ya Mama Know (Live).mp3',size:5e6,bitRate:320},{filename:'x\\99 Percent - Does Ya Mama Know.mp3',size:5e6,bitRate:320,length:300}]}],new Set(['any_licensed_peer']),stats);
 assert.deepEqual(stats,{peers:1,files:4,format:1,name:1,version:1,duration:1});
 console.log('render-match stats ok');
+// Any audio format will do when nothing better is there, but it comes last; accents and a second credited artist do not hide a song.
+const low=eligibleCandidates(req('Halo','Beyoncé & Someone','X',200),[{username:'p',hasFreeUploadSlot:true,files:[{filename:'m\\Beyonce\\Halo.ogg',size:4e6,length:200},{filename:'m\\Beyonce\\Halo.m4a',size:4e6,length:200,bitRate:256}]},{username:'q',queueLength:9,files:[{filename:'m\\Beyonce\\Halo.flac',size:9e7,length:200}]}],new Set(['any_licensed_peer']));
+assert.deepEqual(low.map(x=>[x.username,x.quality]),[['q',2],['p',0],['p',0]]);
+assert.deepEqual(queriesFor('Halo (Live)','Beyoncé & Someone'),['Beyoncé Someone Halo','Beyonce Someone Halo','Beyoncé Halo','Someone Halo','Halo']);
+console.log('render-match formats ok');
