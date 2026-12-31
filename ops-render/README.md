@@ -66,18 +66,22 @@ Tests: `node tests/render-request.test.mjs`.
 
 ## Free-text search
 
-`POST /v1/search` `{text}` (importer key, same CORS rule) searches Soulseek for 3 to 120 typed letters and downloads nothing. The first call starts the search; ask again with the same text to read it: `{state:'searching'|'done'|'failed', items:[{title, artist, album, duration, flac, peers, path}]}`. Every audio format from approved peers is listed (`format`), up to 200 MB a file and 200 songs, and openly shared songs on the Internet Archive follow with `origin`; copies of one recording are one item, and peers are counted, not named. At most two searches run at once (`429`), and an answer is kept for two minutes. Titles and artists are read from file paths. If Soulseek does not answer, the Archive's songs are still listed (`soulseekDown`).
+`POST /v1/search` `{text}` (importer key, same CORS rule) searches Soulseek for 3 to 120 typed letters and downloads nothing. The first call starts the search; ask again with the same text to read it: `{state:'searching'|'done'|'failed', items:[{title, artist, album, duration, flac, peers, path}]}`. Every audio format from approved peers is listed (`format`), up to 200 MB a file and 200 songs, and songs from the open sources (Internet Archive, Audius, and Jamendo once it has a client ID) follow with `origin`; copies of one recording are one item, and peers are counted, not named. At most two searches run at once (`429`), and an answer is kept for two minutes. Titles and artists are read from file paths. If Soulseek does not answer, the other sources' songs are still listed (`soulseekDown`).
 
 Tests: `node tests/render-search.test.mjs`.
 
-## Songs as they were listed, and the second source
+## Songs as they were listed, and the open sources
 
 `POST /v1/grab` `{title, artist, album, duration, text, origin?, catalogue?, licenseConfirmed, licenseBasis}` queues one song from that list, or a catalogue song without a MusicBrainz recording. It answers `202 {requestNumber:'g…'}`; that id stands in `/v1/status` (`queue`, `job`, `recentAttempts`), and the finished attempt names the real request in `publishedNumber`. The copies the search found are used while it is remembered, else the words are searched again. A waiting song is lost when the service restarts; the player then sends it again under the same id. The song is named by the file's own tags, unless they hide its version, and joins “Discovery Requests”.
 
 - **Formats.** FLAC and MP3 play as they are, AAC is re-wrapped. ALAC, WAV, AIFF, APE, WavPack and TTA become FLAC with the samples compared (32-bit sources are rounded to 24). Ogg, Opus, WMA, Musepack and MP2 are re-encoded to AAC 256, which is never called lossless. A file with a few bad bytes passes if at least 97% of it plays.
 - **Order.** FLAC and MP3 320 before any other format, then free upload slots. Up to 24 copies are tried, three at a time; when no others are left, the importer waits four minutes in the last peers' queues instead of 30 seconds.
 - **Reading a search.** slskd hands over results only after a search has ended, so the importer ends it after 12 to 15 seconds and then reads it (`collectResponses`).
-- **Internet Archive** (`archive.mjs`). No account. Used beside every search and whenever Soulseek cannot fill a request. Only live concerts (`etree`), netlabels and Creative Commons licences; not the self-applied “public domain” mark, stream-only or restricted items. Files come only from `archive.org` servers, and size and SHA-1 must match. It has few chart songs.
+- **Open sources** (`sources.mjs`, shared rules in `open.mjs`). All are asked beside every search, and one after the other when Soulseek cannot fill a request; one that is down never hides the others. To add one: a file with `find`, `url` and `allowed`, and its name in `SOURCES`.
+- **Internet Archive** (`archive.mjs`). Only live concerts (`etree`), netlabels and Creative Commons licences; not the self-applied “public domain” mark, stream-only or restricted items. Files come only from `archive.org` servers, and size and SHA-1 must match. It has few chart songs.
+- **Jamendo** (`jamendo.mjs`). Independent artists under Creative Commons licences, FLAC first and MP3 if there is none. Only songs whose artist allows downloads in other apps. **Off until `JAMENDO_CLIENT_ID` is set** on Render: a free client ID from devportal.jamendo.com. Openverse lists the same songs without a key but allows ten searches a day.
+- **Audius** (`audius.mjs`). Only songs whose artist switched free downloads on; nothing that asks for a payment, a follow or a token. No account. The artist's own file when it is kept, else MP3 320. Files lie on many servers, so each address is looked up, has to be public, and is pinned.
+- **Left out:** ccMixter, whose file server refuses other apps (403, checked 31 December 2026).
 
 Tests: `node tests/render-grab.test.mjs`.
 
