@@ -89,6 +89,12 @@ try{
  assert.deepEqual(await searchOpen({text:'x',sources:[fake('A',{search:async()=>{throw Error('down');}}),fake('B'),fake('C',{enabled:()=>false})]}),[{origin:'B'}]);
  assert.equal(await openRequest({sources:[fake('A',{fails:true}),fake('B')]}),'B');assert.deepEqual(ran,['A','B']);await assert.rejects(openRequest({sources:[fake('A',{fails:true})]}),/A no/);
  ran=[];assert.equal(await openGrab({item:{origin:'B'},sources:[1],from:[fake('A'),fake('B',{fails:true})]}),'A');assert.deepEqual(ran,[['B',[1]],['A',null]]);
+ // Each source is shown when it answers, and what was there stays in front.
+ let slow;const seen=[],late=searchOpen({text:'x',onGroups:g=>seen.push(g.map(x=>x.origin)),sources:[fake('A',{search:()=>new Promise(r=>slow=()=>r([{origin:'A'}]))}),fake('B')]});await new Promise(r=>setTimeout(r,5));assert.deepEqual(seen,[['B']]);slow();assert.deepEqual((await late).map(x=>x.origin),['B','A']);
+ // Where a listed song can be heard from at once: only the source's own address, as an MP3 when there is one.
+ assert.equal(ah[0].stream,'https://api.audius.co/v1/tracks/aB1/stream');assert.equal(hits[0].stream,'https://archive.org/download/open-item/01.mp3');assert.equal(jh[0].stream,undefined);
+ const au2=async audio=>(await jamendo.search({text:'real night',getter:async()=>({headers:{status:'success'},results:[jam(7,'Night Song','Real Artist',{audio})]})}))[0].stream;
+ assert.equal(await au2('https://prod-1.storage.jamendo.com/?trackid=7&format=mp32'),'https://prod-1.storage.jamendo.com/?trackid=7&format=mp32');for(const u of ['http://prod-1.storage.jamendo.com/x','https://evil.example/x','javascript:alert(1)'])assert.equal(await au2(u),undefined,u);
  // Numbers given before Jamendo and Audius existed stay the same.
  const L={licenseConfirmed:true,licenseBasis:'user_authorized_soulseek_download_and_private_cloud_storage',title:'S',artist:'A',album:'B',duration:9},idOf=x=>'g'+createHash('sha256').update(JSON.stringify(['s','a','b',9,x])).digest('hex').slice(0,16);
  assert.deepEqual([parseGrab(L).id,parseGrab({...L,origin:'Internet Archive'}).id,parseGrab({...L,origin:'Jamendo'}).id,parseGrab({...L,origin:'nowhere'}).origin],[idOf(false),idOf(true),idOf('jamendo'),'']);
@@ -108,7 +114,7 @@ try{
  const until=async f=>{for(let i=0;i<200;i++){const x=await post('/v1/status');if(f(x))return x;await new Promise(r=>setTimeout(r,20));}assert.fail('timed out');};
  assert.equal((await post('/v1/grab',one,'Bearer no')).code,401);assert.equal((await post('/v1/grab',{...one,licenseConfirmed:false})).code,422);assert.equal((await post('/v1/grab',{...one,title:''})).code,422);
  await post('/v1/search',{text:'night song'});await new Promise(r=>setTimeout(r,20));const list=await post('/v1/search',{text:'night song'});
- assert.deepEqual([list.state,list.items.map(x=>[x.title,x.format,x.peers,x.origin||''])],['done',[['Night Song','OGG',1,''],['Open','FLAC',1,'Internet Archive']]]);
+ assert.deepEqual([list.state,list.items.map(x=>[x.title,x.format,x.peers,x.origin||''])],['done',[['Open','FLAC',1,'Internet Archive'],['Night Song','OGG',1,'']]]);
  // Soulseek did not answer: the second source is shown, and asking again a little later really asks again.
  await post('/v1/search',{text:'down'});await new Promise(r=>setTimeout(r,20));const half=await post('/v1/search',{text:'down'});assert.deepEqual([half.state,half.soulseekDown,half.items.length],['done',true,1]);
  const now=Date.now;Date.now=()=>now()+5000;await post('/v1/search',{text:'down'});await post('/v1/search',{text:'night song'});Date.now=now;assert.deepEqual(asked,['night song','down','down']);

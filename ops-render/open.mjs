@@ -1,7 +1,8 @@
 // What every open source (Internet Archive, Jamendo, Audius) shares: finding songs, choosing a copy, fetching it safely.
 // A source gives: name, find(text, getter, rows) and, if it can ask for artist and title apart, findSong({title,artist}, getter).
 // Both answer like Soulseek peers do ({username, files:[{filename, size, length, bitRate, title, artist, album, ref}]}), so the
-// same rules group, choose and match them. url(ref) is where a file starts, allowed(URL) where it may lead.
+// same rules group, choose and match them. url(ref) is where a file starts, allowed(URL) where it may lead, listen(ref) an
+// address the player may play from right away, while the song is still being stored.
 import {createWriteStream} from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -32,7 +33,7 @@ export async function publicFetch(url,{signal}={}){
  const res=await new Promise((resolve,reject)=>https.get(u,{signal,servername:u.hostname,headers:{Accept:'audio/*, application/octet-stream'},lookup:(_h,o,cb)=>o?.all?cb(null,[{address,family:4}]):cb(null,address,4)},resolve).on('error',reject));
  return {status:res.statusCode,ok:res.statusCode>=200&&res.statusCode<300,headers:new Headers(Object.entries(res.headers).filter(([,v])=>typeof v==='string')),body:Readable.toWeb(res)};
 }
-export function openSource({name,enabled=()=>true,find,findSong,url,allowed,request:fetcher=fetch}){
+export function openSource({name,enabled=()=>true,find,findSong,url,listen=url,allowed,request:fetcher=fetch}){
  const getJSON=json(name),refOf=(x,f)=>x.username+'|'+f.filename+'|'+f.size;
  // Redirects are followed one by one, and only to servers this source may use.
  async function download(source,file,{stage=()=>{},request=fetcher}={}){
@@ -59,7 +60,10 @@ export function openSource({name,enabled=()=>true,find,findSong,url,allowed,requ
   const typed=words(text),refs=new Map();
   const hits=items.map(x=>({...x,files:x.files.filter(f=>{const has=new Set(words([f.title,f.artist,f.album].join(' ')));return typed.every(w=>has.has(w));})}));
   for(const x of hits)for(const f of x.files)refs.set(refOf(x,f),f.ref);
-  return groupSources(hits,EVERYONE,60).map(g=>({...g,origin:name,sources:g.sources.map(s=>({...s,ref:refs.get(refOf(s,s))}))}));
+  return groupSources(hits,EVERYONE,60).map(g=>{
+   const sources=g.sources.map(s=>({...s,ref:refs.get(refOf(s,s))})),light=sources.find(s=>/\.mp3$/i.test(s.filename))||(listen===url?sources.find(s=>!/\.(aiff?|wav)$/i.test(s.filename)):sources[0]),stream=light&&listen(light.ref);
+   return {...g,origin:name,sources,...(stream?{stream}:{})};
+  });
  }
  const search=async({text,getter=getJSON})=>words(text).length?groupsOf(await find(text,getter),text):[];
  async function candidatesFor(request,getter){
