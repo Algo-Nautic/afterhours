@@ -6,7 +6,10 @@ import {execFileSync} from 'node:child_process';import {createHash} from 'node:c
 import {createServer,parseGrab} from '../ops-render/server.mjs';
 import {prepareOwned} from '../ops-render/owned.mjs';import {validateAudio} from '../ops-render/core.mjs';import {hashFile} from '../ops-lite/publisher.mjs';
 import {groupSources,findGroup,nameSong,acceptAny,formatOf} from '../ops-render/pilot.mjs';
-import {itemFiles,openItem,searchArchive,archiveGrab,archiveRequest,archiveHost,downloadArchive} from '../ops-render/archive.mjs';
+import {itemFiles,openItem,archive,archiveHost} from '../ops-render/archive.mjs';
+import {jamendo,jamendoSong} from '../ops-render/jamendo.mjs';import {audius,audiusSong} from '../ops-render/audius.mjs';
+import {searchOpen,openRequest,openGrab,ORIGINS} from '../ops-render/sources.mjs';import {httpsHost,publicFetch} from '../ops-render/open.mjs';
+const {search:searchArchive,grab:archiveGrab,song:archiveRequest,download:downloadArchive}=archive;
 const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'grab-test-')),stage=()=>{};
 const make=(name,args,tags={})=>{const f=path.join(tmp,name);execFileSync('ffmpeg',['-v','error','-f','lavfi','-i','sine=frequency=330:duration=4','-ac','2',...Object.entries(tags).flatMap(([k,v])=>['-metadata',k+'='+v]),...args,f]);return f;};
 const T={title:'Night Song',artist:'Real Artist',album:'Real Album'};
@@ -54,15 +57,51 @@ try{
  body=Buffer.from(audio);body[500]^=1;await assert.rejects(downloadArchive(hits[0].sources[0],path.join(tmp,'x1'),{request}),/damaged/);
  to='https://evil.example/f';await assert.rejects(downloadArchive(hits[0].sources[0],path.join(tmp,'x2'),{request}),/elsewhere/);
 
+ // Jamendo: off without a client ID; Creative Commons and allowed downloads only, FLAC before MP3, and only its own servers.
+ delete process.env.JAMENDO_CLIENT_ID;assert.equal(jamendo.enabled(),false);process.env.JAMENDO_CLIENT_ID='test-id';assert.equal(jamendo.enabled(),true);
+ const cc='http://creativecommons.org/licenses/by-sa/3.0/',jam=(id,name,artist_name,o={})=>({name,artist_name,album_name:'Real Album',duration:4,license_ccurl:cc,audiodownload_allowed:true,audiodownload:'https://prod-1.storage.jamendo.com/download/track/'+id+'/flac/',...o});
+ for(const o of [{license_ccurl:''},{audiodownload_allowed:false},{audiodownload:''},{audiodownload:'https://jamendo.com.evil.example/download/track/1/flac/'},{duration:0}])assert.equal(jamendoSong(jam(1,'x','y',o)),null,JSON.stringify(o));
+ let jq=[];const jget=async u=>{const q=new URL(u).searchParams;jq.push([q.get('search'),q.get('client_id'),q.get('audiodlformat')]);return {headers:{status:'success'},results:[jam(7,'Night Song','Real Artist'),jam(8,'Else','Other')]};};
+ let jh=await jamendo.search({text:'real night',getter:jget});assert.deepEqual(jh.map(x=>[x.title,x.artist,x.album,x.format,x.origin,x.users.size]),[['Night Song','Real Artist','Real Album','FLAC','Jamendo',1]]);
+ assert.deepEqual(jq,[['real night','test-id','flac']]);assert.deepEqual(jh[0].sources.map(x=>x.ref.format),['flac','mp32']);
+ await assert.rejects(jamendo.search({text:'real night',getter:async()=>({headers:{status:'failed',code:5},results:[]})}),/did not accept/);
+ // No FLAC there: the MP3 is taken. 
+ const mp3ok=await fs.readFile(path.join(tmp,'e.mp3'));let went=[];const jreq=async u=>{went.push(new URL(u).pathname.split('/')[4]);return went.at(-1)==='flac'?new Response('no',{status:404}):new Response(mp3ok,{headers:{'content-length':String(mp3ok.length)}});};
+ let jr=await jamendo.grab({item:{...want,origin:'Jamendo'},sources:jh[0].sources,tmp,stage,request:jreq});assert.match(jr.prepared.quality,/^MP3/);assert.deepEqual(went,['flac','mp32']);
+ jq=[];jr=await jamendo.song({request:req,tmp,stage,getter:jget,request_:async()=>new Response(audio)});assert.equal(jr.candidate.quality,'FLAC');assert.deepEqual(jq,[['Real Artist Night Song','test-id','flac']]);
+ await assert.rejects(jamendo.download(jh[0].sources[0],path.join(tmp,'x3'),{request:async()=>new Response(audio.subarray(0,900),{headers:{'content-length':String(audio.length)}})}),/damaged/);
+ await assert.rejects(jamendo.download(jh[0].sources[0],path.join(tmp,'x4'),{request:async()=>new Response(null,{status:302,headers:{location:'https://evil.example/f'}})}),/elsewhere/);
+
+ // Audius: only what the artist gives away.
+ const au=o=>({id:'aB1',title:'Real Artist - Night Song',duration:4,user:{name:'Real Artist'},is_downloadable:true,access:{stream:true,download:true},is_original_available:true,orig_filename:'n.wav',...o});
+ for(const o of [{is_downloadable:false},{access:{stream:true,download:false}},{is_download_gated:true},{is_stream_gated:true},{download_conditions:{usdc_purchase:{}}},{is_delete:true},{is_available:false},{is_unlisted:true},{id:'../x'}])assert.equal(audiusSong(au(o)),null,JSON.stringify(o));
+ assert.match(audiusSong(au({})).files[0].filename,/\.wav$/);assert.deepEqual([audiusSong(au({is_original_available:false})).files[0]].map(f=>[/\.mp3$/.test(f.filename),f.bitRate]),[[true,320]]);
+ const aget=async()=>({data:[au({title:'Night Song'}),au({id:'zz',is_download_gated:true})]});
+ const ah=await audius.search({text:'real night',getter:aget});assert.deepEqual(ah.map(x=>[x.title,x.artist,x.format,x.origin]),[['Night Song','Real Artist','WAV','Audius']]);
+ let hop='https://node.example/f';const areq=async u=>String(u).startsWith('https://api.audius.co/v1/tracks/aB1/download')?new Response(null,{status:302,headers:{location:hop}}):new Response(audio);
+ assert.equal((await audius.grab({item:want,tmp,stage,getter:aget,request:areq})).prepared.quality,'FLAC');
+ for(const bad of ['http://node.example/f','https://10.0.0.1/f','https://[::1]/f','https://node.example:8443/f','https://u:p@node.example/f']){assert(!httpsHost(new URL(bad)),bad);hop=bad;await assert.rejects(audius.download(ah[0].sources[0],path.join(tmp,'x5'),{request:areq}),/elsewhere/);}
+ await assert.rejects(publicFetch('https://localhost/f'),/non-public/);
+
+ // Together: one that is down hides nothing, and the source a song was listed by is asked first, with its own copies.
+ assert.deepEqual(ORIGINS,['Internet Archive','Jamendo','Audius']);
+ const fake=(name,o={})=>({name,enabled:()=>true,search:async()=>[{origin:name}],song:async()=>{ran.push(name);if(o.fails)throw Error(name+' no');return name;},grab:async x=>{ran.push([name,x.sources]);if(o.fails)throw Error(name+' no');return name;},...o});let ran=[];
+ assert.deepEqual(await searchOpen({text:'x',sources:[fake('A',{search:async()=>{throw Error('down');}}),fake('B'),fake('C',{enabled:()=>false})]}),[{origin:'B'}]);
+ assert.equal(await openRequest({sources:[fake('A',{fails:true}),fake('B')]}),'B');assert.deepEqual(ran,['A','B']);await assert.rejects(openRequest({sources:[fake('A',{fails:true})]}),/A no/);
+ ran=[];assert.equal(await openGrab({item:{origin:'B'},sources:[1],from:[fake('A'),fake('B',{fails:true})]}),'A');assert.deepEqual(ran,[['B',[1]],['A',null]]);
+ // Numbers given before Jamendo and Audius existed stay the same.
+ const L={licenseConfirmed:true,licenseBasis:'user_authorized_soulseek_download_and_private_cloud_storage',title:'S',artist:'A',album:'B',duration:9},idOf=x=>'g'+createHash('sha256').update(JSON.stringify(['s','a','b',9,x])).digest('hex').slice(0,16);
+ assert.deepEqual([parseGrab(L).id,parseGrab({...L,origin:'Internet Archive'}).id,parseGrab({...L,origin:'Jamendo'}).id,parseGrab({...L,origin:'nowhere'}).origin],[idOf(false),idOf(true),idOf('jamendo'),'']);
+
  // The route: private, authorised, queued once, tried on both sources, and named in /v1/status until it has landed.
  let state={tracks:[],requests:[],playlists:[]},head=0,asked=[],order=[],soul=true,open;const gate=new Promise(r=>open=r),prepared={file:'/dev/null',bytes:10,quality:'AAC 256',mime:'audio/mp4',sourceSha:'a'.repeat(64),verification:{duration:4}};
  const s=createServer({config:()=>({bearer:'k',owner:'o',stream:'s',media:'m',token:'t',readToken:'r',pass:'p',enabled:true,soulseekUser:'u',soulseekPass:'pw',soulseekPeers:new Set(['any_licensed_peer']),allowed:new Set()}),makeApi:()=>({}),warm:async()=>true,
   loadRemote:async()=>({manifest:structuredClone(state),head}),publishCatalogue:async(_a,_r,next)=>{state=next;return {confirmed:true,commit:++head};},
   publishTrack:async(_a,_r,c)=>{const m=c.row.catalogue_match;state={...state,tracks:[...state.tracks,{requestNumber:c.number,...m,quality:c.quality}]};head++;return {confirmed:true,track:{quality:c.quality,bytes:10}};},
   searchSoulseek:async o=>{asked.push(o.text);if(o.text==='down')throw Error('login');return [{key:'nightsong|realartist',title:'Night Song',artist:'Real Artist',album:'Al',duration:4,format:'OGG',quality:0,users:new Set(['x']),sources:[{username:'x'}]}];},
-  searchArchive:async()=>[{title:'Open',artist:'B',album:'',duration:4,format:'FLAC',quality:2,origin:'Internet Archive',users:new Set(['ia:x']),sources:[]}],
+  searchOpen:async()=>[{title:'Open',artist:'B',album:'',duration:4,format:'FLAC',quality:2,origin:'Internet Archive',users:new Set(['ia:x']),sources:[]}],
   runSoulseekGrab:async o=>{order.push(['soulseek',o.item.title,o.sources?.length||0]);await gate;if(!soul)throw Error('Soulseek transfer failed');return {prepared,meta:{title:o.item.title,artist:o.item.artist,album:o.item.album||'Single'}};},
-  archiveGrab:async o=>{order.push(['archive',o.item.title]);if(o.item.title==='Nowhere')throw Error('Internet Archive does not have this song');return {prepared:{...prepared,sourceSha:'b'.repeat(64)},meta:{title:o.item.title,artist:o.item.artist,album:'Single'}};}});
+  openGrab:async o=>{order.push(['archive',o.item.title]);if(o.item.title==='Nowhere')throw Error('Internet Archive does not have this song');return {prepared:{...prepared,sourceSha:'b'.repeat(64)},meta:{title:o.item.title,artist:o.item.artist,album:'Single'}};}});
  server.push(s);await new Promise(r=>s.listen(0,'127.0.0.1',r));
  const post=async(route,b,auth='Bearer k')=>{const r=await fetch('http://127.0.0.1:'+s.address().port+route,{method:'POST',headers:{Authorization:auth},body:JSON.stringify(b||{})});return {code:r.status,...await r.json()};};
  const lic={licenseConfirmed:true,licenseBasis:'user_authorized_soulseek_download_and_private_cloud_storage'},one={title:'Night Song',artist:'Real Artist',album:'Al',duration:4,text:'night song',...lic};

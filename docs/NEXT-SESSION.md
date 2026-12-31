@@ -19,6 +19,7 @@ Updated 29 December 2026. Everything is on `main`: the playback fixes, the playe
 - 31 December 2026: the hands (AH-R35). Now Playing on a phone is a rail of covers (`deck.js`), Library has a crate of albums and artists (`riffle.js`), settings are record spines and the sleep timer is a dial (`panel.js`); styles in `hands.css`. The crate is put away while the search box has the focus, so the list does not jump. Automated-tested (`tests/e2e/hands.e2e.mjs`); how it feels on an iPhone: physical device required. Two older faults were fixed with it: the playing position pulled the scrubber's thumb from under the finger, and Undo in Up next could bring a cleared queue back in another order when Flow had picked one of its songs.
 
 - 31 December 2026: every audio format on Soulseek is listed and can be downloaded, without a MusicBrainz recording (`POST /v1/grab`), and the Internet Archive is the second source (`ops-render/archive.mjs`). The app works with an older importer, but both need the importer from this commit. Automated-tested with real audio files and a mocked network; the Archive was also searched live.
+- 31 December 2026: Audius is a source too, beside the Internet Archive, and Jamendo once `JAMENDO_CLIENT_ID` is set on Render (`ops-render/open.mjs`, `sources.mjs`). Automated-tested; Audius files were also fetched live, Jamendo's API was not tried with a real client ID. The importer needs this commit; the app works with an older one.
 
 ## Next
 

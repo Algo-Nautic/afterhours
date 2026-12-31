@@ -8,7 +8,7 @@
 // “Get another” on a song you own lists its other versions; one of those is requested as “another”, so owning the
 // song never counts as already having that version. Trending uses download() and status() for its own buttons.
 // “Search Soulseek” stands above every search, also when you own the song: it asks Soulseek itself for the typed words,
-// and the openly shared music on the Internet Archive with it. A song from that list is fetched as it was listed, in any
+// and the open sources (Internet Archive, Audius, Jamendo) with it. A song from that list is fetched as it was listed, in any
 // format (AfterhoursTracker.grab); so is a catalogue song MusicBrainz does not know.
 // Typing also wakes Render and logs Soulseek in ahead of the tap (AfterhoursTracker.warm).
 (() => {
@@ -238,7 +238,7 @@
       let d = q('#faConsent');
       if (!d) {
         d = doc.createElement('dialog'); d.id = 'faConsent'; d.className = 'modal';
-        d.innerHTML = `<h2>Get songs in one tap</h2><p>Tapping a song you don't have yet finds that exact recording, downloads it from Soulseek peers or the Internet Archive through your cloud importer, stores it encrypted in your private vault and plays it when it lands.</p><p><b>Each tap is your authorization for that one recording:</b> you confirm you have permission to download it and to store and stream it privately.</p><label class="discovery-license"><input type="checkbox" id="faConsentBox"> I understand, and I'll only tap songs I'm authorized to get.</label><div class="row"><button type="button" data-no>Not now</button><button type="button" class="green" data-yes disabled>Get it</button></div>`;
+        d.innerHTML = `<h2>Get songs in one tap</h2><p>Tapping a song you don't have yet finds that exact recording, downloads it from Soulseek peers or open music sources such as the Internet Archive and Audius through your cloud importer, stores it encrypted in your private vault and plays it when it lands.</p><p><b>Each tap is your authorization for that one recording:</b> you confirm you have permission to download it and to store and stream it privately.</p><label class="discovery-license"><input type="checkbox" id="faConsentBox"> I understand, and I'll only tap songs I'm authorized to get.</label><div class="row"><button type="button" data-no>Not now</button><button type="button" class="green" data-yes disabled>Get it</button></div>`;
         doc.body.appendChild(d);
         d.querySelector('#faConsentBox').onchange = e => { d.querySelector('[data-yes]').disabled = !e.target.checked; };
       }
@@ -539,7 +539,7 @@ ${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metada
         await settled(); if (!here()) return;
         if (sig !== shownFor) { shownFor = sig; a.found = items.map(x => ({ title: String(x.title || ''), artist: String(x.artist || ''), album: String(x.album || ''), duration: Number(x.duration) || null, path: String(x.path || ''), listed: a.query, origin: x.origin ? String(x.origin) : '', note: String(x.format || (x.flac ? 'FLAC' : 'MP3 320')) + ' · ' + (x.origin ? String(x.origin) : (Number(x.peers) || 1) + (x.peers > 1 ? ' people have it' : ' person has it')) })); paintFound(); }
         if (r.data.state === 'failed') return say('Soulseek did not answer. Tap to search again.');
-        if (r.data.state === 'done') return say(items.length ? r.data.soulseekDown ? 'Soulseek did not answer. These come from the Internet Archive.' : '' : 'Nothing on Soulseek or the Internet Archive for these words. Try fewer words.');
+        if (r.data.state === 'done') return say(items.length ? r.data.soulseekDown ? 'Soulseek did not answer. These come from the other sources.' : '' : 'Nothing on Soulseek or the other sources for these words. Try fewer words.');
         say('Searching Soulseek…');
       }
       await nap(r?.status === 200 ? 1500 : 4000);

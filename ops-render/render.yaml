@@ -28,6 +28,8 @@ services:
         sync: false
       - key: SOULSEEK_APPROVED_PEERS
         sync: false
+      - key: JAMENDO_CLIENT_ID
+        sync: false
       - key: SOURCE_HOSTS
         sync: false
       - key: GITHUB_STREAM_REPO
