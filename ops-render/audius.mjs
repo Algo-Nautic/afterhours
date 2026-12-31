@@ -11,5 +11,5 @@ export function audiusSong(t){
  return {username:'audius:'+t.id,hasFreeUploadSlot:true,files:[{...names,filename:asPath('audius',names,ext),size:Math.ceil(length*40000),length,bitRate:own?0:320,ref:{id:t.id}}]};
 }
 const find=async(text,getter)=>((await getter(HOME+'search?'+new URLSearchParams({query:text,only_downloadable:'true',limit:'100'})))?.data||[]).map(audiusSong).filter(Boolean);
-// Its files lie on many people's servers, so any public one is allowed, but never an address inside a private network.
-export const audius=openSource({name:'Audius',find,url:({id})=>HOME+id+'/download',allowed:httpsHost,request:publicFetch});
+// What it streams is always an MP3 320, whatever the artist's file is. Its files lie on many people's servers, so any public one is allowed, but never an address inside a private network.
+export const audius=openSource({name:'Audius',find,url:({id})=>HOME+id+'/download',listen:({id})=>HOME+id+'/stream',allowed:httpsHost,request:publicFetch});

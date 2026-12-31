@@ -15,7 +15,21 @@
  if (typeof module !== 'undefined' && module.exports) module.exports = { safe, clock, nextRate, beside, resumeAt };
  if (typeof window === 'undefined') return;
  const $ = id => document.getElementById(id), songs = $('audio'), P = G.AfterhoursPlayer; if (!songs || !P) return;
- const out = document.createElement('audio'); out.id = 'outAudio'; out.preload = 'auto'; document.body.append(out);
+ const make = () => { const a = document.createElement('audio'); a.preload = 'auto'; return a; };
+ let out = make(); out.id = 'outAudio'; document.body.append(out);
+ // Songs that are likely to be tapped next are buffered in elements of their own, so the tap has nothing left to wait for.
+ // At most four, none while saving data, and all let go when the list they came from does.
+ const warm = new Map(), WARM = 4, drop = a => { a.removeAttribute('src'); a.load(); };
+ function ready(u) {
+  const url = safe(u); if (!url || warm.has(url) || item?.url === u || navigator.connection?.saveData || (globalThis.AfterhoursNetwork?.offline() ?? navigator.onLine === false)) return;
+  const a = make(); a.src = url; warm.set(url, a); a.load(); while (warm.size > WARM) { const [k, old] = warm.entries().next().value; warm.delete(k); drop(old); }
+ }
+ const unready = () => { for (const a of warm.values()) drop(a); warm.clear(); };
+ // The buffered element takes the place of the one that was playing.
+ function adopt(url) {
+  const a = warm.get(url); if (!a) return false; warm.delete(url); if (a.error) return false;
+  const old = out; old.pause(); out = a; out.id = 'outAudio'; old.replaceWith(out); old.removeAttribute('id'); drop(old); wire(out); return true;
+ }
  // An item: {id, kind: 'episode' | 'preview' | 'song', title, by, art, url, note, from?, tick?(at, duration, ended), actions?() -> [{label, href | run, main?}]}
  let item = null, list = [], on = false, wasPlaying = null, told = 0, rate = RATES.includes(get('podcast-rate', 1)) ? get('podcast-rate', 1) : 1, blob = null;
  const long = () => item?.kind === 'episode';
@@ -47,7 +61,7 @@
   if (item) report(); if (!on) wasPlaying = !songs.paused && current ? current.id : null;
   item = it; list = among; P.pause();
   if (blob) URL.revokeObjectURL(blob); blob = it.file ? url : null;
-  out.src = url; out.volume = songs.volume; out.defaultPlaybackRate = out.playbackRate = long() ? rate : 1; take(); paint(); return start();
+  if (!adopt(url)) out.src = url; out.volume = songs.volume; out.defaultPlaybackRate = out.playbackRate = long() ? rate : 1; take(); paint(); return start();
  }
  const pause = () => out.pause();
  function resume() { if (!item) return; P.pause(); take(); return start(); }
@@ -61,11 +75,16 @@
   if (sheet.open) sheet.close(); give(); paint(); if (go) P.resume();
  }
  songs.addEventListener('play', () => { if (item) close({ back: false }); }); // you started a song: it takes over, the podcast keeps its place
- out.addEventListener('loadedmetadata', () => { const at = resumeAt(item?.from || 0, out.duration); if (at) out.currentTime = at; place(); paint(); });
- out.addEventListener('timeupdate', () => { if (Date.now() - told > 5000) { report(); place(); } if (!document.hidden) time(); });
- for (const e of ['play', 'playing', 'pause', 'waiting', 'seeked', 'durationchange']) out.addEventListener(e, () => { if (!item) return; if (e === 'pause' || e === 'seeked') report(); try { if (ms) ms.playbackState = out.paused ? 'paused' : 'playing'; } catch {} place(); paint(); });
- out.addEventListener('ended', () => { report(true); if (beside(list, item?.id, 1) && !long()) step(1); else if (!long()) close(); });
- out.addEventListener('error', () => { if (!item || !out.getAttribute('src')) return; toast((globalThis.AfterhoursNetwork?.offline() ?? navigator.onLine === false) ? 'You’re offline. Saved episodes still play' : 'The sound for “' + item.title + '” isn’t available right now'); paint(); });
+ // Only the element that is on has a say: one that was replaced may still send its last events.
+ function wire(el) {
+  const hear = (e, f) => el.addEventListener(e, () => { if (el === out) f(); });
+  hear('loadedmetadata', () => { const at = resumeAt(item?.from || 0, out.duration); if (at) out.currentTime = at; place(); paint(); });
+  hear('timeupdate', () => { if (Date.now() - told > 5000) { report(); place(); } if (!document.hidden) time(); });
+  for (const e of ['play', 'playing', 'pause', 'waiting', 'seeked', 'durationchange']) hear(e, () => { if (!item) return; if (e === 'pause' || e === 'seeked') report(); try { if (ms) ms.playbackState = out.paused ? 'paused' : 'playing'; } catch {} place(); paint(); });
+  hear('ended', () => { report(true); if (beside(list, item?.id, 1) && !long()) step(1); else if (!long()) close(); });
+  hear('error', () => { if (!item || !out.getAttribute('src')) return; toast((globalThis.AfterhoursNetwork?.offline() ?? navigator.onLine === false) ? 'You’re offline. Saved episodes still play' : 'The sound for “' + item.title + '” isn’t available right now'); paint(); });
+ }
+ wire(out);
  addEventListener('pagehide', () => report());
 
  // ---------- the bar, in the place of the song player while something here is on ----------
@@ -126,5 +145,5 @@
  const country = (() => { try { if (/Calcutta|Kolkata/.test(Intl.DateTimeFormat().resolvedOptions().timeZone || '')) return 'in'; const r = new Intl.Locale(navigator.language).region; return /^[A-Z]{2}$/.test(r || '') ? r.toLowerCase() : 'us'; } catch { return 'us'; } })();
  const placeName = (() => { try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(country.toUpperCase()); } catch { return country.toUpperCase(); } })();
  async function json(url) { const c = new AbortController(), t = setTimeout(() => c.abort(), 15000); try { const r = await fetch(url, { signal: c.signal, credentials: 'omit', referrerPolicy: 'no-referrer' }); if (!r.ok) throw Error('answered ' + r.status); return await r.json(); } finally { clearTimeout(t); } }
- G.AfterhoursOutside = Object.freeze({ play, pause, resume, close, seek, cover, json, country, placeName, paint: draw, repaint: paint, page: (k, p) => { pages[k] = p; }, owns: v => kindOf(v) in pages, title: v => kindOf(v) in pages ? pages[kindOf(v)].title(v) : null, on: id => !!item && (id === undefined || item.id === id), playing: id => !!item && item.id === id && !out.paused, state: () => ({ id: item?.id || null, at: out.currentTime, duration: out.duration, playing: !!item && !out.paused, rate: out.playbackRate }) });
+ G.AfterhoursOutside = Object.freeze({ play, ready, unready, pause, resume, close, seek, cover, json, country, placeName, paint: draw, repaint: paint, page: (k, p) => { pages[k] = p; }, owns: v => kindOf(v) in pages, title: v => kindOf(v) in pages ? pages[kindOf(v)].title(v) : null, on: id => !!item && (id === undefined || item.id === id), playing: id => !!item && item.id === id && !out.paused, state: () => ({ id: item?.id || null, at: out.currentTime, duration: out.duration, playing: !!item && !out.paused, rate: out.playbackRate }) });
 })(typeof window === 'undefined' ? globalThis : window);

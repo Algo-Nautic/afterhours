@@ -40,7 +40,7 @@
 .fa-song small{display:block;color:var(--muted,#9999a7);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
 .fa-song small b{color:var(--accent,#c3ef87);font-weight:600}
 .fa-act{border:1px solid color-mix(in srgb,var(--accent,#c3ef87) 60%,transparent);background:color-mix(in srgb,var(--accent,#c3ef87) 14%,transparent);color:var(--accent,#c3ef87);border-radius:999px;min-width:44px;height:36px;padding:0 13px;font:600 13px 'DM Sans',sans-serif;cursor:pointer;white-space:nowrap}
-.fa-actions{display:flex;align-items:center;gap:4px}.fa-versions{font-size:12px;color:var(--accent);min-height:44px;padding:0 6px}.fa-act.lib{background:var(--accent,#c3ef87);color:#111}
+.fa-hear{flex:none;min-width:44px;height:44px;padding:0;border:0;border-radius:99px;background:#ffffff12;color:inherit;font-size:14px}.fa-actions{display:flex;align-items:center;gap:4px}.fa-versions{font-size:12px;color:var(--accent);min-height:44px;padding:0 6px}.fa-act.lib{background:var(--accent,#c3ef87);color:#111}
 .fa-act.busy{border-color:var(--line,#282830);background:none;color:var(--muted,#9999a7);font-weight:500;position:relative;overflow:hidden}
 .fa-act.busy::after{content:'';position:absolute;left:0;bottom:0;height:2px;width:var(--p,30%);background:var(--accent,#c3ef87);transition:width .6s}
 .fa-act.fail{border-color:#ff8a8a66;color:#ffb3b3;background:none}
@@ -269,6 +269,8 @@
     if (wanted[k] && !/fail|nomatch/.test(wanted[k].phase)) { if (W.AfterhoursTracker?.open && !wanted[k].id) return; return; }
     W.AfterhoursTracker?.warm?.();
     if (!(await consent())) return;
+    // Nothing is playing: it is heard at once. A song that is on is never interrupted; ▶ beside it does that.
+    if (s.stream && !hearing(s) && (() => { try { return audio.paused; } catch { return false; } })()) hear(s);
     if (s.listed && !noGrab) { wanted[k] = { s, phase: 'sending', at: Date.now(), asked: Date.now(), autoplay, another, grab: grabOf(s) }; saveWanted(); paintRows(); return sendGrab(k); }
     wanted[k] = { s, phase: 'matching', at: Date.now(), asked: Date.now(), autoplay, another }; saveWanted(); paintRows();
     try {
@@ -411,7 +413,12 @@
     return [E(s.artist), s.album && E(s.album), s.duration && fmtT(s.duration)].filter(Boolean).join(' · ');
   }
   const songHTML = s => `<div class="fa-song" role="button" tabindex="0" data-fa-row="${list.indexOf(s)}">${s.art ? `<img loading="lazy" alt="" src="${E(s.art)}">` : '<i class="fa-art0"></i>'}<div><strong>${E(s.title)}${s.explicit ? ' <small style="display:inline;font-size:10px">🅴</small>' : ''}</strong><small>${subFor(s)}</small></div>${actFor(s)}</div>`;
-  const otherHTML = (s, i, at = 'fv') => `<div class="fa-song">${s.art ? `<img loading="lazy" alt="" src="${E(s.art)}">` : '<i class="fa-art0"></i>'}<div><strong>${E(s.title)}</strong><small>${owned(s, true) || wanted[sKey(s)] ? subFor(s, true) : [at === 'fs' && s.artist && E(s.artist), s.album && E(s.album), s.year, s.duration && fmtT(s.duration), s.note].filter(Boolean).join(' · ')}</small></div>${actFor(s, true, `data-${at}="${i}"`)}</div>`;
+  // A song from an open source plays in full straight from there, in the player for outside sound, while the importer stores it.
+  const hearId = s => 'os:' + sKey(s), hearing = s => !!W.AfterhoursOutside?.playing?.(hearId(s));
+  // The songs below it are buffered next, so going down the list stays quick.
+  const soon = (from, n) => { if (ask) ask.found.slice(from, from + 8).filter(s => s.stream && !owned(s, true)).slice(0, n).forEach(s => W.AfterhoursOutside?.ready(s.stream)); };
+  const hear = s => { W.AfterhoursOutside?.play({ id: hearId(s), kind: 'song', title: s.title, by: s.artist, note: s.origin, url: s.stream }); const i = ask ? ask.found.indexOf(s) : -1; if (i >= 0) soon(i + 1, 3); };
+  const otherHTML = (s, i, at = 'fv') => `<div class="fa-song">${s.art ? `<img loading="lazy" alt="" src="${E(s.art)}">` : '<i class="fa-art0"></i>'}<div><strong>${E(s.title)}</strong><small>${owned(s, true) || wanted[sKey(s)] ? subFor(s, true) : [at === 'fs' && s.artist && E(s.artist), s.album && E(s.album), s.year, s.duration && fmtT(s.duration), s.note].filter(Boolean).join(' · ')}</small></div>${at === 'fs' && s.stream && !owned(s, true) ? `<div class="fa-actions"><button class="fa-hear" data-hear="${i}" aria-label="${hearing(s) ? 'Pause' : 'Listen to'} ${E(s.title)}">${hearing(s) ? 'Ⅱ' : '▶'}</button>${actFor(s, true, `data-${at}="${i}"`)}</div>` : actFor(s, true, `data-${at}="${i}"`)}</div>`;
   function paintRows() {
     const box = q('#faVersions[open] .fa-songs');
     if (box) { const had = box.contains(doc.activeElement) && doc.activeElement.dataset.fv; box.innerHTML = others.map((s, i) => otherHTML(s, i)).join(''); if (had) box.querySelector(`[data-fv="${had}"]`)?.focus({ preventScroll: true }); }
@@ -499,7 +506,9 @@ ${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metada
     let at = q('#rows')?.closest('table'); while (at && at.parentNode !== h) at = at.parentNode;
     h.insertBefore(bar, at || h.firstChild);
     bar.querySelector('.fa-ask').onclick = () => { if (ask) askSoulseek(ask); };
-    bar.querySelector('.fa-songs').onclick = e => { const b = e.target.closest('[data-fs]'), s = b && ask?.found[+b.dataset.fs]; if (s) press(s, { another: true, autoplay: false }); };
+    bar.querySelector('.fa-songs').onclick = e => { const b = e.target.closest('[data-fs]'), s = b && ask?.found[+b.dataset.fs]; if (s) press(s, { another: true, autoplay: false }); const h = e.target.closest('[data-hear]'), x = h && ask?.found[+h.dataset.hear]; if (x) hear(x); };
+    for (const type of ['pointerdown', 'pointerover']) bar.querySelector('.fa-songs').addEventListener(type, e => { const b = e.target.closest('[data-hear],[data-fs]'); const s = b && ask?.found[+(b.dataset.hear ?? b.dataset.fs)]; if (s?.stream) W.AfterhoursOutside?.ready(s.stream); }, { passive: true });
+    addEventListener('afterhours:outside', () => { if (ask?.found.some(s => s.stream)) for (const b of ask.el.querySelectorAll('[data-hear]')) { const s = ask.found[+b.dataset.hear], on = s && hearing(s); if (s) { b.textContent = on ? 'Ⅱ' : '▶'; b.setAttribute('aria-label', (on ? 'Pause ' : 'Listen to ') + s.title); } } });
     bar.querySelector('.fa-more').onclick = () => { if (ask) { ask.shown += 30; paintFound(); } };
     return bar;
   }
@@ -509,7 +518,7 @@ ${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metada
     el.classList.toggle('on', !!query);
     if (query.replace(/\s/g, '').length < 3) query = '';
     if ((ask?.query || '') === query) return;
-    if (ask) ask.run++;
+    if (ask) { ask.run++; W.AfterhoursOutside?.unready?.(); }
     ask = query ? { el, query, found: [], run: 0, shown: 30 } : null;
     const b = el.querySelector('.fa-ask'), p = el.querySelector('.fa-msg');
     b.disabled = !query; b.innerHTML = query ? `Search Soulseek for <b>“${E(query)}”</b>` : 'Search Soulseek';
@@ -537,12 +546,12 @@ ${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metada
       else {
         const items = Array.isArray(r.data.items) ? r.data.items : [], sig = JSON.stringify(items);
         await settled(); if (!here()) return;
-        if (sig !== shownFor) { shownFor = sig; a.found = items.map(x => ({ title: String(x.title || ''), artist: String(x.artist || ''), album: String(x.album || ''), duration: Number(x.duration) || null, path: String(x.path || ''), listed: a.query, origin: x.origin ? String(x.origin) : '', note: String(x.format || (x.flac ? 'FLAC' : 'MP3 320')) + ' · ' + (x.origin ? String(x.origin) : (Number(x.peers) || 1) + (x.peers > 1 ? ' people have it' : ' person has it')) })); paintFound(); }
+        if (sig !== shownFor) { shownFor = sig; a.found = items.map(x => ({ title: String(x.title || ''), artist: String(x.artist || ''), album: String(x.album || ''), duration: Number(x.duration) || null, path: String(x.path || ''), listed: a.query, origin: x.origin ? String(x.origin) : '', stream: x.origin && /^https:\/\//.test(x.stream) ? String(x.stream) : '', note: String(x.format || (x.flac ? 'FLAC' : 'MP3 320')) + ' · ' + (x.origin ? String(x.origin) : (Number(x.peers) || 1) + (x.peers > 1 ? ' people have it' : ' person has it')) })); paintFound(); soon(0, 4); }
         if (r.data.state === 'failed') return say('Soulseek did not answer. Tap to search again.');
         if (r.data.state === 'done') return say(items.length ? r.data.soulseekDown ? 'Soulseek did not answer. These come from the other sources.' : '' : 'Nothing on Soulseek or the other sources for these words. Try fewer words.');
         say('Searching Soulseek…');
       }
-      await nap(r?.status === 200 ? 1500 : 4000);
+      await nap(r?.status !== 200 ? 4000 : a.found.length ? 1500 : 600);
     }
     if (here()) say('The importer did not answer. Tap to search again.');
   }

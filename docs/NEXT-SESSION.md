@@ -20,6 +20,7 @@ Updated 29 December 2026. Everything is on `main`: the playback fixes, the playe
 
 - 31 December 2026: every audio format on Soulseek is listed and can be downloaded, without a MusicBrainz recording (`POST /v1/grab`), and the Internet Archive is the second source (`ops-render/archive.mjs`). The app works with an older importer, but both need the importer from this commit. Automated-tested with real audio files and a mocked network; the Archive was also searched live.
 - 31 December 2026: Audius is a source too, beside the Internet Archive, and Jamendo once `JAMENDO_CLIENT_ID` is set on Render (`ops-render/open.mjs`, `sources.mjs`). Automated-tested; files from both were also fetched live, on the Mac. The importer needs this commit; the app works with an older one.
+- 31 December 2026: a song from an open source plays at once from there (`stream`) while the importer stores it. `outside.js` buffers up to four likely songs (`ready`); a buffered element replaces the playing one (`adopt`). How long storing takes on Render has not been measured.
 
 ## Next
 

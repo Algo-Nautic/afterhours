@@ -75,11 +75,15 @@ export function createServer(deps={}){
    for(const [k,x] of searches)if(searches.size>6&&x.state!=='searching')searches.delete(k);
    const own=s;let down=false;
    const peers=Promise.resolve().then(()=>searchFn({text,username:c.soulseekUser,password:c.soulseekPass,peers:c.soulseekPeers,onGroups:g=>{own.soulseek=g;}})).then(g=>{own.soulseek=g;},()=>{down=true;});
-   const second=Promise.resolve().then(()=>searchOthers({text})).then(g=>{own.open=g;},()=>{});
+   const second=Promise.resolve().then(()=>searchOthers({text,onGroups:g=>{own.open=g;}})).then(g=>{own.open=g;},()=>{});
    Promise.all([peers,second]).then(()=>{own.soulseekDown=down;own.state=down&&!own.open.length&&!own.soulseek.length?'failed':'done';own.at=Date.now();});
   }
   return s;
  }
+ // The open sources answer in about a second, Soulseek in fifteen. Their first songs lead and keep that place; how many is
+ // settled when Soulseek's songs arrive, so nothing moves under a finger. The rest stand after Soulseek's.
+ const LEAD=8;
+ const listed=s=>{if(!s.soulseek.length&&s.state==='searching')return s.open.slice(0,LEAD);s.lead??=Math.min(LEAD,s.open.length);return [...s.open.slice(0,s.lead),...s.soulseek,...s.open.slice(s.lead)];};
  // Every catalogue write (registration, allowance reservation + track publication) runs under one
  // lock and starts from a fresh read, so an in-app request can never overwrite a publish in progress.
  let writeChain=Promise.resolve();
@@ -228,7 +232,7 @@ export function createServer(deps={}){
    if(!c.soulseekUser||!c.soulseekPass||!c.soulseekPeers?.size)return json(res,503,{error:'Soulseek login or approved peer source policy is missing'});
    let text='';try{text=searchWords((await readBody(req)).text);}catch{}
    if(text.replace(/\s/g,'').length<3||text.length>120)return json(res,422,{error:'Type 3 to 120 letters'});
-   const s=searchText(c,text);return s?json(res,200,{state:s.state,items:[...s.soulseek,...s.open].map(publicItem),...(s.soulseekDown?{soulseekDown:true}:{})}):json(res,429,{error:'Two searches are already running'});
+   const s=searchText(c,text);return s?json(res,200,{state:s.state,items:listed(s).map(publicItem),...(s.soulseekDown?{soulseekDown:true}:{})}):json(res,429,{error:'Two searches are already running'});
   }
   if(route==='/v1/status'){
    // User-initiated refresh; the live current-session poll never queries GitHub repeatedly.

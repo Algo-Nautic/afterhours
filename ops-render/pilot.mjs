@@ -123,7 +123,7 @@ export function groupSources(responses,peers,limit=200){
  return groups.filter(g=>g.duration||!byKey.get(g.key).some(x=>x.duration)).sort((a,b)=>b.users.size-a.users.size||b.quality-a.quality).slice(0,limit)
   .map(g=>({...g,title:g.title.slice(0,200),artist:g.artist.slice(0,200),album:g.album.slice(0,200),sources:g.sources.sort(byBest).slice(0,MAX_CANDIDATES)}));
 }
-export const publicItem=({title,artist,album,duration,format,quality,path:p,users,peers,origin})=>({title,artist,album,duration,format,flac:format==='FLAC',peers:users?users.size:peers||1,path:p,...(origin?{origin}:{}),...(quality===undefined?{}:{quality})});
+export const publicItem=({title,artist,album,duration,format,quality,path:p,users,peers,origin,stream})=>({title,artist,album,duration,format,flac:format==='FLAC',peers:users?users.size:peers||1,path:p,...(origin?{origin}:{}),...(stream?{stream}:{}),...(quality===undefined?{}:{quality})});
 export const groupFiles=(responses,peers,limit)=>groupSources(responses,peers,limit).map(publicItem);
 // The line that was tapped, in a fresh or remembered result.
 export function findGroup(groups,item){
