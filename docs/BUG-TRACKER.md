@@ -1,7 +1,7 @@
 <!-- Generated from backlog.json by scripts/docs.mjs. Do not edit here. -->
 # Bug tracker
 
-Updated 2026-12-30. 28 fixed, 1 open. “Fixed” means fixed on this branch; nothing is deployed until it is pushed.
+Updated 2027-01-02. 29 fixed, 0 open. “Fixed” means fixed on this branch; nothing is deployed until it is pushed.
 
 | ID | Priority | Status | Problem | Commit |
 |---|---|---|---|---|
@@ -21,7 +21,7 @@ Updated 2026-12-30. 28 fixed, 1 open. “Fixed” means fixed on this branch; no
 | AH-B14 | P2 | done | Clock can run ahead when the sound stalls | – |
 | AH-B27 | P1 | done | Safari says offline when it is not, and songs are refused | – |
 | AH-B28 | P1 | done | A song you queued can be missing from Up next after a refresh | – |
-| AH-B29 | P2 | in progress | Short silence between songs on a slow computer | – |
+| AH-B29 | P2 | done | Short silence between songs on a slow computer | – |
 | AH-B15 | P0 | done | A broken stream left the song waiting for ever | – |
 | AH-B16 | P0 | done | Seeking in a streaming song left the phone working for ever | – |
 | AH-B17 | P3 | done | Now Playing slider and buttons sat inside the title’s edges | – |
@@ -229,15 +229,15 @@ Updated 2026-12-30. 28 fixed, 1 open. “Fixed” means fixed on this branch; no
 
 ## AH-B29 Short silence between songs on a slow computer
 
-- **Severity:** P2 · **Component:** Desktop playback · **Status:** in progress
+- **Severity:** P2 · **Component:** Desktop playback · **Status:** done
 - **Reproduce:** The gapless check with Emulation.setCPUThrottlingRate 6; at random on GitHub
 - **Expected:** No gap to hear
 - **Actual:** 270 to 480 ms of silence
 - **Root cause:** The next player is started 45 ms before the end. On a slow processor the browser needs several hundred ms to start it. The profile shows no single long task; sleeves.js and sonic.js keep working all the time
-- **Evidence:** Silence between songs, 4x slower processor: 0-80 ms; 6x: 95-210 ms (was 240-340, first change 460-680); normal speed 0-20 ms. The next song starts as early as this device needs, measured at each change and kept, at most 0.35 s; if it starts sooner than expected the old song fades out, so both sound for under 0.2 s. Flow works in slices (flow.js) and the journal redraws once (studio.js): with 12,000 songs the longest task at a change went from 0.9 s to 0.15 s at 4x
-- **Fix:** Idea: start earlier by as much as the last starts really took, silent until the change; and rest the cover and wave drawing around a change
+- **Evidence:** 2 January 2027, on a busy Mac, main and this change side by side. 6x slower processor: 3-112 ms (main: 297-780). Normal speed: 5-37 ms. The old song is no longer faded out early. Earlier: Silence between songs, 4x slower processor: 0-80 ms; 6x: 95-210 ms (was 240-340, first change 460-680); normal speed 0-20 ms. The next song starts as early as this device needs, measured at each change and kept, at most 0.35 s; if it starts sooner than expected the old song fades out, so both sound for under 0.2 s. Flow works in slices (flow.js) and the journal redraws once (studio.js): with 12,000 songs the longest task at a change went from 0.9 s to 0.15 s at 4x
+- **Fix:** The next song is opened as early as this device needs (measured at each change, up to 1.5 s) and held at its first moment by a playback speed of 0 until the old song is over (hold in playback.js). Resting the cover and wave drawing around a change was tried and measured: no gain, so it was left out
 - **Regression test:** the gapless check, also slowed
-- **Verified:** open
+- **Verified:** automated-tested on a computer; GitHub’s gapless check to be watched
 
 ## AH-B15 A broken stream left the song waiting for ever
 
