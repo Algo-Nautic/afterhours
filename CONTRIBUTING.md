@@ -26,6 +26,8 @@ Afterhours is a static, mobile-first private music player. Production is the `ma
 | Styles of these three | `hands.css` (loaded last) |
 | Listening insights and smart UI | `studio.js`, `studio.css` |
 | Public-metadata discovery | `discovery.js` |
+| Who has the sound: music, talks, videos | `audio-focus.js` |
+| Flow: pep, LeetCode and system-design feed | `flow-door.js`, `flow/`, `scripts/flow-videos.mjs` |
 | Listening synchronization | `stats.js`, `stats-worker/` |
 | Encrypted range streaming | `vault.js`, `vault-stream-sw.js`, `device-vault.js` |
 | Sonic intelligence and immersive modes | `hub.js`, `sonic.js`, `ambient.js`, `oracle.js`, `void.js`, `galaxy.js`, `sound.js`, `taste-engine.js`, `radar.js`, `acquire.js`, `soundprint.js`, `sleeves.js`, `stage.js`, `ask.js`, `lucid.js`, `lens.js`, `vibepad.js`, `warp.js`, `fx.js`, `foresight.js`, `dna.js`, `karaoke.js`, `karaoke-model.js`, `karaoke-dsp.js` (shared APIs: `window.AfterhoursHub` incl. `items()`, `window.AfterhoursSonic` incl. `graph()`/`setInsert()` — one effect insert at a time) |
