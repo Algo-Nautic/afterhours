@@ -27,6 +27,7 @@ Updated 29 December 2026. Everything is on `main`: the playback fixes, the playe
 - 2 January 2027: music videos on the cover in Now Playing (`song-video.js`), from Apple’s public catalogue: silent, 30 seconds, repeated. Automated-tested with a stand-in; that the sound goes on beside the silent video on a real iPhone: physical device required.
 - 2 January 2027: Search finds a song by a line of its lyrics (“By lyrics”, `findall.js`). Lyrics on this device are searched from two words on (`AfterhoursLyrics.search`); from four words on the importer is asked (`POST /v1/lyrics`, `ops-render/lyrics.mjs`), so it needs the importer from this commit or later. An older one leaves that part out. Automated-tested with mocks.
 - 2 January 2027: AH-B29 done: on computers the next song is opened early and waits at its first moment (speed 0) until the old one ends (`hold` in `playback.js`). If GitHub’s gapless check still fails at random, reopen it.
+- 2 January 2027: a song you get from a search is heard before it is stored (`hold` in `findall.js`, `held` and `/v1/keep` in `ops-render/server.mjs`): it waits at the importer, plays from there, and “Keep it” stores it; “Wrong song” deletes it and the next Get skips that copy. Such songs no longer go through MusicBrainz; that way stays for importers without `/v1/grab`, and for Trending. It needs the importer from this commit: an older one stores at once, as before. Automated-tested with a stand-in; starting by itself on a real iPhone: physical device required.
 
 ## Next
 

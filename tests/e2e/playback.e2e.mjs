@@ -36,7 +36,8 @@ const tests={
  async 'search: another version of a song you own is sent to the importer'(p){
   const song=(trackName,collectionName,collectionId,secs)=>({wrapperType:'track',kind:'song',trackName,artistName:'Artist 1',collectionName,artistId:101,collectionId,trackTimeMillis:secs*1000}),sent=[];
   await p.route(u=>u.hostname==='itunes.apple.com',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({results:[song('Long 01','Album 1',201,60),song('Long 01 (Acoustic)','Sessions',202,61),song('Something else','Album 1',201,99)]})}));
-  await p.route(u=>u.hostname==='afterhours-https-import.onrender.com',r=>{const q=r.request(),h={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'};if(q.method()==='OPTIONS')return r.fulfill({status:204,headers:h});const at=new URL(q.url()).pathname;if(at==='/v1/request'){sent.push(q.postDataJSON());return r.fulfill({status:202,headers:h,json:{status:'queued',requestNumber:77}})}return r.fulfill({headers:h,json:{busy:false,queue:[77],recentAttempts:[]}})});
+  await p.route(u=>u.hostname==='afterhours-https-import.onrender.com',r=>{const q=r.request(),h={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'};if(q.method()==='OPTIONS')return r.fulfill({status:204,headers:h});const at=new URL(q.url()).pathname;if(at==='/v1/request'){sent.push(q.postDataJSON());return r.fulfill({status:202,headers:h,json:{status:'queued',requestNumber:77}})}if(at==='/v1/grab')return r.fulfill({status:404,headers:h,json:{error:'Not found'}}); // an importer from before it: the exact recording is matched and requested
+   return r.fulfill({headers:h,json:{busy:false,queue:[77],recentAttempts:[]}})});
   await p.evaluate(()=>{localStorage['afterhours:importer-key-v1']='"synthetic"';const rec=(n,title,duration,album)=>({id:`00000000-0000-4000-8000-00000000000${n}`,title,artist:'Artist 1',duration,releases:[{id:`00000000-0000-4000-8000-00000000001${n}`,title:album}]});
    AfterhoursStats.metadata=async()=>({recordings:[rec(1,'Long 01',60,'Album 1'),rec(2,'Long 01',61,'Acoustic Sessions'),rec(3,'Long 01 (acoustic)',61,'Sessions')]})});
   await p.fill('#search','long 01');
@@ -114,6 +115,36 @@ const tests={
   assert.equal(await p.evaluate(()=>AfterhoursDiscovery.requests().length),0);
   await p.fill('#search','fresh');await p.click('.fa-ask');await p.click('[data-fs="0"]');
   await p.waitForFunction(()=>document.querySelector('[data-fs="0"]').textContent==='▶',null,{timeout:15000});assert(await p.evaluate(()=>looked>0));
+ },
+ async 'search: a song you get is heard before it is stored: keep it, or say it is the wrong one'(p){
+  const wav=Buffer.alloc(44+8000*20);wav.write('RIFF',0);wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(8000,24);wav.writeUInt32LE(8000,28);wav.writeUInt16LE(1,32);wav.writeUInt16LE(8,34);wav.write('data',36);wav.writeUInt32LE(wav.length-44,40);wav.fill(128,44);
+  const grabs=[],answers=[],heard=[];let n=0,held=null,done=false;const key=()=>'/v1/hear/'+String(n).repeat(64);
+  await p.route(u=>u.hostname==='itunes.apple.com',r=>r.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{results:[{wrapperType:'track',kind:'song',trackName:'Cat Song',artistName:'Band',collectionName:'Disc',collectionId:1,artistId:2,trackTimeMillis:20000}]}}));
+  await p.route(u=>u.hostname==='afterhours-https-import.onrender.com',r=>{const q=r.request(),h={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'};if(q.method()==='OPTIONS')return r.fulfill({status:204,headers:h});const at=new URL(q.url()).pathname;
+   if(at.startsWith('/v1/hear/')){heard.push(at);const m=/bytes=(\d+)-(\d*)/.exec(q.headers().range||''),a=m?+m[1]:0,z=m&&m[2]?+m[2]:wav.length-1;return r.fulfill({status:m?206:200,headers:{...h,'Content-Type':'audio/wav','Accept-Ranges':'bytes',...(m?{'Content-Range':`bytes ${a}-${z}/${wav.length}`}:{})},body:wav.subarray(a,z+1)})}
+   if(at==='/v1/search')return r.fulfill({headers:h,json:{state:'done',items:[{title:'Listed',artist:'Band',album:'',duration:20,format:'FLAC',peers:3,path:'x'}]}});
+   if(at==='/v1/grab'){grabs.push(q.postDataJSON());n++;held={requestNumber:'gone1',state:'ready',hear:key(),title:'File Name',artist:'Tagged',duration:20,quality:'FLAC'};return r.fulfill({status:202,headers:h,json:{status:'queued',requestNumber:'gone1',position:1}})}
+   if(at==='/v1/keep'){const b=q.postDataJSON();answers.push(b);held=null;if(b.keep)done=true;return r.fulfill({status:b.keep?202:200,headers:h,json:{status:b.keep?'keeping':'turned_down'}})}
+   return r.fulfill({headers:h,json:{busy:false,queue:[],held:held?[held]:[],job:{requestNumber:'gone1',phase:'x'},recentAttempts:done?[{requestNumber:'gone1',phase:'published',publishedNumber:902,updatedAt:new Date().toISOString()}]:[]}})});
+  await p.evaluate(()=>{localStorage['afterhours:importer-key-v1']='"synthetic"';localStorage['afterhours:onetap-consent-v1']='1';window.stored=false;
+   window.AfterhoursRefreshLibrary=async()=>{if(!stored)return;const t=T.byTitle('Long 01');if(!tracks.some(x=>x.id==='kept'))tracks=[...tracks,{...t,id:'kept',title:'Cat Song',artist:'Band',vault:{...t.vault,requestNumber:902}}]}});
+  const on=x=>p.waitForFunction(x=>AfterhoursOutside.state().playing===x,x,{timeout:15000}),row=()=>p.locator('[data-fa-row="0"]');
+  await p.fill('#search','cat song');await p.waitForSelector('[data-fa="0"]');await p.click('[data-fa="0"]');
+  await on(true);assert.deepEqual(grabs.map(x=>[x.title,x.artist,x.hold,x.catalogue]),[['Cat Song','Band',true,true]],'nothing is on, so it starts by itself');assert(heard.every(x=>x===key()));
+  assert.match(await row().innerText(),/Is this the right song\?.*0:20 · FLAC · File Name · Tagged/s);
+  if(process.env.SHOTS){await p.screenshot({path:process.env.SHOTS+'/check.png'});await p.setViewportSize({width:390,height:844});await sleep(400);await row().scrollIntoViewIfNeeded();await p.screenshot({path:process.env.SHOTS+'/check-phone.png'});await p.setViewportSize({width:1280,height:800})}
+  await p.click('[data-check="hear"]');await on(false);await p.waitForFunction(()=>/Listen/.test(document.querySelector('[data-check="hear"]').textContent));assert.equal(grabs.length,1,'listening asks for nothing new');
+  // Wrong: it stops, is deleted there, and another copy is one tap away.
+  await p.click('[data-check="hear"]');await on(true);await p.click('[data-check="drop"]');await p.waitForFunction(()=>/Not the right song/.test(document.querySelector('[data-fa-row="0"]').textContent));await on(false);
+  assert.deepEqual(answers,[{requestNumber:'gone1',keep:false}]);assert.equal((await p.locator('[data-fa="0"]').innerText()).trim(),'Try another');
+  await p.click('[data-fa="0"]');await on(true);assert.equal(grabs.length,2);assert.equal(heard.at(-1),key());
+  // Right: also from the player's own window. It goes on playing and does not start again when it lands.
+  await p.click('.out-info');await p.click('#outNow [data-act="0"]');await p.waitForFunction(()=>/Encrypting/.test(document.querySelector('[data-fa-row="0"]').textContent));assert.deepEqual(answers.at(-1),{requestNumber:'gone1',keep:true});assert.equal(await p.locator('#outNow [data-act]').count(),0);
+  await p.evaluate(()=>{document.querySelector('#outNow').close();stored=true});await p.waitForFunction(()=>/In your library/.test(document.querySelector('[data-fa-row="0"]').textContent),null,{timeout:20000});
+  assert.deepEqual(await p.evaluate(()=>[AfterhoursOutside.state().playing,audio.paused]),[true,true]);
+  // A song of yours that is on is never interrupted.
+  done=false;await p.evaluate(()=>{AfterhoursOutside.close({back:false});const t=T.byTitle('Long 01');return T.start(t.id,()=>playTrack(t))});await p.click('.fa-ask');await p.click('[data-fs="0"]');await p.waitForSelector('.fa-slsk [data-check="keep"]');
+  assert.deepEqual(await p.evaluate(()=>[AfterhoursOutside.state().playing,audio.paused]),[false,false]);assert.equal(grabs.at(-1).hold,true);
  },
  async 'search: Soulseek can be asked for the typed words, also for a song you own'(p){
   const found=[{title:'Long 01',artist:'Artist 1',album:'Album 1',duration:60,flac:true,peers:12,path:'Artist 1/Album 1/01 - Long 01.flac'},{title:'Long 01 (Live)',artist:'<b>rips</b>',album:'Bootlegs',duration:64,flac:false,format:'OGG 192',peers:1,path:'rips/Bootlegs/Artist 1 - Long 01 (Live).ogg'},{title:'Long 01',artist:'Open Band',album:'Netlabel',duration:90,flac:true,format:'FLAC',peers:1,origin:'Internet Archive',path:'a/b/c.flac'},...[1,2].map(i=>({title:'Heard '+i,artist:'Open',album:'',duration:20,format:'MP3 320',peers:1,origin:'Audius',path:'h',stream:'https://api.audius.co/v1/tracks/h'+i+'/stream'})),...Array.from({length:38},(_,i)=>({title:'More '+i,artist:'Z',album:'',duration:100+i,format:'MP3 192',peers:1,path:'z'}))],asks=[],sent=[],grabs=[];let old=false;

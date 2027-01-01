@@ -10,6 +10,8 @@
 // “Search Soulseek” stands above every search, also when you own the song: it asks Soulseek itself for the typed words,
 // and the open sources (Internet Archive, Audius, Jamendo) with it. A song from that list is fetched as it was listed, in any
 // format (AfterhoursTracker.grab); so is a catalogue song MusicBrainz does not know.
+// What you get from a search is heard before it is stored (hold): it waits at the importer, plays from there, and only “Keep it”
+// puts it in the vault. “Wrong song” deletes it; asking again brings another copy. Songs that play from their open source skip this.
 // Typing an artist's name, also slightly misspelled, puts that artist first: one tap lists their songs and albums. “AI artists”
 // lists acts that the press has reported as made with AI.
 // Words of a song find it too: first in the lyrics kept on this device, then, from four words on or when asked, through the
@@ -51,6 +53,7 @@
 .fa-act.busy{border-color:var(--line,#282830);background:none;color:var(--muted,#9999a7);font-weight:500;position:relative;overflow:hidden}
 .fa-act.busy::after{content:'';position:absolute;left:0;bottom:0;height:2px;width:var(--p,30%);background:var(--accent,#c3ef87);transition:width .6s}
 .fa-act.fail{border-color:#ff8a8a66;color:#ffb3b3;background:none}
+.fa-check{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;padding:2px 0 4px}.fa-check .fa-act{min-height:44px}.fa-wrong{border-color:var(--line,#282830);background:none;color:var(--text,#f3f1f4)}
 .fa-albums{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 8px;scroll-snap-type:x mandatory;scrollbar-width:none}.fa-albums::-webkit-scrollbar{display:none}
 .fa-album{flex:0 0 128px;scroll-snap-align:start;cursor:pointer;border:0;background:none;color:inherit;text-align:left;padding:0}
 .fa-album img{width:128px;height:128px;border-radius:10px;object-fit:cover;background:#ffffff12;display:block}
@@ -276,7 +279,7 @@
       let d = q('#faConsent');
       if (!d) {
         d = doc.createElement('dialog'); d.id = 'faConsent'; d.className = 'modal';
-        d.innerHTML = `<h2>Get songs in one tap</h2><p>Tapping a song you don't have yet finds that exact recording, downloads it from Soulseek peers or open music sources such as the Internet Archive and Audius through your cloud importer, stores it encrypted in your private vault and plays it when it lands.</p><p><b>Each tap is your authorization for that one recording:</b> you confirm you have permission to download it and to store and stream it privately.</p><label class="discovery-license"><input type="checkbox" id="faConsentBox"> I understand, and I'll only tap songs I'm authorized to get.</label><div class="row"><button type="button" data-no>Not now</button><button type="button" class="green" data-yes disabled>Get it</button></div>`;
+        d.innerHTML = `<h2>Get songs in one tap</h2><p>Tapping a song you don't have yet finds that exact recording, downloads it from Soulseek peers or open music sources such as the Internet Archive and Audius through your cloud importer and lets you hear it. Say it is the right one and it is stored encrypted in your private vault; otherwise it is deleted.</p><p><b>Each tap is your authorization for that one recording:</b> you confirm you have permission to download it and to store and stream it privately.</p><label class="discovery-license"><input type="checkbox" id="faConsentBox"> I understand, and I'll only tap songs I'm authorized to get.</label><div class="row"><button type="button" data-no>Not now</button><button type="button" class="green" data-yes disabled>Get it</button></div>`;
         doc.body.appendChild(d);
         d.querySelector('#faConsentBox').onchange = e => { d.querySelector('[data-yes]').disabled = !e.target.checked; };
       }
@@ -292,7 +295,7 @@
   // ---------- wanted songs: live state per row ----------
   let wanted = lsGet(WANT, {});   // key -> { s, phase, id, title, artist, at, autoplay, error }
   const saveWanted = () => { const now = Date.now(); for (const k in wanted) if (now - wanted[k].at > 6 * 3600000) delete wanted[k]; lsSet(WANT, wanted); };
-  for (const k in wanted) if (!wanted[k].id && wanted[k].phase === 'matching') delete wanted[k];
+  for (const k in wanted) if (!wanted[k].id && wanted[k].phase === 'matching') delete wanted[k]; else if (wanted[k].phase === 'dropping') wanted[k].phase = 'check';
   const sKey = s => N(strip(s.title)) + '|' + N(s.artist) + '|' + (s.duration || '');
   // A requested song only auto-plays if nothing else was started since you asked (kept across reloads)
   // and it arrives within 20 minutes; otherwise it waits in your library with a toast.
@@ -301,7 +304,8 @@
   W.addEventListener('afterhours:loadstart', () => { lastLoadStart = Date.now(); lsSet(LLS, lastLoadStart); });
 
   // another: you may own this song already, but not this version. autoplay: play it the moment it lands.
-  async function get(s, { another = versionKey(s) !== '00000', autoplay = true } = {}) {
+  // hold: listen first, store it when you say it is the right song.
+  async function get(s, { another = versionKey(s) !== '00000', autoplay = true, hold = false } = {}) {
     const k = sKey(s), lib = another ? ownedCopy(s) : libraryTrack(s);
     if (lib) { try { playTrack(lib); } catch {} return; }
     if (wanted[k] && !/fail|nomatch/.test(wanted[k].phase)) { if (W.AfterhoursTracker?.open && !wanted[k].id) return; return; }
@@ -309,7 +313,7 @@
     if (!(await consent())) return;
     // Nothing is playing: it is heard at once. A song that is on is never interrupted; ▶ beside it does that.
     if (s.stream && !hearing(s) && (() => { try { return audio.paused; } catch { return false; } })()) hear(s);
-    if (s.listed && !noGrab) { wanted[k] = { s, phase: 'sending', at: Date.now(), asked: Date.now(), autoplay, another, grab: grabOf(s) }; saveWanted(); paintRows(); return sendGrab(k); }
+    if ((s.listed || hold) && !noGrab) { wanted[k] = { s, phase: 'sending', at: Date.now(), asked: Date.now(), autoplay, another, grab: { ...grabOf(s), ...(hold && !s.stream ? { hold: true } : {}) } }; saveWanted(); paintRows(); return sendGrab(k); }
     wanted[k] = { s, phase: 'matching', at: Date.now(), asked: Date.now(), autoplay, another }; saveWanted(); paintRows();
     try {
       const m = await resolve(s, another);
@@ -355,7 +359,7 @@
     if (wanted[k] !== w) return;
     if (r?.status === 404) {
       noGrab = true; delete wanted[k]; saveWanted();
-      if (w.s.listed) return get(w.s, { another: w.another, autoplay: w.autoplay });
+      if (w.s.listed || w.grab.hold) return get(w.s, { another: w.another, autoplay: w.autoplay });
       wanted[k] = { s: w.s, phase: 'nomatch', at: Date.now() };
     } else if (r?.status === 200 || r?.status === 202) Object.assign(w, { number: r.data.requestNumber, sentAt: Date.now(), phase: 'queued' }, r.data.publishedNumber ? { done: r.data.publishedNumber } : {});
     else if (r?.status === 401) w.phase = 'nokey';
@@ -366,12 +370,15 @@
   }
 
   // Map importer state onto a wanted song. Phases: matching, nomatch, sending, nokey, queued, searching, downloading, saving, ready, fail.
+  const turned = new Set();   // addresses of copies you answered “Wrong song” to: an older status may still name them
+  const heldFor = w => w.number && lastCloud()?.held?.find?.(h => h.requestNumber === w.number && !turned.has(h.hear)) || null;
   function phaseOf(w) {
     if (!w.id && !w.number) return w;
     const st = W.AfterhoursTracker?.cloudState?.() || {}, sent = w.number ? w : st.sent?.[w.id], c = st.cloud;
     if (sent?.error && !w.number) return { phase: 'fail', error: sent.error };
     if (!sent?.number) return { phase: !st.connected || /rejected/i.test(st.error || '') ? 'nokey' : st.error ? 'waking' : 'sending' };
-    const n = sent.number;
+    const n = sent.number, h = heldFor(w);
+    if (h) return h.state === 'keeping' || w.kept && !h.error ? { phase: 'saving' } : { phase: 'check', error: h.error, held: { hear: h.hear, name: [h.title, h.artist].filter(Boolean).join(' · '), about: [Number(h.duration) && fmtT(h.duration), h.quality].filter(Boolean).join(' · ') } };
     if (c?.job?.requestNumber === n && c.busy) {
       const p = String(c.job.phase || '');
       if (/download/i.test(p)) return { phase: 'downloading', pct: c.job.transferPercent || 0 };
@@ -388,7 +395,7 @@
   }
   let lastRefresh = 0;
   const lastCloud = () => W.AfterhoursTracker?.cloudState?.().cloud;
-  const forgotten = w => { const st = W.AfterhoursTracker?.cloudState?.() || {}, c = st.cloud; return !!c && !st.error && Date.now() - w.sentAt > 30000 && c.job?.requestNumber !== w.number && !(c.queue || []).includes(w.number); };
+  const forgotten = w => { const st = W.AfterhoursTracker?.cloudState?.() || {}, c = st.cloud; return !!c && !st.error && Date.now() - w.sentAt > 30000 && !heldFor(w) && c.job?.requestNumber !== w.number && !(c.queue || []).includes(w.number); };
   const numbered = n => { let rows = []; try { rows = (tracks || []).concat(requestedRows || []); } catch {} return rows.find(x => isOk(x) && Number(x.vault?.requestNumber) === Number(n)) || null; };
   function tick() {
     let changed = false;
@@ -398,7 +405,7 @@
       const seen = w.number && lastCloud()?.recentAttempts?.find(a => a.requestNumber === w.number);
       if (seen?.phase === 'published' && seen.publishedNumber) w.done = seen.publishedNumber;
       // The importer restarted and forgot this song: ask again, three times at most.
-      if (w.number && !w.done && !seen && forgotten(w)) { if ((w.again = (w.again || 0) + 1) > 3) Object.assign(w, { phase: 'fail', error: 'The importer lost this song, tap to retry' }); else { delete w.number; w.triedAt = 0; } changed = true; continue; }
+      if (w.number && !w.done && !seen && forgotten(w)) { if (w.held) Object.assign(w, { phase: 'fail', error: 'It waited too long and was not stored, tap to get it again' }); else if ((w.again = (w.again || 0) + 1) > 3) Object.assign(w, { phase: 'fail', error: 'The importer lost this song, tap to retry' }); else { delete w.number; w.triedAt = 0; } changed = true; continue; }
       const lib = w.done ? numbered(w.done) : w.number ? null : w.id ? w.another ? W.AfterhoursTracker?.inLibrary?.({ id: w.id, another: true }) : libraryTrack({ title: w.title, artist: w.artist }) || libraryTrack(w.s) : null;
       if (lib) {
         delete wanted[k]; saveWanted(); changed = true;
@@ -406,14 +413,50 @@
         if (mine) { try { playTrack(lib); } catch {} } else toastMsg('Ready: ' + lib.title + ' · tap it to play');
         continue;
       }
-      if (!w.id && !w.number || /fail|nomatch/.test(w.phase)) continue;
+      if (!w.id && !w.number || /fail|nomatch|dropping/.test(w.phase)) continue;
       const p = w.done ? { phase: 'saving' } : phaseOf(w);
       if (p.phase === 'saving' && Date.now() - lastRefresh > 5000) { lastRefresh = Date.now(); W.AfterhoursTracker?.refreshLibrary?.(); }
-      if (p.phase !== w.phase || p.pct !== w.pct || p.pos !== w.pos || p.error !== w.error) { Object.assign(w, { pct: undefined, pos: undefined, error: undefined }, p); changed = true; }
+      if (p.phase !== w.phase || p.pct !== w.pct || p.pos !== w.pos || p.error !== w.error || p.held && p.held.hear !== w.held?.hear) { Object.assign(w, { pct: undefined, pos: undefined, error: undefined }, p); if (p.phase === 'check') offerCheck(k, w); changed = true; }
     }
     if (changed) { saveWanted(); paintRows(); }
   }
   setInterval(() => { if (!doc.hidden && Object.keys(wanted).length) tick(); }, 1000);
+
+  // ---------- is this the right song? ----------
+  const checkId = w => 'ck:' + w.held?.hear, checking = w => !!W.AfterhoursOutside?.playing?.(checkId(w));
+  function hearCheck(k) {
+    const w = wanted[k], url = w?.held && W.AfterhoursTracker?.hearUrl?.(w.held.hear); if (!url) return;
+    W.AfterhoursOutside?.play({ id: checkId(w), kind: 'song', title: w.s.title, by: w.s.artist, art: w.s.art || '', note: 'Is this the right song?', url,
+      actions: () => wanted[k]?.phase === 'check' && wanted[k].held?.hear === w.held.hear ? [{ label: 'Keep it', main: true, run: () => answer(k, true) }, { label: 'Wrong song', run: () => answer(k, false) }] : [] });
+  }
+  // It has arrived: it starts by itself when nothing is on and nothing was started since you asked.
+  function offerCheck(k, w) {
+    w.kept = false; if (w.offered === w.held.hear) return; w.offered = w.held.hear;
+    const free = (() => { try { return audio.paused && !W.AfterhoursOutside?.on?.(); } catch { return false; } })();
+    if (free && lastLoadStart <= (w.asked || w.at) && Date.now() - (w.asked || w.at) < 20 * 60000) hearCheck(k); else toastMsg('Ready to check: ' + w.s.title);
+  }
+  async function answer(k, yes) {
+    const w = wanted[k], at = w?.held?.hear; if (w?.phase !== 'check') return;
+    // You have heard it, so it does not start again when it lands. What is playing goes on.
+    if (yes) Object.assign(w, { phase: 'saving', kept: true, autoplay: false, error: undefined });
+    else { if (W.AfterhoursOutside?.on?.(checkId(w))) W.AfterhoursOutside.close(); Object.assign(w, { phase: 'dropping' }); }
+    saveWanted(); paintRows(); W.AfterhoursOutside?.repaint?.();
+    let r = null; try { r = await W.AfterhoursTracker.keep(w.number, yes); } catch {}
+    if (wanted[k] !== w) return;
+    if (r?.status === 410) { turned.add(at); Object.assign(w, { phase: 'fail', error: 'It waited too long and was not stored, tap to get it again' }); }
+    else if (r?.status === 200 || r?.status === 202) { if (!yes) { turned.add(at); Object.assign(w, { phase: 'fail', wrong: true, error: 'Not the right song, so it was not stored' }); } }
+    else { Object.assign(w, { phase: 'check', kept: false }); toastMsg('The importer did not answer. Try again.'); }
+    saveWanted(); paintRows(); W.AfterhoursOutside?.repaint?.(); W.AfterhoursTracker?.kick?.();
+  }
+  const checkHTML = s => {
+    const k = sKey(s), w = wanted[k]; if (w?.phase !== 'check' || !w.held) return ''; const on = checking(w);
+    return `<div class="fa-check" role="group" aria-label="Is this the right song?"><button type="button" class="fa-act" data-check="hear" data-key="${E(k)}" aria-label="${on ? 'Pause' : 'Listen to'} ${E(s.title)}">${on ? 'Ⅱ Pause' : '▶ Listen'}</button><button type="button" class="fa-act lib" data-check="keep" data-key="${E(k)}" aria-label="Keep ${E(s.title)}">Keep it</button><button type="button" class="fa-act fa-wrong" data-check="drop" data-key="${E(k)}" aria-label="Wrong song: ${E(s.title)}">Wrong song</button></div>`;
+  };
+  W.addEventListener('click', e => {
+    const b = e.target.closest?.('[data-check]'); if (!b) return; e.stopPropagation(); e.preventDefault();
+    const k = b.dataset.key; b.dataset.check === 'hear' ? hearCheck(k) : answer(k, b.dataset.check === 'keep');
+  }, true);
+  W.addEventListener('afterhours:outside', () => { for (const b of doc.querySelectorAll('[data-check="hear"]')) { const w = wanted[b.dataset.key], on = !!w && checking(w), text = on ? 'Ⅱ Pause' : '▶ Listen'; if (w && b.textContent !== text) { b.textContent = text; b.setAttribute('aria-label', (on ? 'Pause ' : 'Listen to ') + w.s.title); } } });
   if (Object.values(wanted).some(w => (w.id || w.number) && !/fail|nomatch/.test(w.phase))) setTimeout(() => W.AfterhoursTracker?.kick?.(), 3000);
 
   // ---------- rendering ----------
@@ -429,15 +472,16 @@
   }
   function unmount() { token++; panel?.remove(); panel = null; list = []; view = null; }
   function stateOf(w) {
-    const label = { matching: 'Finding…', sending: 'Sending…', waking: 'Waking…', queued: w.pos ? 'Queued #' + w.pos : 'Queued', searching: 'Searching…', downloading: Math.round(w.pct || 0) + '%', saving: 'Almost…', nokey: 'Connect', nomatch: 'Not found', fail: 'Retry' }[w.phase] || '…';
+    const label = { matching: 'Finding…', sending: 'Sending…', waking: 'Waking…', queued: w.pos ? 'Queued #' + w.pos : 'Queued', searching: 'Searching…', downloading: Math.round(w.pct || 0) + '%', saving: 'Almost…', nokey: 'Connect', check: 'Listen', dropping: 'Removing…', nomatch: 'Not found', fail: w.wrong ? 'Try another' : 'Retry' }[w.phase] || '…';
     return { label, phase: w.phase, error: w.error || '', cls: /fail|nomatch/.test(w.phase) ? 'fail' : w.phase === 'nokey' ? '' : 'busy',
-      pct: { matching: 10, sending: 18, waking: 15, queued: 22, searching: 35, downloading: 40 + 0.5 * (w.pct || 0), saving: 95 }[w.phase] || 0 };
+      pct: { matching: 10, sending: 18, waking: 15, queued: 22, searching: 35, downloading: 40 + 0.5 * (w.pct || 0), check: 100, dropping: 95, saving: 95 }[w.phase] || 0 };
   }
   // exact: this list shows versions, so only this very version counts as yours. at: which list the row is in.
   function actFor(s, exact = versionMode, at = `data-fa="${list.indexOf(s)}"`) {
     if (owned(s, exact)) return `<div class="fa-actions">${exact ? '' : `<button class="fa-versions" data-fa-versions="${list.indexOf(s)}" aria-label="Get another version of ${E(s.title)}">Get another</button>`}<button class="fa-act lib" ${at} aria-label="Play ${E(s.title)}">▶</button></div>`;
     const w = wanted[sKey(s)];
     if (!w) return `<button class="fa-act" ${at} aria-label="Get ${E(s.title)}, not in your library yet">＋ Get</button>`;
+    if (w.phase === 'check') return '<span></span>';   // its buttons stand below it
     const { label, cls, pct } = stateOf(w);
     return `<button class="fa-act ${cls}" style="--p:${pct}%" ${at} title="${E(w.error || '')}" aria-label="${E(s.title)}: ${E(label)}">${E(label)}</button>`;
   }
@@ -447,16 +491,17 @@
     if (w?.phase === 'fail') return `<b style="color:#ffb3b3">${E(w.error || 'Failed')}</b>`;
     if (w?.phase === 'nomatch') return `<b style="color:#ffb3b3">No exact recording on MusicBrainz</b> · <span data-fa-deep="${list.indexOf(s)}" style="text-decoration:underline;cursor:pointer">detailed search</span>`;
     if (w?.phase === 'nokey') return `<b>Connect cloud downloads to finish</b> · it starts the moment you do`;
-    if (w) return `<b>${E({ matching: 'Matching the exact recording', sending: 'Sending to your importer', waking: 'Waking the importer (~1 min the first time)', queued: 'Queued in the cloud', searching: 'Searching Soulseek', downloading: 'Downloading', saving: 'Encrypting into your vault' }[w.phase] || 'Working')}</b>${w.autoplay ? ' · plays when ready' : ''}`;
+    if (w?.phase === 'check') return `<b>${w.error ? E(w.error) : 'Is this the right song?'}</b>${w.held?.about ? ' · ' + E(w.held.about) : ''}${w.held?.name ? ' · ' + E(w.held.name) : ''}`;
+    if (w) return `<b>${E({ dropping: 'Removing it', matching: 'Matching the exact recording', sending: 'Sending to your importer', waking: 'Waking the importer (~1 min the first time)', queued: 'Queued in the cloud', searching: 'Searching Soulseek', downloading: 'Downloading', saving: 'Encrypting into your vault' }[w.phase] || 'Working')}</b>${w.grab?.hold && w.phase !== 'saving' && w.phase !== 'dropping' ? ' · you hear it first' : w.autoplay ? ' · plays when ready' : ''}`;
     return [E(s.artist), s.album && E(s.album), s.duration && fmtT(s.duration)].filter(Boolean).join(' · ');
   }
-  const songHTML = s => `<div class="fa-song" role="button" tabindex="0" data-fa-row="${list.indexOf(s)}">${s.art ? `<img loading="lazy" alt="" src="${E(s.art)}">` : '<i class="fa-art0"></i>'}<div><strong>${E(s.title)}${s.explicit ? ' <small style="display:inline;font-size:10px">🅴</small>' : ''}</strong><small>${subFor(s)}</small></div>${actFor(s)}</div>`;
+  const songHTML = s => `<div class="fa-song" role="button" tabindex="0" data-fa-row="${list.indexOf(s)}">${s.art ? `<img loading="lazy" alt="" src="${E(s.art)}">` : '<i class="fa-art0"></i>'}<div><strong>${E(s.title)}${s.explicit ? ' <small style="display:inline;font-size:10px">🅴</small>' : ''}</strong><small>${subFor(s)}</small></div>${actFor(s)}${checkHTML(s)}</div>`;
   // A song from an open source plays in full straight from there, in the player for outside sound, while the importer stores it.
   const hearId = s => 'os:' + sKey(s), hearing = s => !!W.AfterhoursOutside?.playing?.(hearId(s));
   // The songs below it are buffered next, so going down the list stays quick.
   const soon = (from, n) => { if (ask) ask.found.slice(from, from + 8).filter(s => s.stream && !owned(s, true)).slice(0, n).forEach(s => W.AfterhoursOutside?.ready(s.stream)); };
   const hear = s => { W.AfterhoursOutside?.play({ id: hearId(s), kind: 'song', title: s.title, by: s.artist, note: s.origin, url: s.stream }); const i = ask ? ask.found.indexOf(s) : -1; if (i >= 0) soon(i + 1, 3); };
-  const otherHTML = (s, i, at = 'fv') => `<div class="fa-song">${s.art ? `<img loading="lazy" alt="" src="${E(s.art)}">` : '<i class="fa-art0"></i>'}<div><strong>${E(s.title)}</strong><small>${owned(s, true) || wanted[sKey(s)] ? subFor(s, true) : [at === 'fs' && s.artist && E(s.artist), s.album && E(s.album), s.year, s.duration && fmtT(s.duration), s.note].filter(Boolean).join(' · ')}</small></div>${at === 'fs' && s.stream && !owned(s, true) ? `<div class="fa-actions"><button class="fa-hear" data-hear="${i}" aria-label="${hearing(s) ? 'Pause' : 'Listen to'} ${E(s.title)}">${hearing(s) ? 'Ⅱ' : '▶'}</button>${actFor(s, true, `data-${at}="${i}"`)}</div>` : actFor(s, true, `data-${at}="${i}"`)}</div>`;
+  const otherHTML = (s, i, at = 'fv') => `<div class="fa-song">${s.art ? `<img loading="lazy" alt="" src="${E(s.art)}">` : '<i class="fa-art0"></i>'}<div><strong>${E(s.title)}</strong><small>${owned(s, true) || wanted[sKey(s)] ? subFor(s, true) : [at === 'fs' && s.artist && E(s.artist), s.album && E(s.album), s.year, s.duration && fmtT(s.duration), s.note].filter(Boolean).join(' · ')}</small></div>${at === 'fs' && s.stream && !owned(s, true) ? `<div class="fa-actions"><button class="fa-hear" data-hear="${i}" aria-label="${hearing(s) ? 'Pause' : 'Listen to'} ${E(s.title)}">${hearing(s) ? 'Ⅱ' : '▶'}</button>${actFor(s, true, `data-${at}="${i}"`)}</div>` : actFor(s, true, `data-${at}="${i}"`)}${checkHTML(s)}</div>`;
   function paintRows() {
     const box = q('#faVersions[open] .fa-songs');
     if (box) { const had = box.contains(doc.activeElement) && doc.activeElement.dataset.fv; box.innerHTML = others.map((s, i) => otherHTML(s, i)).join(''); if (had) box.querySelector(`[data-fv="${had}"]`)?.focus({ preventScroll: true }); }
@@ -478,11 +523,11 @@
     const top = !versionMode && g.top, first = view ? albums : top ? `<button class="fa-who" data-fa-top>${top.art ? `<img alt="" src="${E(top.art)}">` : `<i>${E(top.name[0])}</i>`}<span style="min-width:0"><strong>${E(top.name)}</strong><small>Artist</small></span><b>All songs ›</b></button>`
       : g.ai?.length ? `<div class="fa-h"><h3>AI artists</h3><span>reported as made with AI</span></div>${chips(g.ai, 'data-fa-ai')}` : '';
     el.innerHTML = head + first + (songs.length ? `
-<div class="fa-h"><h3>${view ? 'Songs' : versionMode ? 'Other versions' : 'Songs everywhere'}</h3><span class="fa-hint">${view || versionMode || explicitVersion(query) ? '' : 'tap any song: it plays now if you have it, otherwise it’s fetched and plays when it lands'}</span></div>
+<div class="fa-h"><h3>${view ? 'Songs' : versionMode ? 'Other versions' : 'Songs everywhere'}</h3><span class="fa-hint">${view || versionMode || explicitVersion(query) ? '' : 'tap any song: it plays now if you have it, otherwise it’s fetched and you hear it before it is kept'}</span></div>
 <div class="fa-songs">${vis.map(songHTML).join('')}</div>${songs.length > shown || (more && !view) ? '<button class="fa-more" data-fa-more>Show more</button>' : ''}
 ${!view && g.artists.length ? `<div class="fa-h"><h3>Artists</h3></div>${chips(g.artists, 'data-fa-artist')}` : ''}
 ${view ? '' : albums}
-${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metadata from Apple Music. <button data-fa-import>Import audio you own</button></div>' : '<div class="fa-note">Catalogue from Apple Music search; downloads are matched to the exact MusicBrainz recording. Not seeing it? <button data-fa-mb>Search MusicBrainz</button></div>'}`
+${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metadata from Apple Music. <button data-fa-import>Import audio you own</button></div>' : '<div class="fa-note">Catalogue from Apple Music search; you hear a download before it is stored. Not seeing it? <button data-fa-mb>Search MusicBrainz</button></div>'}`
       : g.ai?.length && !view ? '' : `<div class="fa-msg">Nothing in the catalogue for “${E(query)}”.</div>${versionMode || explicitVersion(query) ? '<div class="fa-note"><button data-fa-import>Import audio you own</button></div>' : '<div class="fa-note"><button data-fa-mb>Search MusicBrainz instead</button></div>'}`);
     el.__g = g; el.__q = query;
     if (!view) { known = { query, who: g.top || null }; paintWho(); }
@@ -646,7 +691,7 @@ ${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metada
     const rows = rowsOf(l), had = l.el.contains(doc.activeElement) && doc.activeElement.dataset.fl;
     const html = (rows.length || l.state === 'busy' || l.state === 'wait' ? `<div class="fa-h"><h3>By lyrics</h3>${l.state === 'busy' || l.state === 'wait' ? '<span>Searching…</span>' : ''}</div>` : '') + (rows.length ? `<div class="fa-songs">${rows.map((s, i) => {
       const t = lyrOwned(s);
-      return `<div class="fa-song">${t ? art(t) : s.art ? `<img loading="lazy" alt="" referrerpolicy="no-referrer" src="${E(s.art)}">` : '<i class="fa-art0"></i>'}<div><strong>${E(s.title)}</strong><small>${t ? '<b>In your library</b> · ' + E(s.artist) : wanted[sKey(s)] ? subFor(s) : [E(s.artist), s.duration && fmtT(s.duration)].filter(Boolean).join(' · ')}</small>${s.line ? `<small class="fa-line">“${E(s.line)}”</small>` : ''}</div>${t ? `<button class="fa-act lib" data-fl="${i}" aria-label="Play ${E(s.title)}">▶</button>` : actFor(s, false, `data-fl="${i}"`)}</div>`;
+      return `<div class="fa-song">${t ? art(t) : s.art ? `<img loading="lazy" alt="" referrerpolicy="no-referrer" src="${E(s.art)}">` : '<i class="fa-art0"></i>'}<div><strong>${E(s.title)}</strong><small>${t ? '<b>In your library</b> · ' + E(s.artist) : wanted[sKey(s)] ? subFor(s) : [E(s.artist), s.duration && fmtT(s.duration)].filter(Boolean).join(' · ')}</small>${s.line ? `<small class="fa-line">“${E(s.line)}”</small>` : ''}</div>${t ? `<button class="fa-act lib" data-fl="${i}" aria-label="Play ${E(s.title)}">▶</button>` : actFor(s, false, `data-fl="${i}"`) + checkHTML(s)}</div>`;
     }).join('')}</div>` : l.state === 'busy' || l.state === 'wait' ? '<div class="fa-skel"></div>' : '')
       + (l.state === 'ask' ? '<button type="button" class="fa-more" data-lyr-ask>Search lyrics for these words</button>' : l.state === 'none' ? '<div class="fa-msg">No song found with these words in its lyrics.</div>' : l.state === 'fail' ? '<button type="button" class="fa-more" data-lyr-ask>Lyrics search did not answer. Try again</button>' : '');
     if (l.html === html) return;
@@ -669,9 +714,10 @@ ${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metada
   function press(s, options) {
     const w = wanted[sKey(s)];
     if (w?.phase === 'nokey') return W.AfterhoursTracker?.open?.();
+    if (w?.phase === 'check') return hearCheck(sKey(s));
     if (w && /fail/.test(w.phase)) { delete wanted[sKey(s)]; saveWanted(); }
     if (w && w.phase === 'nomatch') { delete wanted[sKey(s)]; saveWanted(); return fallback(strip(s.title) + ' - ' + firstArtist(s.artist), true); }
-    return get(s, options);
+    return get(s, { hold: true, ...options });
   }
 
   doc.addEventListener('click', e => {
@@ -695,7 +741,7 @@ ${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metada
     if (d.faMb !== undefined) return fallback(panel.__q);
   });
   doc.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.fa-song')) { e.preventDefault(); e.target.click(); } });
-  // Resolve the MusicBrainz match while the finger is still down: the tap then has nothing left to wait for.
+  // An older importer needs the exact recording first: resolve the MusicBrainz match while the finger is still down: the tap then has nothing left to wait for.
   let pre = null;
   doc.addEventListener('pointercancel', () => { clearTimeout(pre); });
   doc.addEventListener('scroll', () => clearTimeout(pre), true);
@@ -703,7 +749,7 @@ ${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metada
   function prefetch(e) {
     const row = panel?.contains(e.target) && e.target.closest('[data-fa-row]');
     const s = row && list[+row.dataset.faRow];
-    if (s && !owned(s, versionMode) && !wanted[sKey(s)] && lsGet(CONSENT, false)) resolve(s, versionMode || versionKey(s) !== '00000').catch(() => {});
+    if (s && noGrab && !owned(s, versionMode) && !wanted[sKey(s)] && lsGet(CONSENT, false)) resolve(s, versionMode || versionKey(s) !== '00000').catch(() => {});
   }
 
   let timer = null;
@@ -758,7 +804,7 @@ ${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metada
     } catch { if (here()) msg.textContent = 'Couldn’t load the versions. Try one of the buttons above.'; }
   }
   // For lists elsewhere (Trending). s.ref is that list's own id for the song.
-  const download = s => press(s, { autoplay: false });
+  const download = s => press(s, { autoplay: false, hold: false });
   const status = ref => { const w = Object.values(wanted).find(w => w.s?.ref === ref); return w ? { ...stateOf(w), song: w.s } : null; };
   function search(v) {
     const query = String(v).trim();

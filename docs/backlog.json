@@ -2049,6 +2049,44 @@
    "evidence": "Automated-tested with mocks",
    "commitReference": "agent/claude/better-recs",
    "blockers": []
+  },
+  {
+   "id": "AH-R37",
+   "type": "enhancement",
+   "title": "Hear a download before it is stored",
+   "description": "A song you get from a search plays from the importer first; your answer stores it or deletes it",
+   "milestone": "M3 Personalization (7–9)",
+   "epic": "Personalization",
+   "priority": "P1",
+   "status": "done",
+   "userProblem": "Get could bring the wrong song or version into the library, and you only found out afterwards",
+   "solution": "The importer holds the checked file, plays it at a random address, and stores it on “Keep it”; “Wrong song” deletes it and the next try skips that copy",
+   "impact": 5,
+   "confidence": 0.8,
+   "effortDays": 1,
+   "risk": 2,
+   "complexity": "medium",
+   "dependencies": [],
+   "risks": "Render forgets waiting songs when it sleeps or restarts; listening uses monthly traffic",
+   "acceptanceCriteria": [
+    "Nothing reaches the vault before a yes",
+    "A song that is playing is never interrupted",
+    "A copy that was turned down does not come back"
+   ],
+   "testingRequirements": [
+    "tests/render-grab.test.mjs",
+    "tests/e2e/playback.e2e.mjs"
+   ],
+   "platformLimitations": "An iPhone may refuse to start the sound by itself; then one tap on Listen does it",
+   "successMetric": "Fewer songs removed right after they arrived",
+   "tasks": [
+    "Importer",
+    "Search rows",
+    "Player window"
+   ],
+   "evidence": "Automated-tested with a stand-in for the importer",
+   "commitReference": "agent/claude/hear-first",
+   "blockers": []
   }
  ]
 }
