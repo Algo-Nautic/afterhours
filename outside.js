@@ -74,7 +74,7 @@
   out.pause(); item = null; list = []; out.removeAttribute('src'); out.load(); if (blob) URL.revokeObjectURL(blob); blob = null;
   if (sheet.open) sheet.close(); give(); paint(); if (go) P.resume();
  }
- songs.addEventListener('play', () => { if (item) close({ back: false }); }); // you started a song: it takes over, the podcast keeps its place
+ songs.addEventListener('play', () => { if (item && !songs.paused) close({ back: false }); }); // you started a song: it takes over, the podcast keeps its place
  // Only the element that is on has a say: one that was replaced may still send its last events.
  function wire(el) {
   const hear = (e, f) => el.addEventListener(e, () => { if (el === out) f(); });
