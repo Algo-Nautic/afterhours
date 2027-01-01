@@ -44,14 +44,16 @@
  function paint(){
   if(!built)return;items.sort((a,b)=>(a.order??50)-(b.order??50));
   const box=document.querySelector('.hub-sidebar'),menu=document.querySelector('.hub-menu');
-  if(box)box.replaceChildren(...items.map(it=>{const b=el('button','nav hub-nav',`<i>${it.icon}</i><span></span>`);b.querySelector('span').textContent=it.label;b.title=it.hint||it.label;b.onclick=()=>it.open();return b}));
-  if(menu)menu.replaceChildren(...items.map(it=>{const b=el('button',null,`<i>${it.icon}</i><span></span><small></small>`);b.type='button';b.setAttribute('role','menuitem');b.querySelector('span').textContent=it.label;b.querySelector('small').textContent=it.hint||'';b.onclick=()=>{toggle(false);it.open()};return b}));
+  if(box)box.replaceChildren(...shown().map(it=>{const b=el('button','nav hub-nav',`<i>${it.icon}</i><span></span>`);b.querySelector('span').textContent=it.label;b.title=it.hint||it.label;b.onclick=()=>it.open();return b}));
+  if(menu)menu.replaceChildren(...shown().map(it=>{const b=el('button',null,`<i>${it.icon}</i><span></span><small></small>`);b.type='button';b.setAttribute('role','menuitem');b.querySelector('span').textContent=it.label;b.querySelector('small').textContent=it.hint||'';b.onclick=()=>{toggle(false);it.open()};return b}));
  }
+ // An item may say when it is there: {on:()=>boolean}. After a change, refresh().
+ const shown=()=>items.filter(it=>!it.on||it.on());
  function register(it){if(!it?.id||items.some(x=>x.id===it.id))return;items.push(it);paint()}
  // Shared overlay helpers so every immersive surface behaves the same.
  const overlays=[];
  function pushOverlay(node,onClose){overlays.push({node,onClose});document.documentElement.classList.add('hub-overlay-open')}
  function popOverlay(node){const i=overlays.findIndex(o=>o.node===node);if(i>=0){const [o]=overlays.splice(i,1);o.onClose?.()}if(!overlays.length)document.documentElement.classList.remove('hub-overlay-open')}
- window.AfterhoursHub={register,toggle,pushOverlay,popOverlay,items:()=>items.map(({id,label,icon,hint,open})=>({id,label,icon,hint,open}))};
+ window.AfterhoursHub={register,toggle,pushOverlay,popOverlay,refresh:paint,items:()=>shown().map(({id,label,icon,hint,open})=>({id,label,icon,hint,open}))};
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',build);else build();
 })();

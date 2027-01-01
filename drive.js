@@ -47,7 +47,7 @@
   + '.dv-hero q{quotes:none;font:700 clamp(28px,6.4vw,58px)/1.06 var(--display,"Space Grotesk",sans-serif);letter-spacing:-.03em;text-wrap:balance;overflow-wrap:anywhere}.dv-hero cite{font-style:normal;color:var(--ink-2);font-size:var(--t-m);margin-top:var(--s3)}'
   + '.dv-acts{display:flex;flex-wrap:wrap;gap:var(--s2);margin:0 0 var(--s4)}#outPage .o-chips.dv-tabs{margin-bottom:var(--s4)}.dv-field{display:block;margin:0 0 var(--s3);font-size:var(--t-m);font-weight:600}.dv-field :is(input,textarea){display:block;width:100%;margin-top:var(--s2);min-height:48px;padding:12px var(--s4);border-radius:var(--r2);border:1px solid var(--edge);background:var(--surface-1);color:var(--ink);font:16px/1.4 inherit;font-family:inherit}.dv-field textarea{min-height:110px;resize:vertical}'
   + '.dv-item{display:flex;align-items:center;gap:var(--s3);min-height:60px;border-bottom:1px solid var(--edge)}.dv-item>span{flex:1;min-width:0;overflow-wrap:anywhere}.dv-item small{display:block;color:var(--ink-2);font-size:var(--t-s)}.dv-item button{flex:none;min-width:44px;min-height:44px}.dv-x{border:0;background:none;color:var(--ink-2)}'
-  + '.dv-home{margin:var(--s4) 0 0;padding:var(--s4);border-radius:var(--r3);background:radial-gradient(120% 140% at 0 0,color-mix(in srgb,var(--accent) 26%,transparent),transparent 60%),var(--surface-1)}.dv-home p{font:700 clamp(20px,5vw,30px)/1.15 var(--display,"Space Grotesk",sans-serif);letter-spacing:-.02em;margin:0 0 var(--s3);text-wrap:balance}.dv-home .dv-acts{margin:0}'
+  + '.dv-home[hidden]{display:none!important}.dv-home{margin:var(--s4) 0 0;padding:var(--s4);border-radius:var(--r3);background:radial-gradient(120% 140% at 0 0,color-mix(in srgb,var(--accent) 26%,transparent),transparent 60%),var(--surface-1)}.dv-home p{font:700 clamp(20px,5vw,30px)/1.15 var(--display,"Space Grotesk",sans-serif);letter-spacing:-.02em;margin:0 0 var(--s3);text-wrap:balance}.dv-home .dv-acts{margin:0}'
   + '.dv-full{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;color:#fff;background:#08080a;overflow:hidden}.dv-full[open]{display:grid;grid-template-rows:auto 1fr auto}.dv-full::before{content:"";position:absolute;inset:-20%;background:radial-gradient(45% 45% at 30% 30%,hsl(var(--tint-h,24) 70% 42%/.55),transparent),radial-gradient(40% 50% at 75% 75%,hsl(calc(var(--tint-h,24) + 60) 70% 38%/.45),transparent);animation:dv-drift 24s ease-in-out infinite alternate}@keyframes dv-drift{to{transform:translate3d(6%,-5%,0) scale(1.15)}}@media(prefers-reduced-motion:reduce){.dv-full::before{animation:none}}'
   + '.dv-full>*{position:relative}.dv-bar{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);padding:calc(14px + env(safe-area-inset-top)) 16px 8px;font-size:var(--t-m)}.dv-bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dv-full button{min-width:48px;min-height:48px;padding:0 18px;border:0;border-radius:99px;background:#ffffff1f;color:#fff;font-size:14px;font-weight:700}.dv-full button.dv-go{background:#fff;color:#111}'
   + '.dv-mid{display:grid;place-content:center;justify-items:center;text-align:center;padding:0 20px;min-height:0}.dv-clock{font:700 clamp(72px,24vw,220px)/.9 var(--display,"Space Grotesk",sans-serif);letter-spacing:-.05em;font-variant-numeric:tabular-nums}.dv-say{max-width:24ch;min-height:3.4em;margin:18px 0 0;font:600 clamp(20px,5vw,34px)/1.15 var(--display,"Space Grotesk",sans-serif);text-wrap:balance}.dv-foot{padding:8px 16px calc(20px + env(safe-area-inset-bottom));display:grid;gap:14px;justify-items:center}.dv-foot>p{margin:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ffffffc4;font-size:14px}.dv-row{display:flex;flex-wrap:wrap;justify-content:center;gap:10px}'
@@ -189,24 +189,39 @@
   const text = String(f.get('text') || '').trim(), open = String(f.get('open') || ''); if (!text) return toast('Write something first'); if (!/^\d{4}-\d\d-\d\d$/.test(open) || open <= day(new Date())) return toast('Pick a day after today');
   st.letters.push({ id: Date.now().toString(36), text, open, at: Date.now(), song: current?.id || null }); keep(); toast('Sealed until ' + nice(open + 'T12:00')); again();
  }
- O.page('drive', { title: () => 'Pep talks', draw, click, submit, input: (e, el) => { if (e.target.dataset.goal !== undefined) goalText = e.target.value; else G.AfterhoursDriveWatch?.input?.(e, el); } });
+ // All of this can be turned off in Settings, in this browser. What you wrote and kept stays.
+ const on = () => get('motivation', true) !== false;
+ const page = el => { if (on()) return draw(el); el.innerHTML = '<h1>Pep talks</h1><p class="o-sub">Motivation is turned off. Your wins, letters and talks are kept.</p><div class="dv-acts"><button type="button" class="out-act dv-go" data-do="motivate">Turn it on</button></div>'; };
+ O.page('drive', { title: () => 'Pep talks', draw: page, click: (e, el) => e.target.closest('[data-do=motivate]') ? turn(true) : click(e, el), submit, input: (e, el) => { if (e.target.dataset.goal !== undefined) goalText = e.target.value; else G.AfterhoursDriveWatch?.input?.(e, el); } });
  document.querySelector('.sidebar [data-view="trending"]')?.insertAdjacentHTML('beforebegin', '<button class="nav" data-view="drive" title="Pep talks"><i>⚡︎</i><span>Pep talks</span></button>');
 
  // ---------- Home: the line of the day ----------
  const box = document.createElement('section'); box.className = 'dv-home'; box.setAttribute('aria-label', 'Pep talks'); let sig = '';
  $id('experienceHome')?.append(box); // pile.js puts Home in order
  function paint() {
-  if (view !== 'home') return; const l = ofDay(L.LINES, new Date()), s = [l.text, !!st.mission, arrived().length].join('|'); if (s === sig) return; sig = s;
+  box.hidden = !on(); if (view !== 'home' || !on()) return; const l = ofDay(L.LINES, new Date()), s = [l.text, !!st.mission, arrived().length].join('|'); if (s === sig) return; sig = s;
   box.innerHTML = `<p>${esc(l.text)}</p><div class="dv-acts"><button type="button" class="out-act dv-go" data-dh="radio">▶ Pep radio</button><button type="button" class="out-act" data-dh="pep">Talks</button><button type="button" class="out-act" data-dh="mission">${st.mission ? 'Back to your mission' : 'Start a mission'}</button>${arrived().length ? '<button type="button" class="out-act" data-dh="yours">A letter arrived</button>' : ''}</div>`;
  }
  box.addEventListener('click', e => { const k = e.target.closest('[data-dh]')?.dataset.dh; if (!k) return; if (k === 'radio') return G.AfterhoursPepRadio?.open(); if (k === 'mission' && st.mission) return openMission(); tab = k; G.AfterhoursConnect.go('drive'); again(); });
  function again() { try { paint(); if (view === 'drive') O.paint(); } catch (e) { console.warn('drive', e); } }
- if (st.mission) { if (Date.now() - st.mission.at > 12 * 36e5) { st.mission = null; keep(); } else run(); }
+ if (st.mission && on()) { if (Date.now() - st.mission.at > 12 * 36e5) { st.mission = null; keep(); } else run(); }
  const talks = () => { if (view === 'drive' && tab === 'pep' && !document.getElementById('search').value.trim()) O.paint(); };
  let heard = ''; addEventListener('afterhours:outside', e => { const s = e.detail.id + e.detail.playing; if (s !== heard) { heard = s; talks(); } });
  // For Pep radio: songs that fit a feeling, none of those in `not` while there are others.
  const loud = { push: .85, start: .7, win: .8, desi: .75, focus: .45, finish: .6, back: .5, steady: .25 };
  const songsFor = (m, n, not = []) => { const l = songs(), rest = l.filter(s => !not.includes(s.id)), want = loud[m] ?? .6; return (rest.length ? rest : l).map(s => ({ id: s.id, v: (s.e == null ? .3 : Math.abs(s.e - want)) - (s.fav ? .08 : 0) + Math.random() * .2 })).sort((a, b) => a.v - b.v).slice(0, n).map(s => s.id); };
- G.AfterhoursDrive = Object.freeze({ paint, again, talks, songsFor, walkOut, state: () => structuredClone(st) }); paint();
- G.AfterhoursHub?.register?.({ id: 'drive', label: 'Walk-out', icon: '⚡︎', hint: 'Your anthem, words on the beat', order: 6, open: walkOut });
+ G.AfterhoursDrive = Object.freeze({ paint, again, talks, songsFor, walkOut, on, turn, state: () => structuredClone(st) }); paint();
+ G.AfterhoursHub?.register?.({ id: 'drive', label: 'Walk-out', icon: '⚡︎', hint: 'Your anthem, words on the beat', order: 6, on, open: walkOut });
+
+ // ---------- Settings: with or without ----------
+ const set = $id('settings'), row = document.createElement('div'); row.id = 'motivationSettings';
+ row.innerHTML = '<h3>Motivation</h3><label><input type="checkbox" id="motivationOn"> Pep talks, Pep radio and missions</label><p><small>Off leaves only the music. Your wins, letters and kept talks stay and come back when you turn it on.</small></p>'; set?.append(row);
+ row.querySelector('input').onchange = e => turn(e.target.checked);
+ const nav = document.querySelector('.sidebar [data-view="drive"]');
+ const show = () => { const v = on(); row.querySelector('input').checked = v; if (nav) nav.disabled = !v; box.hidden = !v; G.AfterhoursHub?.refresh?.(); }; // More leaves out what is disabled
+ function turn(v) {
+  save('motivation', !!v); if (!v) { G.AfterhoursPepRadio?.stop(); G.AfterhoursDriveTalks?.hush(); if (st.mission) { stop(); st.mission = null; keep(); } for (const d of [mis, walk]) if (d.open) d.close(); if (view === 'drive') G.AfterhoursConnect.go('home'); }
+  sig = ''; show(); again();
+ }
+ show();
 })(typeof window === 'undefined' ? globalThis : window);
