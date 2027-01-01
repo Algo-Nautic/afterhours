@@ -24,29 +24,30 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 | 9 | AH-R26 | Keep a 12,000-song library quick | P2 | 3 | 0.85 | 3 | 1 | 14.7 | todo |
 | 10 | AH-R17 | Shortcuts and widget links | P3 | 3 | 0.6 | 2 | 1 | 12.7 | todo |
 | 11 | AH-R13 | Home that answers “what now?” | P2 | 3 | 0.7 | 3 | 1 | 12.1 | done |
-| 12 | AH-R32 | Screenshot comparison | P3 | 2 | 0.7 | 1.5 | 1 | 11.4 | done |
-| 13 | AH-R03 | Exact seeking in Safari on Mac | P1 | 4 | 0.8 | 2 | 2 | 11.3 | blocked |
-| 14 | AH-R06 | Favourites and playlists survive a lost device | P0 | 5 | 0.85 | 4 | 2 | 10.6 | done |
-| 15 | AH-R08 | Weekly health summary on the device | P2 | 2 | 0.7 | 2 | 1 | 9.9 | done |
-| 16 | AH-R35 | Covers you can handle on every screen | P2 | 4 | 0.7 | 2 | 2 | 9.9 | done |
-| 17 | AH-R20 | Key and token rotation in the app | P1 | 4 | 0.8 | 3 | 2 | 9.2 | in progress |
-| 18 | AH-R16 | Offline by habit | P2 | 4 | 0.7 | 3 | 2 | 8.1 | done |
-| 19 | AH-R12 | Search that is one box | P1 | 4 | 0.7 | 5 | 2 | 6.3 | in progress |
-| 20 | AH-R09 | Smaller, faster start | P2 | 3 | 0.8 | 4 | 2 | 6 | todo |
-| 21 | AH-R22 | Ask in words, answered from your library | P3 | 2 | 0.6 | 4 | 1 | 6 | todo |
-| 22 | AH-R30 | Large text and VoiceOver | P1 | 3 | 0.8 | 4 | 2 | 6 | in progress |
-| 23 | AH-R24 | Equalizer: computers only | P4 | 1 | 0.8 | 2 | 1 | 5.7 | todo |
-| 24 | AH-R14 | Smart playlists that keep themselves | P2 | 3 | 0.7 | 4 | 2 | 5.2 | done |
-| 25 | AH-R23 | Fix wrong titles and duplicates in place | P2 | 3 | 0.7 | 5 | 2 | 4.7 | todo |
-| 26 | AH-R04 | Exact seeking for variable-rate MP3 | P2 | 2 | 0.8 | 3 | 2 | 4.6 | todo |
-| 27 | AH-R29 | Remove what nobody uses | P2 | 3 | 0.6 | 6 | 2 | 3.7 | todo |
-| 28 | AH-R05 | Seek at once on a song that is still downloading | P1 | 4 | 0.6 | 6 | 3 | 3.3 | todo |
-| 29 | AH-R27 | Database growth limit | P3 | 2 | 0.7 | 4 | 3 | 2.3 | todo |
-| 30 | AH-R18 | Remote control between your devices | P3 | 2 | 0.5 | 6 | 2 | 2 | todo |
-| 31 | AH-R21 | Merge the intelligence engines | P2 | 3 | 0.6 | 10 | 3 | 1.9 | todo |
-| 32 | AH-R10 | Even loudness on iPhone | P2 | 3 | 0.4 | 5 | 3 | 1.8 | todo |
-| 33 | AH-R31 | Architecture: explicit modules | P3 | 3 | 0.6 | 15 | 3 | 1.5 | todo |
-| 34 | AH-R11 | Gapless albums on iPhone | P2 | 3 | 0.4 | 8 | 3 | 1.4 | todo |
+| 12 | AH-R36 | Fresh songs for you | P2 | 4 | 0.6 | 1 | 2 | 12 | done |
+| 13 | AH-R32 | Screenshot comparison | P3 | 2 | 0.7 | 1.5 | 1 | 11.4 | done |
+| 14 | AH-R03 | Exact seeking in Safari on Mac | P1 | 4 | 0.8 | 2 | 2 | 11.3 | blocked |
+| 15 | AH-R06 | Favourites and playlists survive a lost device | P0 | 5 | 0.85 | 4 | 2 | 10.6 | done |
+| 16 | AH-R08 | Weekly health summary on the device | P2 | 2 | 0.7 | 2 | 1 | 9.9 | done |
+| 17 | AH-R35 | Covers you can handle on every screen | P2 | 4 | 0.7 | 2 | 2 | 9.9 | done |
+| 18 | AH-R20 | Key and token rotation in the app | P1 | 4 | 0.8 | 3 | 2 | 9.2 | in progress |
+| 19 | AH-R16 | Offline by habit | P2 | 4 | 0.7 | 3 | 2 | 8.1 | done |
+| 20 | AH-R12 | Search that is one box | P1 | 4 | 0.7 | 5 | 2 | 6.3 | in progress |
+| 21 | AH-R09 | Smaller, faster start | P2 | 3 | 0.8 | 4 | 2 | 6 | todo |
+| 22 | AH-R22 | Ask in words, answered from your library | P3 | 2 | 0.6 | 4 | 1 | 6 | todo |
+| 23 | AH-R30 | Large text and VoiceOver | P1 | 3 | 0.8 | 4 | 2 | 6 | in progress |
+| 24 | AH-R24 | Equalizer: computers only | P4 | 1 | 0.8 | 2 | 1 | 5.7 | todo |
+| 25 | AH-R14 | Smart playlists that keep themselves | P2 | 3 | 0.7 | 4 | 2 | 5.2 | done |
+| 26 | AH-R23 | Fix wrong titles and duplicates in place | P2 | 3 | 0.7 | 5 | 2 | 4.7 | todo |
+| 27 | AH-R04 | Exact seeking for variable-rate MP3 | P2 | 2 | 0.8 | 3 | 2 | 4.6 | todo |
+| 28 | AH-R29 | Remove what nobody uses | P2 | 3 | 0.6 | 6 | 2 | 3.7 | todo |
+| 29 | AH-R05 | Seek at once on a song that is still downloading | P1 | 4 | 0.6 | 6 | 3 | 3.3 | todo |
+| 30 | AH-R27 | Database growth limit | P3 | 2 | 0.7 | 4 | 3 | 2.3 | todo |
+| 31 | AH-R18 | Remote control between your devices | P3 | 2 | 0.5 | 6 | 2 | 2 | todo |
+| 32 | AH-R21 | Merge the intelligence engines | P2 | 3 | 0.6 | 10 | 3 | 1.9 | in progress |
+| 33 | AH-R10 | Even loudness on iPhone | P2 | 3 | 0.4 | 5 | 3 | 1.8 | todo |
+| 34 | AH-R31 | Architecture: explicit modules | P3 | 3 | 0.6 | 15 | 3 | 1.5 | todo |
+| 35 | AH-R11 | Gapless albums on iPhone | P2 | 3 | 0.4 | 8 | 3 | 1.4 | todo |
 
 # M1 Reliability (months 1–3)
 
@@ -367,6 +368,22 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 - **Tasks:** 1. Rail 2. Crate and shelves 3. Spines and dial 4. Home gestures
 - **Evidence:** Automated-tested; feel and frame rate on a real iPhone: physical device required
 
+## AH-R36 Fresh songs for you
+
+*Epic: Personalization · P2 · done in agent/claude/better-recs*
+
+- **Problem:** New music came only when you searched for it
+- **Solution:** stock.js picks by taste from Jamendo; the importer stores them one at a time, in “Fresh for you”, never through Soulseek and with at most half of the monthly allowance
+- **Impact:** 4/5 · **Complexity:** medium · **Effort:** 1 days · **Risk:** 2/3
+- **Depends on:** none
+- **Risks:** Jamendo has few songs in some styles
+- **Accepted when:** Only songs with a Creative Commons licence and downloads allowed; What plays is never interrupted; Off is one tap
+- **Tested by:** tests/stock.test.cjs; tests/render-grab.test.mjs
+- **Platform limits:** Needs the importer key on the device and the app open or playing
+- **Success:** Fresh songs finished as often as the rest of the library
+- **Tasks:** 1. Styles 2. Importer route 3. Settings
+- **Evidence:** Automated-tested with mocks
+
 # M4 Ecosystem (10–12)
 
 ## AH-R17 Shortcuts and widget links
@@ -434,7 +451,7 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 
 ## AH-R21 Merge the intelligence engines
 
-*Epic: Consolidation · P2 · todo*
+*Epic: Consolidation · P2 · in progress in agent/claude/better-recs*
 
 - **Problem:** Flow, Journey, DJ, Foresight, Soundprint, Intelligence and Taste each rank songs in their own way
 - **Solution:** One scoring service, several faces
@@ -446,6 +463,7 @@ Score = impact (1–5) × confidence × 10 ÷ (√days × risk 1–3). Priority,
 - **Platform limits:** none
 - **Success:** Three fewer modules, finish rate not lower
 - **Tasks:** 1. Replay harness 2. Shared features 3. Move one engine at a time
+- **Evidence:** 2 January 2027: picks.js scores Home, the mixes and DJ, and gives Flow its memory of a song; its replay() is the harness. Replayed on the owner's device (0.5 is a coin): 0.71 against 0.65 for the old For you, 0.58 for DJ's history and 0.46 for play counts. Small sample. Left: Journey, Foresight, Soundprint and Daily Radio
 
 ## AH-R22 Ask in words, answered from your library
 

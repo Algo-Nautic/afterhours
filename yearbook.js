@@ -53,6 +53,7 @@
   'afterhours:event-archive-ack-v1': ['exclude', null, 'Upload acknowledgement bookkeeping'],
   'afterhours:queue': ['exclude', null, 'Transient playback queue'],
   'afterhours:last': ['exclude', null, 'Transient last-track/position state'],
+  'afterhours:starred-playlists': ['include', 'replace', 'Playlists you starred for the side menu'],
   'afterhours:pins-v1': ['include', 'replace', 'Playlists, albums and artists you pinned to Home'],
   'afterhours:podcasts-v1': ['include', 'replace', 'Podcasts you follow and your place in episodes'],
   'afterhours:drive-v1': ['include', 'replace', 'Pep talks: wins, letters, kept lines, missions'],

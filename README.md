@@ -100,6 +100,8 @@ All on-device, all reversible, all in the ✦ orb:
 | `lyrics.js` | Automatic lyrics (on by default, switch in Settings), the full-screen Lyrics page (❝ Lyrics tab in the top bar), and an Aa toggle that shows Hindi/Punjabi/other Indian-script lyrics in Hinglish-style English letters (on device): verified LRCLIB match (title, primary artist, duration ±3 s), device-local cache, "Wrong lyrics?" and paste-your-own |
 | `galaxy.js` | 3D sonic map of the library |
 | `drive.js`, `drive-lines.js`, `drive-talks.js`, `pep-feed.js`, `pep-videos.js`, `drive-radio.js`, `drive-watch.js`, `drive-videos.js` | Motivation videos one swipe apart (YouTube's own player, loaded only when opened), pep talks as sound or video by how you feel, Pep radio (talks and your own songs in turn), lines for the moment, missions (your songs fitted to a goal and a time), the walk-out, wins and letters to yourself, and videos from TED's collection on the Internet Archive |
+| `picks.js` | The chance that you let a song play to the end, from your own plays: sound, tags, artist, hour and the song itself. Ranks Home, the mixes and DJ, and feeds Flow; `replay()` measures it |
+| `stock.js` | “Fresh songs for you”: a few Creative Commons songs a day in your styles, fetched from Jamendo by the importer while you listen |
 | `taste-engine.js` | What you like, from finishes, skips, hearts, More/Less/Hide and recency (pure functions); ranks the Discovery Radar and Trending |
 | `sound.js`, `radar.js`, `acquire.js` | Your Sound taste profile, Discovery Radar, and search-to-request (MusicBrainz matches → explicit authorization → private pipeline) with an Incoming tray |
 | `soundprint.js` | Private context model of the sound you finish vs skip (hour, session momentum), with plain-language reasons; real-data sound glyphs on library rows |
@@ -141,6 +143,8 @@ An independent limited FLAC upgrade pass can replace earlier compressed versions
 ## Project documents
 
 [Next session](docs/NEXT-SESSION.md) · [architecture](docs/ARCHITECTURE.md) · [features](docs/FEATURE-INVENTORY.md) · [audit](docs/AUDIT.md) · [bugs](docs/BUG-TRACKER.md) · [24-month roadmap](docs/ROADMAP-24-MONTHS.md) · [test results](docs/TEST-RESULTS.md) · [performance](docs/PERFORMANCE-BASELINE.md)
+
+The side menu lists only the playlists you star (☆ on the Playlists page or on a playlist). Stars are kept on each device.
 
 Favourites and playlists are kept in step between your devices, end-to-end encrypted, once the library is unlocked. Settings shows when they were last saved.
 
