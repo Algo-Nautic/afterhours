@@ -49,7 +49,7 @@
  async function fill() {
   if (filling || offline() || Date.now() - tried < 60000) return; const old = [...new Set([...(SHOWS[mood] || []), ...ALL])].filter(id => Date.now() - (st.eps[id]?.at || 0) > OLD); if (!old.length) return;
   filling = true; tried = Date.now();
-  try { for (let i = 0; i < old.length; i += GROUP) { const ids = old.slice(i, i + GROUP); try { const all = await P.peek(ids); for (const id of ids) st.eps[id] = { at: Date.now(), list: all[id]?.length ? fit(all[id]).slice(0, EACH) : st.eps[id]?.list || [] }; for (const id of Object.keys(st.eps)) if (!ALL.includes(id)) delete st.eps[id]; keep(); G.AfterhoursDrive?.talks(); } catch {} await new Promise(r => setTimeout(r, 500)); } } finally { filling = false; G.AfterhoursDrive?.talks(); }
+  try { for (let i = 0; i < old.length; i += GROUP) { const ids = old.slice(i, i + GROUP); try { const all = await P.peek(ids), at = Date.now() - (ids.some(id => all[id]?.length) ? 0 : OLD - 36e5); /* nothing at all: again in an hour */ for (const id of ids) st.eps[id] = { at, list: all[id]?.length ? fit(all[id]).slice(0, EACH) : st.eps[id]?.list || [] }; for (const id of Object.keys(st.eps)) if (!ALL.includes(id)) delete st.eps[id]; keep(); G.AfterhoursDrive?.talks(); } catch {} await new Promise(r => setTimeout(r, 500)); } } finally { filling = false; G.AfterhoursDrive?.talks(); }
  }
  const eps = m => (m ? SHOWS[m] : ALL).flatMap(id => fit(st.eps[id]?.list || [])), books = m => { const l = BOOKS.filter(b => !m || b.mood === m); return l.length ? l : BOOKS; };
  const hear = id => { st.heard = [id, ...st.heard.filter(x => x !== id)].slice(0, 120); keep(); };
