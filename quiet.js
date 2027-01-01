@@ -58,7 +58,7 @@
   }
  }
  // Five names, in the order you are likely to need them. A part another script adds later comes last under its own name.
- const PARTS = ['Playback', 'Library', 'Lyrics', 'This device', 'Your data'], GROUP = [[/^(devices|playback and)/i, 'Playback'], [/^(library|removed|favou?rites)/i, 'Library'], [/^lyrics/i, 'Lyrics'], [/^(remembered|device|playback health)/i, 'This device'], [/^your year/i, 'Your data']];
+ const PARTS = ['Playback', 'Library', 'Lyrics', 'This device', 'Your data'], GROUP = [[/^(devices|playback and)/i, 'Playback'], [/^(library|removed|favou?rites)/i, 'Library'], [/^lyrics/i, 'Lyrics'], [/^(remembered|device|playback health|motivation)/i, 'This device'], [/^your year/i, 'Your data']];
  const groupOf = n => GROUP.find(g => g[0].test(n))?.[1] || n;
  function make(name) {
   const now = [...set.querySelectorAll(':scope>.qt-part')], old = now.find(d => d.dataset.name === name); if (old) return old; const d = D.createElement('details'), s = D.createElement('summary'), rank = n => { const i = PARTS.indexOf(n); return i < 0 ? 99 : i; };

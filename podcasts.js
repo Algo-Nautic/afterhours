@@ -193,7 +193,9 @@
  setTimeout(wake, 4000);
  // Opens the page with this search done, for other parts of the app.
  const find = q => { query = String(q || '').trim(); C().go('podcasts'); const i = document.querySelector('#outPage .po-find input'); if (i) i.value = query; clearTimeout(wait); return search(); };
- // The latest episodes of a show, for lists elsewhere in the app. Nothing is followed or kept by asking.
- const peek = id => O.json(`https://itunes.apple.com/lookup?id=${id}&country=${O.country}&entity=podcastEpisode&limit=25`).then(d => { const s = know(found(d)).find(x => x.id === id); return episodes(d).filter(e => !e.show || e.show === id).map(e => ({ ...slim(e), show: id, name: s?.name || '', art: s?.art || '' })); });
+ // The latest episodes of several shows in one question, for lists elsewhere in the app: {show: episodes}. Nothing is followed or kept by asking.
+ const peek = (ids, each = 20) => O.json(`https://itunes.apple.com/lookup?id=${ids.join(',')}&country=${O.country}&entity=podcastEpisode&limit=${each}`).then(d => {
+  const all = {}; for (const s of know(found(d))) if (ids.includes(s.id)) all[s.id] = []; for (const e of episodes(d)) all[e.show]?.push({ ...slim(e), name: showOf(e.show)?.name || '', art: about.get(e.show)?.art || '' }); return all;
+ });
  G.AfterhoursPodcasts = Object.freeze({ paint, check, follow, play, find, peek, going: () => going(doc), open: s => { know([s]); C().go('show:' + s.id); } });
 })(typeof window === 'undefined' ? globalThis : window);
