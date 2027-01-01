@@ -19,8 +19,8 @@ const sameMarkers=(a,b)=>{const x=markers(a),y=markers(b);return [...x].every(m=
 const START_GRACE=30000,STALL=60000,BUDGET=540000,IDLE=20*60*1000,BATCH=3,MAX_CANDIDATES=24,PATIENT=240000;
 // slskd stops at 100 answers unless told otherwise, which hides most copies of a well-known song.
 const LIMITS={responseLimit:250,fileLimit:10000};
-// The short search that runs beside the full one: it ends at 50 answers or after three seconds, so the first songs are there early.
-const QUICK={wait:3000,pollMs:300,limits:{responseLimit:50,fileLimit:2000}};
+// The short search that runs before the full one: it ends at 30 answers or after three seconds, so the first songs are there early.
+const QUICK={wait:3000,pollMs:300,limits:{responseLimit:30,fileLimit:1000}};
 const LOSSLESS={flac:'FLAC',wav:'WAV',aif:'AIFF',aiff:'AIFF',ape:'APE',wv:'WavPack',tta:'TTA',alac:'ALAC'},LOSSY={mp3:'MP3',m4a:'AAC',aac:'AAC',ogg:'OGG',oga:'OGG',opus:'Opus',wma:'WMA',mpc:'Musepack',mp2:'MP2'};
 // What a shared file is, from its name and what its peer reports. quality: 2 lossless, 1 MP3 320, 0 any other audio; null: not audio.
 export function formatOf(file){
@@ -151,17 +151,19 @@ export async function collectResponses({api,text,wait=15000,settle=15000,pollMs=
   const found=await api(p+'/responses').catch(()=>api(p+'/responses'));check(Array.isArray(found),'Soulseek search could not be read');return found;
  }finally{if(!ended)await api(p,'PUT').catch(()=>{});api(p,'DELETE').catch(()=>{});}
 }
-// The full result, in the order of what was shown first: a song never leaves its place, new ones come after it.
+// The full result, in the order of what was shown first: a song keeps its place and its
+// name and length, by which the player knows it when Get was tapped early; new ones come after it.
 export function keepPlaces(first,full){
- const left=new Set(full),kept=first.map(g=>{const now=findGroup([...left],g);if(now)left.delete(now);return now||g;});
+ const left=new Set(full),kept=first.map(g=>{const now=findGroup([...left],g);if(now)left.delete(now);return now?{...now,title:g.title,artist:g.artist,album:g.album,duration:g.duration}:g;});
  return [...kept,...left];
 }
-// Two searches for the same words side by side: the short one is shown while the full one is still collecting.
+// Two searches for the same words: a short one, shown while the full one is still collecting. One after the other, because
+// Render's free processor is so small that side by side they slow each other down.
 export async function searchGroups({api,text,peers,onGroups=()=>{},collect=collectResponses}){
- let first=[],over=false;
- const quick=collect({api,text,...QUICK}).then(r=>{if(!over){first=groupSources(r,peers);if(first.length)onGroups(first);}}).catch(()=>{});
- try{const full=groupSources(await collect({api,text}),peers);over=true;return keepPlaces(first,full);}
- catch(e){await quick;if(first.length)return first;throw e;}
+ let first=[];
+ try{first=groupSources(await collect({api,text,...QUICK}),peers);if(first.length)onGroups(first);}catch{}
+ try{return keepPlaces(first,groupSources(await collect({api,text}),peers));}
+ catch(e){if(first.length)return first;throw e;}
 }
 // Peers' file names often have no accents or apostrophes, and Soulseek compares words literally.
 export const plainWords=s=>/\p{Script=Latin}/u.test(s)?s.normalize('NFKD').replace(/\p{M}/gu,'').replace(/'/g,' ').replace(/\s+/g,' ').trim():s;
