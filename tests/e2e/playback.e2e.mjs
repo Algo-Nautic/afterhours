@@ -672,6 +672,7 @@ const tests={
   if(process.env.SHOTS){await sleep(500);await p.screenshot({path:process.env.SHOTS+'/stars-page.png'})}
   await p.evaluate(()=>{view='pl:st2';render()});await p.click('#cxHeader [data-cx=star]');assert.equal(await p.getAttribute('#cxHeader [data-cx=star]','aria-pressed'),'true');assert.deepEqual(await menu(),['Late <b>drive</b>','Gym']);
   assert(await p.evaluate(()=>{const y=s=>document.querySelector('#cxHeader '+s).getBoundingClientRect(),a=y('.cx-star'),b=y('[data-cx=head-more]');return b.left>=a.right-16&&Math.abs(a.top+a.height/2-b.top-b.height/2)<4}),'star and ··· share one line');
+  assert(await p.evaluate(()=>{const row=document.querySelector('#cxHeader .cx-actions'),[a,b]=row.querySelectorAll('button');a.style.letterSpacing=b.style.letterSpacing='2px';const t=[...row.children].map(x=>{const r=x.getBoundingClientRect();return r.top+r.height/2}),ok=Math.max(...t)-Math.min(...t)<4;a.style.letterSpacing=b.style.letterSpacing='';return ok}),'one line also with a wider font');
   if(process.env.SHOTS){await sleep(500);await p.screenshot({path:process.env.SHOTS+'/stars-list.png'})}
   await p.click('#cxHeader [data-cx=star]');assert.deepEqual(await menu(),['Late <b>drive</b>']);
   await p.reload();await p.waitForFunction(()=>document.querySelectorAll('#playlistNav [data-view]').length===1,null,{timeout:30000});assert.deepEqual(await menu(),['Late <b>drive</b>']);
