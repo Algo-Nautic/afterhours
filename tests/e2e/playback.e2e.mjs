@@ -232,6 +232,20 @@ const tests={
   });
   const gap=longestClockGap(r.samples);assert.deepEqual(r.sw,['Short 01','Short 02']);assert.deepEqual(r.plays,r.expected,'one start per recording');
   assert(r.gapless>=1,'gapless was used: '+r.trail.replaceAll('\n',' | '));assert(gap.ms<120,'longest media-clock gap '+JSON.stringify(gap)+'; transitions: '+r.trail.replaceAll('\n',' | '));assert.equal(r.vol,.5);},
+ async 'gapless on a slow device: a song started far too early waits for its turn, and a pause or a seek ends the wait'(p0,rig,b){
+  // This device is said to need 1.4 s to start a song; it needs far less, so the next song is ready long before the old one is over.
+  await p0.evaluate(()=>{localStorage['afterhours:start-lead-v1']='1.4'});await p0.close();const p=await open(b.ctx,rig,{unlock:false});
+  await cachedAll(p,'Short 00','Short 01','Short 02','Short 03');
+  const run=()=>p.evaluate(async()=>{const tail=AfterhoursPlayback.players()[0],seen={held:0,ran:0,tailEnd:0,rate:null};const from=current.id;audio.currentTime=audio.duration-5;
+   await T.until(()=>current&&current.id!==from&&!audio.paused&&audio.readyState>2,9000);const t0=performance.now();
+   while(!tail.paused&&!tail.ended&&tail.src&&performance.now()-t0<4000){const left=tail.duration-tail.currentTime;if(audio.playbackRate===0){seen.held++;seen.ran=Math.max(seen.ran,audio.currentTime)}if(Number.isFinite(left))seen.tailEnd=left;await new Promise(r=>setTimeout(r,8))}
+   await T.until(()=>audio.currentTime>.3,3000);seen.rate=audio.playbackRate;return seen});
+  await p.evaluate(async()=>{view='all';render();queue=['Short 01','Short 02','Short 03'].map(t=>T.byTitle(t).id);for(const n of ['Short 00','Short 01','Short 02','Short 03'])await AfterhoursVault.holdBlob(T.byTitle(n).vault)});await play(p,'Short 00');
+  const r=await run();assert(r.held>5,'the next song waits: '+JSON.stringify(r));assert(r.ran<.05,'at its first moment: '+JSON.stringify(r));assert(r.tailEnd<.15,'the old song is heard to its end: '+JSON.stringify(r));assert.equal(r.rate,1);
+  const wait=()=>p.evaluate(async()=>{const from=current.id;await new Promise(r=>setTimeout(r,300));audio.currentTime=audio.duration-5;const t0=performance.now();while(performance.now()-t0<9000){if(current&&current.id!==from&&audio.playbackRate===0&&audio.readyState>2)return true;await new Promise(r=>setTimeout(r,5))}return false});
+  // by now it has learnt that this device is quick; a wait, however short, can still be interrupted
+  if(await wait()){await p.evaluate(()=>AfterhoursPlayer.pause());await sleep(200);assert.equal(await p.evaluate(()=>audio.playbackRate),1,'a pause ends the wait');await p.evaluate(()=>AfterhoursPlayer.resume());assert(await moving(p),'and the song goes on')}
+  if(await wait()){await p.evaluate(()=>AfterhoursPlayer.seek(3));await sleep(300);assert.equal(await p.evaluate(()=>audio.playbackRate),1,'a seek ends the wait');assert(await moving(p));}},
  async 'crossfade blends two songs and restores the volume'(p){
   await p.evaluate(()=>{AfterhoursPlayback.setCrossfade(2);view='all';render();queue=[T.byTitle('Short 01').id]});await play(p,'Short 00');
   const r=await p.evaluate(async()=>{const g=AfterhoursPlayback.players()[0],real=Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype,'volume').get;let both=0,min=1;await T.until(()=>{if(current?.title==='Short 01'&&!g.paused&&!audio.paused){both++;min=Math.min(min,real.call(audio))}return current?.title==='Short 01'&&audio.currentTime>2.25},25000);return {both,min,end:real.call(audio),paused:g.paused}});

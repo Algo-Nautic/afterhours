@@ -27,11 +27,11 @@ Updated 29 December 2026. Everything is on `main`: the playback fixes, the playe
 - 2 January 2027: music videos on the cover in Now Playing (`song-video.js`), from Apple’s public catalogue: silent, 30 seconds, repeated. Automated-tested with a stand-in; that the sound goes on beside the silent video on a real iPhone: physical device required.
 - 2 January 2027: Search finds a song by a line of its lyrics (“By lyrics”, `findall.js`). Lyrics on this device are searched from two words on (`AfterhoursLyrics.search`); from four words on the importer is asked (`POST /v1/lyrics`, `ops-render/lyrics.mjs`), so it needs the importer from this commit or later. An older one leaves that part out. Automated-tested with mocks.
 - 2 January 2027: Flow (`flow-door.js`, `flow/`, docs/FLOW.md): a full-screen feed of Drive's videos, 22 LeetCode problems and 34 system-design lessons, with reviews, progress and your own sources. `audio-focus.js` decides who has the sound; Drive's videos use it too. Automated-tested with stand-ins for YouTube and the Internet Archive; sound hand-over, AirPods, Watch and lock screen on a real iPhone: physical device required.
+- 2 January 2027: AH-B29 done: on computers the next song is opened early and waits at its first moment (speed 0) until the old one ends (`hold` in `playback.js`). If GitHub’s gapless check still fails at random, reopen it.
 
 ## Next
 
-1. AH-B29: silence between songs on a slow computer; GitHub's gapless check fails at random because of it. Do not loosen the check.
-2. The best open ideas in [IDEAS.md](IDEAS.md); AH-R09 smaller, faster start.
+1. The best open ideas in [IDEAS.md](IDEAS.md); AH-R09 smaller, faster start.
 
 ## Waiting for the owner
 
