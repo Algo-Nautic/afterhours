@@ -260,11 +260,12 @@ export function runSoulseekPilot({request,tmp,stage,username,password,peers,bina
   accept:async(file,h,best)=>{const candidate=await validateAudio(file,request,h.sha256,{allowAlternateRelease:true,anyFormat:true,pathHint:best.filename});return {file:candidate.file||file,bytes:candidate.bytes||h.bytes,sha:h.sha256,candidate};}}));
 }
 // A downloaded file, made playable, with the names in its own tags.
-export async function acceptAny(file,h,item){
+export async function acceptAny(file,h,item,tried=new Set()){
+ check(!tried.has(h.sha256),'Downloaded copy is one that was turned down before');
  const tags=await readTags(file);let prepared;
  try{prepared=await prepareOwned(file,h.sha256,{any:true});}catch(e){throw Error('Downloaded copy is not usable: '+String(e.message).slice(0,120));}
  check(!item.duration||Math.abs(prepared.verification.duration-item.duration)<=6,'Downloaded copy has another length than the one listed');
- return {prepared,meta:nameSong(item,tags)};
+ return {prepared,meta:nameSong(item,tags),size:h.bytes};
 }
 // Names for the library. A catalogue song keeps its own; for a file, its tags beat what was guessed from its path,
 // unless they hide which version it is.
@@ -274,11 +275,16 @@ export function nameSong(item,tags={}){
  return {title:!item.catalogue&&clean(tags.title)&&!sameMarkers(tags.title,item.title)?clean(item.title):pick('title'),artist:pick('artist')||'Unknown artist',album:pick('album')||'Single'};
 }
 // One song exactly as it was listed (or named by a catalogue), in any format, without a MusicBrainz recording.
-export function runSoulseekGrab({item,sources,tmp,stage,username,password,peers,binary='/slskd/slskd'}){
- return withClient({username,password,peers,binary,stage},async job=>{
-  let candidates=sources||[];
-  if(!candidates.length&&item.text){stage('searching Soulseek');candidates=findGroup(await searchGroups(job.c,item.text,peers),item)?.sources||[];}
-  if(!candidates.length)candidates=await findCandidates(job,{title:item.title,artist:item.artist,versions:[{title:item.title,artist:item.artist,album:item.album,duration:item.duration}]},peers,stage);
-  return fetchBest(job,{candidates,tmp,stage,accept:(file,h)=>acceptAny(file,h,item)});
- });
+// tried: sizes and hashes of copies that were heard and turned down. The same file shared by someone else has the same size.
+export async function grabCandidates(job,{item,sources,tried=new Set(),peers,stage=()=>{},collect}){
+ const fresh=list=>(list||[]).filter(x=>!tried.has(x.size));
+ let found=fresh(sources);
+ if(!found.length&&item.text){stage('searching Soulseek');found=fresh(findGroup(await searchGroups({api:job.api,text:item.text,peers,...(collect?{collect}:{})}),item)?.sources);}
+ if(!found.length)found=fresh(await findCandidates(job,{title:item.title,artist:item.artist,versions:[{title:item.title,artist:item.artist,album:item.album,duration:item.duration}]},peers,stage));
+ check(found.length,'Soulseek search found no other copy of this song');
+ return found;
+}
+export function runSoulseekGrab({item,sources,tried,tmp,stage,username,password,peers,binary='/slskd/slskd'}){
+ return withClient({username,password,peers,binary,stage},async job=>
+  fetchBest(job,{candidates:await grabCandidates(job,{item,sources,tried,peers,stage}),tmp,stage,accept:(file,h)=>acceptAny(file,h,item,tried)}));
 }

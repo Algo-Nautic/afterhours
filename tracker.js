@@ -217,6 +217,9 @@
   const lyrics = text => cloudPost('/v1/lyrics', { text });
   // One song exactly as listed there, or one that has no exact MusicBrainz recording. The answer's number names it in /v1/status.
   const grab = body => cloudPost('/v1/grab', body);
+  // A song asked for with `hold` waits at the importer until you have heard it: where to hear it, and your answer.
+  const hearUrl = at => /^\/v1\/hear\/[0-9a-f]{64}$/.test(at) ? RENDER + at.slice(1) : '';
+  const keep = (requestNumber, yes) => cloudPost('/v1/keep', { requestNumber, keep: !!yes });
   // Creative Commons songs by style, and how the importer is doing (stock.js).
   const free = styles => cloudPost('/v1/free', { styles }), status = () => cloudPost('/v1/status');
   const cloudState = () => ({ connected: !!importerKey(), cloud, error: cloudErr, sent: sentMap(), reqId });
@@ -609,5 +612,5 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
   }
   if (!mountFeatChip() || !q('#lyricsChip')) { const mo = new MutationObserver(() => { if (q('#lyricsChip') && q('#featuresChip') && q('#lyricsChip').nextElementSibling !== q('#featuresChip')) q('#lyricsChip').after(q('#featuresChip')); if (mountFeatChip() && q('#lyricsChip')) mo.disconnect(); }); mo.observe(doc.body, { childList: true, subtree: true }); setTimeout(() => mo.disconnect(), 15000); }
 
-  W.AfterhoursTracker = { open: openTracker, features: openFeatures, close: closeOverlay, arrived, inLibrary, notify: askNotify, loadHistory: () => loadHist.slice(), kick, warm, soulseek, lyrics, grab, free, status, retry, cloudState, refreshLibrary: () => refresh(true, true) };
+  W.AfterhoursTracker = { open: openTracker, features: openFeatures, close: closeOverlay, arrived, inLibrary, notify: askNotify, loadHistory: () => loadHist.slice(), kick, warm, soulseek, lyrics, grab, keep, hearUrl, free, status, retry, cloudState, refreshLibrary: () => refresh(true, true) };
 })();
