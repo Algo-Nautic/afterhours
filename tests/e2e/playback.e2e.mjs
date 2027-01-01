@@ -73,6 +73,16 @@ const tests={
   broken=true;await p.click('[data-fa-ai="0"]');await p.waitForFunction(()=>/Couldn’t load that artist/.test(document.getElementById('toast').textContent));
   assert.equal(await p.locator('.fa-panel .fa-skel').count(),0);assert(urls.some(u=>u.searchParams.get('attribute')==='artistTerm'&&u.searchParams.get('term')==='Xania Monet'),'their own songs are asked for');
  },
+ async 'search: the first Soulseek songs show while it goes on looking, and opening the app wakes the importer'(p){
+  let done=false,warm=0;const it=(title,o={})=>({title,artist:'B',album:'',duration:60,format:'FLAC',peers:3,path:'x',...o});
+  await p.route(u=>u.hostname==='itunes.apple.com',r=>r.abort());
+  await p.route(u=>u.hostname==='afterhours-https-import.onrender.com',r=>{const h={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'};if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers:h});const at=new URL(r.request().url()).pathname;if(at==='/v1/warm')warm++;
+   return r.fulfill({headers:h,json:at==='/v1/search'?{state:done?'done':'searching',items:done?[it('One'),it('Two')]:[it('One')]}:{busy:false,queue:[],recentAttempts:[]}})});
+  await p.evaluate(()=>{localStorage['afterhours:importer-key-v1']='"synthetic"';document.dispatchEvent(new Event('visibilitychange'))});
+  for(let k=0;k<40&&!warm;k++)await sleep(200);assert.equal(warm,1,'without touching the search box');
+  await p.fill('#search','one two');await p.click('.fa-ask');await p.waitForSelector('[data-fs="0"]');await p.waitForFunction(()=>document.querySelector('.fa-slsk .fa-msg').textContent==='Looking for more…');
+  done=true;await p.waitForSelector('[data-fs="1"]');await p.waitForFunction(()=>document.querySelector('.fa-slsk .fa-msg').hidden);assert.equal(warm,1,'not again within two minutes');
+ },
  async 'search: a song fetched from the Soulseek list shows up as soon as it is stored, with no other request open'(p){
   await p.route(u=>u.hostname==='itunes.apple.com',r=>r.abort());
   await p.route(u=>u.hostname==='afterhours-https-import.onrender.com',r=>{const h={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'};if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers:h});const at=new URL(r.request().url()).pathname;

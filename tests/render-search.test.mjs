@@ -1,6 +1,6 @@
 // Free-text Soulseek search: files become songs, and the route is private, polled and never downloads. Mocks only.
 import assert from 'node:assert/strict';
-import {describeFile,groupFiles,collectResponses} from '../ops-render/pilot.mjs';
+import {describeFile,groupFiles,collectResponses,searchGroups} from '../ops-render/pilot.mjs';
 import {createServer} from '../ops-render/server.mjs';
 const d=f=>{const x=describeFile(f);return [x.title,x.artist,x.album]};
 assert.deepEqual(d('@@a\\Music\\Radiohead\\OK Computer\\02 - Karma Police.flac'),['Karma Police','Radiohead','OK Computer']);
@@ -24,6 +24,16 @@ assert.deepEqual(groupFiles(res,new Set(['b'])).map(x=>x.peers),[1,1],'only appr
  assert.deepEqual(await collectResponses({api,text:'x',nap,now}),[{username:'a'}]);assert(t<20000);assert.equal(log.filter(x=>x.startsWith('POST')).length,2,'a refused start is tried again');
  assert(log.indexOf('PUT /searches/s1')<log.indexOf('GET /searches/s1/responses')&&log.at(-1)==='DELETE /searches/s1',log.join());
  await assert.rejects(collectResponses({api:async(r,m)=>m==='POST'?{id:'s'}:null,text:'x',nap,now}),/did not finish/);}
+
+// A short search beside the full one: its songs are shown early and keep their places; either one may fail.
+{const many=(...names)=>names.map(([u,t,l=200])=>({username:u,files:[file('m\\X\\Al\\'+t+'.mp3',{length:l})]})),names=g=>g.map(x=>[x.title,x.users.size]);
+ const go=async(quick,full)=>{const shown=[],asks=[];let out;try{out=names(await searchGroups({api:null,text:'x',peers:any,onGroups:g=>shown.push(names(g)),collect:async o=>{asks.push(o);const short=!!o.limits;await new Promise(r=>setTimeout(r,short?1:20));const r=short?quick:full;if(!r)throw Error('down');return r;}}));}catch(e){out=e.message;}return {shown,out,asks};};
+ let x=await go(many(['a','One'],['b','Two'],['c','Gone']),many(['a','One'],['b','Two'],['d','Two'],['e','New'],['f','New'],['g','New']));
+ assert.deepEqual(x.shown,[[['One',1],['Two',1],['Gone',1]]]);assert.deepEqual(x.out,[['One',1],['Two',2],['Gone',1],['New',3]],'places stay, peers are counted again, new songs follow');
+ assert(x.asks[0].limits.responseLimit<=50&&x.asks[0].wait<=3000&&!x.asks[1].limits,'one short, one full');
+ x=await go(null,many(['a','One']));assert.deepEqual([x.shown,x.out],[[],[['One',1]]]);
+ x=await go(many(['a','One']),null);assert.deepEqual(x.out,[['One',1]],'the early songs stay when the full search fails');
+ x=await go(null,null);assert.equal(x.out,'down');x=await go([],[]);assert.deepEqual([x.shown,x.out],[[],[]]);}
 
 let calls=[],finish,fail=false;const conf={bearer:'k',soulseekUser:'u',soulseekPass:'pw',soulseekPeers:any,allowed:new Set()};
 const server=createServer({config:()=>conf,runSoulseekPilot:async()=>{throw Error('must not download')},searchSoulseek:async o=>{calls.push(o.text);if(fail)throw Error('x');o.onGroups([{title:'early'}]);return new Promise(r=>finish=()=>r([{title:'final',sources:[{username:'secret'}]}]))}});

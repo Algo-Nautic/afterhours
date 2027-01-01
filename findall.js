@@ -598,9 +598,9 @@ ${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metada
         if (r.data.state === 'failed') return say('Soulseek did not answer. Tap to search again.');
         if (r.data.state === 'done') { a.none = !r.data.soulseekDown && !items.some(x => !x.origin); paintWho(); }
         if (r.data.state === 'done') return say(items.length ? r.data.soulseekDown ? 'Soulseek did not answer. These come from the other sources.' : '' : 'Nothing on Soulseek or the other sources for these words. Try fewer words.');
-        say('Searching Soulseek…');
+        say(a.found.some(s => !s.origin) ? 'Looking for more…' : 'Searching Soulseek…');
       }
-      await nap(r?.status !== 200 ? 4000 : a.found.length ? 1500 : 600);
+      await nap(r?.status !== 200 ? 4000 : a.found.some(s => !s.origin) ? 1500 : 600);
     }
     if (here()) say('The importer did not answer. Tap to search again.');
   }
