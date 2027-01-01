@@ -214,8 +214,9 @@
   const grab = body => cloudPost('/v1/grab', body);
   const cloudState = () => ({ connected: !!importerKey(), cloud, error: cloudErr, sent: sentMap(), reqId });
   const PHASE_STEP = p => /publish|encrypt|reserv|verif|check/.test(p) ? 3 : /search|soulseek|transfer|download|candidate|client/i.test(p) ? 2 : 1;
-  async function refresh(force) {
-    if (W.AfterhoursVault?.refresh && (force || Date.now() - lastVault > 60000) && reqs().some(x => !inLibrary(x))) {
+  // arrived: a song is known to be stored. One fetched from the Soulseek list is not among the requests, so they are not asked.
+  async function refresh(force, arrived = false) {
+    if (W.AfterhoursVault?.refresh && (force || Date.now() - lastVault > 60000) && (arrived || reqs().some(x => !inLibrary(x)))) {
       lastVault = Date.now();
       try { if (W.AfterhoursRefreshLibrary) await W.AfterhoursRefreshLibrary(); else { await AfterhoursVault.refresh(); try { render(); } catch {} } } catch {}
     }
@@ -601,5 +602,5 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
   }
   if (!mountFeatChip() || !q('#lyricsChip')) { const mo = new MutationObserver(() => { if (q('#lyricsChip') && q('#featuresChip') && q('#lyricsChip').nextElementSibling !== q('#featuresChip')) q('#lyricsChip').after(q('#featuresChip')); if (mountFeatChip() && q('#lyricsChip')) mo.disconnect(); }); mo.observe(doc.body, { childList: true, subtree: true }); setTimeout(() => mo.disconnect(), 15000); }
 
-  W.AfterhoursTracker = { open: openTracker, features: openFeatures, close: closeOverlay, arrived, inLibrary, notify: askNotify, loadHistory: () => loadHist.slice(), kick, warm, soulseek, grab, retry, cloudState, refreshLibrary: () => refresh(true) };
+  W.AfterhoursTracker = { open: openTracker, features: openFeatures, close: closeOverlay, arrived, inLibrary, notify: askNotify, loadHistory: () => loadHist.slice(), kick, warm, soulseek, grab, retry, cloudState, refreshLibrary: () => refresh(true, true) };
 })();

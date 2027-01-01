@@ -71,7 +71,18 @@ const tests={
   await p.fill('#search','ai artists');await p.waitForSelector('[data-fa-ai]');assert.equal(await p.locator('[data-fa-ai]').count(),6);assert.match(await p.locator('.fa-panel').innerText(),/reported as made with AI/);await p.waitForFunction(()=>!document.querySelector('.fa-panel .fa-song'));assert.doesNotMatch(await p.locator('.fa-panel').innerText(),/Nothing in the catalogue/);
   if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/ai.png',fullPage:true});
   broken=true;await p.click('[data-fa-ai="0"]');await p.waitForFunction(()=>/Couldn’t load that artist/.test(document.getElementById('toast').textContent));
-  assert.equal(await p.locator('.fa-panel .fa-skel').count(),0);assert.equal(urls.at(-1).searchParams.get('term'),'Xania Monet');
+  assert.equal(await p.locator('.fa-panel .fa-skel').count(),0);assert(urls.some(u=>u.searchParams.get('attribute')==='artistTerm'&&u.searchParams.get('term')==='Xania Monet'),'their own songs are asked for');
+ },
+ async 'search: a song fetched from the Soulseek list shows up as soon as it is stored, with no other request open'(p){
+  await p.route(u=>u.hostname==='itunes.apple.com',r=>r.abort());
+  await p.route(u=>u.hostname==='afterhours-https-import.onrender.com',r=>{const h={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'};if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers:h});const at=new URL(r.request().url()).pathname;
+   if(at==='/v1/search')return r.fulfill({headers:h,json:{state:'done',items:[{title:'Fresh',artist:'Band',album:'',duration:60,format:'FLAC',peers:3,path:'x'}]}});if(at==='/v1/grab')return r.fulfill({status:202,headers:h,json:{status:'queued',requestNumber:'gfresh',position:1}});
+   return r.fulfill({headers:h,json:{busy:false,queue:[],job:{requestNumber:'gfresh',phase:'published'},recentAttempts:[{requestNumber:'gfresh',phase:'published',publishedNumber:901,updatedAt:new Date().toISOString()}]}})});
+  await p.evaluate(()=>{localStorage['afterhours:importer-key-v1']='"synthetic"';localStorage['afterhours:onetap-consent-v1']='1';window.looked=0;
+   window.AfterhoursRefreshLibrary=async()=>{looked++;const t=T.byTitle('Long 01');if(!tracks.some(x=>x.id==='fresh'))tracks=[...tracks,{...t,id:'fresh',title:'Fresh',artist:'Band',vault:{...t.vault,requestNumber:901}}]}});
+  assert.equal(await p.evaluate(()=>AfterhoursDiscovery.requests().length),0);
+  await p.fill('#search','fresh');await p.click('.fa-ask');await p.click('[data-fs="0"]');
+  await p.waitForFunction(()=>document.querySelector('[data-fs="0"]').textContent==='▶',null,{timeout:15000});assert(await p.evaluate(()=>looked>0));
  },
  async 'search: Soulseek can be asked for the typed words, also for a song you own'(p){
   const found=[{title:'Long 01',artist:'Artist 1',album:'Album 1',duration:60,flac:true,peers:12,path:'Artist 1/Album 1/01 - Long 01.flac'},{title:'Long 01 (Live)',artist:'<b>rips</b>',album:'Bootlegs',duration:64,flac:false,format:'OGG 192',peers:1,path:'rips/Bootlegs/Artist 1 - Long 01 (Live).ogg'},{title:'Long 01',artist:'Open Band',album:'Netlabel',duration:90,flac:true,format:'FLAC',peers:1,origin:'Internet Archive',path:'a/b/c.flac'},...[1,2].map(i=>({title:'Heard '+i,artist:'Open',album:'',duration:20,format:'MP3 320',peers:1,origin:'Audius',path:'h',stream:'https://api.audius.co/v1/tracks/h'+i+'/stream'})),...Array.from({length:38},(_,i)=>({title:'More '+i,artist:'Z',album:'',duration:100+i,format:'MP3 192',peers:1,path:'z'}))],asks=[],sent=[],grabs=[];let old=false;
