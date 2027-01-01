@@ -140,6 +140,8 @@ An independent limited FLAC upgrade pass can replace earlier compressed versions
 
 [Next session](docs/NEXT-SESSION.md) · [architecture](docs/ARCHITECTURE.md) · [features](docs/FEATURE-INVENTORY.md) · [audit](docs/AUDIT.md) · [bugs](docs/BUG-TRACKER.md) · [24-month roadmap](docs/ROADMAP-24-MONTHS.md) · [test results](docs/TEST-RESULTS.md) · [performance](docs/PERFORMANCE-BASELINE.md)
 
+The side menu lists only the playlists you star (☆ on the Playlists page or on a playlist). Stars are kept on each device.
+
 Favourites and playlists are kept in step between your devices, end-to-end encrypted, once the library is unlocked. Settings shows when they were last saved.
 
 ## Working with multiple coding agents
