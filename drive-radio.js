@@ -46,7 +46,7 @@
  // A locked phone reports the clock only now and then: a song that ended unseen still ended by itself.
  audio.addEventListener('ended', () => { if (!s || talking() || current?.id !== want) return; closeTo = true; const was = s; setTimeout(() => { if (s === was) next(); }, 0); }, true); // also when the player has nothing of its own to go on with
  audio.addEventListener('loadedmetadata', () => { if (s && !talking() && current?.id === want) heard = true; }); // from here the clock is this song's
- audio.addEventListener('play', () => { if (!s || talking() || !current || current.id === want) return paint(); closeTo ? next() : stop(); }); // the player was quicker than we were, or it was you
+ audio.addEventListener('play', () => { if (audio.paused) return; if (!s || talking() || !current || current.id === want) return paint(); closeTo ? next() : stop(); }); // the player was quicker than we were, or it was you
 
  function draw() {
   box.innerHTML = `<div class="dv-bar"><span>Pep radio</span><button type="button" data-pr="hide" aria-label="Hide, the radio goes on">✕</button></div><div class="pr-mid"><div class="pr-art"></div><span class="pr-kind"><span class="pr-eq" aria-hidden="true"><i></i><i></i><i></i></span><span data-kind></span></span><h2 class="pr-title"></h2><p class="pr-by"></p><div class="pr-line" aria-hidden="true"><i></i></div><p class="pr-next"></p></div><div class="dv-foot"><div class="pr-moods" role="group" aria-label="How do you feel">${L.MOODS.map(m => `<button type="button" data-prm="${m.id}">${esc(T.feel[m.id])}</button>`).join('')}</div><div class="dv-row"><button type="button" class="dv-go" data-pr="toggle"></button><button type="button" data-pr="next"></button><button type="button" data-pr="stop">Stop</button></div></div>`;
