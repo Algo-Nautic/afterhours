@@ -16,4 +16,8 @@ assert.deepEqual(pick([it('NoLicence', 'X', ['hiphop'], { licence: '' }), it('Fa
 // another artist's turn
 assert.deepEqual(pick([it('Again', 'X', ['hiphop'], { rank: 1 }), it('Other', 'Y', ['hiphop'], { rank: 30 })], { log: { 'q|x': { a: 'X', at: 1 } } }), ['Other', 'Again']);
 assert.deepEqual(pick([it('Far', 'X', ['polka'], { rank: 90 })]), [], 'nothing fits: nothing is fetched'); assert.deepEqual(pick(undefined), []);
+// “5 or more”: what is left of the songs' half, over the days left; 5 when little or nothing is known
+const day = d => new Date('2027-01-' + d + 'T12:00:00Z'), use = (mb, month = '2027-01') => ({ month, rawBytesReserved: mb * 1e6, maxRawBytes: 2.5e9 });
+assert.equal(S.daily(use(63), day('02')), 6); assert.equal(S.daily(use(700), day('02')), 5); assert.equal(S.daily(use(2400), day('02')), 5); assert.equal(S.daily(use(300), day('25')), 12, 'never a flood');
+assert.equal(S.daily(use(2400, '2026-12'), day('02')), 6, 'a new month starts at nothing'); assert.equal(S.daily(null, day('02')), 5);
 console.log('stock ok');
