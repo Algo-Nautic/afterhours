@@ -85,6 +85,9 @@ On by default; turn off with **Settings → Lyrics → Find lyrics automatically
 ### What Apple sees (song videos)
 On unless you turn it off, and off with Reduce Motion or Save Data until you turn it on: the **Video** switch on the cover in Now Playing. While that cover is on screen and a song plays, the browser asks Apple’s public catalogue (`itunes.apple.com`) for its music video: artist, title and your country, from your IP. The clip is loaded from Apple’s video servers. Answers are kept on this device for two to four weeks. With the switch off nothing is asked.
 
+### What NetEase sees (search by lyrics)
+When you type four words or more in Search (three: only after you tap “Search lyrics for these words”), your importer asks NetEase Cloud Music's public search, in China, which songs have those words in their lyrics (`POST /v1/lyrics`, `ops-render/lyrics.mjs`). NetEase sees the typed words from the importer's IP: no account, device id, library or history. Without a connected importer nothing is sent. Questions about your own listening are never sent. The covers in that list load from NetEase's picture server straight to your browser, without a referrer, so that server sees your IP. Lyrics already kept on this device are searched on the device. Answers are kept in the importer's memory for a day and the words are not logged.
+
 ## 3. GitHub vault repositories
 `Algo-Nautic/afterhours-media` and `Algo-Nautic/afterhours-stream`, plus the overflow vaults `Algo-Nautic/afterhours-stream-2` to `-48` and `Algo-Nautic/afterhours-media-2` (all private; the code refuses any other repo). They hold the encrypted catalogue and audio. Read by the browser with your fine-grained read-only token; decrypted on device with your passphrase. GitHub sees repo access (IP, token, file names/sizes), not plaintext. The Yearbook never writes to these repos and its deletion controls never touch them.
 
