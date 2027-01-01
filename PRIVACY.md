@@ -79,6 +79,9 @@ The same foundation as MusicBrainz, and also only through your Worker: the publi
 ### What LRCLIB sees (automatic lyrics)
 On by default; turn off with **Settings → Lyrics → Find lyrics automatically**. When it is on and a track has no lyrics of its own, the browser asks `lrclib.net` for that recording: artist, title, album and duration, sent from your IP with no cookies or referrer. No ids, listening history or secrets. Results (and "not found" markers) are cached in the IndexedDB database `afterhours-lyrics` on this device only; lyrics you paste stay there too. Switch: localStorage `afterhours:lyrics-online` (`0` = off).
 
+### What NetEase sees (search by lyrics)
+When you type four words or more in Search (three: only after you tap “Search lyrics for these words”), your importer asks NetEase Cloud Music's public search, in China, which songs have those words in their lyrics (`POST /v1/lyrics`, `ops-render/lyrics.mjs`). NetEase sees the typed words from the importer's IP: no account, device id, library or history. Without a connected importer nothing is sent. Questions about your own listening are never sent. The covers in that list load from NetEase's picture server straight to your browser, without a referrer, so that server sees your IP. Lyrics already kept on this device are searched on the device. Answers are kept in the importer's memory for a day and the words are not logged.
+
 ## 3. GitHub vault repositories
 `Algo-Nautic/afterhours-media` and `Algo-Nautic/afterhours-stream`, plus the overflow vaults `Algo-Nautic/afterhours-stream-2` to `-48` and `Algo-Nautic/afterhours-media-2` (all private; the code refuses any other repo). They hold the encrypted catalogue and audio. Read by the browser with your fine-grained read-only token; decrypted on device with your passphrase. GitHub sees repo access (IP, token, file names/sizes), not plaintext. The Yearbook never writes to these repos and its deletion controls never touch them.
 
