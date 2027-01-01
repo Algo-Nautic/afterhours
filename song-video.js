@@ -1,0 +1,81 @@
+'use strict';
+// song-video.js: the music video of the song that is on, without sound, moving where its cover is. Apple's public catalogue has a
+// 30-second piece of many official videos; it is repeated while the song plays. Nothing here touches the song's audio element.
+//  - asked for only while the cover can be seen and the song has already been heard for a moment, so it never delays the sound;
+//  - only the same recording counts: a remix, a live version or another artist's song of the same name is not shown;
+//  - a switch on the cover turns it off and on; off, nothing is asked. Until you choose, it stays off with Reduce Motion or Save Data.
+(function (G) {
+ const fold = s => String(s ?? '').normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+ const FEAT = /\b(?:feat\.?|ft\.|featuring|with)\s+([^()[\]]+)/i;
+ const names = s => String(s ?? '').split(/\s*(?:,|;|&|\/|\bfeat\.?|\bft\.|\bfeaturing\b|\band\b|\bx\b)\s*/i).map(fold).filter(Boolean);
+ // Pure. A title without what stands in brackets or after a dash: "Song (From “Film”) - Remastered 2011" is "Song".
+ const plain = s => { const t = String(s ?? '').replace(/\s*[([][^)\]]*[)\]]/g, '').replace(/\s+[-–—]\s+.*$/, '').trim(); return t || String(s ?? '').trim(); };
+ // Pure. What makes it another recording, looked for only outside the name itself, so "Live Forever" is not a live version.
+ const KINDS = /\b(remix|mix|live|acoustic|cover|karaoke|instrumental|unplugged|reprise|slowed|sped|lo-?fi|demo|mashup)\b/gi;
+ const kinds = s => { const all = String(s ?? ''), extra = (all.match(/[([][^)\]]*[)\]]/g) || []).join(' ') + ' ' + (/\s[-–—]\s+(.*)$/.exec(all)?.[1] || ''); return [...new Set((extra.match(KINDS) || []).map(fold))].sort().join(); };
+ // Pure. Only Apple's own video servers.
+ const clip = u => { try { const x = new URL(u); return x.protocol === 'https:' && !x.username && !x.port && /(^|\.)(itunes\.apple|mzstatic)\.com$/.test(x.hostname) ? x.href : ''; } catch { return ''; } };
+ // Pure. The address of this song's video among Apple's answers, or ''. Of several, the one closest in length.
+ function pick(results, t) {
+  const title = fold(plain(t?.title)), full = fold(t?.title), by = new Set([...names(t?.artist), ...names(FEAT.exec(t?.title || '')?.[1])]); if (!title || !by.size) return '';
+  const far = r => t.duration > 0 && r.trackTimeMillis > 0 ? Math.abs(r.trackTimeMillis / 1000 - t.duration) : 999;
+  return (Array.isArray(results) ? results : []).filter(r => r?.kind === 'music-video' && clip(r.previewUrl) && (fold(plain(r.trackName)) === title || fold(r.trackName) === full) && kinds(r.trackName) === kinds(t.title) && names(r.artistName).some(n => by.has(n))).sort((a, b) => far(a) - far(b)).map(r => clip(r.previewUrl))[0] || '';
+ }
+ const ask = (t, country) => 'https://itunes.apple.com/search?' + new URLSearchParams({ term: (String(t.artist).split(/\s*[,;&]\s*/)[0] + ' ' + plain(t.title)).slice(0, 150), entity: 'musicVideo', limit: '25', country });
+ if (typeof module !== 'undefined' && module.exports) module.exports = { plain, kinds, clip, pick, ask };
+ if (typeof window === 'undefined') return;
+
+ const D = document, now = D.getElementById('nowArt'), O = G.AfterhoursOutside; if (!now || !O) return;
+ const KEY = 'song-video-v1', WANT = 'song-video-on', DAY = 864e5, KEEP = 400, still = matchMedia('(prefers-reduced-motion:reduce)');
+ const offline = () => G.AfterhoursNetwork?.offline() ?? navigator.onLine === false;
+ const wanted = () => { const w = get(WANT, null); return typeof w === 'boolean' ? w : !still.matches && !navigator.connection?.saveData; };
+
+ // ---------- which video ----------
+ // song → [address or '', when]. What was not found is asked again after two weeks.
+ const known = t => { const k = get(KEY, {})?.[t.id]; return Array.isArray(k) && Date.now() - k[1] < (k[0] ? 30 : 14) * DAY ? k[0] && clip(k[0]) : null; };
+ function keep(t, url) { const all = get(KEY, {}) || {}; delete all[t.id]; if (url !== null) all[t.id] = [url, Date.now()]; for (const k of Object.keys(all).slice(0, -KEEP)) delete all[k]; save(KEY, all); }
+ async function find(t) {
+  const k = known(t); if (k !== null) return k;
+  for (const c of new Set([O.country, 'us'])) { const url = pick((await O.json(ask(t, c)))?.results, t); if (url) { keep(t, url); return url; } }
+  keep(t, ''); return '';
+ }
+
+ // ---------- on the cover ----------
+ const style = D.createElement('style');
+ style.textContent = '#nowArt{position:relative}#nowArt>.mv-clip{position:absolute;z-index:1;inset:0;width:100%;height:100%;object-fit:cover;border-radius:5px;opacity:0;pointer-events:none;transition:opacity .6s,scale .5s cubic-bezier(.3,1.5,.5,1)}#nowArt>.mv-clip.in{opacity:1}#nowArt.pk-scratching>:is(.mv-clip,.mv-switch){opacity:0!important}'
+  + '#nowArt>.mv-switch{position:absolute;z-index:3;left:8px;bottom:8px;min-height:44px;padding:0 6px;border:0;background:none;color:#fff}.mv-switch span{display:flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:99px;background:#0b0b0eb8;font:600 12px "DM Sans",sans-serif}.mv-switch span::before{content:"";width:7px;height:7px;border-radius:50%;box-shadow:inset 0 0 0 1.5px currentColor}.mv-switch[aria-pressed=true] span::before{background:var(--accent);box-shadow:none}'
+  + '@media(max-width:720px) and (orientation:portrait){html.rm:not(.ah-playing) #right.mobile-open:not(.rm-moving) #nowArt>.mv-clip{scale:.93}}@media(prefers-reduced-motion:reduce){#nowArt>.mv-clip{transition:none}}';
+ D.head.append(style);
+ const button = D.createElement('button'); button.type = 'button'; button.className = 'mv-switch'; button.innerHTML = '<span>Video</span>'; button.setAttribute('aria-label', 'Show the music video on the cover');
+
+ let song = null, url = '', video = null, seen = false, asking = false, since = 0, tries = 0, picked = null;
+ function drop() { const v = video; video = null; if (!v) return; v.pause(); v.remove(); v.removeAttribute('src'); v.load(); }
+ function make() {
+  const v = D.createElement('video'), mine = song; v.className = 'mv-clip'; v.muted = v.defaultMuted = v.loop = v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true'); v.tabIndex = -1; v.disablePictureInPicture = true; v.disableRemotePlayback = true; v.preload = 'auto';
+  v.addEventListener('playing', () => v.classList.add('in'));
+  // Apple moved it, or this browser cannot show it: the cover is back. A new address is looked for once.
+  v.addEventListener('error', () => { if (video !== v) return; drop(); url = ''; if (offline()) { song = null; return; } const t = current; if (t?.id === mine) keep(t, tries ? '' : null); if (tries++) paint(); else since = Date.now(); });
+  v.src = url; return v;
+ }
+ const able = t => !t.demo && !!t.title && !!t.artist;
+ function paint() {
+  // Off, the switch stays on every cover, because nothing is asked any more; on, it is there only when there is a video.
+  const mine = !!current && current.id === song, has = mine && !!url, sw = has || mine && !wanted() && able(current); if (sw) { if (button.parentNode !== now) now.append(button); const on = String(wanted()); if (button.getAttribute('aria-pressed') !== on) button.setAttribute('aria-pressed', on); } else button.remove();
+  if (!has || !wanted()) return drop();
+  const run = seen && !D.hidden && !audio.paused && !D.documentElement.classList.contains('hub-overlay-open');
+  if (!video) { if (!run) return; video = make(); }
+  if (video.parentNode !== now) now.append(video);
+  if (run && video.paused) video.play().catch(() => {}); else if (!run && !video.paused) video.pause();
+ }
+ function check() {
+  const t = current; if (t?.id !== song) { drop(); url = ''; song = t?.id ?? null; since = Date.now(); tries = 0; }
+  paint(); if (!t || url || asking || tries > 1 || !wanted() || !able(t) || !seen || D.hidden || audio.paused || offline() || Date.now() - since < 2500) return;
+  asking = true; find(t).then(u => { if (current?.id !== t.id || song !== t.id) return; url = u; if (!u) { tries = 2; if (picked === t.id) toast('No video for this song'); } paint(); }, () => { if (song === t.id) since = Date.now() + 30000; }).finally(() => { asking = false; });
+ }
+ button.addEventListener('click', e => { e.stopPropagation(); save(WANT, !wanted()); picked = wanted() ? current?.id : null; check(); });
+ // The player draws its cover anew many times per song; the same video goes back on top before anything is shown.
+ new MutationObserver(l => { if (l.some(m => [...m.addedNodes, ...m.removedNodes].some(n => n !== video && n !== button))) check(); }).observe(now, { childList: true });
+ new IntersectionObserver(es => { seen = es.at(-1).isIntersecting; check(); }).observe(now);
+ for (const e of ['play', 'pause', 'timeupdate', 'emptied']) audio.addEventListener(e, check); D.addEventListener('visibilitychange', check); still.addEventListener('change', check);
+ G.AfterhoursSongVideo = Object.freeze({ state: () => ({ song, url, on: wanted(), playing: !!video && !video.paused, shown: !!video?.classList.contains('in') }) });
+})(typeof window === 'undefined' ? globalThis : window);
