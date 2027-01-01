@@ -6,7 +6,7 @@ const run=(name,args)=>new Promise(r=>{const t=Date.now(),p=spawn(process.execPa
 const failed=[];const show=(r,quiet)=>{if(!r.ok)failed.push(r.name);if(!r.ok||!quiet)console.log((r.ok?'ok   ':'FAIL ')+r.name+' ('+r.s+' s)');if(!r.ok)console.log((l=>[...l.slice(0,-40).filter((x,i)=>/^FAIL/.test(x)||/^FAIL/.test(l[i-1])),...l.slice(-40)])(r.out.split('\n')).map(l=>'     '+l).join('\n'))};
 const pool=async(jobs,n)=>{const q=[...jobs];await Promise.all(Array.from({length:n},async()=>{while(q.length)show(await run(...q.shift()),true)}));return jobs.length};
 const cpus=Math.max(2,Math.min(6,os.cpus().length>>1));
-if(on('syntax')){const n=await pool(fs.readdirSync(ROOT).filter(f=>f.endsWith('.js')).map(f=>['syntax '+f,['--check',f]]),cpus);
+if(on('syntax')){const n=await pool([...fs.readdirSync(ROOT),...fs.readdirSync(path.join(ROOT,'flow')).map(f=>'flow/'+f)].filter(f=>f.endsWith('.js')).map(f=>['syntax '+f,['--check',f]]),cpus);
  // every script and style named by index.html must exist and carry a version, or phones keep the old copy
  const html=fs.readFileSync(path.join(ROOT,'index.html'),'utf8'),refs=[...html.matchAll(/(?:src|href)="([^":]+\.(?:js|css))(\?v=[^"]+)?"/g)],bad=refs.filter(m=>!fs.existsSync(path.join(ROOT,m[1]))||!m[2]).map(m=>m[1]);show({name:'index.html references'+(bad.length?': '+bad.join(', '):''),ok:!bad.length,out:'',s:0},true);show(await run('versions in index.html',['scripts/stamp.mjs','--check']),true);console.log(n+' scripts checked, '+refs.length+' references')}
 if(on('unit')){const n=await pool(fs.readdirSync(HERE).filter(f=>/\.test\.[cm]js$/.test(f)).sort().map(f=>[f,[path.join('tests',f)]]),cpus);console.log(n+' unit suites run')}
@@ -15,6 +15,7 @@ if(on('hands'))show(await run('rail, crate, shelves, spines and dial under the f
 if(on('outside')){const r=await run('podcasts, previews and album import',['tests/e2e/outside.e2e.mjs']);show(r)}
 if(on('video'))show(await run('the music video on the cover',['tests/e2e/song-video.e2e.mjs']));
 if(on('drive'))show(await run('Drive: words, missions, walk-out, letters, videos',['tests/e2e/drive.e2e.mjs']));
+if(on('flow'))show(await run('Flow: feed, sound, lessons, progress, sources',['tests/e2e/flow.e2e.mjs']));
 if(on('radar'))show(await run('discovery follows your taste',['tests/e2e/radar.e2e.mjs']));
 if(on('karaoke'))show(await run('karaoke, live and on the iPhone path',['tests/e2e/karaoke.e2e.mjs']));
 if(on('chaos')){const r=await run('random commands and failures',['tests/e2e/chaos.e2e.mjs']);show(r);if(r.ok)console.log(r.out.trim().split('\n').map(l=>'     '+l).join('\n'))}

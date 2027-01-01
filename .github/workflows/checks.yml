@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [inject, ui, karaoke, outside, hands]
+        suite: [inject, ui, karaoke, outside, hands, drive, flow]
         part: ['1/1']
         include: # these time real playback: one browser at a time, shared between four machines
           - { suite: e2e, part: 1/4 }
