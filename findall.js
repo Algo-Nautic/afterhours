@@ -84,12 +84,13 @@
   const sameVersion = (a, b) => versionKey(a) === versionKey(b);
   const explicitVersion = q => versionSuffix.test(q);
   const requestedKind = query => { const suffix = query.match(versionSuffix)?.[0]; return suffix ? versionKinds.findIndex(re => re.test(suffix)) : -1; };
+  const faces = t => W.AfterhoursNames?.faces(t) || [t];   // a song you renamed is still found by its own name (names.js)
   function libraryTrack(t) {
-    try { const x = W.AfterhoursAcquire?.libraryTrack?.(t); if (x && sameVersion(x,t)) return x; } catch {}
+    try { const x = W.AfterhoursAcquire?.libraryTrack?.(t); if (x && faces(x).some(f => sameVersion(f,t))) return x; } catch {}
     let rows = []; try { rows = (tracks || []).concat(requestedRows || []); } catch {}
     const ok = x => { try { return playable(x); } catch { return !!(x.src || x.vault) && !x.missing; } };
     const k = keyOf(t), k2 = N(strip(t.title)) + '|' + N(firstArtist(t.artist));
-    return rows.find(x => ok(x) && sameVersion(x,t) && (keyOf(x) === k || (N(strip(x.title)) + '|' + N(firstArtist(x.artist))) === k2)) || null;
+    return rows.find(r => ok(r) && faces(r).some(x => sameVersion(x,t) && (keyOf(x) === k || (N(strip(x.title)) + '|' + N(firstArtist(x.artist))) === k2))) || null;
   }
 
   const isOk = x => { try { return playable(x); } catch { return !!(x.src || x.vault) && !x.missing; } };
@@ -99,7 +100,7 @@
   function ownedCopy(t) {
     let rows = []; try { rows = (tracks || []).concat(requestedRows || []); } catch {}
     const k = N(base(t.title)), a = N(firstArtist(t.artist));
-    return rows.find(x => isOk(x) && N(base(x.title)) === k && N(firstArtist(x.artist)) === a && sameVersion(x, t) && (!x.duration || !t.duration || Math.abs(x.duration - t.duration) <= 5)) || null;
+    return rows.find(r => isOk(r) && faces(r).some(x => N(base(x.title)) === k && N(firstArtist(x.artist)) === a && sameVersion(x, t) && (!x.duration || !t.duration || Math.abs(x.duration - t.duration) <= 5))) || null;
   }
   // The same answer as libraryTrack for long lists: the library is indexed once, not read again for every row.
   let index = null, indexOf = [];
@@ -108,9 +109,9 @@
     const sig = [a, a.length, b, b.length];
     if (!index || sig.some((x, i) => x !== indexOf[i])) {
       index = new Map(); indexOf = sig;
-      for (const x of a.concat(b)) { const k = N(strip(x.title)) + '|' + N(firstArtist(x.artist)), l = index.get(k); l ? l.push(x) : index.set(k, [x]); }
+      for (const r of a.concat(b)) for (const x of faces(r)) { const k = N(strip(x.title)) + '|' + N(firstArtist(x.artist)), l = index.get(k); l ? l.push([r, x]) : index.set(k, [[r, x]]); }
     }
-    return (index.get(N(strip(t.title)) + '|' + N(firstArtist(t.artist))) || []).find(x => isOk(x) && sameVersion(x, t)) || null;
+    return (index.get(N(strip(t.title)) + '|' + N(firstArtist(t.artist))) || []).find(([r, x]) => isOk(r) && sameVersion(x, t))?.[0] || null;
   }
 
   // ---------- catalogue search (one request per query: artists and albums are derived from songs) ----------

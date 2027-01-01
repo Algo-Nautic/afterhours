@@ -130,7 +130,7 @@
   // Another version of a song you own has the same name as the one you have: only its request number tells them apart.
   const numberOf = x => { const n = sentMap()[x.id]?.number; if (n) return Number(n); try { return Number(AfterhoursVault.getRequests().find(r => r.discovery?.id === x.id)?.number) || 0; } catch { return 0; } };
   const markOf = x => x.another ? x.id : keyOf(x);
-  const inLibrary = t => { if (t.another) { const n = numberOf(t); return n && allRows().find(x => isPlayable(x) && Number(x.vault?.requestNumber) === n) || null; } const k = keyOf(t); return allRows().find(x => isPlayable(x) && keyOf(x) === k) || null; };
+  const inLibrary = t => { if (t.another) { const n = numberOf(t); return n && allRows().find(x => isPlayable(x) && Number(x.vault?.requestNumber) === n) || null; } const k = keyOf(t); return allRows().find(x => isPlayable(x) && (W.AfterhoursNames?.faces(x) || [x]).some(f => keyOf(f) === k)) || null; };
   let pipe = null, pipeAt = 0, lastVault = 0, tick = null, highlight = null;
   // The always-on Mac pipeline was retired (Dec 2026); acquisition now runs on demand on Render.
   // A Mac heartbeat older than this is treated as "retired", not as "Soulseek disconnected".
