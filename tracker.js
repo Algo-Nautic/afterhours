@@ -208,6 +208,9 @@
     // /v1/warm starts the Soulseek login; on an older importer it 404s, but the request still wakes Render.
     cloudPost('/v1/warm').catch(() => {});
   }
+  // Opening the app, or coming back to it, is the earliest sign of a search: the login is usually done before the first tap.
+  const warmSoon = () => setTimeout(() => { if (!doc.hidden) warm(); }, 2500);
+  warmSoon(); doc.addEventListener('visibilitychange', () => { if (!doc.hidden) warmSoon(); });
   // One look at a free-text Soulseek search: the first starts it, the next ones read what it has found so far.
   const soulseek = text => cloudPost('/v1/search', { text });
   // One song exactly as listed there, or one that has no exact MusicBrainz recording. The answer's number names it in /v1/status.

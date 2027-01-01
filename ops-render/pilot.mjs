@@ -16,9 +16,11 @@ const artistKey=s=>norm(String(s||'').replace(/%/g,' percent ').replace(/&/g,' a
 const markers=s=>new Set((String(s||'').toLowerCase().match(/\b(?:live|remix|karaoke|cover|instrumental|acoustic|sped up|slowed|nightcore|8d)\b/g)||[]));
 const sameMarkers=(a,b)=>{const x=markers(a),y=markers(b);return [...x].every(m=>y.has(m))&&[...y].every(m=>x.has(m));};
 // A transfer that has not started (queued remotely, peer unreachable) or stopped moving is abandoned for the next candidate.
-const START_GRACE=30000,STALL=60000,BUDGET=540000,IDLE=4*60*1000,BATCH=3,MAX_CANDIDATES=24,PATIENT=240000;
+const START_GRACE=30000,STALL=60000,BUDGET=540000,IDLE=20*60*1000,BATCH=3,MAX_CANDIDATES=24,PATIENT=240000;
 // slskd stops at 100 answers unless told otherwise, which hides most copies of a well-known song.
 const LIMITS={responseLimit:250,fileLimit:10000};
+// The short search that runs beside the full one: it ends at 50 answers or after three seconds, so the first songs are there early.
+const QUICK={wait:3000,pollMs:300,limits:{responseLimit:50,fileLimit:2000}};
 const LOSSLESS={flac:'FLAC',wav:'WAV',aif:'AIFF',aiff:'AIFF',ape:'APE',wv:'WavPack',tta:'TTA',alac:'ALAC'},LOSSY={mp3:'MP3',m4a:'AAC',aac:'AAC',ogg:'OGG',oga:'OGG',opus:'Opus',wma:'WMA',mpc:'Musepack',mp2:'MP2'};
 // What a shared file is, from its name and what its peer reports. quality: 2 lossless, 1 MP3 320, 0 any other audio; null: not audio.
 export function formatOf(file){
@@ -56,7 +58,8 @@ export function eligibleCandidates(request,responses,peers,stats={}){
 }
 async function walk(dir){let items=[];for(const entry of await fs.readdir(dir,{withFileTypes:true}).catch(()=>[])){const p=path.join(dir,entry.name);if(entry.isDirectory())items.push(...await walk(p));else if(entry.isFile())items.push(p);}return items;}
 const baseName=f=>String(f).replaceAll('\\','/').split('/').at(-1);
-// One warm slskd process is shared by every job; it exits after IDLE ms with no job or warm request.
+// One warm slskd process is shared by every job; it exits after IDLE ms with no job or warm request. Starting it again and
+// logging in takes most of a minute on Render, which itself sleeps after 15 quiet minutes, so it stays at least as long as that.
 let client=null,closing=Promise.resolve();
 async function stopClient(c){
  if(client===c)client=null;clearTimeout(c.idle);
@@ -132,10 +135,10 @@ export function findGroup(groups,item){
 }
 // slskd keeps what a search has found to itself until the search has ended (endedAt). So: let it run, end it, and only
 // then read it. Reading earlier gives an empty list, and deleting a running search throws everything away.
-export async function collectResponses({api,text,wait=15000,settle=15000,nap=sleep,now=Date.now}){
+export async function collectResponses({api,text,wait=15000,settle=15000,pollMs=700,limits=LIMITS,nap=sleep,now=Date.now}){
  let s=null;
  // Only one search may be starting at any moment; another one is refused and may ask again.
- for(let i=0;!s;i++){try{s=await api('/searches','POST',{searchText:text,searchTimeout:8000,...LIMITS});}catch(e){if(i>=4)throw e;await nap(700);}}
+ for(let i=0;!s;i++){try{s=await api('/searches','POST',{searchText:text,searchTimeout:8000,...limits});}catch(e){if(i>=4)throw e;await nap(700);}}
  check(typeof s.id==='string','Soulseek search was not started');
  const p='/searches/'+encodeURIComponent(s.id),t0=now();let ended=false,stopped=0;
  try{
@@ -143,17 +146,28 @@ export async function collectResponses({api,text,wait=15000,settle=15000,nap=sle
    ended=!!(await api(p).catch(()=>null))?.endedAt;if(ended)break;
    if(!stopped&&now()-t0>=wait){stopped=now();await api(p,'PUT').catch(()=>{});}
    if(stopped&&now()-stopped>settle)throw Error('Soulseek search did not finish');
-   await nap(700);
+   await nap(pollMs);
   }
   const found=await api(p+'/responses').catch(()=>api(p+'/responses'));check(Array.isArray(found),'Soulseek search could not be read');return found;
  }finally{if(!ended)await api(p,'PUT').catch(()=>{});api(p,'DELETE').catch(()=>{});}
 }
-async function searchGroups(c,text,peers){return groupSources(await collectResponses({api:(...a)=>rawApi(c,...a),text}),peers);}
+// The full result, in the order of what was shown first: a song never leaves its place, new ones come after it.
+export function keepPlaces(first,full){
+ const left=new Set(full),kept=first.map(g=>{const now=findGroup([...left],g);if(now)left.delete(now);return now||g;});
+ return [...kept,...left];
+}
+// Two searches for the same words side by side: the short one is shown while the full one is still collecting.
+export async function searchGroups({api,text,peers,onGroups=()=>{},collect=collectResponses}){
+ let first=[],over=false;
+ const quick=collect({api,text,...QUICK}).then(r=>{if(!over){first=groupSources(r,peers);if(first.length)onGroups(first);}}).catch(()=>{});
+ try{const full=groupSources(await collect({api,text}),peers);over=true;return keepPlaces(first,full);}
+ catch(e){await quick;if(first.length)return first;throw e;}
+}
 // Peers' file names often have no accents or apostrophes, and Soulseek compares words literally.
 export const plainWords=s=>/\p{Script=Latin}/u.test(s)?s.normalize('NFKD').replace(/\p{M}/gu,'').replace(/'/g,' ').replace(/\s+/g,' ').trim():s;
-export async function searchSoulseek({text,username,password,peers,binary='/slskd/slskd'}){
+export async function searchSoulseek({text,username,password,peers,onGroups,binary='/slskd/slskd'}){
  const c=await ensureClient({username,password,binary});c.jobs++;touch(c);
- try{let groups=[];for(const words of new Set([text,plainWords(text)])){groups=await searchGroups(c,words,peers);if(groups.length)break;}return groups;}
+ try{let groups=[];for(const words of new Set([text,plainWords(text)])){groups=await searchGroups({api:(...a)=>rawApi(c,...a),text:words,peers,onGroups});if(groups.length)break;}return groups;}
  finally{c.jobs--;touch(c);}
 }
 // Races up to batch.length candidate transfers. The first to finish AND pass finish() wins; the rest are cancelled.
