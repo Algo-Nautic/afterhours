@@ -17,17 +17,21 @@
  const hourOf = e => Number.isInteger(e.localHour) && e.localHour >= 0 && e.localHour < 24 ? e.localHour : new Date(e.startedAt).getHours();
  const apart = (a, b) => { const d = Math.abs(a - b); return Math.min(d, 24 - d); };
  // How alike two measured songs sound, 0 to 1. Only real measurements are ever passed in.
- function alike(a, b) {
-  const d = (k, w) => Number.isFinite(a[k]) && Number.isFinite(b[k]) ? w * (a[k] - b[k]) ** 2 : 0;
-  const tempo = a.bpm > 0 && b.bpm > 0 ? Math.min(...[1, 2, .5].map(m => Math.abs(Math.log2(a.bpm / b.bpm * m)))) : 0;
-  return Math.exp(-(d('energy', 14) + d('valence', 7) + d('brightness', 7) + d('danceability', 5) + 6 * tempo * tempo));
+ // Plain arithmetic on purpose: a library is compared with your last plays, some hundred thousand pairs, while a song may be starting.
+ const SOUND = [['energy', 14], ['valence', 7], ['brightness', 7], ['danceability', 5]];
+ const shape = f => { const v = new Float64Array(5); for (let i = 0; i < 4; i++) v[i] = Number.isFinite(f[SOUND[i][0]]) ? f[SOUND[i][0]] : NaN; v[4] = f.bpm > 0 ? Math.log2(f.bpm) : NaN; return v; };
+ function near(a, b) {
+  let d = 0, x; for (let i = 0; i < 4; i++) { x = a[i] - b[i]; if (x === x) d += SOUND[i][1] * x * x; }
+  x = Math.abs(a[4] - b[4]); if (x === x) { x = Math.min(x, Math.abs(x - 1)); d += 6 * x * x; } // half or double time is the same pace
+  return Math.exp(-d);
  }
+ const alike = (a, b) => near(shape(a), shape(b));
  const mean = (sum, w, prior, k) => (sum + k * prior) / (w + k);
  const into = (m, k, y, w) => { const c = m.get(k) || [0, 0]; c[0] += w * y; c[1] += w; m.set(k, c); };
  // feature(t): measured sound or null. liked(t): a heart. Nothing here reaches the network.
  function model({ library = [], journal = {}, key = t => t.id, feature = () => null, liked = () => false, now = Date.now(), hour = new Date(now).getHours() } = {}) {
   const byKey = new Map(library.map(t => [key(t), t])), tracks = journal?.tracks || {}, said = journal?.tasteFeedback || {};
-  const feats = new Map(); const sound = t => { const k = key(t); if (!feats.has(k)) { let f = null; try { f = feature(t) || null; } catch {} feats.set(k, f); } return feats.get(k); };
+  const feats = new Map(); const sound = t => { const k = key(t); if (!feats.has(k)) { let f = null; try { f = feature(t); f = f ? shape(f) : null; } catch { f = null; } feats.set(k, f); } return feats.get(k); };
   const all = [0, 0], artist = new Map(), tag = new Map(), song = new Map(), when = new Map(), heard = [], seen = new Map();
   const learn = (k, name, y, w, e) => {
    const t = byKey.get(k); all[0] += w * y; all[1] += w; into(song, k, y, w);
@@ -53,7 +57,7 @@
   function chance(t) {
    const k = key(t); if (made.has(k)) return made.get(k);
    const f = sound(t), from = []; let p = base;
-   if (f && heard.length >= 8) { let s = 0, w = 0; for (const [g, y, v] of heard) { const a = alike(f, g) * v; s += a * y; w += a; } p = mean(s, w, p, K.sound); from.push(['sound', p - base, w]); }
+   if (f && heard.length >= 8) { let s = 0, w = 0; for (const [g, y, v] of heard) { const a = near(f, g) * v; s += a * y; w += a; } p = mean(s, w, p, K.sound); from.push(['sound', p - base, w]); }
    const gs = [...new Set((t.vault?.features?.tags || []).map(N))].map(g => tag.get(g)).filter(Boolean);
    if (gs.length) { const q = gs.reduce((n, c) => n + mean(c[0], c[1], p, K.tag), 0) / gs.length; from.push(['tag', q - base, gs.length]); p = q; }
    const as = [...new Set(people(t.artist))].map(a => [a, artist.get(a)]).filter(x => x[1]);
