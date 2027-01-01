@@ -26,11 +26,11 @@ Updated 29 December 2026. Everything is on `main`: the playback fixes, the playe
 - 1 January 2027: Drive (`drive.js`) opens on pep talks: say how you feel and a talk starts, as sound (43 official podcast shows by Apple number, listed in docs/PEP-TALKS.md; Settings → This device → Motivation turns all of it off, asked at most twice a day; LibriVox chapters when they have not answered) or as video (`drive-talks.js`). Pep videos (`pep-feed.js`, over 700 in `pep-videos.js`) plays YouTube's own player (youtube-nocookie.com, the only address `frame-src` allows) by messages, without any of its script here; a phone that refuses sound gets YouTube's own play button once. Sound on a real iPhone: physical device required. Pep radio (`drive-radio.js`) plays a talk, two of your songs, a talk, and so on; whether an iPhone with a locked screen goes from one to the other by itself: physical device required. Also over 200 motivational lines by mood, missions that fit your own songs to a goal and a time, a walk-out with words on the beat, a jar of wins and sealed letters (kept in this browser only, not synced), and 76 TED talks and live performances from the Internet Archive with a search in that collection only. Other Archive uploads are left out on purpose: wrong licences and adult material. No streaks, as decided in IDEAS. Automated-tested (`tests/e2e/drive.e2e.mjs`); on an iPhone: physical device required.
 - 2 January 2027: music videos on the cover in Now Playing (`song-video.js`), from Apple’s public catalogue: silent, 30 seconds, repeated. Automated-tested with a stand-in; that the sound goes on beside the silent video on a real iPhone: physical device required.
 - 2 January 2027: Search finds a song by a line of its lyrics (“By lyrics”, `findall.js`). Lyrics on this device are searched from two words on (`AfterhoursLyrics.search`); from four words on the importer is asked (`POST /v1/lyrics`, `ops-render/lyrics.mjs`), so it needs the importer from this commit or later. An older one leaves that part out. Automated-tested with mocks.
+- 2 January 2027: AH-B29 done: on computers the next song is opened early and waits at its first moment (speed 0) until the old one ends (`hold` in `playback.js`). If GitHub’s gapless check still fails at random, reopen it.
 
 ## Next
 
-1. AH-B29: silence between songs on a slow computer; GitHub's gapless check fails at random because of it. Do not loosen the check.
-2. The best open ideas in [IDEAS.md](IDEAS.md); AH-R09 smaller, faster start.
+1. The best open ideas in [IDEAS.md](IDEAS.md); AH-R09 smaller, faster start.
 
 ## Waiting for the owner
 
