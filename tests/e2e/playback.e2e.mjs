@@ -73,6 +73,27 @@ const tests={
   broken=true;await p.click('[data-fa-ai="0"]');await p.waitForFunction(()=>/Couldn’t load that artist/.test(document.getElementById('toast').textContent));
   assert.equal(await p.locator('.fa-panel .fa-skel').count(),0);assert(urls.some(u=>u.searchParams.get('attribute')==='artistTerm'&&u.searchParams.get('term')==='Xania Monet'),'their own songs are asked for');
  },
+ async 'search: a remembered line finds the song, yours first, then any other'(p){
+  const asks=[];let status=200;
+  await p.route(u=>u.hostname==='itunes.apple.com',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({results:[{wrapperType:'track',kind:'song',trackName:'Catalogue song',artistName:'Else',collectionName:'C',artistId:1,collectionId:1,trackTimeMillis:60000}]})}));
+  await p.route(u=>u.hostname==='afterhours-https-import.onrender.com',r=>{const h={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'};if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers:h});if(new URL(r.request().url()).pathname!=='/v1/lyrics')return r.fulfill({headers:h,json:{busy:false,queue:[],recentAttempts:[]}});
+   asks.push(r.request().postDataJSON().text);return r.fulfill({status,headers:h,json:status===200?{items:[{title:'Long 02',artist:'Artist 2',album:'x',duration:200,art:'',line:'blue paper boats'},{title:'Harbour <i>',artist:'Ann',album:'Sea',duration:200,art:'',line:'blue paper boats / are sailing home'}]}:{error:'x'}})});
+  await p.evaluate(async()=>{localStorage['afterhours:importer-key-v1']='"synthetic"';const id=T.byTitle('Long 01').id,d=await new Promise(r=>{const q=indexedDB.open('afterhours-lyrics',1);q.onupgradeneeded=()=>q.result.createObjectStore('lyrics',{keyPath:'id'});q.onsuccess=()=>r(q.result)});
+   await new Promise(r=>{const t=d.transaction('lyrics','readwrite');t.objectStore('lyrics').put({id,source:'lrclib',synced:'[00:01.00]Blue paper boats\n[00:04.00]are sailing home',at:Date.now()});t.oncomplete=r});d.close();view='all';render()});
+  const rows=()=>p.locator('.fa-lyr .fa-song'),n=k=>p.waitForFunction(k=>document.querySelectorAll('.fa-lyr .fa-song').length===k,k);
+  await p.fill('#search','paper boats');await n(1);assert.match(await rows().first().innerText(),/Long 01[\s\S]*In your library[\s\S]*Blue paper boats/);await sleep(900);assert.deepEqual(asks,[],'two words are looked up on this device only');
+  await p.fill('#search','blue paper boats');await p.waitForSelector('[data-lyr-ask]');await sleep(900);assert.deepEqual(asks,[],'three words wait for a tap');
+  await p.fill('#search','blue paper boats are sailing');await n(3);assert.deepEqual(asks,['blue paper boats are sailing'],'asked once, when typing stops');
+  assert.deepEqual(await p.locator('.fa-lyr .fa-act').allInnerTexts(),['▶','▶','＋ Get']);assert.match(await rows().nth(2).innerText(),/Harbour <i>/);
+  await p.waitForSelector('.fa-panel .fa-song');assert(await p.evaluate(()=>document.querySelector('.fa-lyr').getBoundingClientRect().bottom<=document.querySelector('.fa-panel').getBoundingClientRect().top),'above the catalogue');
+  if(process.env.SHOTS){await p.screenshot({path:process.env.SHOTS+'/lyrics.png'});await p.setViewportSize({width:390,height:844});await sleep(400);await p.screenshot({path:process.env.SHOTS+'/lyrics-phone.png'});await p.setViewportSize({width:1280,height:800})}
+  await p.click('[data-fl="0"]');await p.waitForFunction(()=>current?.title==='Long 01');
+  await p.evaluate(()=>{document.querySelector('.fa-lyr')});await p.click('[data-fl="2"]');await p.waitForSelector('#faConsent[open]');await p.click('#faConsent [data-no]');
+  await p.fill('#search','play my songs from 2019');await sleep(900);assert.equal(await p.locator('.fa-lyr').count(),0);assert.equal(asks.length,1,'a question about your own history is never sent');
+  status=503;await p.fill('#search','some other words entirely here');await p.waitForFunction(()=>/Try again/.test(document.querySelector('.fa-lyr')?.textContent));
+  status=404;await p.click('[data-lyr-ask]');await p.waitForFunction(()=>document.querySelector('.fa-lyr').textContent==='');
+  await p.fill('#search','');await p.waitForFunction(()=>!document.querySelector('.fa-lyr'));
+ },
  async 'search: the first Soulseek songs show while it goes on looking, and opening the app wakes the importer'(p){
   let done=false,warm=0;const it=(title,o={})=>({title,artist:'B',album:'',duration:60,format:'FLAC',peers:3,path:'x',...o});
   await p.route(u=>u.hostname==='itunes.apple.com',r=>r.abort());
