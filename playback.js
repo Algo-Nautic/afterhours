@@ -146,13 +146,21 @@
   const CK = 'afterhours:crossfade-v1', SK = 'afterhours:smart-transition-v1'; let crossfade = clamp(+read(CK, 0) || 0, 0, 12), gapless = !IOS, smart = read(SK, false) === true;
   const tail = IOS ? null : new Audio(); let tailURL = null, tailFor = null, timer = 0, sync = 0, fader = 0, switching = false;
   // How long before the end the next song is started: as long as a start takes on this device. That is measured at every change and
-  // kept. Before the first change there is only the first Play to go by: all of it for a song in memory, some 40 % for one that had to be read first.
-  const LK = 'afterhours:start-lead-v1', LEAD = .35; let known = read(LK, null) !== null, lead = clamp(+read(LK, .045) || .045, .015, LEAD);
-  const guess = (ms, from) => { if (!known) lead = clamp(ms / 1000 * (from === 'memory' ? 1 : .4), .045, .3); };
-  const learn = took => { if (!(took > 0 && took < 1.5)) return; const up = took + .006 > lead; lead = clamp(lead + (took + .006 - lead) * (!known ? 1 : up ? .6 : .8), .015, LEAD); known = true; write(LK, +lead.toFixed(3)); };
+  // kept. Before the first change there is only the first Play to go by, taken generously: starting too early costs nothing (see hold).
+  const LK = 'afterhours:start-lead-v1', LEAD = 1.5; let known = read(LK, null) !== null, lead = clamp(+read(LK, .045) || .045, .015, LEAD);
+  const guess = (ms, from) => { if (!known) lead = clamp(ms / 1000 * (from === 'memory' ? 2 : .8), .045, 1.2); };
+  const learn = took => { if (!(took > 0 && took < 1.5)) return; const need = took * 1.15 + .03, up = need > lead; lead = clamp(lead + (need - lead) * (!known ? 1 : up ? .6 : .8), .015, LEAD); known = true; write(LK, +lead.toFixed(3)); };
+  // A song that is ready before its turn stands still at its first moment (a speed of nothing, which the browser leaves again at once)
+  // until the old one is over. So it can be started as early as a slow computer needs, and the two never sound together.
+  let held = false, holdT = 0;
+  const release = () => { clearTimeout(holdT); if (!held) return; held = false; a.playbackRate = a.defaultPlaybackRate || 1; };
+  function hold() {
+    held = true; a.playbackRate = 0; const early = clamp(lead * .05, .02, .07); // a slow computer also lets go late
+    const look = () => { if (!held) return; const left = tailAlive() ? (tail.duration - tail.currentTime) / (tail.playbackRate || 1) : 0; if (!(left > early + .005)) return release(); holdT = setTimeout(look, clamp((left - early) * 1000, 2, 250)); }; look();
+  }
   const tailAlive = () => !!tail && !tail.paused && !tail.ended && tailFor === 'live';
   function stopTail(ms = 0) {
-    if (!tail) return; clearInterval(sync); clearInterval(fader); clearTimeout(timer); if (gain !== 1) { gain = 1; apply(); }
+    if (!tail) return; release(); clearInterval(sync); clearInterval(fader); clearTimeout(timer); if (gain !== 1) { gain = 1; apply(); }
     const end = () => { tail.pause(); tail.removeAttribute('src'); tail.load(); if (tailURL) { URL.revokeObjectURL(tailURL); tailURL = null; } };
     const live = tailAlive(); tailFor = null; if (!live || !ms) return end();
     const v = tail.volume, t0 = now(); fader = setInterval(() => { const k = Math.min(1, (now() - t0) / ms); tail.volume = Math.min(ceiling(), v * (1 - k)); if (k === 1) { clearInterval(fader); end(); } }, 10);
@@ -215,11 +223,11 @@
     if (!ok || playRequestNow() === started) { gain = 1; apply(); stopTail(); return; }
     apply(); note(fading ? 'crossfade' : 'gapless', { overlap: +x.toFixed(3) });
     const targetRequest = playRequestNow();
-    // Started sooner than expected: the old song bows out instead of both sounding.
-    const begun = () => { if (fading || playRequestNow() !== targetRequest) return; learn((now() - t0) / 1000); const left = tail.duration - tail.currentTime; if (tailFor === 'live' && left > .08) soft = { t: now(), ms: Math.min(left, .2) * 1000 }; }; let soft = null; a.addEventListener('playing', begun, { once: true });
+    if (!fading) hold();
+    a.addEventListener('playing', () => { if (!fading && playRequestNow() === targetRequest) learn((now() - t0) / 1000); }, { once: true });
     clearInterval(fader); fader = setInterval(() => {
       if (tailFor !== 'live') return clearInterval(fader);
-      const k = clamp((now() - t0) / (x * 1000), 0, 1); tail.muted = a.muted; if (soft) tail.volume = Math.min(ceiling(), from * clamp(1 - (now() - soft.t) / soft.ms, 0, 1));
+      const k = clamp((now() - t0) / (x * 1000), 0, 1); tail.muted = a.muted;
       if (fading) { const q = k * Math.PI / 2, envelope = smartFade ? smartEnvelope(k) : { in: Math.sin(q), out: Math.cos(q) }; gain = envelope.in; tail.volume = smartFade ? Math.min(ceiling(), from) * envelope.out : Math.min(ceiling(), from * envelope.out); apply(); }
       if (tail.ended || tail.paused || (fading && k === 1)) { clearInterval(fader); gain = 1; apply(); stopTail(); arm(); }
     }, 20);
@@ -230,7 +238,8 @@
     a.addEventListener('pause', () => { // load() can queue a pause event for the old source before play() starts the new one.
       // Only a real, current pause should stop the sounding tail.
       if (switching || a.ended || !a.paused) return; if (tailAlive()) stopTail(40); else if (tailFor) stopTail(); });
-    a.addEventListener('seeking', () => { if (!switching && tailFor && !tailAlive()) stopTail(); });
+    a.addEventListener('seeking', () => { if (switching) return; if (held) release(); if (tailFor && !tailAlive()) stopTail(); });
+    tail.addEventListener('ended', release);
     a.addEventListener('ratechange', arm); addEventListener('afterhours:state', () => { if (!switching) { if (tailFor && !tailAlive()) { const n = able(); if (!n) stopTail(); } } });
   }
   function setCrossfade(s) { crossfade = clamp(Math.round((+s || 0) * 2) / 2, 0, 12); write(CK, crossfade); if (!tailAlive()) { stopTail(); arm(); } note('setting', { crossfade }); return crossfade; }

@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated": "2026-12-30",
+ "updated": "2027-01-02",
  "note": "Source of truth. docs/ROADMAP-24-MONTHS.md and docs/BUG-TRACKER.md are generated: node scripts/docs.mjs",
  "items": [
   {
@@ -412,13 +412,13 @@
    "description": "With a processor slowed 6 times, the next song sounds 270 to 480 ms late; at full speed the gap is about 40 ms. Desktop path only: the iPhone switches another way",
    "priority": "P2",
    "component": "Desktop playback",
-   "status": "in progress",
+   "status": "done",
    "dependencies": [],
    "reproduction": "The gapless check with Emulation.setCPUThrottlingRate 6; at random on GitHub",
    "expected": "No gap to hear",
    "actual": "270 to 480 ms of silence",
    "rootCause": "The next player is started 45 ms before the end. On a slow processor the browser needs several hundred ms to start it. The profile shows no single long task; sleeves.js and sonic.js keep working all the time",
-   "implementation": "Idea: start earlier by as much as the last starts really took, silent until the change; and rest the cover and wave drawing around a change",
+   "implementation": "The next song is opened as early as this device needs (measured at each change, up to 1.5 s) and held at its first moment by a playback speed of 0 until the old song is over (hold in playback.js). Resting the cover and wave drawing around a change was tried and measured: no gain, so it was left out",
    "acceptanceCriteria": [
     "Under 120 ms with the processor slowed 6 times",
     "No doubled sound at full speed"
@@ -426,8 +426,8 @@
    "testingRequirements": [
     "the gapless check, also slowed"
    ],
-   "evidence": "Silence between songs, 4x slower processor: 0-80 ms; 6x: 95-210 ms (was 240-340, first change 460-680); normal speed 0-20 ms. The next song starts as early as this device needs, measured at each change and kept, at most 0.35 s; if it starts sooner than expected the old song fades out, so both sound for under 0.2 s. Flow works in slices (flow.js) and the journal redraws once (studio.js): with 12,000 songs the longest task at a change went from 0.9 s to 0.15 s at 4x",
-   "verification": "open",
+   "evidence": "2 January 2027, on a busy Mac, main and this change side by side. 6x slower processor: 3-112 ms (main: 297-780). Normal speed: 5-37 ms. The old song is no longer faded out early. Earlier: Silence between songs, 4x slower processor: 0-80 ms; 6x: 95-210 ms (was 240-340, first change 460-680); normal speed 0-20 ms. The next song starts as early as this device needs, measured at each change and kept, at most 0.35 s; if it starts sooner than expected the old song fades out, so both sound for under 0.2 s. Flow works in slices (flow.js) and the journal redraws once (studio.js): with 12,000 songs the longest task at a change went from 0.9 s to 0.15 s at 4x",
+   "verification": "automated-tested on a computer; GitHub’s gapless check to be watched",
    "commitReference": "",
    "blockers": []
   },
