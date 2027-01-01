@@ -7,7 +7,7 @@ import {createServer,parseGrab} from '../ops-render/server.mjs';
 import {prepareOwned} from '../ops-render/owned.mjs';import {validateAudio} from '../ops-render/core.mjs';import {hashFile} from '../ops-lite/publisher.mjs';
 import {groupSources,findGroup,nameSong,acceptAny,formatOf} from '../ops-render/pilot.mjs';
 import {itemFiles,openItem,archive,archiveHost} from '../ops-render/archive.mjs';
-import {jamendo,jamendoSong} from '../ops-render/jamendo.mjs';import {audius,audiusSong} from '../ops-render/audius.mjs';
+import {jamendo,jamendoSong,jamendoStyles,jamendoPick} from '../ops-render/jamendo.mjs';import {audius,audiusSong} from '../ops-render/audius.mjs';
 import {searchOpen,openRequest,openGrab,ORIGINS} from '../ops-render/sources.mjs';import {httpsHost,publicFetch} from '../ops-render/open.mjs';
 const {search:searchArchive,grab:archiveGrab,song:archiveRequest,download:downloadArchive}=archive;
 const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'grab-test-')),stage=()=>{};
@@ -128,5 +128,25 @@ try{
  st=await until(x=>x.recentAttempts.length===4);assert.deepEqual(st.recentAttempts.map(x=>x.phase),['failed','published','published','published']);assert.match(st.recentAttempts[0].error,/Soulseek transfer failed/);
  assert.deepEqual(order.slice(1).map(x=>x.slice(0,2)),[['soulseek','Second'],['archive','Second'],['archive','Open'],['soulseek','Nowhere'],['archive','Nowhere']]);
  assert.equal(parseGrab({...one}).id,a.requestNumber,'the same song keeps its number after a restart');
+ // Songs the player picks by itself: Jamendo only, never Soulseek, in their own list, and at most half of the month.
+ process.env.JAMENDO_CLIENT_ID='test-id';
+ const sq=[],sget=async u=>{const q=new URL(u).searchParams;sq.push([q.get('tags'),q.get('order'),q.get('include')]);if(q.get('tags')==='blues')throw Error('x');return {headers:{status:'success'},results:[jam(7,'Night Song','Real Artist',{musicinfo:{tags:{genres:[q.get('tags')],vartags:['calm']}}}),jam(8,'No','Licence',{license_ccurl:''}),jam(9,'Not','Allowed',{audiodownload_allowed:false})]};};
+ const sty=await jamendoStyles(['pop','soul','blues','bad&x=1'],{getter:sget});assert.deepEqual(sty.map(x=>[x.title,x.duration,x.licence,x.tags]),[['Night Song',4,cc,['pop','calm','soul']]]);assert.deepEqual(sq.map(x=>x[0]),['pop','soul','blues']);assert.deepEqual(sq[0].slice(1),['popularity_month','musicinfo']);
+ await assert.rejects(jamendoStyles(['blues'],{getter:sget}));
+ went=[];const pk=await jamendoPick({item:{title:'Night Song',artist:'Real Artist',album:'Real Album',duration:4,text:''},tmp,stage,getter:jget,request:jreq});assert.match(pk.prepared.quality,/^MP3/);assert.deepEqual(went,['mp32'],'the small file, at once');
+ await assert.rejects(jamendoPick({item:{title:'Other Song',artist:'Real Artist',duration:4},tmp,stage,getter:jget,request:jreq}),/does not have/);
+ const free={title:'Free Song',artist:'Cc Artist',album:'Alb',duration:4,text:'',origin:'Jamendo',licenseConfirmed:true,licenseBasis:'creative_commons_download_allowed_by_artist'};
+ for(const origin of ['','Audius','Internet Archive'])assert.throws(()=>parseGrab({...free,origin}),/Confirm permission/,'only Jamendo states this permission');
+ state={tracks:[],requests:[],playlists:[]};let got=[],big=10;const s2=createServer({config:()=>({bearer:'k',owner:'o',stream:'s',media:'m',token:'t',readToken:'r',pass:'p',enabled:true,soulseekUser:'',soulseekPass:'',allowed:new Set()}),makeApi:()=>({}),
+  loadRemote:async()=>({manifest:structuredClone(state),head}),publishCatalogue:async(_a,_r,next)=>{state=next;return {confirmed:true,commit:++head};},publishTrack:async(_a,_r,c)=>{state={...state,tracks:[...state.tracks,{requestNumber:c.number,...c.row.catalogue_match,quality:c.quality}]};head++;return {confirmed:true,track:{quality:c.quality,bytes:10}};},
+  runSoulseekGrab:async()=>{got.push('soulseek');throw Error('no');},openGrab:async()=>{got.push('open');throw Error('no');},jamendoStyles:async x=>{got.push(x);return [{title:'Free Song'}];},
+  grabFree:async o=>{got.push('jamendo');if(o.item.title==='Gone')throw Error('Jamendo does not have this song');return {prepared:{...prepared,bytes:big,sourceSha:createHash('sha256').update(o.item.title).digest('hex')},meta:{title:o.item.title,artist:o.item.artist,album:'Alb'}};}});
+ server.push(s2);await new Promise(r=>s2.listen(0,'127.0.0.1',r));const ask2=async(route,b,auth='Bearer k')=>{const r=await fetch('http://127.0.0.1:'+s2.address().port+route,{method:'POST',headers:{Authorization:auth},body:JSON.stringify(b||{})});return {code:r.status,...await r.json()};};
+ const until2=async n=>{for(let i=0;i<200;i++){const x=await ask2('/v1/status');if(x.recentAttempts.length===n)return x.recentAttempts[0];await new Promise(r=>setTimeout(r,20));}assert.fail('timed out');};
+ assert.equal((await ask2('/v1/free',{styles:['pop']},'Bearer no')).code,401);assert.equal((await ask2('/v1/free',{styles:[]})).code,422);assert.equal((await ask2('/v1/free',{styles:['Hip Hop','a','b','c','d']})).items.length,1);assert.deepEqual(got.pop(),['hiphop','a','b','c']);
+ const f1=await ask2('/v1/grab',free);assert.equal(f1.code,202,'works without a Soulseek login');assert.match(f1.requestNumber,/^f[0-9a-f]{16}$/);assert.equal((await until2(1)).phase,'published');
+ assert.equal(state.playlists[0].name,'Fresh for you');assert(state.requests[0].open.addedAt&&!state.requests[0].soulseek&&!state.requests[0].discovery);
+ await ask2('/v1/grab',{...free,title:'Gone'});assert.equal((await until2(2)).phase,'failed');assert.deepEqual(got,['jamendo','jamendo'],'a miss never goes to Soulseek');
+ big=1.3e9;await ask2('/v1/grab',{...free,title:'Huge'});const over=await until2(3);assert.deepEqual([over.phase,/budget/.test(over.error)],['failed',true]);
  console.log('render-grab ok');
 }finally{for(const s of server)s.close();await fs.rm(tmp,{recursive:true,force:true});}

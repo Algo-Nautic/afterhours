@@ -668,6 +668,20 @@ const tests={
   await p.evaluate(()=>{window.T={byTitle:s=>tracks.find(t=>t.title===s)};settings.shuffle=false;settings.autoNext=true;view='home';render()});await p.click('[data-pin-play="pl:pn1"]');await p.waitForFunction(()=>current?.title==='Long 03'&&audio.currentTime>.3,null,{timeout:9000});await p.evaluate(()=>next());await p.waitForFunction(()=>current?.title==='Long 05',null,{timeout:9000});
   await p.setViewportSize({width:320,height:700});await p.evaluate(()=>{view='home';render();scrollTo(0,0)});assert(await p.evaluate(()=>document.documentElement.scrollWidth<=321),'no sideways scroll at 320 px');if(process.env.SHOTS){await sleep(300);await p.screenshot({path:process.env.SHOTS+'/pins-320.png'})}
   await p.evaluate(()=>{playlists.splice(playlists.findIndex(x=>x.id==='pn1'),1);persist();render()});assert.deepEqual(await names(),['Artist 2','Album 1'],'a deleted playlist vanishes')},
+ async 'stars: the side menu shows only starred playlists, kept after reload'(p){
+  await p.setViewportSize({width:1280,height:800});await p.evaluate(()=>{playlists.push({id:'st1',name:'Late <b>drive</b>',ids:[T.byTitle('Long 03').id]},{id:'st2',name:'Gym',ids:[T.byTitle('Long 05').id]});persist();view='playlists';render()});
+  const menu=()=>p.evaluate(()=>[...document.querySelectorAll('#playlistNav [data-view] span')].map(b=>b.textContent));
+  assert.deepEqual(await menu(),[],'nothing starred, nothing listed');assert.match(await p.textContent('#playlistNav'),/Star a playlist/);
+  await p.click('.cx-tile [data-cx=star][data-pl=st1]');assert.equal(await p.evaluate(()=>view),'playlists','the star does not open the playlist');assert.deepEqual(await menu(),['Late <b>drive</b>']);
+  if(process.env.SHOTS){await sleep(500);await p.screenshot({path:process.env.SHOTS+'/stars-page.png'})}
+  await p.evaluate(()=>{view='pl:st2';render()});await p.click('#cxHeader [data-cx=star]');assert.equal(await p.getAttribute('#cxHeader [data-cx=star]','aria-pressed'),'true');assert.deepEqual(await menu(),['Late <b>drive</b>','Gym']);
+  assert(await p.evaluate(()=>{const y=s=>document.querySelector('#cxHeader '+s).getBoundingClientRect(),a=y('.cx-star'),b=y('[data-cx=head-more]');return b.left>=a.right-16&&Math.abs(a.top+a.height/2-b.top-b.height/2)<4}),'star and ··· share one line');
+  if(process.env.SHOTS){await sleep(500);await p.screenshot({path:process.env.SHOTS+'/stars-list.png'})}
+  await p.click('#cxHeader [data-cx=star]');assert.deepEqual(await menu(),['Late <b>drive</b>']);
+  await p.reload();await p.waitForFunction(()=>document.querySelectorAll('#playlistNav [data-view]').length===1,null,{timeout:30000});assert.deepEqual(await menu(),['Late <b>drive</b>']);
+  await p.setViewportSize({width:390,height:780});await p.evaluate(()=>{view='playlists';render()});const small=await p.evaluate(()=>[...document.querySelectorAll('#cxHeader .cx-star')].filter(b=>{const r=b.getBoundingClientRect();return r.width<44||r.height<44}).length);assert.equal(small,0,'stars are at least 44 px');
+  if(process.env.SHOTS){await sleep(500);await p.screenshot({path:process.env.SHOTS+'/stars-phone.png'})}
+  await p.evaluate(()=>{view='pl:st1';render()});await p.setViewportSize({width:320,height:700});assert(await p.evaluate(()=>document.documentElement.scrollWidth<=321),'no sideways scroll at 320 px');if(process.env.SHOTS){await sleep(500);await p.screenshot({path:process.env.SHOTS+'/stars-320.png'})}},
  async 'rest: a resting song is never picked for you, still plays by hand, and wakes'(p){
   await p.setViewportSize({width:390,height:780});await p.evaluate(()=>{view='all';render();settings.shuffle=true;settings.autoNext=true});
   await p.evaluate(()=>{chosen=T.byTitle('Long 02');trackDialog.showModal()});await p.click('#trackDialog .qt-rest');await p.waitForSelector('#trackDialog [data-rest]');if(process.env.SHOTS){await sleep(300);await p.screenshot({path:process.env.SHOTS+'/rest-menu.png'})}

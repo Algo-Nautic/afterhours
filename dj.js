@@ -96,6 +96,7 @@
   if (p.favOnly) { const r = pool.filter(t => favorites.has(t.id)); if (r.length) pool = r; }
   if (p.neverPlayed) { const r = pool.filter(t => !history(t, j).n); if (r.length) pool = r; }
   if (p.forgotten) { const cut = Date.now() - 14 * 864e5, r = pool.filter(t => { const h = history(t, j); return !h.last || h.last < cut; }); if (r.length) pool = r; }
+  const picks = (() => { try { return W.AfterhoursPicks?.now?.(); } catch { return null; } })();
   const out = [], artists = new Map(), spc = (() => { try { return sp()?.context?.(); } catch { return null; } })();
   // New picks are appended, so learn the transition from the actual queue tail,
   // not the currently sounding track. Preserve manually queued items.
@@ -110,7 +111,8 @@
     if (out.some(o => o.t.id === t.id)) continue;
     const measured = real(t), f = measured ? feat(t) : null, h = history(t, j), fav = favorites.has(t.id);
     let s = 0, fit = null;
-    const histS = (fav ? .12 : 0) + Math.min(h.n, 8) / 8 * .15 + (h.n ? (h.comp - .5) * .25 : 0) - h.skip * .35;
+    // The shared ranker's chance that you let it play; without it, this song's own history.
+    const ch = picks?.chance(t), histS = (fav ? .12 : 0) + (ch ? (ch.p - ch.base) * .8 - (h.last ? .35 * Math.pow(.5, (picks.now - h.last) / 432e5) : 0) : Math.min(h.n, 8) / 8 * .15 + (h.n ? (h.comp - .5) * .25 : 0) - h.skip * .35);
     if (f) { fit = fitOf(f, glide); s = fit * (S.steer.surprise ? .6 : 1) + histS * .5; } else s = .38 + histS;
     let spr = { value: 0, confidence: 0, reason: null };
     if (f) { try { const c = spc ? { ...spc, prev: prevF?.keyConfident && prevF.camelot ? { camelot: prevF.camelot } : spc.prev } : undefined; spr = sp()?.score?.(t, c) || spr; } catch {} s += .25 * spr.value * spr.confidence; }

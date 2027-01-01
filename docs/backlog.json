@@ -1462,7 +1462,7 @@
    "milestone": "M5 Intelligence (13–15)",
    "epic": "Consolidation",
    "priority": "P2",
-   "status": "todo",
+   "status": "in progress",
    "userProblem": "Flow, Journey, DJ, Foresight, Soundprint, Intelligence and Taste each rank songs in their own way",
    "solution": "One scoring service, several faces",
    "impact": 3,
@@ -1487,8 +1487,8 @@
     "Shared features",
     "Move one engine at a time"
    ],
-   "evidence": "",
-   "commitReference": "",
+   "evidence": "2 January 2027: picks.js scores Home, the mixes and DJ, and gives Flow its memory of a song; its replay() is the harness. Replayed on the owner's device (0.5 is a coin): 0.71 against 0.65 for the old For you, 0.58 for DJ's history and 0.46 for play counts. Small sample. Left: Journey, Foresight, Soundprint and Daily Radio",
+   "commitReference": "agent/claude/better-recs",
    "blockers": []
   },
   {
@@ -2010,6 +2010,44 @@
    ],
    "evidence": "Automated-tested; feel and frame rate on a real iPhone: physical device required",
    "commitReference": "agent/claude/discovery-taste",
+   "blockers": []
+  },
+  {
+   "id": "AH-R36",
+   "type": "enhancement",
+   "title": "Fresh songs for you",
+   "description": "Up to a few Creative Commons songs a day that fit your styles join the library while you listen",
+   "milestone": "M3 Personalization (7–9)",
+   "epic": "Personalization",
+   "priority": "P2",
+   "status": "done",
+   "userProblem": "New music came only when you searched for it",
+   "solution": "stock.js picks by taste from Jamendo; the importer stores them one at a time, in “Fresh for you”, never through Soulseek and with at most half of the monthly allowance",
+   "impact": 4,
+   "confidence": 0.6,
+   "effortDays": 1,
+   "risk": 2,
+   "complexity": "medium",
+   "dependencies": [],
+   "risks": "Jamendo has few songs in some styles",
+   "acceptanceCriteria": [
+    "Only songs with a Creative Commons licence and downloads allowed",
+    "What plays is never interrupted",
+    "Off is one tap"
+   ],
+   "testingRequirements": [
+    "tests/stock.test.cjs",
+    "tests/render-grab.test.mjs"
+   ],
+   "platformLimitations": "Needs the importer key on the device and the app open or playing",
+   "successMetric": "Fresh songs finished as often as the rest of the library",
+   "tasks": [
+    "Styles",
+    "Importer route",
+    "Settings"
+   ],
+   "evidence": "Automated-tested with mocks",
+   "commitReference": "agent/claude/better-recs",
    "blockers": []
   }
  ]
