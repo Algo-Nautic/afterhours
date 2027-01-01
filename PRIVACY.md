@@ -121,3 +121,5 @@ Passphrase, GitHub token, remembered-device secret, derived AES keys, decrypted 
 ## Outside services for trends and podcasts
 
 `trending.js` and `podcasts.js` ask Apple (`itunes.apple.com`) for charts, podcast searches and episode lists, and Audius (`api.audius.co`) for free songs. Each request carries only the region, the words you searched for or the show's number: no cookies, account or listening history. Previews, covers and episodes load from the host that publishes them, which sees your IP address like any podcast app's host does. Followed shows and places in episodes sync encrypted, the same way as removed songs.
+
+**Fresh songs for you** sends up to four style names, such as “hiphop”, to your importer, which asks Jamendo for songs of these styles. Your plays stay on the device. Turn it off in Settings.

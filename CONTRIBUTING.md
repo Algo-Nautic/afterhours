@@ -28,7 +28,7 @@ Afterhours is a static, mobile-first private music player. Production is the `ma
 | Public-metadata discovery | `discovery.js` |
 | Listening synchronization | `stats.js`, `stats-worker/` |
 | Encrypted range streaming | `vault.js`, `vault-stream-sw.js`, `device-vault.js` |
-| Sonic intelligence and immersive modes | `hub.js`, `sonic.js`, `ambient.js`, `oracle.js`, `void.js`, `galaxy.js`, `sound.js`, `taste-engine.js`, `radar.js`, `acquire.js`, `soundprint.js`, `sleeves.js`, `stage.js`, `ask.js`, `lucid.js`, `lens.js`, `vibepad.js`, `warp.js`, `fx.js`, `foresight.js`, `dna.js`, `karaoke.js`, `karaoke-model.js`, `karaoke-dsp.js` (shared APIs: `window.AfterhoursHub` incl. `items()`, `window.AfterhoursSonic` incl. `graph()`/`setInsert()` — one effect insert at a time) |
+| Sonic intelligence and immersive modes | `hub.js`, `sonic.js`, `ambient.js`, `oracle.js`, `void.js`, `galaxy.js`, `sound.js`, `taste-engine.js`, `picks.js`, `stock.js`, `radar.js`, `acquire.js`, `soundprint.js`, `sleeves.js`, `stage.js`, `ask.js`, `lucid.js`, `lens.js`, `vibepad.js`, `warp.js`, `fx.js`, `foresight.js`, `dna.js`, `karaoke.js`, `karaoke-model.js`, `karaoke-dsp.js` (shared APIs: `window.AfterhoursHub` incl. `items()`, `window.AfterhoursSonic` incl. `graph()`/`setInsert()` — one effect insert at a time) |
 
 `app.js` and `index.html` are shared integration points; coordinate API/DOM changes first. Review service-worker/cache version changes when shipping playback or client asset changes. Keep the UI minimal, mobile-first, accessible, and responsive.
 
