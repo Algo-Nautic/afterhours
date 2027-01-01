@@ -85,6 +85,12 @@ Tests: `node tests/render-search.test.mjs`.
 
 Tests: `node tests/render-grab.test.mjs`.
 
+## Storing a song
+
+Pieces of 4 MiB are encrypted, sent and read back three at a time (`inOrder` in `ops-lite/publisher.mjs`), which bounds memory. Every piece is still decrypted and compared with the source before the catalogue names it. The catalogue written with the allowance is used for the next write instead of being opened again; that write stops if anyone else moved the branch.
+
+Tests: `node tests/publish-speed.test.mjs`. To measure: `LATENCY=250 RATE=3 MB=25 node tests/publish-speed.test.mjs` (was 40 s, now 15 s).
+
 ## Matching Soulseek copies (Dec 2026)
 
 Soulseek copies of the right song often carry different tags from the MusicBrainz release that was requested: another album or compilation, no subtitle, `99%` for `99 Percent`, `Yo Yo Honey Singh` for `Honey Singh`, or no tags at all. After a download, `matchRecording` with `allowAlternateRelease` accepts the **same recording** on any release when the core title matches (featuring credits, bracketed subtitles and remaster labels ignored), the credited artist matches, ffprobe's duration is within 3 s, and no different-version marker appears (live, remix, instrumental, acoustic, karaoke, cover, sped up, slowed, nightcore, 8d). If the title or artist tag is missing, the file path is used instead (the search already required the path to name both). The track is published under the requested title, artist and album, so it fills the requested slot in the player; the file's own tags stay in the verification record. On start, tracks published earlier under a different album tag are relabelled with the requested album (metadata only). Clean/explicit and remasters count as the same recording.
