@@ -81,7 +81,7 @@
   hear('loadedmetadata', () => { const at = resumeAt(item?.from || 0, out.duration); if (at) out.currentTime = at; place(); paint(); });
   hear('timeupdate', () => { if (Date.now() - told > 5000) { report(); place(); } if (!document.hidden) time(); });
   for (const e of ['play', 'playing', 'pause', 'waiting', 'seeked', 'durationchange']) hear(e, () => { if (!item) return; if (e === 'pause' || e === 'seeked') report(); try { if (ms) ms.playbackState = out.paused ? 'paused' : 'playing'; } catch {} place(); paint(); });
-  hear('ended', () => { report(true); if (beside(list, item?.id, 1) && !long()) step(1); else if (!long()) close(); });
+  hear('ended', () => { const id = item?.id; report(true); if (long()) dispatchEvent(new CustomEvent('afterhours:outside-ended', { detail: { id } })); if (beside(list, item?.id, 1) && !long()) step(1); else if (!long()) close(); });
   hear('error', () => { if (!item || !out.getAttribute('src')) return; toast((globalThis.AfterhoursNetwork?.offline() ?? navigator.onLine === false) ? 'You’re offline. Saved episodes still play' : 'The sound for “' + item.title + '” isn’t available right now'); paint(); });
  }
  wire(out);
