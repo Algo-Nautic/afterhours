@@ -94,7 +94,7 @@ export function createServer(deps={}){
    // keep the reservation. This is not a Render billing meter, and no keep-alive traffic is generated.
    stage('reserving upload allowance');const fresh=await readRemote(api,opts);const usage=reserveUsage(fresh.manifest,bytes),reservation=await commitMeta(api,fresh,{...fresh.manifest,renderImportUsage:usage});
    check(reservation.confirmed,'Could not confirm import allowance reservation');
-   const reserved=await readRemote(api,opts);check(reserved.head===reservation.commit,'Concurrent update; stop and retry');
+   const reserved=reservation.remote||await readRemote(api,opts);check(reserved.head===reservation.commit,'Concurrent update; stop and retry');
    stage('encrypting and publishing');const result=await commitTrack(api,reserved,candidate,file,{renderImportUsage:usage});
    check(result.confirmed,'Publication was not confirmed');return result;
   });
@@ -106,7 +106,7 @@ export function createServer(deps={}){
    if(place.existing)return {status:'in_library',requestNumber:Number(place.existing.requestNumber)||null,title:place.existing.title,artist:place.existing.artist,album:place.existing.album,quality:place.existing.quality,bytes:place.existing.bytes};
    const usage=reserveUsage(fresh.manifest,prepared.bytes),reservation=await commitMeta(api,fresh,{...place.manifest,renderImportUsage:usage});
    check(reservation.confirmed,'Could not confirm import allowance reservation');
-   const reserved=await readRemote(api,opts);check(reserved.head===reservation.commit,'Concurrent update; stop and retry');
+   const reserved=reservation.remote||await readRemote(api,opts);check(reserved.head===reservation.commit,'Concurrent update; stop and retry');
    const result=await commitTrack(api,reserved,place.candidate,prepared.file,{renderImportUsage:usage});check(result.confirmed,'Publication was not confirmed');
    const as=place.candidate.row.catalogue_match;return {status:'published',requestNumber:place.candidate.number,title:as.title,artist:as.artist,album:as.album,quality:prepared.quality,bytes:prepared.bytes};
   });
