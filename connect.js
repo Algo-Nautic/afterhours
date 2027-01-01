@@ -113,6 +113,14 @@
  function addToPlaylist(p, ids) { const fresh = ids.filter(id => !p.ids.includes(id)); if (!fresh.length) return notify('Already in ' + p.name, 'Open', () => go('pl:' + p.id)); p.ids.push(...fresh); persist(); render(); notify((fresh.length === 1 ? 'Added to ' : songs(fresh.length) + ' added to ') + p.name, 'Open', () => go('pl:' + p.id)) }
  function removeFromPlaylist(p, id) { const i = p.ids.indexOf(id); if (i < 0) return; p.ids.splice(i, 1); persist(); render(); notify('Removed from ' + p.name, 'Undo', () => { p.ids.splice(i, 0, id); persist(); render() }) }
  function newPlaylist(name, ids = []) { name = String(name || '').trim().slice(0, 60); if (!name) return null; const p = { id: crypto.randomUUID(), name, ids: [...new Set(ids)] }; playlists.push(p); persist(); render(); return p }
+ // Starred playlists are the ones the side menu shows (app.js draws it). Kept by id, so a deleted playlist that comes back with Undo is still starred.
+ const stars = () => { const l = get('starred-playlists', []); return Array.isArray(l) ? l : [] };
+ const starButton = p => { const on = stars().includes(p.id); return '<button type="button" class="cx-star" data-cx="star" data-pl="' + esc(p.id) + '" aria-pressed="' + on + '" aria-label="Star ' + esc(p.name) + '" title="' + (on ? 'Remove from the side menu' : 'Show in the side menu') + '">' + (on ? '★' : '☆') + '</button>' };
+ function toggleStar(p) {
+  const before = stars(), on = before.includes(p.id); save('starred-playlists', on ? before.filter(x => x !== p.id) : [...before, p.id]); render();
+  [...$c('cxHeader').querySelectorAll('.cx-star')].find(b => b.dataset.pl === p.id)?.focus({ preventScroll: true }); // the redraw replaced the button
+  notify(on ? '“' + p.name + '” removed from the side menu' : '“' + p.name + '” is in the side menu');
+ }
  function deletePlaylist(p) {
   if (p.autoSync) { const rid = p.autoSync, A = window.AfterhoursLibraryAudit; A?.setLive(rid, 0); if (!playlists.includes(p)) { if (view === 'pl:' + p.id) go('home'); return notify('Deleted “' + p.name + '”. The rule is still in Smart rules.', 'Undo', () => { A.setLive(rid, true); go('pl:' + p.id) }) } }
   const i = playlists.indexOf(p); if (i < 0) return; playlists.splice(i, 1); persist(); if (view === 'pl:' + p.id) go('home'); else render();
@@ -162,7 +170,7 @@
   const meta = [songs(list.length), minutes(list), ok.length < list.length ? ok.length + ' playable' : ''].filter(Boolean).join(' · ');
   const backBtn = back.length ? '<button type="button" class="cx-back" data-cx="back" aria-label="Back">‹</button>' : '';
   box.innerHTML = backBtn + mosaic(list) + '<div class="cx-head-copy"><span class="cx-kicker">' + kicker + '</span><h1 class="cx-title">' + esc(label(view)) + '</h1><div class="cx-meta">' + by + '<span>' + esc(meta) + '</span></div><div class="cx-actions">'
-   + '<button type="button" class="green" data-h="play"' + (ok.length ? '' : ' disabled') + '>▶ Play</button><button type="button" data-h="shuffle"' + (ok.length > 1 ? '' : ' disabled') + '>⤨ Shuffle</button><button type="button" data-cx="head-more" aria-label="More for this list" aria-expanded="' + (headMore === view) + '">···</button>'
+   + '<button type="button" class="green" data-h="play"' + (ok.length ? '' : ' disabled') + '>▶ Play</button><button type="button" data-h="shuffle"' + (ok.length > 1 ? '' : ' disabled') + '>⤨ Shuffle</button>' + (pl ? starButton(pl) : '') + '<button type="button" data-cx="head-more" aria-label="More for this list" aria-expanded="' + (headMore === view) + '">···</button>'
    + '</div><div class="cx-actions cx-actions-2"><button type="button" data-open-crate aria-haspopup="dialog">Crate</button><button type="button" data-h="queue"' + (ok.length ? '' : ' disabled') + '>＋ Queue</button>'
    + (smart ? '<button type="button" data-h="rule">✎ Edit rule</button>' : pl ? '<button type="button" data-h="add">＋ Add songs</button>' : '')
    + (pl && window.AfterhoursOfflineLists && list.some(t => t.vault) ? '<button type="button" data-h="offline" aria-pressed="' + !!kept + '">' + (kept ? '✓ Kept offline' : '⤓ Keep offline') + '</button>' : '')
@@ -233,6 +241,7 @@
   else if (a === 'head-more') { e.stopPropagation(); headMore = headMore ? '' : view; header(); $c('cxHeader').querySelector('[data-cx=head-more]')?.focus({ preventScroll: true }) }
   else if (a === 'pl-sort') { e.stopPropagation(); save('cx-pl-sort', c.dataset.sort); render() }
   else if (a === 'proxy') { e.stopPropagation(); proxy(c.dataset.target) }
+  else if (a === 'star') { e.stopPropagation(); const p = playlists.find(p => p.id === c.dataset.pl); if (p) toggleStar(p) }
   else if (a === 'play-pl') { e.stopPropagation(); const p = playlists.find(p => p.id === c.dataset.pl); if (p) playList(p.ids.map(trackBy).filter(Boolean), 'pl:' + p.id, { shuffle: null }) }
   else if (a === 'ask') { const q = query(); $c('experienceAsk')?.click(); setTimeout(() => { const i = document.querySelector('dialog[open] input, .oracle input, [class*=oracle] input'); if (i && !i.value) { i.value = q; i.dispatchEvent(new Event('input', { bubbles: true })) } }, 60) }
  });
@@ -514,7 +523,7 @@
   const sort = get('cx-pl-sort', 'recent');
   const list = playlists.slice(); if (sort === 'az') list.sort((a, b) => a.name.localeCompare(b.name)); else if (sort === 'size') list.sort((a, b) => b.ids.length - a.ids.length); else list.sort((a, b) => (plUsed[b.id] || 0) - (plUsed[a.id] || 0) || playlists.indexOf(b) - playlists.indexOf(a));
   const favN = tracks.filter(t => favorites.has(t.id)).length, recN = recent.filter(id => trackBy(id)).length;
-  const tile = p => { const l = p.ids.map(trackBy).filter(Boolean); return '<div class="cx-tile" role="button" tabindex="0" data-go="pl:' + esc(p.id) + '">' + mosaic(l) + '<strong>' + esc(p.name) + '</strong><small>' + songs(l.length) + (minutes(l) ? ' · ' + minutes(l) : '') + '</small><button type="button" class="cx-tile-play" data-cx="play-pl" data-pl="' + esc(p.id) + '" aria-label="Play ' + esc(p.name) + '"' + (l.some(playable) ? '' : ' hidden') + '>▶</button></div>' };
+  const tile = p => { const l = p.ids.map(trackBy).filter(Boolean); return '<div class="cx-tile" role="button" tabindex="0" data-go="pl:' + esc(p.id) + '">' + mosaic(l) + '<strong>' + esc(p.name) + '</strong><small>' + songs(l.length) + (minutes(l) ? ' · ' + minutes(l) : '') + '</small><button type="button" class="cx-tile-play" data-cx="play-pl" data-pl="' + esc(p.id) + '" aria-label="Play ' + esc(p.name) + '"' + (l.some(playable) ? '' : ' hidden') + '>▶</button>' + starButton(p) + '</div>' };
   return '<div class="cx-plpage"><div class="cx-plpage-head"><h1>Playlists</h1><div class="cx-actions"><button type="button" class="green" data-cx="new-pl">＋ New</button><button type="button" data-cx="proxy" data-target="import">⇧ Import</button></div></div>'
    + '<div class="cx-pinned"><button type="button" data-go="favorites"><i>♥︎</i><span><b>Favorites</b><small>' + songs(favN) + '</small></span></button><button type="button" data-go="recent"><i>◷</i><span><b>Recently played</b><small>' + songs(recN) + '</small></span></button></div>'
    + (playlists.length ? '<div class="cx-sort" role="group" aria-label="Sort playlists">' + [['recent', 'Recent'], ['az', 'A–Z'], ['size', 'Most songs']].map(([k, l]) => '<button type="button" data-cx="pl-sort" data-sort="' + k + '" aria-pressed="' + (sort === k) + '">' + l + '</button>').join('') + '</div>' : '')
