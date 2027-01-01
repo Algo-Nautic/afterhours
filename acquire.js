@@ -148,7 +148,7 @@ html.acq-covered .acq-tray,html.hub-overlay-open .acq-tray{display:none!importan
   const authorised = () => reqs().filter(x => x && x.licenseConfirmed !== false);
   function libraryTrack(t) {
     const k = keyOf(t), [a, b] = rows();
-    return a.concat(b).find(x => isPlayable(x) && keyOf(x) === k) || null;
+    return a.concat(b).find(x => isPlayable(x) && (window.AfterhoursNames?.faces(x) || [x]).some(f => keyOf(f) === k)) || null;
   }
   // A request for another version of a song you own is only there once that version is (tracker.js knows its number).
   const landed = x => x.another ? window.AfterhoursTracker?.inLibrary?.(x) || null : libraryTrack(x), markOf = x => x.another ? x.id : keyOf(x);

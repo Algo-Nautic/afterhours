@@ -2,7 +2,7 @@
 (() => {
 const IOS=typeof navigator!=='undefined'&&(/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1));
 const from64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)), enc=new TextEncoder(), dec=new TextDecoder();
-let key=null, ctrKey=null, catalogue=[], base=null, privateToken=null, vaultSalt=null, playlists=[], requests=[], statsSync=null, catalogueRepo='afterhours-media';
+let key=null, ctrKey=null, catalogue=[], base=null, privateToken=null, vaultSalt=null, playlists=[], requests=[], statsSync=null, usage=null, catalogueRepo='afterhours-media';
 // The 50 private song repos: afterhours-stream, afterhours-stream-2 to -48, afterhours-media and afterhours-media-2.
 const allowedRepos=new Set(['afterhours-media','afterhours-media-2','afterhours-stream',...Array.from({length:47},(_,i)=>'afterhours-stream-'+(i+2))]);
 async function privateFetch(file,token,signal,repo='afterhours-media',extra=null){if(!allowedRepos.has(repo))throw Error('Unapproved private repository.');const mediaApi='https://api.github.com/repos/Algo-Nautic/'+repo+'/contents/';if(!/^(vault-index\.json|[a-f0-9]{32}-\d+\.bin)$/.test(file))throw Error('Invalid private media path.');return fetch(mediaApi+encodeURIComponent(file)+'?ref=main',{headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github.raw+json',...(extra?.etag?{'If-None-Match':extra.etag}:{})},cache:'no-store',signal,...(extra?.low?{priority:'low'}:{})});}
@@ -31,7 +31,7 @@ async function openIndex(u,v,chosen,password,token,etag,stale){
   const k=await crypto.subtle.importKey('raw',bits,{name:'AES-GCM'},false,['decrypt']);let ck=null;try{ck=await crypto.subtle.importKey('raw',bits,{name:'AES-CTR'},false,['decrypt'])}catch{}new Uint8Array(bits).fill(0);
   const plain=await decrypt(k,v.iv,from64(v.ciphertext),'afterhours-manifest-v1');
   const parsed=JSON.parse(dec.decode(plain));if(!Array.isArray(parsed.tracks))throw Error('Invalid vault manifest.');
-  key=k;ctrKey=ck;base=u;privateToken=token;vaultSalt=v.salt;catalogueRepo=chosen;catalogue=parsed.tracks;playlists=Array.isArray(parsed.playlists)?parsed.playlists:[];requests=Array.isArray(parsed.requests)?parsed.requests:[];statsSync=parsed.statsSync||null;indexTag=etag;fromCache=stale;return catalogue;
+  key=k;ctrKey=ck;base=u;privateToken=token;vaultSalt=v.salt;catalogueRepo=chosen;catalogue=parsed.tracks;playlists=Array.isArray(parsed.playlists)?parsed.playlists:[];requests=Array.isArray(parsed.requests)?parsed.requests:[];statsSync=parsed.statsSync||null;usage=parsed.renderImportUsage||null;indexTag=etag;fromCache=stale;return catalogue;
 }
 // Bounded prefetch: ciphertext only (never decrypted), max 2 entries, 90 s TTL, 24 MB total.
 const prefetched=new Map(),PF_MAX=2,PF_TTL=90000,PF_BYTES=24*1048576;
@@ -283,13 +283,15 @@ async function openStream(t){
  if(!acknowledged||stream!==s){if(stream===s)closeStream();return null}
  return new URL('__vault_audio__/'+id,location.href).href;
 }
-async function refresh(){if(!privateToken||!key)return null;let chosen=catalogueRepo;const k0=key;let r=await privateFetch('vault-index.json',privateToken,undefined,'afterhours-stream',{etag:catalogueRepo==='afterhours-stream'?indexTag:null});if(r.status===304){fromCache=false;return null}if(r.ok){chosen='afterhours-stream'}else if(catalogueRepo==='afterhours-media'){await r.body?.cancel();r=await privateFetch('vault-index.json',privateToken,undefined,'afterhours-media')}if(!r.ok)throw Object.assign(Error('Private library refresh failed'),{status:r.status});const v=await r.json(),etag=r.headers?.get?.('etag')||null;if(v.salt!==vaultSalt||v.version!==1||v.iterations!==600000)throw Error('Vault key changed; unlock again.');const parsed=JSON.parse(dec.decode(await decrypt(key,v.iv,from64(v.ciphertext),'afterhours-manifest-v1')));if(!Array.isArray(parsed.tracks))throw Error('Invalid catalogue');if(key!==k0)return null;indexTag=etag;fromCache=false;indexSave(v,chosen,etag);catalogueRepo=chosen;catalogue=parsed.tracks;playlists=Array.isArray(parsed.playlists)?parsed.playlists:[];requests=Array.isArray(parsed.requests)?parsed.requests:[];statsSync=parsed.statsSync||null;return catalogue;}
-function lock(){closeStream();focus();held.clear();done.clear();prefetched.clear();key=null;ctrKey=null;base=null;catalogue=[];privateToken=null;vaultSalt=null;playlists=[];requests=[];statsSync=null;window.AfterhoursStats?.disconnect()}
+async function refresh(){if(!privateToken||!key)return null;let chosen=catalogueRepo;const k0=key;let r=await privateFetch('vault-index.json',privateToken,undefined,'afterhours-stream',{etag:catalogueRepo==='afterhours-stream'?indexTag:null});if(r.status===304){fromCache=false;return null}if(r.ok){chosen='afterhours-stream'}else if(catalogueRepo==='afterhours-media'){await r.body?.cancel();r=await privateFetch('vault-index.json',privateToken,undefined,'afterhours-media')}if(!r.ok)throw Object.assign(Error('Private library refresh failed'),{status:r.status});const v=await r.json(),etag=r.headers?.get?.('etag')||null;if(v.salt!==vaultSalt||v.version!==1||v.iterations!==600000)throw Error('Vault key changed; unlock again.');const parsed=JSON.parse(dec.decode(await decrypt(key,v.iv,from64(v.ciphertext),'afterhours-manifest-v1')));if(!Array.isArray(parsed.tracks))throw Error('Invalid catalogue');if(key!==k0)return null;indexTag=etag;fromCache=false;indexSave(v,chosen,etag);catalogueRepo=chosen;catalogue=parsed.tracks;playlists=Array.isArray(parsed.playlists)?parsed.playlists:[];requests=Array.isArray(parsed.requests)?parsed.requests:[];statsSync=parsed.statsSync||null;usage=parsed.renderImportUsage||null;return catalogue;}
+function lock(){closeStream();focus();held.clear();done.clear();prefetched.clear();key=null;ctrKey=null;base=null;catalogue=[];privateToken=null;vaultSalt=null;playlists=[];requests=[];statsSync=null;usage=null;window.AfterhoursStats?.disconnect()}
 function getPlaylists(){return playlists}
 function getRequests(){return requests}
+// How much of the month's upload allowance the importer has used: {month, rawBytesReserved, maxRawBytes}, or null.
+function getUsage(){return usage}
 function getCatalogueRepo(){return catalogueRepo}
 function getStatsSync(){return statsSync}
 function isStale(){return fromCache}
 if(typeof document!=='undefined')setTimeout(reconcile,8000);
-window.AfterhoursVault=Object.freeze({unlock,drop,audioBlob,holdBlob,focus,heldNow,openStream,closeStream,prepareStreaming,lock,refresh,getPlaylists,getRequests,getCatalogueRepo,getStatsSync,readPart,prefetch,warm,warmHead,hasHead,isCached,clearCache,cached,stats,protect,pinFiles,cancelPrefetch,forgetIndex,isStale,reconcile});
+window.AfterhoursVault=Object.freeze({unlock,drop,audioBlob,holdBlob,focus,heldNow,openStream,closeStream,prepareStreaming,lock,refresh,getPlaylists,getRequests,getUsage,getCatalogueRepo,getStatsSync,readPart,prefetch,warm,warmHead,hasHead,isCached,clearCache,cached,stats,protect,pinFiles,cancelPrefetch,forgetIndex,isStale,reconcile});
 })();
