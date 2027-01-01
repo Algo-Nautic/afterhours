@@ -103,6 +103,8 @@ All on-device, all reversible, all in the ✦ orb:
 | `drive.js`, `drive-lines.js`, `drive-talks.js`, `drive-radio.js`, `drive-watch.js`, `drive-videos.js` | Pep talks as sound or video by how you feel, Pep radio (talks and your own songs in turn), lines for the moment, missions (your songs fitted to a goal and a time), the walk-out, wins and letters to yourself, and videos from TED's collection on the Internet Archive |
 | `audio-focus.js` | One owner of the sound: a talk or lesson pauses the music and gives it back, unless you paused it yourself |
 | `flow-door.js`, `flow/` | Flow: a full-screen feed of pep talks, LeetCode patterns and system design with simulations, questions, reviews and progress ([docs/FLOW.md](docs/FLOW.md)); loaded on first use |
+| `picks.js` | The chance that you let a song play to the end, from your own plays: sound, tags, artist, hour and the song itself. Ranks Home, the mixes and DJ, and feeds Flow ∞; `replay()` measures it |
+| `stock.js` | “Fresh songs for you”: a few Creative Commons songs a day in your styles, fetched from Jamendo by the importer while you listen |
 | `taste-engine.js` | What you like, from finishes, skips, hearts, More/Less/Hide and recency (pure functions); ranks the Discovery Radar and Trending |
 | `sound.js`, `radar.js`, `acquire.js` | Your Sound taste profile, Discovery Radar, and search-to-request (MusicBrainz matches → explicit authorization → private pipeline) with an Incoming tray |
 | `soundprint.js` | Private context model of the sound you finish vs skip (hour, session momentum), with plain-language reasons; real-data sound glyphs on library rows |
