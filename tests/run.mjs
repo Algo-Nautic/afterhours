@@ -1,4 +1,4 @@
-// One command for every automatic check: node tests/run.mjs [syntax|unit|e2e|hands|outside|radar|karaoke|chaos|looks|inject|ui ...]   (no argument = all)
+// One command for every automatic check: node tests/run.mjs [syntax|unit|e2e|hands|outside|drive|radar|karaoke|chaos|looks|inject|ui ...]   (no argument = all)
 // Syntax and unit suites run side by side; the browser suites run after them, one at a time, because they time real playback.
 import {spawn} from 'node:child_process';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {fileURLToPath} from 'node:url';
 const HERE=path.dirname(fileURLToPath(import.meta.url)),ROOT=path.dirname(HERE),want=process.argv.slice(2),on=n=>!want.length||want.includes(n);
@@ -13,6 +13,7 @@ if(on('unit')){const n=await pool(fs.readdirSync(HERE).filter(f=>/\.test\.[cm]js
 if(on('e2e')){const r=await run('browser playback checks',['tests/e2e/playback.e2e.mjs']);show(r);if(r.ok)console.log('     '+r.out.trim().split('\n').pop())}
 if(on('hands'))show(await run('rail, crate, shelves, spines and dial under the finger',['tests/e2e/hands.e2e.mjs']));
 if(on('outside')){const r=await run('podcasts, previews and album import',['tests/e2e/outside.e2e.mjs']);show(r)}
+if(on('drive'))show(await run('Drive: words, missions, walk-out, letters, videos',['tests/e2e/drive.e2e.mjs']));
 if(on('radar'))show(await run('discovery follows your taste',['tests/e2e/radar.e2e.mjs']));
 if(on('karaoke'))show(await run('karaoke, live and on the iPhone path',['tests/e2e/karaoke.e2e.mjs']));
 if(on('chaos')){const r=await run('random commands and failures',['tests/e2e/chaos.e2e.mjs']);show(r);if(r.ok)console.log(r.out.trim().split('\n').map(l=>'     '+l).join('\n'))}
