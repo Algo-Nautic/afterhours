@@ -16,7 +16,7 @@
   caching: ['load-balancing'], cdn: ['caching'], sharding: ['indexing'], 'consistent-hashing': ['sharding'], replication: ['indexing'], cap: ['replication'], 'eventual-consistency': ['cap'], 'distributed-locking': ['replication'], 'distributed-transactions': ['idempotency'], idempotency: ['queues'],
   'url-shortener': ['caching', 'capacity-estimation'], whatsapp: ['queues'], instagram: ['caching', 'sharding'], youtube: ['cdn', 'queues'], ticketmaster: ['distributed-locking'], uber: ['sharding'], scheduler: ['distributed-locking', 'queues'], payments: ['idempotency', 'distributed-transactions'], notifications: ['queues', 'rate-limiting'], 'music-streaming': ['cdn'],
   patterns: ['solid'], uml: ['solid'], 'parking-lot': ['uml'], elevator: ['patterns'], splitwise: ['uml'], 'movie-booking': ['concurrency'], 'vending-machine': ['patterns'] };
- const PEP = { discipline: 'Discipline', gym: 'Gym', confidence: 'Confidence', comeback: 'Comeback', focus: 'Focus', resilience: 'Mental resilience', career: 'Career motivation', music: 'Live music' };
+ const PEP = { discipline: 'Discipline', gym: 'Gym', confidence: 'Confidence', comeback: 'Comeback', focus: 'Focus', resilience: 'Mental resilience', career: 'Career motivation', desi: 'Desi mode', music: 'Live music' };
  const MODES = { open: { name: 'Keep going', mins: 0 }, quick: { name: 'Quick learn', mins: 2 }, break: { name: 'Short break', mins: 5 }, sprint: { name: 'Learning sprint', mins: 15 }, deep: { name: 'Deep dive', mins: 45 }, pep: { name: 'Motivation only', mins: 0 }, review: { name: 'Revision only', mins: 0 } };
 
  // ---------- what is remembered ----------
@@ -73,7 +73,7 @@
 
  // ---------- what comes next ----------
  const rnd = seed => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
- const long = x => x.kind === 'video' ? (x.secs || (x.channel === 'pep' ? 600 : 900)) / 60 : x.minutes || 5;
+ const long = x => x.kind === 'video' ? (x.secs || (x.brief ? 60 : x.channel === 'pep' ? 600 : 900)) / 60 : x.minutes || 5;
  const open = (st, x) => x.kind !== 'dsa' || !!st.tried[x.id]; // questions about a problem wait until you have tried it
  // One item's worth now, with the reason that counted most. Never names the topic of a problem you have not tried: that gives it away.
  function worth(x, c) {

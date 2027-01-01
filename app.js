@@ -135,7 +135,8 @@ const blocked=t=>!!window.AfterhoursPlayback?.blocked?.(t),can=t=>playable(t)&&!
 function histTrack(st){for(let k=st.length-1;k>=0;k--){const t=trackBy(st[k]);if(can(t)&&t.id!==anchorId())return t}return null}
 let queueAtPrev=new Set()
 function userQueued(){let fp=null;try{fp=window.AfterhoursFlow?.state?.().flowPick}catch{}return queue.some(id=>id!==fp&&!queueAtPrev.has(id))}
-function next(){const uq=userQueued(),f=!uq&&histTrack(histFwd);if(f)return navigate(f,'next');if(uq)histFwd=[];{const qi=queue.findIndex(id=>can(trackBy(id)));if(qi>=0){const t=trackBy(queue[qi]);AfterhoursQueue.take(qi);persist();navigate(t,'next');return}}persist();let a=playSource().filter(can);if(a.length<2)a=tracks.filter(can);if(!a.length)return;let i=a.findIndex(t=>t.id===anchorId());let p=settings.shuffle&&a.length>1?shufflePeek():null;shuffleNext=null;let n=p?a.findIndex(t=>t.id===p.id):(i+1)%a.length;navigate(a[n],'next')}
+// A song Flow or the DJ lined up and you then started yourself is no longer what comes next.
+function next(){const on=anchorId();if(on&&queue.includes(on)&&autoPicks().has(on)&&!AfterhoursQueue.yours(on))AfterhoursQueue.unfeed([on]);const uq=userQueued(),f=!uq&&histTrack(histFwd);if(f)return navigate(f,'next');if(uq)histFwd=[];{const qi=queue.findIndex(id=>can(trackBy(id)));if(qi>=0){const t=trackBy(queue[qi]);AfterhoursQueue.take(qi);persist();navigate(t,'next');return}}persist();let a=playSource().filter(can);if(a.length<2)a=tracks.filter(can);if(!a.length)return;let i=a.findIndex(t=>t.id===anchorId());let p=settings.shuffle&&a.length>1?shufflePeek():null;shuffleNext=null;let n=p?a.findIndex(t=>t.id===p.id):(i+1)%a.length;navigate(a[n],'next')}
 // Next/previous follow the list playback started from (connect.js), else the visible list.
 function playSource(){return window.AfterhoursConnect?.source?.()||list()}
 // Shuffle picks the next track ahead of time (and keeps that pick) so perf.js can prefetch it before the switch.

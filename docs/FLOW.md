@@ -6,7 +6,7 @@ A full-screen feed you swipe: pep talks, LeetCode patterns and system design. It
 
 | Channel | Content |
 | --- | --- |
-| Pep | The same videos as in Drive (`drive-videos.js`, with their saves), in seven kinds, and **Fire me up** |
+| Pep | TED's talks from Drive (`drive-videos.js`) and the 729 videos of Drive's own feed (`pep-videos.js`), by kind, and **Fire me up** |
 | LeetCode | 22 original problems in 15 topics, each with moving steps, hints, a worked answer and Java; 38 YouTube videos |
 | System Design | 34 original lessons with a simulation: 15 building blocks, 10 whole systems, 9 low-level designs; 36 YouTube videos |
 | For you | All three, mixed by the shares you set (40 / 40 / 20 to begin with) |
@@ -30,13 +30,13 @@ A problem never shows its pattern, hints or answer by itself. You write an idea,
 
 ## Who has the sound
 
-`AfterhoursFocus.take(owner, …)` pauses the music (or podcast) and remembers whether it was playing. `give(owner)` brings it back only if it was playing and you did not pause it yourself meanwhile. While something else has the sound, the lock-screen and headphone buttons go to it; the song's own handlers come back afterwards. Starting a song takes the sound back and stops the video. Queue and position are not touched. Without sound, videos run silently beside the music. Drive's videos use the same rules.
+`AfterhoursFocus.take(owner, …)` pauses the music (or podcast) and remembers whether it was playing. `give(owner)` brings it back only if it was playing and you did not pause it yourself meanwhile. While something else has the sound, the lock-screen and headphone buttons go to it; the song's own handlers come back afterwards. Starting a song takes the sound back and stops the video. Queue and position are not touched. Without sound, videos run silently beside the music. Drive's videos and its own feed (`pep-feed.js`) use the same rules.
 
 On an iPhone the browser may refuse to start the music by itself. Then one tap on play does it. How this behaves on a real iPhone, with AirPods and with a Watch: **physical device required**.
 
 ## Players
 
-At most three screens are in the page and at most two players exist; the rest are removed. YouTube is not contacted until you press play, then only through its own player at `youtube-nocookie.com`, with nothing drawn over it. Its captions, full screen and picture in picture are the ones YouTube offers there.
+At most three screens are in the page and at most two players exist; the rest are removed. LeetCode and design videos do not load YouTube's player until you press play; in Pep a YouTube video starts when you swipe to it. Either way it is YouTube's own player at `youtube-nocookie.com`, with nothing drawn over it. Its captions, full screen and picture in picture are the ones YouTube offers there.
 
 ## Adding videos without a deploy
 

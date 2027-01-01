@@ -14,13 +14,16 @@
 
  // ---------- what can be shown ----------
  const TAG = { focus: 'DanielPink_2009G AdamGrant_2016 DerekSivers_2010G AndyPuddicombe_2012S MattKillingsworth_2011X PicoIyer_2014S MarilyOppezzo_2017X TimUrban_2016', discipline: 'MattCutts_2011U AngelaDuckworth_2013S RichardStJohn_2009U JohnWooden_2001 KiranBirSethi_2009I JohnDoerr_2018 MatthieuRicard_2004', gym: 'DianaNyad_2013W LewisPugh_2010G LewisPugh_2009G MatthewChilds_2009U MayElKhalil_2013G DavidEpstein_2014', confidence: 'MikeKinney_2017S TimFerriss_2008P DavidKelley_2012 ReshmaSaujani_2016 DamonDavis_2017U KiranBedi_2010W TinaSeelig_2018S', comeback: 'HughHerr_2014 CarolineCasey_2010W GabbyGiffords_2014 JiHaePark_2013 ElizabethGilbert_2014 AstroTeller_2016', resilience: 'BreneBrown_2010X SusanDavid_2017W KellyMcGonigal_2013G ChrisHadfield_2014 TimFerriss_2017 LouieSchwartzberg_2012X RobertWaldinger_2015X', career: 'RichardStJohn_2005 SimonSinek_2009X ElizabethGilbert_2009 ShiloSuleman_2011P ChetnaGalaSinha_2018' }, tagOf = {}; for (const [k, l] of Object.entries(TAG)) for (const id of l.split(' ')) tagOf[id] = k;
+ // Drive's own feed (pep-videos.js) sorts its videos by how you feel; here the title may say gym or career.
+ const FEEL = { start: 'discipline', push: 'discipline', focus: 'focus', back: 'comeback', steady: 'resilience', finish: 'resilience', win: 'confidence', desi: 'desi' }, topicOf = v => v.mood === 'desi' ? 'desi' : /\b(gym|workout|training|muscles?|bodybuild\w*)\b/i.test(v.title) ? 'gym' : /\b(careers?|jobs?|business|entrepreneurs?|startups?|millionaires?|rich)\b/i.test(v.title) ? 'career' : FEEL[v.mood] || 'discipline';
+ const TUBES = (G.AfterhoursPepVideos || []).map(v => ({ id: 'yt:' + v.id, yt: v.id, kind: 'video', channel: 'pep', topic: topicOf(v), fire: /push|finish/.test(v.mood), title: v.title, by: v.by, brief: !v.long, tall: v.tall, level: 1 }));
  const PEP = (G.AfterhoursDriveVideos || []).map(v => ({ id: 'ia:' + v.id, ia: v.id, kind: 'video', channel: 'pep', topic: v.mood === 'music' ? 'music' : tagOf[v.id] || 'focus', fire: /push|finish/.test(v.mood), title: v.title, by: 'TED', secs: v.secs, level: 1 }));
  const LESSONS = (G.AfterhoursFlowLessons || []).map(l => ({ ...l, channel: l.kind === 'dsa' ? 'dsa' : 'design' })), LESSON = new Map(LESSONS.map(l => [l.id, l]));
- const items = () => { const all = [...PEP, ...LESSONS, ...(G.AfterhoursFlowVideos || []), ...st.packs.flatMap(p => p.items), ...st.added], seen = new Set(); return all.filter(x => !seen.has(x.id) && seen.add(x.id)).map(x => { const n = x.kind === 'video' && x.channel === 'dsa' && /leet\s?code\s*#?(\d+)/i.exec(x.title)?.[1], l = n && LESSONS.find(l => l.lc?.n === +n); return l ? { ...x, spoils: l.id } : x; }); };
+ const items = () => { const all = [...PEP, ...TUBES, ...LESSONS, ...(G.AfterhoursFlowVideos || []), ...st.packs.flatMap(p => p.items), ...st.added], seen = new Set(); return all.filter(x => !seen.has(x.id) && seen.add(x.id)).map(x => { const n = x.kind === 'video' && x.channel === 'dsa' && /leet\s?code\s*#?(\d+)/i.exec(x.title)?.[1], l = n && LESSONS.find(l => l.lc?.n === +n); return l ? { ...x, spoils: l.id } : x; }); };
  const find = id => items().find(x => x.id === id), pepOn = () => G.AfterhoursDrive?.on?.() !== false, W = () => G.AfterhoursDriveWatch;
  // A Pep video keeps one place, here and in Pep talks.
  const placeOf = x => { const p = st.seen[x.id]?.pos; if (p) return p; const q = x.ia && W()?.place?.(x.ia); return q ? q[0] : 0; };
- const poster = x => x.ia ? `https://archive.org/services/img/${x.ia}` : x.yt ? `https://i.ytimg.com/vi/${x.yt}/hqdefault.jpg` : '';
+ const poster = x => x.ia ? `https://archive.org/services/img/${x.ia}` : x.yt ? `https://i.ytimg.com/vi/${x.yt}/${x.tall ? 'oar2' : 'hqdefault'}.jpg` : '';
  const source = x => x.ia ? 'https://archive.org/details/' + x.ia : x.yt ? 'https://www.youtube.com/watch?v=' + x.yt : x.list ? 'https://www.youtube.com/playlist?list=' + x.list : x.url || '';
 
  // ---------- files of your own ----------
@@ -49,18 +52,20 @@
  const cool = not => { for (const v of pool) if (v.dataset.id && v.dataset.id !== not) wash(v); };
  // YouTube's own player in its own frame, asked by messages. Nothing is laid over it and its controls stay: those are its rules.
  const YT = 'https://www.youtube-nocookie.com';
- function tube(x, spot, hear) {
-  const s = { at: placeOf(x), dur: x.secs, state: -1, muted: !sound, rate: st.rate }; let up = false, dead = false, knock = 0;
+ function tube(x, spot, hear, auto) {
+  const s = { at: placeOf(x), dur: x.secs, state: -1, muted: !sound, rate: st.rate }; let up = false, dead = false, knock = 0, refused = false;
+  // A phone may refuse a start with sound that no tap asked for. Then it plays without, and the sound button says so.
+  const silent = () => { if (dead || s.state === 1 || s.state === 3 || s.muted) return; refused = s.muted = true; cmd('mute'); cmd('playVideo'); hear('refused'); };
   const q = new URLSearchParams({ enablejsapi: '1', playsinline: '1', rel: '0', autoplay: '1', origin: location.origin, start: String(Math.floor(s.at)), ...(sound ? {} : { mute: '1' }), ...(st.captions ? { cc_load_policy: '1' } : {}), ...(x.list ? { list: x.list, listType: 'playlist' } : {}) });
   const f = h('iframe', { src: `${YT}/embed/${x.list ? 'videoseries' : x.yt}?${q}`, title: x.title, allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin' }); spot.append(f);
   const post = m => { try { f.contentWindow?.postMessage(JSON.stringify({ id: 'flow', channel: 'widget', ...m }), YT); } catch {} }, cmd = (func, ...args) => post({ event: 'command', func, args });
   const listen = e => {
    if (e.source !== f.contentWindow || e.origin !== YT) return; let m; try { m = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch { return; } if (!m || typeof m !== 'object') return;
-   if (!up) { up = true; clearInterval(knock); for (const n of ['onStateChange', 'onError']) cmd('addEventListener', n); if (s.rate !== 1) cmd('setPlaybackRate', s.rate); } if (m.event === 'onError') return hear('error', +m.info); const i = m.info; if (!i || typeof i !== 'object') return; const was = s.state, mute = s.muted;
+   if (!up) { up = true; clearInterval(knock); if (auto) setTimeout(silent, 1800); for (const n of ['onStateChange', 'onError']) cmd('addEventListener', n); if (s.rate !== 1) cmd('setPlaybackRate', s.rate); } if (m.event === 'onError') return hear('error', +m.info); const i = m.info; if (!i || typeof i !== 'object') return; const was = s.state, mute = s.muted;
    if (Number.isFinite(i.currentTime)) s.at = i.currentTime; if (i.duration > 0) s.dur = i.duration; if (typeof i.muted === 'boolean') s.muted = i.muted; if (i.playbackRate > 0) s.rate = i.playbackRate; if (Number.isInteger(i.playerState)) s.state = i.playerState;
    if (s.state !== was) hear(s.state === 0 ? 'ended' : s.state === 1 ? 'playing' : s.state === 2 ? 'pause' : 'waiting'); else if (s.muted !== mute) hear('volumechange'); else hear('time');
   }; addEventListener('message', listen); knock = setInterval(() => post({ event: 'listening' }), 400); f.addEventListener('load', () => post({ event: 'listening' }));
-  return { el: f, tube: true, captions: true, play: () => cmd('playVideo'), pause: () => cmd('pauseVideo'), seek: t => { s.at = Math.max(0, t); cmd('seekTo', s.at, true); hear('time'); }, rate: r => { s.rate = r; cmd('setPlaybackRate', r); }, mute: m => { s.muted = m; cmd(m ? 'mute' : 'unMute'); }, at: () => s.at, length: () => s.dur, playing: () => s.state === 1 || s.state === 3, waiting: () => s.state === 3, muted: () => s.muted, cc: null, pip: null, inPip: () => false, end() { if (dead) return; dead = true; clearInterval(knock); removeEventListener('message', listen); f.remove(); } };
+  return { el: f, tube: true, captions: true, play: () => cmd('playVideo'), pause: () => cmd('pauseVideo'), seek: t => { s.at = Math.max(0, t); cmd('seekTo', s.at, true); hear('time'); }, rate: r => { s.rate = r; cmd('setPlaybackRate', r); }, refused: () => refused, mute: m => { refused = false; s.muted = m; cmd(m ? 'mute' : 'unMute'); }, at: () => s.at, length: () => s.dur, playing: () => s.state === 1 || s.state === 3, waiting: () => s.state === 3, muted: () => s.muted, cc: null, pip: null, inPip: () => false, end() { if (dead) return; dead = true; clearInterval(knock); removeEventListener('message', listen); f.remove(); } };
  }
 
  // ---------- the frame ----------
@@ -82,13 +87,13 @@
  let feed = [], at = -1, sound = true, player = null, live_ = null, seed = 1, session = null, opened = false, calmT = 0, fire = false, aim = -1, aimed = 0, holding = false, pushed = false;
  const shells = () => list.children, cur = () => feed[at], known = new Map(); // index → what mount() made
  function fillUp(n = 12) {
-  const more = fire ? [] : C.plan({ items: items(), state: st, channel: st.channel, mode: session.mode, now: NOW(), seed: seed + feed.length, n, before: feed, pep: pepOn() }); for (const x of more) push(x);
+  const more = fire ? [] : C.plan({ items: items(), state: st, channel: st.channel, mode: session.mode, now: NOW(), seed: seed + feed.length, n, before: feed, pep: pepOn() }); if (!feed.length && more[0]?.yt && more[0].channel === 'pep') { const i = more.findIndex(x => x.ia); if (i > 0) more.unshift(...more.splice(i, 1)); } for (const x of more) push(x); // begin with one that may start by itself
   if (!more.length && feed.at(-1)?.kind !== 'end') push({ id: 'end', kind: 'end', channel: '', why: '' });
  }
  const push = (x, i = feed.length) => { const e = h('section', { class: 'ff-slide k-' + x.kind + (/quiz|end/.test(x.kind) || x.kind === 'design' && !x.sim.live ? ' untimed' : '') }); feed.splice(i, 0, x); list.insertBefore(e, shells()[i] || null); };
  function start(first) {
   leave(); for (const k of [...known.keys()]) unmount(k); feed = []; at = -1; list.replaceChildren(); list.scrollTop = 0; seed = (NOW() / 1000) | 0; if (!session || session.mode !== st.mode) session = { mode: st.mode, from: NOW(), spent: 0, learned: 0, asked: 0, right: 0, over: false };
-  if (fire) { const f = items().filter(x => x.channel === 'pep' && !st.hidden[x.id] && (x.fire || x.mine)), by = x => st.seen[x.id]?.at || 0; f.sort((a, b) => by(a) - by(b) || C.key(NOW()).split('').reduce((n, c) => n * 31 + c.charCodeAt(0) | 0, a.id.length) - C.key(NOW()).split('').reduce((n, c) => n * 31 + c.charCodeAt(0) | 0, b.id.length)); for (const x of f) push({ ...x, why: '' }); }
+  if (fire) { const f = items().filter(x => x.channel === 'pep' && !st.hidden[x.id] && (x.fire || x.mine)), by = x => st.seen[x.id]?.at || 0; f.sort((a, b) => by(a) - by(b) || C.key(NOW()).split('').reduce((n, c) => n * 31 + c.charCodeAt(0) | 0, a.id.length) - C.key(NOW()).split('').reduce((n, c) => n * 31 + c.charCodeAt(0) | 0, b.id.length)); const i = f.findIndex(x => !x.yt && !x.list); if (i > 0) f.unshift(...f.splice(i, 1)); for (const x of f.slice(0, 60)) push({ ...x, why: '' }); }
   else { if (first) push({ ...first, why: first.why || '' }); fillUp(); } paintTop(); go(0, true);
  }
  function channel(k) { if (fire || st.channel !== k || session?.mode === 'pep') { fire = false; if (st.mode === 'pep' && k !== 'pep') st.mode = 'open'; st.channel = k; keep(); start(); } else list.scrollTo({ top: 0, behavior: still.matches ? 'instant' : 'smooth' }); }
@@ -103,11 +108,11 @@
 
  // ---------- one screen ----------
  const kicker = x => h('p', { class: 'ff-kick' }, x.kind === 'video' ? [x.by, x.channel !== 'pep' && x.topic ? C.NAME[x.topic] : '', x.secs ? Math.max(1, Math.round(x.secs / 60)) + ' min' : ''].filter(Boolean).join(' · ') : x.kind === 'dsa' ? 'Problem · ' + ['Easy', 'Medium', 'Hard'][x.level - 1] : ({ hld: 'System design', case: 'Design exercise', lld: 'Low-level design' }[x.track] || '') + ' · ' + C.NAME[x.topic]);
- function actions(x) { const on = () => String(!!st.saved[x.id]), s = btn('Save', 'save', () => bookmark(x), 'a-save'); s.setAttribute('aria-pressed', on()); return h('div', { class: 'ff-acts' }, x.kind === 'video' ? [btn('Sound', 'sound', () => hearing(!sound), 'a-sound'), h('button', { type: 'button', class: 'ff-ic a-rate', onclick: () => { const l = [1, 1.25, 1.5, 1.75, 2, .75], i = l.indexOf(st.rate); st.rate = l[(i + 1) % l.length]; keep(); player?.rate(st.rate); again(); } }, '1×')] : null, s, btn('Notes', 'note', () => G.AfterhoursFlowStudy.notes(x)), btn('More', 'more', () => more(x))); }
+ function actions(x) { const on = () => String(!!st.saved[x.id]), s = btn('Save', 'save', () => bookmark(x), 'a-save'); s.setAttribute('aria-pressed', on()); return h('div', { class: 'ff-acts' }, x.kind === 'video' ? [btn('Sound', 'sound', () => hearing(player ? player.muted() : !sound), 'a-sound'), h('button', { type: 'button', class: 'ff-ic a-rate', onclick: () => { const l = [1, 1.25, 1.5, 1.75, 2, .75], i = l.indexOf(st.rate); st.rate = l[(i + 1) % l.length]; keep(); player?.rate(st.rate); again(); } }, '1×')] : null, s, btn('Notes', 'note', () => G.AfterhoursFlowStudy.notes(x)), btn('More', 'more', () => more(x))); }
  function mount(i) {
   if (known.has(i) || !feed[i]) return; const x = feed[i], e = shells()[i]; let m = { update() {}, end() {} };
   if (x.kind === 'video') {
-   const img = poster(x), stage = h('div', { class: 'ff-stage' + (x.yt || x.list ? ' tube' : ''), style: img ? { '--poster': `url("${img}")` } : {} }, h('div', { class: 'ff-screen' }, img ? h('img', { src: img, alt: '', loading: 'eager', referrerpolicy: 'no-referrer' }) : null, h('button', { type: 'button', class: 'ff-play', 'aria-label': 'Play ' + x.title, onclick: ev => { ev.stopPropagation(); toggle(); } }, icon('play'))));
+   const img = poster(x), stage = h('div', { class: 'ff-stage' + (x.yt || x.list ? ' tube' : '') + (x.tall ? ' tall' : ''), style: img ? { '--poster': `url("${img}")` } : {} }, h('div', { class: 'ff-screen' }, img ? h('img', { src: img, alt: '', loading: 'eager', referrerpolicy: 'no-referrer' }) : null, h('button', { type: 'button', class: 'ff-play', 'aria-label': 'Play ' + x.title, onclick: ev => { ev.stopPropagation(); toggle(); } }, icon('play'))));
    e.append(stage, h('div', { class: 'ff-info' }, h('p', { class: 'ff-msg', role: 'alert', hidden: true }), x.why ? h('p', { class: 'ff-why' }, x.why) : null, h('h2', null, x.title), kicker(x), actions(x))); m.stage = stage;
   } else if (x.kind === 'end') e.append(h('div', { class: 'ff-end' }, ending())); else m = { ...m, ...G.AfterhoursFlowStudy.slide(x, e, actions) };
   known.set(i, m);
@@ -121,15 +126,16 @@
   i = Math.max(0, Math.min(feed.length - 1, i)); aim = now ? -1 : i; if (!now) aimed = NOW(); if (now || Math.abs(list.scrollTop - i * list.clientHeight) > 2) { if (now) { if (list.scrollTop !== i * list.clientHeight) list.scrollTo({ top: i * list.clientHeight, behavior: 'instant' }); } else return list.scrollTo({ top: i * list.clientHeight, behavior: still.matches ? 'instant' : 'smooth' }); } if (i === at) return;
   leave(); at = i; around(i); [...shells()].forEach((e, k) => { e.inert = k !== i; }); const x = cur(), m = known.get(i); set(told_, x?.title || x?.q?.q || 'The end'); if (!x) return;
   if (x.kind !== 'end' && x.kind !== 'quiz') { const s = st.seen[x.id] ||= { n: 0, at: 0 }; s.n++; s.at = NOW(); keep(true); } m.live?.(); live_ = m.line?.() || null; if (feed.length - i < 5 && cur().kind !== 'end' && !session.over) fillUp(8);
-  box.classList.toggle('ff-tube', !!(x.yt || x.list)); if (x.kind === 'video' && !(x.yt || x.list) && !saver()) begin(); again(); calm();
+  box.classList.toggle('ff-tube', !!(x.yt || x.list)); if (x.kind === 'video' && (!(x.yt || x.list) || x.channel === 'pep') && !saver()) begin(true); again(); calm();
   clearTimeout(go.t); go.t = setTimeout(() => { const n = feed[at + 1]; if (box.open && n?.kind === 'video') warm(n); }, 1500);
  }
- function begin() {
+ // auto: it starts because you swiped, not because you pressed play.
+ function begin(auto = false) {
   const x = cur(); if (x?.kind !== 'video' || player) return; const spot = screenOf(); if (!spot) return; const msg = t => { const p = shells()[at].querySelector('.ff-msg'); p.hidden = !t; set(p, t || ''); }; if (offline() && !x.own) return msg('You’re offline. Videos need a connection; lessons don’t.'); msg(''); if (!(x.yt || x.list)) cool(x.id);
   let told = 0; const make = x.yt || x.list ? tube : direct; const p = make(x, spot, (e, code) => { if (player !== p) return; const s = shells()[at]; s.classList.toggle('on', p.playing()); s.classList.toggle('busy', p.waiting());
    if (e === 'error') { s.classList.remove('on', 'busy'); msg(offline() ? 'You’re offline. Videos need a connection; lessons don’t.' : x.own ? 'This file is not in this browser any more.' : /^(101|150|153)$/.test(code) ? 'Its maker lets it play on YouTube only.' : 'This video didn’t load. Swipe on, or open it at its source under More.'); player = null; p.end(); X.give('flow', { resume: true }); again(); return; }
-   if (e === 'silenced' || e === 'blocked') { if (e === 'silenced') sound = false; else s.classList.remove('on'); again(); } if (p.tube && e === 'volumechange') sound = !p.muted();
-   if (e !== 'time') { own(); again(); calm(); } else { scrub(); if (NOW() - told > 5000) { told = NOW(); note(); } } if (e === 'ended') { note(true); s.classList.remove('on'); if (fire) go(at + 1); } }); player = p; p.mute(!sound); p.rate(st.rate); if (!p.tube) p.play();
+   if (e === 'silenced' || e === 'blocked') { if (e === 'silenced') sound = false; else s.classList.remove('on'); again(); } if (e === 'refused') again(); if (p.tube && e === 'volumechange' && !p.refused()) sound = !p.muted();
+   if (e !== 'time') { own(); again(); calm(); } else { scrub(); if (NOW() - told > 5000) { told = NOW(); note(); } } if (e === 'ended') { note(true); s.classList.remove('on'); if (fire) go(at + 1); } }, auto); player = p; p.mute(!sound); p.rate(st.rate); if (!p.tube) p.play();
  }
  const note = ended => { const x = cur(); if (!player || x?.kind !== 'video') return; const t = player.at(), d = player.length(), s = st.seen[x.id] ||= { n: 1, at: NOW() }; if (!(d > 0) || !Number.isFinite(t) || !ended && t < 3) return; s.at = NOW(); s.dur = Math.round(d); if (ended || t > d * .93) { s.done = NOW(); delete s.pos; } else if (t > 10) s.pos = Math.floor(t); if (x.ia) W()?.mark?.(x.ia, s.pos || 0, s.dur); keep(true); };
 

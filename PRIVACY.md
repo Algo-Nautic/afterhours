@@ -20,6 +20,7 @@ Included in backups ("Your year" / Settings > Backup) unless marked excluded. Th
 | radar-feedback-v1, journey-pins, journey-shape, stage-mode, ambient, void-scene | preferences and feedback | yes |
 | galaxy-seen-v1, oracle-seen-v1, acquire-seen-v1, `radar-banner-v1` (no prefix) | "already seen" markers | yes |
 | podcasts-v1, podcast-rate, want-v1 | podcasts you follow and your place in episodes; podcast speed; songs you want to buy | yes |
+| drive-v1, drive-talks-v1, drive-watch-v1, pep-feed-v1, motivation | wins, letters, kept lines and missions; talks kept and heard; places in videos; motivation videos liked and seen; motivation on or off | yes |
 | trending-v1, podcast-episodes-v1, podcast-top-v1 | charts and episode lists, fetched again when old | no: rebuilt |
 | song-video-v1 | the address of each song’s video at Apple, or that there is none | no: rebuilt |
 | song-video-on | whether covers show videos | no: set per device |
@@ -88,7 +89,7 @@ On by default; turn off with **Settings → Lyrics → Find lyrics automatically
 On unless you turn it off, and off with Reduce Motion or Save Data until you turn it on: the **Video** switch on the cover in Now Playing. While that cover is on screen and a song plays, the browser asks Apple’s public catalogue (`itunes.apple.com`) for its music video: artist, title and your country, from your IP. The clip is loaded from Apple’s video servers. Answers are kept on this device for two to four weeks. With the switch off nothing is asked.
 
 ### What YouTube and the Internet Archive see (Flow)
-Nothing until you open Flow. A picture of a YouTube video comes from `i.ytimg.com` when its screen is near; YouTube's player (`youtube-nocookie.com`) loads only after you press play. When you add a YouTube link, YouTube is asked for its title. Talks come from `archive.org`. Lessons, answers and progress are not sent to anyone. A list you add as a source is read from the address you gave.
+Nothing until you open Flow. A picture of a YouTube video comes from `i.ytimg.com` when its screen is near; YouTube's player (`youtube-nocookie.com`) loads when you swipe to a YouTube video in Pep, or press play on a LeetCode or design video. When you add a YouTube link, YouTube is asked for its title. Talks come from `archive.org`. Lessons, answers and progress are not sent to anyone. A list you add as a source is read from the address you gave.
 
 ### What NetEase sees (search by lyrics)
 When you type four words or more in Search (three: only after you tap “Search lyrics for these words”), your importer asks NetEase Cloud Music's public search, in China, which songs have those words in their lyrics (`POST /v1/lyrics`, `ops-render/lyrics.mjs`). NetEase sees the typed words from the importer's IP: no account, device id, library or history. Without a connected importer nothing is sent. Questions about your own listening are never sent. The covers in that list load from NetEase's picture server straight to your browser, without a referrer, so that server sees your IP. Lyrics already kept on this device are searched on the device. Answers are kept in the importer's memory for a day and the words are not logged.
@@ -124,6 +125,9 @@ Passphrase, GitHub token, remembered-device secret, derived AES keys, decrypted 
 6. Add to Home Screen (PWA), repeat steps 2-4 there; file download behaves differently in standalone mode.
 7. Optional destructive checks on a spare device or after a fresh backup: Delete local data, reload, confirm the library still unlocks with your passphrase and favourites are gone; Restore the backup and confirm they return. Delete cloud history only when you mean it.
 8. Record results (iOS version, Safari/PWA, pass/fail) in the roadmap.
+
+### What YouTube sees (Pep videos)
+Nothing until you open Pep videos or a page with their pictures. The pictures come from `i.ytimg.com`, without the address of this site. The videos play in YouTube’s own player in its privacy mode (`youtube-nocookie.com`), in a closed frame: YouTube sees your IP address, this site’s address and which videos you watch, may show its own advertisements, and its terms apply. None of its code runs in Afterhours and it sees nothing of your library. What you like, finish and skip stays in this browser. Settings → This device → Motivation turns it off.
 
 ## Outside services for trends and podcasts
 
