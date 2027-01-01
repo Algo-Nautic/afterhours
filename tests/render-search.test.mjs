@@ -25,12 +25,13 @@ assert.deepEqual(groupFiles(res,new Set(['b'])).map(x=>x.peers),[1,1],'only appr
  assert(log.indexOf('PUT /searches/s1')<log.indexOf('GET /searches/s1/responses')&&log.at(-1)==='DELETE /searches/s1',log.join());
  await assert.rejects(collectResponses({api:async(r,m)=>m==='POST'?{id:'s'}:null,text:'x',nap,now}),/did not finish/);}
 
-// A short search beside the full one: its songs are shown early and keep their places; either one may fail.
+// A short search before the full one: its songs are shown early and keep their places; either one may fail.
 {const many=(...names)=>names.map(([u,t,l=200])=>({username:u,files:[file('m\\X\\Al\\'+t+'.mp3',{length:l})]})),names=g=>g.map(x=>[x.title,x.users.size]);
  const go=async(quick,full)=>{const shown=[],asks=[];let out;try{out=names(await searchGroups({api:null,text:'x',peers:any,onGroups:g=>shown.push(names(g)),collect:async o=>{asks.push(o);const short=!!o.limits;await new Promise(r=>setTimeout(r,short?1:20));const r=short?quick:full;if(!r)throw Error('down');return r;}}));}catch(e){out=e.message;}return {shown,out,asks};};
  let x=await go(many(['a','One'],['b','Two'],['c','Gone']),many(['a','One'],['b','Two'],['d','Two'],['e','New'],['f','New'],['g','New']));
  assert.deepEqual(x.shown,[[['One',1],['Two',1],['Gone',1]]]);assert.deepEqual(x.out,[['One',1],['Two',2],['Gone',1],['New',3]],'places stay, peers are counted again, new songs follow');
- assert(x.asks[0].limits.responseLimit<=50&&x.asks[0].wait<=3000&&!x.asks[1].limits,'one short, one full');
+ assert(x.asks[0].limits.responseLimit<=50&&x.asks[0].wait<=3000&&!x.asks[1].limits,'one short, then one full');
+ x=await go(many(['a','one',200]),many(['b','One',202],['a','one',202]));assert.deepEqual(x.out,[['one',2]],'the row keeps the name it was shown with');
  x=await go(null,many(['a','One']));assert.deepEqual([x.shown,x.out],[[],[['One',1]]]);
  x=await go(many(['a','One']),null);assert.deepEqual(x.out,[['One',1]],'the early songs stay when the full search fails');
  x=await go(null,null);assert.equal(x.out,'down');x=await go([],[]);assert.deepEqual([x.shown,x.out],[[],[]]);}
