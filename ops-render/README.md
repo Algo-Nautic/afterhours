@@ -104,3 +104,7 @@ Tests: `node tests/render-match.test.mjs`.
 `POST /v1/owned` (importer key, CORS-allowed for the player) takes one audio file as the body, with `X-Afterhours-SHA256`, `X-Afterhours-License: owned` and `X-Afterhours-Meta` (base64url JSON: title, artist, album). Limit 200 MB in, 100 MB stored. ALAC, WAV and AIFF become FLAC, and the decoded samples must match before anything is stored. AAC is re-wrapped without re-encoding; FLAC and MP3 are stored as they are. DRM-protected and damaged files are refused. The song fills a matching missing request, upgrades a lossy copy to FLAC, or gets a new catalogue entry in the "My imports" playlist. New entries carry no `discovery` record, so they can never queue a download. Two files may upload at once; checking and publishing run one at a time under the shared write lock and the monthly budget. `POST /v1/owned-check` takes `{hashes:[…]}` and returns the ones already in the vault.
 
 Tests: `node tests/owned-import.test.mjs`.
+
+## Songs the player picks by itself
+
+`POST /v1/free` `{styles:['hiphop', …]}` lists Jamendo songs of up to four styles, this month's most played first, with licence and styles; nothing is downloaded. `POST /v1/grab` with `origin: 'Jamendo'` and `licenseBasis: 'creative_commons_download_allowed_by_artist'` stores one as MP3 in the playlist “Fresh for you”. Such a song is never looked for on Soulseek or elsewhere, needs no Soulseek login, and is refused once half of the month's allowance is used. Its id starts with `f`. Needs `JAMENDO_CLIENT_ID`.

@@ -215,6 +215,8 @@
   const soulseek = text => cloudPost('/v1/search', { text });
   // One song exactly as listed there, or one that has no exact MusicBrainz recording. The answer's number names it in /v1/status.
   const grab = body => cloudPost('/v1/grab', body);
+  // Creative Commons songs by style, and how the importer is doing (stock.js).
+  const free = styles => cloudPost('/v1/free', { styles }), status = () => cloudPost('/v1/status');
   const cloudState = () => ({ connected: !!importerKey(), cloud, error: cloudErr, sent: sentMap(), reqId });
   const PHASE_STEP = p => /publish|encrypt|reserv|verif|check/.test(p) ? 3 : /search|soulseek|transfer|download|candidate|client/i.test(p) ? 2 : 1;
   // arrived: a song is known to be stored. One fetched from the Soulseek list is not among the requests, so they are not asked.
@@ -605,5 +607,5 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
   }
   if (!mountFeatChip() || !q('#lyricsChip')) { const mo = new MutationObserver(() => { if (q('#lyricsChip') && q('#featuresChip') && q('#lyricsChip').nextElementSibling !== q('#featuresChip')) q('#lyricsChip').after(q('#featuresChip')); if (mountFeatChip() && q('#lyricsChip')) mo.disconnect(); }); mo.observe(doc.body, { childList: true, subtree: true }); setTimeout(() => mo.disconnect(), 15000); }
 
-  W.AfterhoursTracker = { open: openTracker, features: openFeatures, close: closeOverlay, arrived, inLibrary, notify: askNotify, loadHistory: () => loadHist.slice(), kick, warm, soulseek, grab, retry, cloudState, refreshLibrary: () => refresh(true, true) };
+  W.AfterhoursTracker = { open: openTracker, features: openFeatures, close: closeOverlay, arrived, inLibrary, notify: askNotify, loadHistory: () => loadHist.slice(), kick, warm, soulseek, grab, free, status, retry, cloudState, refreshLibrary: () => refresh(true, true) };
 })();

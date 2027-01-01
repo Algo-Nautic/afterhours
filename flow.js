@@ -123,7 +123,7 @@
   {
    const tr = ctx.trans?.get(c.key + '>' + x.key) || 0, st = x.st || {}, n = st.n || 0, comp = st.comp || 0;
    const fin = (comp + 1) / (n + 2), fbv = x.fb === 'more' ? .25 : x.fb === 'less' ? -.35 : 0;
-   let v = fin * .55 + (1 - Math.exp(-tr / 1.5)) * .45 + fbv, why = tr >= 2 ? `you've played it after this ${tr}×` : n >= 4 && fin >= .75 ? `you finish it ${comp}/${n}` : x.fb === 'more' ? 'you asked for more' : null;
+   let v = (x.chance ?? fin) * .55 + (1 - Math.exp(-tr / 1.5)) * .45 + fbv, why = tr >= 2 ? `you've played it after this ${tr}×` : n >= 4 && fin >= .75 ? `you finish it ${comp}/${n}` : x.fb === 'more' ? 'you asked for more' : null;
    if (D.old) {
     const since = st.last ? (ctx.now - st.last) : 0, loved = comp >= 2 && fin > .6;
     v = loved && since > 10 * 864e5 ? clamp(.6 + Math.min(.4, since / (90 * 864e5))) * (fin + .2) : loved ? .25 : .05;
@@ -220,6 +220,7 @@
  // The demo songs are for a library that is still empty.
  function library() { try { const l = (TA()?.library?.() || g('tracks') || []).filter(t => { try { return g('playable')(t); } catch { return true; } }); return l.some(t => !t.demo) ? l.filter(t => !t.demo) : l; } catch { return []; } }
  function journal() { try { return TA()?.journal?.() || {}; } catch { return {}; } }
+ let picks = null;
  function profile(t, j) {
   const k = keyOf(t), r = j.tracks?.[k] || {}, f = (() => { try { return S()?.isReal?.(t) ? S().features(t) : null; } catch { return null; } })();
   const lyr = lyrC[k] && lyrC[k] !== 0 ? lyrC[k] : null, vb = vibeC[k] && !vibeC[k].x ? vibeC[k] : null;
@@ -228,8 +229,8 @@
   if (vb) { if (!e) e = { v: vb.e, c: .6, src: 'brain' }; if (!val) val = { v: vb.m, c: .6, src: 'brain' }; else val = { v: val.v * .5 + vb.m * .5, c: .8, src: 'mix' }; }
   if (lyr) { if (!val) val = { v: lyr.valence, c: .4, src: 'lyrics' }; if (!e && lyr.intensity != null) e = { v: .25 + lyr.intensity * .6, c: .3, src: 'lyrics' }; }
   let sp = null; try { sp = SP()?.score?.(t) || null; } catch {}
-  const fbv = journal().tasteFeedback?.[k]?.value;
-  return { t, key: k, artist: t.artist, album: t.album, year: +t.year || null, tags: t.vault?.features?.tags || [], writers: (t.vault?.features?.writers || []).map(w => w?.name).filter(Boolean), e, val, bpm: f?.bpm || null, cam: f?.keyConfident !== false ? f?.camelot : null, lyr, vibe: vb ? { themes: vb.th } : null, st: { n: r.count || 0, comp: r.completions || 0, skips: r.skips || 0, last: r.last || 0 }, fb: fbv, sp };
+  const fbv = j.tasteFeedback?.[k]?.value; let chance; try { chance = picks?.chance(t).p; } catch {}
+  return { t, chance, key: k, artist: t.artist, album: t.album, year: +t.year || null, tags: t.vault?.features?.tags || [], writers: (t.vault?.features?.writers || []).map(w => w?.name).filter(Boolean), e, val, bpm: f?.bpm || null, cam: f?.keyConfident !== false ? f?.camelot : null, lyr, vibe: vb ? { themes: vb.th } : null, st: { n: r.count || 0, comp: r.completions || 0, skips: r.skips || 0, last: r.last || 0 }, fb: fbv, sp };
  }
  function context(j, lib) {
   const evs = (j.events || []).slice().sort((a, b) => (a.startedAt || 0) - (b.startedAt || 0)), trans = new Map(), recent = new Map(), recentArtists = new Map();
@@ -251,6 +252,7 @@
  }
  function* computeSteps() {
   const cur = g('current'); if (!cur) { lastDoors = []; lastPlan = []; return; }
+  try { picks = W.AfterhoursPicks?.now() || null; } catch { picks = null; } // one shared model for the whole pass
   const j = journal(), lib = library(), ctx = context(j, lib), c = profile(cur, j);
   const qset = new Set((g('queue') || []).filter(id => id !== flowPick)), pool = []; let n = 0;
   for (const t of lib) { if (!(++n & 63)) yield; if (!qset.has(t.id) && !W.AfterhoursRest?.resting(t.id)) pool.push(profile(t, j)); }
