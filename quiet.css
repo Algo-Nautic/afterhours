@@ -171,7 +171,8 @@ html.rm #right #lyricPanel .lyr-foot{text-align:left!important;justify-content:f
 html.rm .cx-qh{font:500 var(--t2) 'DM Sans',sans-serif!important;letter-spacing:0!important;text-transform:none!important;color:var(--ink-2)!important}html.rm .cx-qh button{color:var(--ink-2)!important;font-weight:500}
 @media (min-width:721px){html.rm .cx-qrow{gap:var(--s3)}html.rm .cx-qtext b{font-size:var(--t2);font-weight:500}html.rm .cx-qtext small{font-size:12px;color:var(--ink-2)}}
 @media (min-width:721px) and (hover:hover){.cx-qrow :is(.cx-grip,.cx-qx){width:0!important;min-width:0!important;padding:0!important;margin:0!important;opacity:0;overflow:hidden}.cx-qrow:is(:hover,:focus-within,.ro-held) :is(.cx-grip,.cx-qx){width:32px!important;opacity:1}}
-/* Star: what the side menu shows */
+/* Star: what the side menu shows. It and ··· go to the next line together */
+.cx-pair{display:flex;flex:none;align-items:center;gap:inherit}html.rm #cxHeader .cx-pair button{min-height:44px}
 html.rm #cxHeader .cx-actions .cx-star{width:44px;margin:0 -12px;padding:0;justify-content:center;font-size:20px!important;line-height:1}html.rm #cxHeader:not(.cx-header-page) .cx-actions .cx-star+button{width:44px;padding:0;justify-content:center}html.rm #cxHeader .cx-star[aria-pressed=true]{color:var(--lamp)!important}
 html.rm .cx-tile .cx-star{position:absolute;right:0;bottom:0;z-index:6;width:44px;height:44px;padding:0;border:0;background:none;color:var(--ink-2)}html.rm .cx-header-page .cx-tile{min-width:0}html.rm .cx-header-page .cx-tile:not(.cx-tile-new) :is(strong,small){padding-right:44px}
 .sidebar .nav-hint{margin:0;padding:0 10px;font-size:var(--t2);line-height:1.45;color:var(--ink-2)}

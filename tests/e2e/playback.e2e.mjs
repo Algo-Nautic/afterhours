@@ -661,7 +661,7 @@ const tests={
   await p.click('.cx-tile [data-cx=star][data-pl=st1]');assert.equal(await p.evaluate(()=>view),'playlists','the star does not open the playlist');assert.deepEqual(await menu(),['Late <b>drive</b>']);
   if(process.env.SHOTS){await sleep(500);await p.screenshot({path:process.env.SHOTS+'/stars-page.png'})}
   await p.evaluate(()=>{view='pl:st2';render()});await p.click('#cxHeader [data-cx=star]');assert.equal(await p.getAttribute('#cxHeader [data-cx=star]','aria-pressed'),'true');assert.deepEqual(await menu(),['Late <b>drive</b>','Gym']);
-  assert(await p.evaluate(()=>{const y=s=>document.querySelector('#cxHeader '+s).getBoundingClientRect(),a=y('.cx-star'),b=y('[data-cx=head-more]');return b.left>=a.right-16&&Math.abs(a.top+a.height/2-b.top-b.height/2)<4}),'star and ··· share one line');
+  for(const width of [760,1000,1280]){await p.setViewportSize({width,height:800});await sleep(150);assert(await p.evaluate(()=>{const y=s=>document.querySelector('#cxHeader '+s).getBoundingClientRect(),a=y('.cx-star'),b=y('[data-cx=head-more]');return b.left>=a.right-16&&Math.abs(a.top+a.height/2-b.top-b.height/2)<4}),'star and ··· share one line at '+width);}
   if(process.env.SHOTS){await sleep(500);await p.screenshot({path:process.env.SHOTS+'/stars-list.png'})}
   await p.click('#cxHeader [data-cx=star]');assert.deepEqual(await menu(),['Late <b>drive</b>']);
   await p.reload();await p.waitForFunction(()=>document.querySelectorAll('#playlistNav [data-view]').length===1,null,{timeout:30000});assert.deepEqual(await menu(),['Late <b>drive</b>']);
