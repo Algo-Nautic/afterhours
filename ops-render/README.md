@@ -81,6 +81,7 @@ Tests: `node tests/render-search.test.mjs`.
 - **Internet Archive** (`archive.mjs`). Only live concerts (`etree`), netlabels and Creative Commons licences; not the self-applied “public domain” mark, stream-only or restricted items. Files come only from `archive.org` servers, and size and SHA-1 must match. It has few chart songs.
 - **Jamendo** (`jamendo.mjs`). Independent artists under Creative Commons licences, FLAC first and MP3 if there is none. Only songs whose artist allows downloads in other apps. **Off until `JAMENDO_CLIENT_ID` is set** on Render: a free client ID from devportal.jamendo.com. Openverse lists the same songs without a key but allows ten searches a day.
 - **Audius** (`audius.mjs`). Only songs whose artist switched free downloads on; nothing that asks for a payment, a follow or a token. No account. The artist's own file when it is kept, else MP3 320. Files lie on many servers, so each address is looked up, has to be public, and is pinned.
+- **Lyrics** (`lyrics.mjs`, `POST /v1/lyrics`). Finds songs by words in their lyrics, through NetEase's public search; it downloads nothing and needs no Soulseek login. Songs that hold fewer than six in ten of the typed words are left out. LRCLIB was tried first: it only searches titles.
 - **Left out:** ccMixter, whose file server refuses other apps (403, checked 31 December 2026).
 
 Tests: `node tests/render-grab.test.mjs`.

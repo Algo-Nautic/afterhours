@@ -12,6 +12,8 @@
 // format (AfterhoursTracker.grab); so is a catalogue song MusicBrainz does not know.
 // Typing an artist's name, also slightly misspelled, puts that artist first: one tap lists their songs and albums. “AI artists”
 // lists acts that the press has reported as made with AI.
+// Words of a song find it too: first in the lyrics kept on this device, then, from four words on or when asked, through the
+// importer (AfterhoursTracker.lyrics). Those songs stand above the catalogue, each with the line that matched.
 // Typing also wakes Render and logs Soulseek in ahead of the tap (AfterhoursTracker.warm).
 (() => {
   if (window.AfterhoursFind) return;
@@ -60,8 +62,10 @@
 .fa-back{all:unset;cursor:pointer;color:var(--accent,#c3ef87);font-size:14px;white-space:nowrap;flex:none}.fa-h:has(.fa-back){align-items:center}
 #libraryListing:has(.fa-song) #empty{display:none!important}
 .fa-slsk{display:none;margin:6px 0 14px}.fa-slsk.on,.searching .fa-slsk{display:block}.fa-ask:disabled{opacity:.55;cursor:default}.fa-ask{display:block;width:100%;text-align:left;border:1px solid var(--line,#282830);background:#ffffff08;color:var(--text,#f3f1f4);border-radius:12px;min-height:44px;padding:10px 14px;font:500 14px 'DM Sans',sans-serif;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fa-ask b{color:var(--accent,#c3ef87);font-weight:600}.fa-slsk .fa-song{cursor:default}
+.fa-lyr{margin:6px 0 14px;font-family:'DM Sans',system-ui,sans-serif}.fa-lyr .fa-song{cursor:default}.fa-lyr .art{width:48px!important;height:48px!important;border-radius:8px}.fa-song small.fa-line{color:var(--text,#f3f1f4);opacity:.82;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 @keyframes fash{to{background-position:-200% 0}}
 #faVersions{width:min(560px,calc(100vw - 24px))}#faVersions .fa-song{cursor:default}#faVersions .fa-version-options{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}#faVersions .fa-version-options button{border:1px solid var(--line);border-radius:999px;padding:10px 14px;min-height:44px}#faConsent p{line-height:1.45}#faConsent .row{display:flex;gap:10px;justify-content:flex-end;margin-top:12px}
+@media(max-width:820px){.fa-lyr .art{width:44px!important;height:44px!important}}
 @media(max-width:820px){.fa-hint{display:none}.fa-song{grid-template-columns:44px minmax(0,1fr) auto;gap:10px;padding:7px 4px}.fa-song img,.fa-art0{width:44px;height:44px}.fa-album{flex-basis:112px}.fa-album img{width:112px;height:112px}}
 @media(prefers-reduced-motion:reduce){.fa-skel{animation:none}}`;
   doc.head.appendChild(style);
@@ -457,6 +461,7 @@
     const box = q('#faVersions[open] .fa-songs');
     if (box) { const had = box.contains(doc.activeElement) && doc.activeElement.dataset.fv; box.innerHTML = others.map((s, i) => otherHTML(s, i)).join(''); if (had) box.querySelector(`[data-fv="${had}"]`)?.focus({ preventScroll: true }); }
     if (ask?.found.length) paintFound();
+    paintLyrics();
     try { W.dispatchEvent(new CustomEvent('afterhours:find')); } catch {}
     if (!panel) return;
     panel.querySelectorAll('[data-fa-row]').forEach(row => { const s = list[+row.dataset.faRow]; if (s) row.outerHTML = songHTML(s); });
@@ -464,6 +469,7 @@
   function draw(query, songs, g, title) {
     const el = mount(); if (!el) return;
     if (!view && g.ai?.length) { songs = songs.filter(s => g.ai.some(a => isBy(s, a.name))); g = { ...g, artists: [], albums: [] }; }   // the words themselves only find unrelated songs
+    if (lyr) lyr.el.hidden = !!view;
     list = songs.slice();
     const vis = songs.slice(0, shown);
     const head = view ? `<div class="fa-h"><button class="fa-back" data-fa-back>‹ Back</button><h3>${E(title)}</h3></div>` : '';
@@ -493,7 +499,7 @@ ${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metada
 
   // Never swap rows under a finger: the tap would land on a different song.
   let held = false;
-  doc.addEventListener('pointerdown', e => { held = !!(panel?.contains(e.target) || ask?.el.contains(e.target)); }, true);
+  doc.addEventListener('pointerdown', e => { held = !!(panel?.contains(e.target) || ask?.el.contains(e.target) || lyr?.el.contains(e.target)); }, true);
   for (const ev of ['pointerup', 'pointercancel']) doc.addEventListener(ev, () => setTimeout(() => { held = false; }, 60), true);
   const settled = async () => { const t = Date.now(); while (held && Date.now() - t < 3000) await new Promise(r => setTimeout(r, 30)); };
 
@@ -556,6 +562,7 @@ ${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metada
   }
   function offer(query) {
     if (W.AfterhoursPersonalSearch?.isPrivateDraft(query)) query = '';
+    byLyrics(query);
     const el = theBar(); if (!el) return;
     el.classList.toggle('on', !!query);
     if (query.replace(/\s/g, '').length < 3) query = '';
@@ -603,6 +610,59 @@ ${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metada
       await nap(r?.status !== 200 ? 4000 : a.found.some(s => !s.origin) ? 1500 : 600);
     }
     if (here()) say('The importer did not answer. Tap to search again.');
+  }
+
+  // ---------- by lyrics: a line you remember finds the song ----------
+  let lyr = null, lyrTimer = null;   // { el, query, mine, found, state }
+  const lyrCache = new Map(), AUTO = 4;
+  const lyrOwned = s => s.track || libraryTrack(s);
+  function dropLyrics() { clearTimeout(lyrTimer); lyr?.el.remove(); lyr = null; }
+  function byLyrics(query) {
+    const ws = words(query).length, h = host();
+    if (lyr?.query === query && lyr.el.isConnected) return;
+    if (ws < 2 || query.replace(/\s/g, '').length < 6 || query.length > 160 || !h || versionMode || explicitVersion(query) || asksAI(query) || W.AfterhoursPersonalSearch?.parseIntent(query)) return dropLyrics();
+    clearTimeout(lyrTimer); lyr?.el.remove();
+    const el = doc.createElement('section'); el.className = 'fa-lyr'; el.setAttribute('aria-live', 'polite');
+    const l = lyr = { el, query, mine: [], found: lyrCache.get(query) || [], state: lyrCache.has(query) ? 'done' : ws >= AUTO ? 'wait' : ws === 3 ? 'ask' : 'off' };   // two words are mostly a name: only your own songs are looked through
+
+    if (!W.AfterhoursTracker?.cloudState?.().connected && l.state !== 'done') l.state = 'off';
+    if (panel?.parentNode === h) h.insertBefore(el, panel); else h.appendChild(el);
+    el.onclick = e => {
+      if (e.target.closest('[data-lyr-ask]')) return askLyrics(l);
+      const b = e.target.closest('[data-fl]'), s = b && rowsOf(l)[+b.dataset.fl]; if (!s) return;
+      const t = lyrOwned(s); if (t) { try { playTrack(t); } catch {} } else press(s);
+    };
+    paintLyrics();
+    lyrTimer = setTimeout(async () => {
+      let mine = []; try { mine = await W.AfterhoursLyrics?.search?.(query) || []; } catch {}
+      if (lyr !== l) return;
+      if (mine.length) { await settled(); if (lyr !== l) return; l.mine = mine.map(m => ({ title: m.track.title, artist: m.track.artist, album: m.track.album, duration: m.track.duration, art: '', line: m.line, track: m.track })); paintLyrics(); }
+      if (l.state === 'wait') lyrTimer = setTimeout(() => { if (lyr === l) askLyrics(l); }, 450);
+    }, 250);
+  }
+  const rowsOf = l => l.mine.concat(l.found.filter(s => { const t = libraryTrack(s); return !t || !l.mine.some(m => m.track === t); }));
+  function paintLyrics() {
+    const l = lyr; if (!l) return;
+    const rows = rowsOf(l), had = l.el.contains(doc.activeElement) && doc.activeElement.dataset.fl;
+    const html = (rows.length || l.state === 'busy' || l.state === 'wait' ? `<div class="fa-h"><h3>By lyrics</h3>${l.state === 'busy' || l.state === 'wait' ? '<span>Searching…</span>' : ''}</div>` : '') + (rows.length ? `<div class="fa-songs">${rows.map((s, i) => {
+      const t = lyrOwned(s);
+      return `<div class="fa-song">${t ? art(t) : s.art ? `<img loading="lazy" alt="" referrerpolicy="no-referrer" src="${E(s.art)}">` : '<i class="fa-art0"></i>'}<div><strong>${E(s.title)}</strong><small>${t ? '<b>In your library</b> · ' + E(s.artist) : wanted[sKey(s)] ? subFor(s) : [E(s.artist), s.duration && fmtT(s.duration)].filter(Boolean).join(' · ')}</small>${s.line ? `<small class="fa-line">“${E(s.line)}”</small>` : ''}</div>${t ? `<button class="fa-act lib" data-fl="${i}" aria-label="Play ${E(s.title)}">▶</button>` : actFor(s, false, `data-fl="${i}"`)}</div>`;
+    }).join('')}</div>` : l.state === 'busy' || l.state === 'wait' ? '<div class="fa-skel"></div>' : '')
+      + (l.state === 'ask' ? '<button type="button" class="fa-more" data-lyr-ask>Search lyrics for these words</button>' : l.state === 'none' ? '<div class="fa-msg">No song found with these words in its lyrics.</div>' : l.state === 'fail' ? '<button type="button" class="fa-more" data-lyr-ask>Lyrics search did not answer. Try again</button>' : '');
+    if (l.html === html) return;
+    l.html = html; l.el.innerHTML = html;
+    if (had) l.el.querySelector(`[data-fl="${had}"]`)?.focus({ preventScroll: true });
+  }
+  async function askLyrics(l) {
+    const asked = l.state === 'ask' || l.state === 'fail';   // a tap gets an answer in words, also when there is nothing
+    l.state = 'busy'; paintLyrics();
+    let r = null; try { r = await W.AfterhoursTracker.lyrics(l.query); } catch {}
+    if (r?.status === 200 && Array.isArray(r.data.items)) {
+      const items = r.data.items.filter(x => x?.title && x.artist).map(x => ({ title: String(x.title), artist: String(x.artist), album: String(x.album || ''), duration: Number(x.duration) || null, art: /^https:/.test(x.art) ? x.art : '', line: String(x.line || '') }));
+      lyrCache.set(l.query, items); if (lyrCache.size > 50) lyrCache.delete(lyrCache.keys().next().value);
+      await settled(); l.found = items; l.state = items.length || !asked ? 'done' : 'none';
+    } else { await settled(); l.state = r?.status === 404 || r?.status === 401 || r?.status === 422 ? 'off' : 'fail'; }
+    if (lyr === l) paintLyrics();
   }
 
   // One tap on a song's button: get it, try again, or show what is missing.
