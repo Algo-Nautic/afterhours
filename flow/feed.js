@@ -53,19 +53,19 @@
  // YouTube's own player in its own frame, asked by messages. Nothing is laid over it and its controls stay: those are its rules.
  const YT = 'https://www.youtube-nocookie.com';
  function tube(x, spot, hear, auto) {
-  const s = { at: placeOf(x), dur: x.secs, state: -1, muted: !sound, rate: st.rate }; let up = false, dead = false, knock = 0, refused = false;
+  const s = { at: placeOf(x), dur: x.secs, state: -1, muted: !sound, rate: st.rate }; let up = false, dead = false, knock = 0, refused = false, told = 0;
   // A phone may refuse a start with sound that no tap asked for. Then it plays without, and the sound button says so.
-  const silent = () => { if (dead || s.state === 1 || s.state === 3 || s.muted) return; refused = s.muted = true; cmd('mute'); cmd('playVideo'); hear('refused'); };
+  const silent = () => { if (dead || s.state === 1 || s.state === 3 || s.muted) return; refused = s.muted = true; told = NOW(); cmd('mute'); cmd('playVideo'); hear('refused'); };
   const q = new URLSearchParams({ enablejsapi: '1', playsinline: '1', rel: '0', autoplay: '1', origin: location.origin, start: String(Math.floor(s.at)), ...(sound ? {} : { mute: '1' }), ...(st.captions ? { cc_load_policy: '1' } : {}), ...(x.list ? { list: x.list, listType: 'playlist' } : {}) });
   const f = h('iframe', { src: `${YT}/embed/${x.list ? 'videoseries' : x.yt}?${q}`, title: x.title, allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin' }); spot.append(f);
   const post = m => { try { f.contentWindow?.postMessage(JSON.stringify({ id: 'flow', channel: 'widget', ...m }), YT); } catch {} }, cmd = (func, ...args) => post({ event: 'command', func, args });
   const listen = e => {
    if (e.source !== f.contentWindow || e.origin !== YT) return; let m; try { m = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch { return; } if (!m || typeof m !== 'object') return;
    if (!up) { up = true; clearInterval(knock); if (auto) setTimeout(silent, 1800); for (const n of ['onStateChange', 'onError']) cmd('addEventListener', n); if (s.rate !== 1) cmd('setPlaybackRate', s.rate); } if (m.event === 'onError') return hear('error', +m.info); const i = m.info; if (!i || typeof i !== 'object') return; const was = s.state, mute = s.muted;
-   if (Number.isFinite(i.currentTime)) s.at = i.currentTime; if (i.duration > 0) s.dur = i.duration; if (typeof i.muted === 'boolean') s.muted = i.muted; if (i.playbackRate > 0) s.rate = i.playbackRate; if (Number.isInteger(i.playerState)) s.state = i.playerState;
+   if (Number.isFinite(i.currentTime)) s.at = i.currentTime; if (i.duration > 0) s.dur = i.duration; if (typeof i.muted === 'boolean' && NOW() - told > 700) s.muted = i.muted; /* a report from before your tap must not undo it */ if (i.playbackRate > 0) s.rate = i.playbackRate; if (Number.isInteger(i.playerState)) s.state = i.playerState;
    if (s.state !== was) hear(s.state === 0 ? 'ended' : s.state === 1 ? 'playing' : s.state === 2 ? 'pause' : 'waiting'); else if (s.muted !== mute) hear('volumechange'); else hear('time');
   }; addEventListener('message', listen); knock = setInterval(() => post({ event: 'listening' }), 400); f.addEventListener('load', () => post({ event: 'listening' }));
-  return { el: f, tube: true, captions: true, play: () => cmd('playVideo'), pause: () => cmd('pauseVideo'), seek: t => { s.at = Math.max(0, t); cmd('seekTo', s.at, true); hear('time'); }, rate: r => { s.rate = r; cmd('setPlaybackRate', r); }, refused: () => refused, mute: m => { refused = false; s.muted = m; cmd(m ? 'mute' : 'unMute'); }, at: () => s.at, length: () => s.dur, playing: () => s.state === 1 || s.state === 3, waiting: () => s.state === 3, muted: () => s.muted, cc: null, pip: null, inPip: () => false, end() { if (dead) return; dead = true; clearInterval(knock); removeEventListener('message', listen); f.remove(); } };
+  return { el: f, tube: true, captions: true, play: () => cmd('playVideo'), pause: () => cmd('pauseVideo'), seek: t => { s.at = Math.max(0, t); cmd('seekTo', s.at, true); hear('time'); }, rate: r => { s.rate = r; cmd('setPlaybackRate', r); }, refused: () => refused, mute: m => { refused = false; told = NOW(); s.muted = m; cmd(m ? 'mute' : 'unMute'); }, at: () => s.at, length: () => s.dur, playing: () => s.state === 1 || s.state === 3, waiting: () => s.state === 3, muted: () => s.muted, cc: null, pip: null, inPip: () => false, end() { if (dead) return; dead = true; clearInterval(knock); removeEventListener('message', listen); f.remove(); } };
  }
 
  // ---------- the frame ----------
@@ -87,7 +87,7 @@
  let feed = [], at = -1, sound = true, player = null, live_ = null, seed = 1, session = null, opened = false, calmT = 0, fire = false, aim = -1, aimed = 0, holding = false, pushed = false;
  const shells = () => list.children, cur = () => feed[at], known = new Map(); // index → what mount() made
  function fillUp(n = 12) {
-  const more = fire ? [] : C.plan({ items: items(), state: st, channel: st.channel, mode: session.mode, now: NOW(), seed: seed + feed.length, n, before: feed, pep: pepOn() }); if (!feed.length && more[0]?.yt && more[0].channel === 'pep') { const i = more.findIndex(x => x.ia); if (i > 0) more.unshift(...more.splice(i, 1)); } for (const x of more) push(x); // begin with one that may start by itself
+  const more = fire ? [] : C.plan({ items: items(), state: st, channel: st.channel, mode: session.mode, now: NOW(), seed: seed + feed.length, n, before: feed, pep: pepOn() }); if (!feed.length && more[0]?.yt && more[0].channel === 'pep') { const i = more.findIndex(x => x.ia), talk = i < 0 && C.plan({ items: items().filter(x => x.ia && !st.hidden[x.id] && (!st.pepTopic || x.topic === st.pepTopic)), state: st, channel: 'pep', mode: session.mode, now: NOW(), seed, n: 1, before: [], pep: true }).find(x => x.ia); if (i > 0) more.unshift(...more.splice(i, 1)); else if (talk) more.unshift(talk); } for (const x of more) push(x); // begin with one that may start by itself
   if (!more.length && feed.at(-1)?.kind !== 'end') push({ id: 'end', kind: 'end', channel: '', why: '' });
  }
  const push = (x, i = feed.length) => { const e = h('section', { class: 'ff-slide k-' + x.kind + (/quiz|end/.test(x.kind) || x.kind === 'design' && !x.sim.live ? ' untimed' : '') }); feed.splice(i, 0, x); list.insertBefore(e, shells()[i] || null); };
