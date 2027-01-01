@@ -92,13 +92,13 @@ export function openSource({name,enabled=()=>true,find,findSong,url,listen=url,a
    const candidate=await validateAudio(file,request,h.sha256,{allowAlternateRelease:true,anyFormat:true,pathHint:best.filename});return {file:candidate.file||file,bytes:candidate.bytes||h.bytes,sha:h.sha256,candidate};}});
  }
  // One song as it was listed, or named by a catalogue.
- async function grab({item,sources,tmp,stage,getter=getJSON,request}){
+ async function grab({item,sources,tried,tmp,stage,getter=getJSON,request}){
   let candidates=sources||[];
   if(!candidates.length){
    stage('searching '+name);candidates=item.text?findGroup(await search({text:item.text,getter}),item)?.sources||[]:[];
    if(!candidates.length)candidates=await candidatesFor({title:item.title,artist:item.artist,versions:[{title:item.title,artist:item.artist,album:item.album,duration:item.duration}]},getter);
   }
-  return fetchFirst({candidates,tmp,stage,request,accept:(file,h)=>acceptAny(file,h,item)});
+  return fetchFirst({candidates,tmp,stage,request,accept:(file,h)=>acceptAny(file,h,item,tried)});
  }
  return {name,enabled,search,song,grab,download};
 }

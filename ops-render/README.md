@@ -84,6 +84,15 @@ Tests: `node tests/render-search.test.mjs`.
 - **Lyrics** (`lyrics.mjs`, `POST /v1/lyrics`). Finds songs by words in their lyrics, through NetEase's public search; it downloads nothing and needs no Soulseek login. Songs that hold fewer than six in ten of the typed words are left out. LRCLIB was tried first: it only searches titles.
 - **Left out:** ccMixter, whose file server refuses other apps (403, checked 31 December 2026).
 
+### Heard before it is stored
+
+`POST /v1/grab` with `hold: true` downloads and checks the song but does not store it. It then stands in `/v1/status` under `held` (`requestNumber`, `state`, `hear`, names, length, quality, and `error` when storing failed).
+
+- `GET /v1/hear/<key>` plays it, with byte ranges. The key is random and made for this one copy, because an audio element cannot send the importer key; it stops working when the copy is deleted. At most three times the size of the song is sent.
+- `POST /v1/keep` `{requestNumber, keep}` is the answer. `true` stores it next, without another download; the file stays ten more minutes so that it can play to its end. `false` deletes it, and the same `/v1/grab` again brings another copy: sizes and hashes that were turned down are skipped until the service restarts. `410` means it is no longer there.
+- Without an answer it is deleted after 30 minutes, or sooner when more than 1 GB is waiting. Nothing is written to the vault before a yes.
+- What was listened to counts towards the monthly allowance, at three quarters, when the next song is stored.
+
 Tests: `node tests/render-grab.test.mjs`.
 
 ## Storing a song

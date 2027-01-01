@@ -5,7 +5,7 @@ import fs from 'node:fs/promises';import os from 'node:os';import path from 'nod
 import {execFileSync} from 'node:child_process';import {createHash} from 'node:crypto';
 import {createServer,parseGrab} from '../ops-render/server.mjs';
 import {prepareOwned} from '../ops-render/owned.mjs';import {validateAudio} from '../ops-render/core.mjs';import {hashFile} from '../ops-lite/publisher.mjs';
-import {groupSources,findGroup,nameSong,acceptAny,formatOf} from '../ops-render/pilot.mjs';
+import {grabCandidates,groupSources,findGroup,nameSong,acceptAny,formatOf} from '../ops-render/pilot.mjs';
 import {itemFiles,openItem,archive,archiveHost} from '../ops-render/archive.mjs';
 import {jamendo,jamendoSong,jamendoStyles,jamendoPick} from '../ops-render/jamendo.mjs';import {audius,audiusSong} from '../ops-render/audius.mjs';
 import {searchOpen,openRequest,openGrab,ORIGINS} from '../ops-render/sources.mjs';import {httpsHost,publicFetch} from '../ops-render/open.mjs';
@@ -148,5 +148,34 @@ try{
  assert.equal(state.playlists[0].name,'Fresh for you');assert(state.requests[0].open.addedAt&&!state.requests[0].soulseek&&!state.requests[0].discovery);
  await ask2('/v1/grab',{...free,title:'Gone'});assert.equal((await until2(2)).phase,'failed');assert.deepEqual(got,['jamendo','jamendo'],'a miss never goes to Soulseek');
  big=1.3e9;await ask2('/v1/grab',{...free,title:'Huge'});const over=await until2(3);assert.deepEqual([over.phase,/budget/.test(over.error)],['failed',true]);
+ // Heard first: a song asked for with `hold` is kept on the importer, can be listened to by its address alone, and is stored only on a yes.
+ state={tracks:[],requests:[],playlists:[]};const song=Buffer.from(Array.from({length:1000},(_,i)=>i%251)),tries=[];let copy=0,dirs=[],broken=false;
+ const s3=createServer({config:()=>({bearer:'k',owner:'o',stream:'s',media:'m',token:'t',readToken:'r',pass:'p',enabled:true,soulseekUser:'u',soulseekPass:'pw',soulseekPeers:new Set(['any_licensed_peer']),allowed:new Set()}),makeApi:()=>({}),warm:async()=>true,holdMs:2500,
+  loadRemote:async()=>({manifest:structuredClone(state),head}),publishCatalogue:async(_a,_r,next)=>{state=next;return {confirmed:true,commit:++head};},
+  publishTrack:async(_a,_r,c,file)=>{if(broken)throw Error('GitHub is down');assert.deepEqual(await fs.readFile(file),song,'what was heard is what is stored');state={...state,tracks:[...state.tracks,{requestNumber:c.number,...c.row.catalogue_match,quality:c.quality}]};head++;return {confirmed:true,track:{quality:c.quality,bytes:1000}};},
+  searchSoulseek:async()=>[],openGrab:async()=>{throw Error('no');},
+  runSoulseekGrab:async o=>{tries.push([...o.tried]);copy++;dirs.push(o.tmp);const file=path.join(o.tmp,'x');await fs.writeFile(file,song);return {prepared:{file,bytes:1000,quality:'FLAC',mime:'audio/flac',sourceSha:String(copy).repeat(64),verification:{duration:4}},meta:{title:o.item.title,artist:o.item.artist,album:'Single'},size:5000+copy};}});
+ server.push(s3);await new Promise(r=>s3.listen(0,'127.0.0.1',r));const at3='http://127.0.0.1:'+s3.address().port,ask3=async(route,b,auth='Bearer k')=>{const r=await fetch(at3+route,{method:'POST',headers:{Authorization:auth},body:JSON.stringify(b||{})});return {code:r.status,...await r.json()};};
+ const until3=async f=>{for(let i=0;i<600;i++){const x=await ask3('/v1/status');if(f(x))return x;await new Promise(r=>setTimeout(r,10));}assert.fail('timed out');},there=d=>fs.access(d).then(()=>true,()=>false);
+ const h1=await ask3('/v1/grab',{...one,hold:true});assert.equal(h1.requestNumber,a.requestNumber,'the same song has the same number');let w=await until3(x=>x.held.length&&!x.busy);
+ assert.deepEqual([w.held[0].requestNumber,w.held[0].state,w.held[0].duration,w.held[0].quality,w.recentAttempts.length,state.tracks.length,state.requests.length],[h1.requestNumber,'ready',4,'FLAC',0,0,0],'nothing is written before the answer');
+ const ear=w.held[0].hear;assert.match(ear,/^\/v1\/hear\/[0-9a-f]{64}$/);assert(!JSON.stringify(w).includes(dirs[0]));
+ let res=await fetch(at3+ear);assert.deepEqual([res.status,res.headers.get('content-type'),Buffer.from(await res.arrayBuffer()).equals(song)],[200,'audio/flac',true]);
+ for(const [range,code,want] of [['bytes=0-1',206,song.subarray(0,2)],['bytes=990-',206,song.subarray(990)],['bytes=-5',206,song.subarray(995)],['bytes=990-5000',206,song.subarray(990)],['bytes=1000-',416,Buffer.alloc(0)]]){res=await fetch(at3+ear,{headers:{range}});assert.equal(res.status,code,range);assert(Buffer.from(await res.arrayBuffer()).equals(want),range);}
+ for(const bad of ['/v1/hear/','/v1/hear/'+'0'.repeat(64)])assert.equal((await fetch(at3+bad)).status,404);
+ assert.equal((await ask3('/v1/keep',{requestNumber:h1.requestNumber,keep:true},'Bearer no')).code,401);assert.equal((await ask3('/v1/keep',{requestNumber:h1.requestNumber})).code,422);assert.equal((await ask3('/v1/keep',{requestNumber:'gnone',keep:true})).code,410);
+ // Wrong: deleted at once, and the next copy is another one.
+ assert.equal((await ask3('/v1/keep',{requestNumber:h1.requestNumber,keep:false})).status,'turned_down');assert.equal(await there(dirs[0]),false);assert.equal((await fetch(at3+ear)).status,404);assert.equal(state.tracks.length,0);
+ await ask3('/v1/grab',{...one,hold:true});w=await until3(x=>x.held.length&&!x.busy);const lastEar=w.held[0].hear;assert.notEqual(lastEar,ear);assert.deepEqual(tries,[[],['1'.repeat(64),5001]],'the importer knows which copy was wrong');
+ // A store that fails keeps the song here, so the yes can be given again; then it is stored without another download.
+ broken=true;await ask3('/v1/keep',{requestNumber:h1.requestNumber,keep:true});w=await until3(x=>x.held[0]?.error);assert.deepEqual([w.held[0].state,/GitHub/.test(w.held[0].error)],['ready',true]);broken=false;
+ assert.equal((await ask3('/v1/keep',{requestNumber:h1.requestNumber,keep:true})).code,202);w=await until3(x=>x.recentAttempts.length);assert.deepEqual([w.recentAttempts[0].phase,w.recentAttempts[0].publishedNumber,w.held.length,tries.length,state.tracks.length],['published',1,0,2,1]);
+ assert.equal((await fetch(at3+lastEar)).status,200,'it can play to its end while it lands');
+ // No answer: it is dropped, and says so.
+ await ask3('/v1/grab',{...one,title:'Forgotten',hold:true});w=await until3(x=>x.recentAttempts.length===2);for(let i=0;i<50&&await there(dirs[2]);i++)await new Promise(r=>setTimeout(r,20));assert.deepEqual([w.recentAttempts[0].phase,w.held.length,await there(dirs[2]),state.tracks.length],['failed',0,false,1]);
+ // Which copies are tried: none that was turned down, and the words are searched again when the list is used up.
+ const src=(size,username='p')=>({username,filename:'m\\Real Artist\\Al\\Night Song.flac',size,length:4}),jobOf={api:null,deadline:Date.now()+1e6},pick3=o=>grabCandidates(jobOf,{item:{...one,title:'Night Song'},peers:new Set(['any_licensed_peer']),...o});
+ assert.deepEqual((await pick3({sources:[{size:1},{size:2}],tried:new Set([1])})).map(x=>x.size),[2]);
+ assert.deepEqual((await pick3({sources:[{size:1}],tried:new Set([1]),collect:async()=>[{username:'p',files:[src(1),src(3)]}]})).map(x=>x.size),[3]);
  console.log('render-grab ok');
 }finally{for(const s of server)s.close();await fs.rm(tmp,{recursive:true,force:true});}
