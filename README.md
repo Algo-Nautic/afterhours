@@ -118,6 +118,7 @@ All on-device, all reversible, all in the ✦ orb:
 | `karaoke.js`, `karaoke-model.js`, `karaoke-dsp.js`, `karaoke/` | Vocal removal: the network in a worker, moved to with `AfterhoursPlayback.swap` (`AfterhoursBackground.use` on iPhone) and at song start with `AfterhoursKaraoke.ready`; the basic filter through `AfterhoursSonic.setVocal`. Origin and licences: [karaoke/README.md](karaoke/README.md) |
 | `import.js` | Add music you own: reads ID3/FLAC/MP4 tags on the device, uploads to `/v1/owned` on the importer, skips files already in the vault |
 | `inhale.js` | Paste a YouTube link (⌘V, search box, Requests page or `?inhale=`) → the browser reads its public title (YouTube oEmbed) → ranked exact MusicBrainz matches via `AfterhoursAcquire.find` → Get opens the usual authorization dialog and the request downloads from Soulseek. No audio comes from YouTube. |
+| `song-video.js` | The song’s music video on the cover in Now Playing: a silent, repeated 30-second clip from Apple’s public catalogue, same recording only; loaded after the song has started and only while the cover is visible. The **Video** switch on the cover turns it off |
 | `tracker.js` | Request tracker page, arrival notifications, player load timer (`afterhours:loadstart/loaded/loadfail` events from app.js) and the All features page |
 | `vault-index.json`, demo files | Public original demo library, not the personal cloud index |
 

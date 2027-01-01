@@ -21,6 +21,8 @@ Included in backups ("Your year" / Settings > Backup) unless marked excluded. Th
 | galaxy-seen-v1, oracle-seen-v1, acquire-seen-v1, `radar-banner-v1` (no prefix) | "already seen" markers | yes |
 | podcasts-v1, podcast-rate, want-v1 | podcasts you follow and your place in episodes; podcast speed; songs you want to buy | yes |
 | trending-v1, podcast-episodes-v1, podcast-top-v1 | charts and episode lists, fetched again when old | no: rebuilt |
+| song-video-v1 | the address of each song’s video at Apple, or that there is none | no: rebuilt |
+| song-video-on | whether covers show videos | no: set per device |
 | podcast-kept-v1 | which episodes are saved on this device (the sound is in Cache Storage, `afterhours-podcasts-v1`) | no: files stay here |
 | library-sync-v1 | what was last synced of your favourites and playlists (song ids, names, times) | no: rebuilt |
 | rewinds-v1 | times when playback jumped back by itself, for diagnosis | no |
@@ -78,6 +80,9 @@ The same foundation as MusicBrainz, and also only through your Worker: the publi
 
 ### What LRCLIB sees (automatic lyrics)
 On by default; turn off with **Settings → Lyrics → Find lyrics automatically**. When it is on and a track has no lyrics of its own, the browser asks `lrclib.net` for that recording: artist, title, album and duration, sent from your IP with no cookies or referrer. No ids, listening history or secrets. Results (and "not found" markers) are cached in the IndexedDB database `afterhours-lyrics` on this device only; lyrics you paste stay there too. Switch: localStorage `afterhours:lyrics-online` (`0` = off).
+
+### What Apple sees (song videos)
+On unless you turn it off, and off with Reduce Motion or Save Data until you turn it on: the **Video** switch on the cover in Now Playing. While that cover is on screen and a song plays, the browser asks Apple’s public catalogue (`itunes.apple.com`) for its music video: artist, title and your country, from your IP. The clip is loaded from Apple’s video servers. Answers are kept on this device for two to four weeks. With the switch off nothing is asked.
 
 ### What NetEase sees (search by lyrics)
 When you type four words or more in Search (three: only after you tap “Search lyrics for these words”), your importer asks NetEase Cloud Music's public search, in China, which songs have those words in their lyrics (`POST /v1/lyrics`, `ops-render/lyrics.mjs`). NetEase sees the typed words from the importer's IP: no account, device id, library or history. Without a connected importer nothing is sent. Questions about your own listening are never sent. The covers in that list load from NetEase's picture server straight to your browser, without a referrer, so that server sees your IP. Lyrics already kept on this device are searched on the device. Answers are kept in the importer's memory for a day and the words are not logged.
