@@ -19,8 +19,9 @@ assert.deepEqual(asQuery('grit") OR collection:(x AND *'), ['grit', 'collection'
 const q = new URL(searchUrl('jazz piano')).searchParams.get('q'); assert(q.startsWith('mediatype:movies AND collection:tedtalks AND ') && q.includes('title:"jazz"'));
 assert.deepEqual(results({ response: { docs: [{ identifier: 'Ok_1', title: 'T' }, { identifier: '../x"', title: 'bad' }, { identifier: 'no' }] } }).map(x => x.id), ['Ok_1']); assert.deepEqual(results(null), []);
 // pep talks
-const { FEEL, SHOWS, BOOKS, fit, choose } = require('../drive-talks.js');
+const { FEEL, TOPICS, SHOWS, BOOKS, fit, choose } = require('../drive-talks.js');
 for (const m of MOODS) { assert(FEEL[m.id] && SHOWS[m.id]?.length, m.id); assert(BOOKS.some(b => b.mood === m.id), m.id + ' has a talk without any podcast'); assert(VIDEOS.some(v => v.mood === m.id), m.id + ' has a video'); }
+for (const [m, l] of Object.entries(SHOWS)) { assert(FEEL[m] || TOPICS[m], m); assert.equal(new Set(l).size, l.length); assert(l.length >= 4 && l.every(id => /^\d{6,12}$/.test(id)), m); } for (const m of Object.keys(TOPICS)) assert(SHOWS[m], m); assert(new Set(Object.values(SHOWS).flat()).size >= 40);
 assert.equal(new Set(BOOKS.map(b => b.url)).size, BOOKS.length);
 assert.deepEqual(fit([{ id: 1, dur: 20 }, { id: 2, dur: 600 }, { id: 3, dur: 9000 }, { id: 4 }]).map(x => x.id), [2, 4]); assert.deepEqual(fit([{ id: 3, dur: 9000 }]).map(x => x.id), [3], 'long ones when there is nothing else');
 assert.equal(choose([{ id: 'a' }, { id: 'b' }], ['a'], () => 0).id, 'b', 'not one you just heard'); assert.equal(choose([{ id: 'a' }], ['a']).id, 'a'); assert.equal(choose([], []), null);

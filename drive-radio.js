@@ -44,7 +44,8 @@
   // While a song changes, the new one is already named and the clock is still the old one's: its end counts only after its beginning.
   if (!heard) { if (audio.currentTime < 5) heard = true; return; } closeTo = audio.duration - audio.currentTime < 3; if (ending(audio.currentTime, audio.duration)) next(); });
  // A locked phone reports the clock only now and then: a song that ended unseen still ended by itself.
- audio.addEventListener('ended', () => { if (s && !talking() && current?.id === want) closeTo = true; }, true);
+ audio.addEventListener('ended', () => { if (!s || talking() || current?.id !== want) return; closeTo = true; const was = s; setTimeout(() => { if (s === was) next(); }, 0); }, true); // also when the player has nothing of its own to go on with
+ audio.addEventListener('loadedmetadata', () => { if (s && !talking() && current?.id === want) heard = true; }); // from here the clock is this song's
  audio.addEventListener('play', () => { if (!s || talking() || !current || current.id === want) return paint(); closeTo ? next() : stop(); }); // the player was quicker than we were, or it was you
 
  function draw() {
@@ -66,5 +67,5 @@
  const card = () => `<button type="button" class="pr-card" data-radio aria-label="${s ? 'Show Pep radio' : 'Start Pep radio'}"><span><b>Pep radio</b><small>${s ? 'On now. Tap to see it.' : 'Real talks, then your own songs, until you stop it.'}</small></span><i aria-hidden="true">${s ? '≋' : '▶'}</i></button>`;
  G.AfterhoursPepRadio = Object.freeze({ start, stop, show, card, on: () => !!s, open: m => s ? show() : start(m), state: () => s && { ...s, mood, want } });
  D.again();
- G.AfterhoursHub?.register?.({ id: 'pepradio', label: 'Pep radio', icon: '≋', hint: 'Talks and your songs, in turn', order: 6, open: () => s ? show() : start() });
+ G.AfterhoursHub?.register?.({ id: 'pepradio', label: 'Pep radio', icon: '≋', hint: 'Talks and your songs, in turn', order: 6, on: () => D.on(), open: () => s ? show() : start() });
 })(typeof window === 'undefined' ? globalThis : window);
