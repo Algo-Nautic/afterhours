@@ -24,4 +24,7 @@ for (const m of MOODS) { assert(FEEL[m.id] && SHOWS[m.id]?.length, m.id); assert
 assert.equal(new Set(BOOKS.map(b => b.url)).size, BOOKS.length);
 assert.deepEqual(fit([{ id: 1, dur: 20 }, { id: 2, dur: 600 }, { id: 3, dur: 9000 }, { id: 4 }]).map(x => x.id), [2, 4]); assert.deepEqual(fit([{ id: 3, dur: 9000 }]).map(x => x.id), [3], 'long ones when there is nothing else');
 assert.equal(choose([{ id: 'a' }, { id: 'b' }], ['a'], () => 0).id, 'b', 'not one you just heard'); assert.equal(choose([{ id: 'a' }], ['a']).id, 'a'); assert.equal(choose([], []), null);
+// Pep radio
+const { after, ending, SONGS } = require('../drive-radio.js'); let s = { phase: 'talk', left: 0 }; const order = [s.phase]; for (let i = 0; i < 6; i++) order.push((s = after(s)).phase);
+assert.deepEqual(order, ['talk', 'song', 'song', 'talk', 'song', 'song', 'talk']); assert.equal(SONGS, 2); assert(ending(99.7, 100) && !ending(95, 100) && !ending(1, NaN) && !ending(1, Infinity) && !ending(0, 0));
 console.log('drive ok');

@@ -48,12 +48,12 @@
  // The same talk all day: a short one from the newest of every show.
  const today = () => { const l = ALL.map(id => fit(st.eps[id]?.list || []).find(e => e.dur && e.dur <= NEAR)).filter(Boolean), d = new Date(); return l.length ? l[(d.getFullYear() * 372 + d.getMonth() * 31 + d.getDate()) % l.length] : BOOKS[d.getDate() % BOOKS.length]; };
  // When a talk from here ends, the next one for the same feeling begins. It never interrupts anything else.
- addEventListener('afterhours:outside-ended', e => { if (!st.on || e.detail.id !== last) return; const l = eps(mood), n = choose(l.length ? l : books(mood), st.heard); if (n && key(n) !== last) play(n); });
+ addEventListener('afterhours:outside-ended', e => { if (!st.on || e.detail.id !== last || G.AfterhoursPepRadio?.on()) return; const l = eps(mood), n = choose(l.length ? l : books(mood), st.heard); if (n && key(n) !== last) play(n); });
  function draw() {
   void fill(); const L = G.AfterhoursDriveLines, seen = new Set(), talks = eps(mood).filter(e => !seen.has(e.id) && seen.add(e.id)).sort((a, b) => st.heard.includes(a.id) - st.heard.includes(b.id) || b.at - a.at).slice(0, mood ? 10 : 8), old = books(mood).slice(0, 6), day = today(), going = P.going().filter(e => e.url).slice(0, 4), loved = st.loved.slice(0, 30); shown = [...talks, ...old, day, ...going, ...loved];
   const at = x => shown.indexOf(x), rows = l => l.map(x => row(x, at(x))).join(''), voices = ALL.map(id => ({ id, ...(({ name, art }) => ({ name, art }))(st.eps[id]?.list[0] || {}) })).filter(v => v.name);
   const mode = (k, n) => `<button type="button" data-tmode="${k}" aria-pressed="${st.mode === k}">${n}</button>`;
-  return `<div class="dt-today">${day.book ? '' : O.cover({ art: day.art, kind: 'show' })}<div><small>Today’s talk</small><b>${esc(day.title)}</b><small>${esc([day.book ? day.by : day.name, mins(day.dur || day.secs)].filter(Boolean).join(' · '))}</small><button type="button" class="out-act dv-go" data-talk="${at(day)}">${O.playing(key(day)) ? 'Ⅱ Pause' : '▶ Play'}</button></div></div><h2>How do you feel?</h2><p class="o-sub">Tap one and a talk starts.</p><div class="o-chips" role="group" aria-label="Sound or video">${mode('audio', 'Audio')}${mode('video', 'Video')}<button type="button" data-tkeep aria-pressed="${st.on}">Keep going</button></div><div class="dt-feel">${L.MOODS.map((m, i) => `<button type="button" data-feel="${m.id}" aria-pressed="${mood === m.id}" style="--h:${i * 45 + 10}"><b>${esc(FEEL[m.id])}</b><small>${m.id === 'desi' ? 'Hindi and Hinglish' : esc(m.name)}</small></button>`).join('')}</div>${mood ? `<div class="dv-acts"><button type="button" class="out-act dv-go" data-tmore>Another one</button></div>` : ''}`
+  return `${G.AfterhoursPepRadio?.card() || ''}<div class="dt-today">${day.book ? '' : O.cover({ art: day.art, kind: 'show' })}<div><small>Today’s talk</small><b>${esc(day.title)}</b><small>${esc([day.book ? day.by : day.name, mins(day.dur || day.secs)].filter(Boolean).join(' · '))}</small><button type="button" class="out-act dv-go" data-talk="${at(day)}">${O.playing(key(day)) ? 'Ⅱ Pause' : '▶ Play'}</button></div></div><h2>How do you feel?</h2><p class="o-sub">Tap one and a talk starts.</p><div class="o-chips" role="group" aria-label="Sound or video">${mode('audio', 'Audio')}${mode('video', 'Video')}<button type="button" data-tkeep aria-pressed="${st.on}">Keep going</button></div><div class="dt-feel">${L.MOODS.map((m, i) => `<button type="button" data-feel="${m.id}" aria-pressed="${mood === m.id}" style="--h:${i * 45 + 10}"><b>${esc(FEEL[m.id])}</b><small>${m.id === 'desi' ? 'Hindi and Hinglish' : esc(m.name)}</small></button>`).join('')}</div>${mood ? `<div class="dv-acts"><button type="button" class="out-act dv-go" data-tmore>Another one</button></div>` : ''}`
    + (going.length ? `<h2>Keep listening</h2>${rows(going)}` : '') + (loved.length ? `<h2>Your talks</h2>${rows(loved)}` : '')
    + `<h2>${mood ? 'Talks for this' : 'New talks'}</h2>${talks.length ? rows(talks) : `<p class="o-sub" role="status">${offline() ? 'You’re offline. Talks need a connection, unless you saved them under Podcasts.' : filling ? 'Getting today’s talks…' : 'No new talks right now. The books below always work.'}</p>`}`
    + (voices.length ? `<h2>Voices</h2><div class="o-cards">${voices.map(v => `<button type="button" class="o-card" data-voice="${v.id}" aria-label="Open ${esc(v.name)}">${O.cover({ art: v.art, kind: 'show' })}<b>${esc(v.name)}</b></button>`).join('')}</div>` : '')
@@ -61,10 +61,14 @@
  }
  function click(e) {
   const d = k => e.target.closest('[data-' + k + ']')?.dataset[k]; let v;
-  if ((v = d('tmode')) !== undefined) { st.mode = v === 'video' ? 'video' : 'audio'; keep(); return true; } if ((v = d('feel')) !== undefined) { start(v); return true; } if (d('tmore') !== undefined) { start(mood); return true; } if (d('tkeep') !== undefined) { st.on = !st.on; keep(); return true; }
+  if ((v = d('tmode')) !== undefined) { st.mode = v === 'video' ? 'video' : 'audio'; keep(); return true; } if ((v = d('feel')) !== undefined) { start(v); return true; } if (d('tmore') !== undefined) { start(mood); return true; } if (d('radio') !== undefined) { G.AfterhoursPepRadio.open(mood || 'push'); return true; }
+  if (d('tkeep') !== undefined) { st.on = !st.on; keep(); return true; }
   if ((v = d('tlove')) !== undefined) { const x = shown[+v]; if (x) { st.loved = loves(x) ? st.loved.filter(y => y.id !== x.id) : [x, ...st.loved].slice(0, 100); keep(); } return true; }
   if ((v = d('voice')) !== undefined) { const s = st.eps[v]?.list[0]; if (s) P.open({ id: v, name: s.name, by: '', art: s.art }); return true; }
   if ((v = d('talk')) !== undefined) { play(shown[+v]); return true; }
  }
- G.AfterhoursDriveTalks = Object.freeze({ draw, click });
+ // For Pep radio: plays a talk for this feeling, a short one when there is one, and says which.
+ let now = null;
+ const take = m => { mood = m; const l = eps(m), short = l.filter(e => e.dur && e.dur <= 900); now = choose(short.length ? short : l.length ? l : books(m), st.heard); play(now); return now ? key(now) : ''; };
+ G.AfterhoursDriveTalks = Object.freeze({ draw, click, take, feel: FEEL, on: () => now, ready: () => void fill() });
 })(typeof window === 'undefined' ? globalThis : window);

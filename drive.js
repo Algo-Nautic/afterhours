@@ -197,13 +197,16 @@
  $id('experienceHome')?.append(box); // pile.js puts Home in order
  function paint() {
   if (view !== 'home') return; const l = ofDay(L.LINES, new Date()), s = [l.text, !!st.mission, arrived().length].join('|'); if (s === sig) return; sig = s;
-  box.innerHTML = `<p>${esc(l.text)}</p><div class="dv-acts"><button type="button" class="out-act dv-go" data-dh="pep">Give me a pep talk</button><button type="button" class="out-act" data-dh="mission">${st.mission ? 'Back to your mission' : 'Start a mission'}</button>${arrived().length ? '<button type="button" class="out-act" data-dh="yours">A letter arrived</button>' : ''}</div>`;
+  box.innerHTML = `<p>${esc(l.text)}</p><div class="dv-acts"><button type="button" class="out-act dv-go" data-dh="radio">▶ Pep radio</button><button type="button" class="out-act" data-dh="pep">Talks</button><button type="button" class="out-act" data-dh="mission">${st.mission ? 'Back to your mission' : 'Start a mission'}</button>${arrived().length ? '<button type="button" class="out-act" data-dh="yours">A letter arrived</button>' : ''}</div>`;
  }
- box.addEventListener('click', e => { const k = e.target.closest('[data-dh]')?.dataset.dh; if (!k) return; if (k === 'mission' && st.mission) return openMission(); tab = k; G.AfterhoursConnect.go('drive'); again(); });
+ box.addEventListener('click', e => { const k = e.target.closest('[data-dh]')?.dataset.dh; if (!k) return; if (k === 'radio') return G.AfterhoursPepRadio?.open(); if (k === 'mission' && st.mission) return openMission(); tab = k; G.AfterhoursConnect.go('drive'); again(); });
  function again() { try { paint(); if (view === 'drive') O.paint(); } catch (e) { console.warn('drive', e); } }
  if (st.mission) { if (Date.now() - st.mission.at > 12 * 36e5) { st.mission = null; keep(); } else run(); }
  const talks = () => { if (view === 'drive' && tab === 'pep' && !document.getElementById('search').value.trim()) O.paint(); };
  let heard = ''; addEventListener('afterhours:outside', e => { const s = e.detail.id + e.detail.playing; if (s !== heard) { heard = s; talks(); } });
- G.AfterhoursDrive = Object.freeze({ paint, again, talks, walkOut, state: () => structuredClone(st) }); paint();
+ // For Pep radio: songs that fit a feeling, none of those in `not` while there are others.
+ const loud = { push: .85, start: .7, win: .8, desi: .75, focus: .45, finish: .6, back: .5, steady: .25 };
+ const songsFor = (m, n, not = []) => { const l = songs(), rest = l.filter(s => !not.includes(s.id)), want = loud[m] ?? .6; return (rest.length ? rest : l).map(s => ({ id: s.id, v: (s.e == null ? .3 : Math.abs(s.e - want)) - (s.fav ? .08 : 0) + Math.random() * .2 })).sort((a, b) => a.v - b.v).slice(0, n).map(s => s.id); };
+ G.AfterhoursDrive = Object.freeze({ paint, again, talks, songsFor, walkOut, state: () => structuredClone(st) }); paint();
  G.AfterhoursHub?.register?.({ id: 'drive', label: 'Walk-out', icon: '⚡︎', hint: 'Your anthem, words on the beat', order: 6, open: walkOut });
 })(typeof window === 'undefined' ? globalThis : window);
