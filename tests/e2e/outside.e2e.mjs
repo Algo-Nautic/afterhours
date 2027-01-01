@@ -31,7 +31,7 @@ try{
  // download: from the list, the exact length found, then progress in the button
  await p.evaluate(()=>{window.asked=[];AfterhoursStats.metadata=async(k,q)=>{asked.push(q);return {recordings:[]}};localStorage['afterhours:onetap-consent-v1']='1';AfterhoursConnect.go('trending')});await p.click('[data-tab=chart]');
  ok(await p.evaluate(()=>document.querySelectorAll('#outPage [data-get]').length===3),'every chart song you do not own can be downloaded');if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/download.png'});
- await p.click('[data-get="ap:11"]');ok(await until(()=>document.querySelector('[data-get="ap:11"]').textContent==='Connect'),'without an exact recording the importer is asked to look for it');
+ await p.click('#outPage [data-get="ap:11"]');ok(await until(()=>document.querySelector('[data-get="ap:11"]').textContent==='Connect'),'without an exact recording the importer is asked to look for it');
  await p.route(u=>u.hostname==='afterhours-https-import.onrender.com',r=>r.fulfill({status:r.request().method()==='OPTIONS'?204:404,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'},body:'{}'}));await p.evaluate(()=>{localStorage['afterhours:importer-key-v1']='"synthetic"'});
  ok(await until(()=>document.querySelector('[data-get="ap:11"]').textContent==='Not found'),'a song that cannot be found says so');ok(await p.evaluate(()=>asked[0]?.title==='Chart one'&&AfterhoursFind.status('ap:11').song.artist==='A'),'the right song is looked for');
  // podcasts
