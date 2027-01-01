@@ -54,6 +54,25 @@ const tests={
   await p.waitForFunction(()=>document.querySelector('#faVersions [data-fv="1"]').textContent==='▶');
   assert.deepEqual(await p.evaluate(()=>[playRequest,current?.id||null,audio.paused]),before,'it waits for you to play it');
  },
+ async 'search: an artist comes first, with all their songs and albums, also when Soulseek has nothing for the name'(p){
+  const song=(trackName,artistName,c)=>({wrapperType:'track',kind:'song',trackName,artistName,collectionName:'Record '+c,artistId:1,collectionId:c,trackTimeMillis:180000+c*1e4}),urls=[];let broken=false;
+  const mix=[song('One','Nova Kane & Other',1),song('Two','Nova Kane',2),song('Three (feat. Nova Kane)','Guest',3),song('Nova','Someone',4)];
+  await p.route(u=>u.hostname==='itunes.apple.com',r=>{const u=new URL(r.request().url());urls.push(u);if(broken)return r.abort();const t=u.searchParams;return r.fulfill({contentType:'application/json',body:JSON.stringify({results:t.get('id')?[song('Two','Nova Kane',2)]:t.get('attribute')?[...mix,song('Four','Nova Kane',5),song('Not theirs','Nova Kanes',6)]:mix})})});
+  await p.route(u=>u.hostname==='afterhours-https-import.onrender.com',r=>{const h={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'};if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers:h});return r.fulfill({headers:h,json:new URL(r.request().url()).pathname==='/v1/search'?{state:'done',items:[]}:{busy:false,queue:[],recentAttempts:[]}})});
+  await p.evaluate(()=>{localStorage['afterhours:importer-key-v1']='"synthetic"'});
+  await p.fill('#search','nova kan');await p.waitForSelector('.fa-who');assert.match(await p.locator('.fa-who').innerText(),/Nova Kane/);
+  assert(await p.evaluate(()=>document.querySelector('.fa-who').getBoundingClientRect().top<document.querySelector('.fa-panel .fa-song').getBoundingClientRect().top),'the artist stands above the songs');
+  assert(await p.locator('.fa-by').isHidden());await p.click('.fa-ask');await p.waitForSelector('.fa-by:visible');assert.equal(await p.locator('.fa-by').innerText(),'See songs by Nova Kane');
+  if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/artist.png',fullPage:true});
+  await p.click('.fa-by');const names=()=>p.locator('.fa-panel .fa-song strong').allInnerTexts(),seen=n=>p.waitForFunction(n=>document.querySelectorAll('.fa-panel .fa-song').length===n&&document.querySelector('[data-fa-back]'),n);
+  await seen(4);assert.deepEqual((await names()).sort(),['Four','One','Three (feat. Nova Kane)','Two'],'theirs only');assert.equal(await p.locator('.fa-panel .fa-album').count(),4);
+  if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/artist-page.png',fullPage:true});
+  await p.locator('.fa-album',{hasText:'Record 2'}).click();await seen(1);await p.click('[data-fa-back]');await seen(4);await p.click('[data-fa-back]');await p.waitForSelector('.fa-who');
+  await p.fill('#search','ai artists');await p.waitForSelector('[data-fa-ai]');assert.equal(await p.locator('[data-fa-ai]').count(),6);assert.match(await p.locator('.fa-panel').innerText(),/reported as made with AI/);await p.waitForFunction(()=>!document.querySelector('.fa-panel .fa-song'));assert.doesNotMatch(await p.locator('.fa-panel').innerText(),/Nothing in the catalogue/);
+  if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/ai.png',fullPage:true});
+  broken=true;await p.click('[data-fa-ai="0"]');await p.waitForFunction(()=>/Couldn’t load that artist/.test(document.getElementById('toast').textContent));
+  assert.equal(await p.locator('.fa-panel .fa-skel').count(),0);assert.equal(urls.at(-1).searchParams.get('term'),'Xania Monet');
+ },
  async 'search: Soulseek can be asked for the typed words, also for a song you own'(p){
   const found=[{title:'Long 01',artist:'Artist 1',album:'Album 1',duration:60,flac:true,peers:12,path:'Artist 1/Album 1/01 - Long 01.flac'},{title:'Long 01 (Live)',artist:'<b>rips</b>',album:'Bootlegs',duration:64,flac:false,format:'OGG 192',peers:1,path:'rips/Bootlegs/Artist 1 - Long 01 (Live).ogg'},{title:'Long 01',artist:'Open Band',album:'Netlabel',duration:90,flac:true,format:'FLAC',peers:1,origin:'Internet Archive',path:'a/b/c.flac'},...[1,2].map(i=>({title:'Heard '+i,artist:'Open',album:'',duration:20,format:'MP3 320',peers:1,origin:'Audius',path:'h',stream:'https://api.audius.co/v1/tracks/h'+i+'/stream'})),...Array.from({length:38},(_,i)=>({title:'More '+i,artist:'Z',album:'',duration:100+i,format:'MP3 192',peers:1,path:'z'}))],asks=[],sent=[],grabs=[];let old=false;
   await p.route(u=>u.hostname==='itunes.apple.com',r=>r.abort());

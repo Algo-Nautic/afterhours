@@ -46,6 +46,13 @@ assert.deepStrictEqual(names('karma'), ['Karma Police'], 'edited metadata is re-
   const old = JSON.parse(store.get('afterhours:find-cache-v1')); old[0][1].at -= 4 * 86400000; store.set('afterhours:find-cache-v1', JSON.stringify(old));
   F = load(); await F.search('radiohead');
   assert.strictEqual(calls, 2, 'expired answers are fetched again');
+  // The artist a search names: exactly, begun, or misspelled. A song's name is not an artist.
+  const by = (...l) => l.map(([t, a]) => T(t, a)), arijit = by(['Kesariya', 'Pritam, Arijit Singh & Amitabh Bhattacharya'], ['Dhun', 'Mithoon & Arijit Singh'], ['Darkhaast (feat. Arijit Singh, Sunidhi Chauhan)', 'Mithoon'], ['Zaalima', 'Arijit Singh']), who = (l, q) => F._artist(l, q)?.name;
+  for (const q of ['arijit singh', 'arjit sing', 'arijit', 'songs by arijit singh', 'Arijit Singh songs']) assert.strictEqual(who(arijit, q), 'Arijit Singh', q);
+  assert.strictEqual(who(arijit, 'kesariya'), undefined); assert.strictEqual(who(arijit, 'pritam'), undefined, 'one credit is not enough');
+  assert.strictEqual(who(by(['a', 'The Velvet Sundown'], ['b', 'The Velvet Sundown'], ['Velvet Sundown', 'Jil Kommer']), 'velvet sundown'), 'The Velvet Sundown');
+  assert.strictEqual(who(by(['a', 'Earth, Wind & Fire'], ['b', 'Earth, Wind & Fire']), 'earth wind & fire'), 'Earth, Wind & Fire');
+  assert.deepStrictEqual(['ai artists', 'AI music', 'best ai singers', 'ai generated songs', 'ai', 'air songs', 'kali music'].map(F._asksAI), [true, true, true, true, false, false, false]);
   // Album-only versions must not be mistaken for the original.
   assert.equal(F._sameVersion(T('My Name Is', 'Eminem'), T('My Name Is (Instrumental)', 'Eminem')), false);
   assert.equal(F._sameVersion(T('My Name Is', 'Eminem'), T('My Name Is', 'Eminem', 'Instrumental versions')), false);

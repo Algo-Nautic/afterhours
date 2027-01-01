@@ -10,6 +10,8 @@
 // “Search Soulseek” stands above every search, also when you own the song: it asks Soulseek itself for the typed words,
 // and the open sources (Internet Archive, Audius, Jamendo) with it. A song from that list is fetched as it was listed, in any
 // format (AfterhoursTracker.grab); so is a catalogue song MusicBrainz does not know.
+// Typing an artist's name, also slightly misspelled, puts that artist first: one tap lists their songs and albums. “AI artists”
+// lists acts that the press has reported as made with AI.
 // Typing also wakes Render and logs Soulseek in ahead of the tap (AfterhoursTracker.warm).
 (() => {
   if (window.AfterhoursFind) return;
@@ -32,6 +34,9 @@
 .fa-artists{display:flex;gap:8px;flex-wrap:wrap}
 .fa-chip{display:flex;align-items:center;gap:8px;border:1px solid var(--line,#282830);background:#ffffff08;color:var(--text,#f3f1f4);border-radius:999px;padding:5px 14px 5px 5px;font:500 13px 'DM Sans',sans-serif;cursor:pointer}
 .fa-chip img,.fa-chip i{width:28px;height:28px;border-radius:50%;object-fit:cover;background:#ffffff14;display:grid;place-items:center;font-style:normal;font-size:12px}
+.fa-who{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;margin:10px 0 4px;padding:10px;border:1px solid var(--line,#282830);border-radius:14px;background:#ffffff08;color:var(--text,#f3f1f4);font:500 13px 'DM Sans',sans-serif;text-align:left;cursor:pointer}
+.fa-who img,.fa-who i{width:56px;height:56px;border-radius:50%;object-fit:cover;background:#ffffff14;display:grid;place-items:center;font-style:normal;font-size:20px}
+.fa-who strong{display:block;font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fa-who small{display:block;color:var(--muted,#9999a7);font-size:12px;margin-top:2px}.fa-who b{color:var(--accent,#c3ef87);font-weight:600;white-space:nowrap}
 .fa-songs{display:grid;gap:2px}
 .fa-song{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:12px;align-items:center;padding:7px 8px;border-radius:12px;cursor:pointer}
 .fa-song:hover,.fa-song:focus-visible{background:#ffffff0d;outline:none}
@@ -48,7 +53,7 @@
 .fa-album{flex:0 0 128px;scroll-snap-align:start;cursor:pointer;border:0;background:none;color:inherit;text-align:left;padding:0}
 .fa-album img{width:128px;height:128px;border-radius:10px;object-fit:cover;background:#ffffff12;display:block}
 .fa-album strong{display:block;font-size:13px;margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fa-album small{display:block;color:var(--muted,#9999a7);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.fa-more{border:1px solid var(--line,#282830);background:none;color:var(--text,#f3f1f4);border-radius:999px;padding:8px 16px;margin:8px 2px;cursor:pointer;font:500 13px 'DM Sans',sans-serif}
+.fa-by{border-color:var(--accent,#c3ef87)!important;min-height:44px}.fa-more,.fa-by{border:1px solid var(--line,#282830);background:none;color:var(--text,#f3f1f4);border-radius:999px;padding:8px 16px;margin:8px 2px;cursor:pointer;font:500 13px 'DM Sans',sans-serif}
 .fa-msg{color:var(--muted,#9999a7);font-size:13px;padding:6px 2px}
 .fa-note{color:var(--muted,#9999a7);font-size:11px;margin:10px 2px 0}.fa-note button{all:unset;color:var(--accent,#c3ef87);cursor:pointer;text-decoration:underline}
 .fa-skel{height:56px;border-radius:12px;margin:3px 0;background:linear-gradient(90deg,#ffffff08,#ffffff15,#ffffff08);background-size:200% 100%;animation:fash 1.2s linear infinite}
@@ -163,12 +168,40 @@
       if (seen.has(k)) return false; seen.add(k); return true;
     });
   }
-  function groups(songs, query) {
+  // Everyone a song names: the credit as it stands, each person in it, and guests named in the title.
+  const SPLIT = /\s*(?:,|&|\bx\b|\bfeat\.?|\bft\.?)\s*/i, bare = n => N(String(n).replace(/^the\s+/i, ''));
+  const credits = s => [s.artist, ...String(s.artist).split(SPLIT), ...(String(s.title).match(/[([](?:feat|ft)\.?\s+([^)\]]+)/i)?.[1] || '').split(SPLIT)].map(x => String(x || '').trim()).filter(Boolean);
+  function slips(a, b) {   // letters to add, drop or change to get from a to b
+    let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) { const next = [i]; for (let j = 1; j <= b.length; j++) next[j] = Math.min(next[j - 1] + 1, row[j] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); row = next; }
+    return row[b.length];
+  }
+  // The artist the typed words name, or null. Spelled right, two of the songs found must be theirs; a beginning or a slip needs more.
+  function artistOf(songs, query) {
+    const typed = bare(String(query).trim().replace(/^(?:(?:all )?(?:songs|music) )?by\s+/i, '').replace(/\s+(?:(?:all )?songs|discography)$/i, '')), all = new Map();
+    if (typed.length < 2) return null;
+    for (const s of songs) for (const id of new Set(credits(s).map(bare))) {
+      const a = all.get(id) || { name: credits(s).find(n => bare(n) === id), id: null, art: '', n: 0 };
+      a.n++; if (!a.art || !a.own && bare(s.artist) === id) { a.art = s.art; a.own = bare(s.artist) === id; } all.set(id, a);
+    }
+    let best = null;
+    for (const [id, a] of all) {
+      const off = id === typed ? 0 : typed.length >= 4 && id.startsWith(typed) ? 1 : typed.length >= 5 && Math.abs(id.length - typed.length) <= 2 && slips(typed, id) <= Math.floor(typed.length / 4) ? 2 : 9;
+      if (off > 2 || a.n < (off ? Math.max(3, songs.length * .3) : 2)) continue;
+      if (!best || off < best.off || off === best.off && a.n > best.n) best = { ...a, off };
+    }
+    return best && { name: best.name, id: null, art: best.art };
+  }
+  const isBy = (s, name) => credits(s).some(n => bare(n) === bare(name));
+  // Acts the press (Billboard, CNN, MusicRadar, 2025) reported as made with AI. Nothing in a catalogue says so by itself.
+  const AI_ACTS = ['Xania Monet', 'Breaking Rust', 'The Velvet Sundown', 'Cain Walker', 'Juno Skye', 'Unbound Music'].map(name => ({ name, id: null, art: '' }));
+  const asksAI = query => /^(?:(?:top|best)\s+)?(?:ai|a\.i\.|artificial intelligence)(?:[\s-]+(?:generated|made))?\s+(?:artists?|singers?|musicians?|bands?|music|songs?)$/i.test(String(query).trim());
+  function groups(songs, query, most = 10) {
     const qn = N(query), artists = new Map(), albums = new Map();
     songs.forEach((s, i) => {
       const w = 1 / (1 + i / 6);
       // Credits like "Pritam, Arijit Singh & Amitabh Bhattacharya" become one chip per person.
-      String(s.artist).split(/\s*(?:,|&|\bx\b|\bfeat\.?|\bft\.?)\s*/i).map(x => x.trim()).filter(Boolean).forEach((name, j) => {
+      String(s.artist).split(SPLIT).map(x => x.trim()).filter(Boolean).forEach((name, j) => {
         const id = N(name), a = artists.get(id) || { name, id: null, art: s.art, w: 0 };
         a.w += w / (1 + j) + (id.includes(qn) || qn.includes(id) ? 2 : 0); artists.set(id, a);
       });
@@ -176,8 +209,9 @@
       b.w += w + (N(s.album).includes(qn) ? 1.5 : 0); albums.set(s.albumId, b);
     });
     return {
+      top: asksAI(query) ? null : artistOf(songs, query), ai: asksAI(query) ? AI_ACTS : [],
       artists: [...artists.values()].filter(a => a.name && !/various artists/i.test(a.name)).sort((x, y) => y.w - x.w).slice(0, 5),
-      albums: [...albums.values()].filter(b => b.title && b.id).sort((x, y) => y.w - x.w).slice(0, 10),
+      albums: [...albums.values()].filter(b => b.title && b.id).sort((x, y) => y.w - x.w).slice(0, most),
     };
   }
 
@@ -429,18 +463,25 @@
   }
   function draw(query, songs, g, title) {
     const el = mount(); if (!el) return;
+    if (!view && g.ai?.length) { songs = songs.filter(s => g.ai.some(a => isBy(s, a.name))); g = { ...g, artists: [], albums: [] }; }   // the words themselves only find unrelated songs
     list = songs.slice();
     const vis = songs.slice(0, shown);
     const head = view ? `<div class="fa-h"><button class="fa-back" data-fa-back>‹ Back</button><h3>${E(title)}</h3></div>` : '';
-    el.innerHTML = head + (songs.length ? `
+    const chips = (who, at) => `<div class="fa-artists">${who.map((a, i) => `<button class="fa-chip" ${at}="${i}">${a.art ? `<img alt="" src="${E(a.art)}" loading="lazy">` : `<i>${E(a.name[0] || '?')}</i>`}${E(a.name)}</button>`).join('')}</div>`;
+    const albums = g.albums.length ? `<div class="fa-h"><h3>Albums</h3></div><div class="fa-albums">${g.albums.map((b, i) => `<button class="fa-album" data-fa-album="${i}">${b.art ? `<img alt="" loading="lazy" src="${E(b.art.replace('200x200bb', '300x300bb'))}">` : '<i class="fa-art0" style="width:128px;height:128px;display:block"></i>'}<strong>${E(b.title)}</strong><small>${E(b.artist)}${b.year ? ' · ' + b.year : ''}</small></button>`).join('')}</div>` : '';
+    const top = !versionMode && g.top, first = view ? albums : top ? `<button class="fa-who" data-fa-top>${top.art ? `<img alt="" src="${E(top.art)}">` : `<i>${E(top.name[0])}</i>`}<span style="min-width:0"><strong>${E(top.name)}</strong><small>Artist</small></span><b>All songs ›</b></button>`
+      : g.ai?.length ? `<div class="fa-h"><h3>AI artists</h3><span>reported as made with AI</span></div>${chips(g.ai, 'data-fa-ai')}` : '';
+    el.innerHTML = head + first + (songs.length ? `
 <div class="fa-h"><h3>${view ? 'Songs' : versionMode ? 'Other versions' : 'Songs everywhere'}</h3><span class="fa-hint">${view || versionMode || explicitVersion(query) ? '' : 'tap any song: it plays now if you have it, otherwise it’s fetched and plays when it lands'}</span></div>
 <div class="fa-songs">${vis.map(songHTML).join('')}</div>${songs.length > shown || (more && !view) ? '<button class="fa-more" data-fa-more>Show more</button>' : ''}
-${!view && g.artists.length ? `<div class="fa-h"><h3>Artists</h3></div><div class="fa-artists">${g.artists.map((a, i) => `<button class="fa-chip" data-fa-artist="${i}">${a.art ? `<img alt="" src="${E(a.art)}" loading="lazy">` : `<i>${E(a.name[0] || '?')}</i>`}${E(a.name)}</button>`).join('')}</div>` : ''}
-${!view && g.albums.length ? `<div class="fa-h"><h3>Albums</h3></div><div class="fa-albums">${g.albums.map((b, i) => `<button class="fa-album" data-fa-album="${i}">${b.art ? `<img alt="" loading="lazy" src="${E(b.art.replace('200x200bb', '300x300bb'))}">` : '<i class="fa-art0" style="width:128px;height:128px;display:block"></i>'}<strong>${E(b.title)}</strong><small>${E(b.artist)}${b.year ? ' · ' + b.year : ''}</small></button>`).join('')}</div>` : ''}
+${!view && g.artists.length ? `<div class="fa-h"><h3>Artists</h3></div>${chips(g.artists, 'data-fa-artist')}` : ''}
+${view ? '' : albums}
 ${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metadata from Apple Music. <button data-fa-import>Import audio you own</button></div>' : '<div class="fa-note">Catalogue from Apple Music search; downloads are matched to the exact MusicBrainz recording. Not seeing it? <button data-fa-mb>Search MusicBrainz</button></div>'}`
-      : `<div class="fa-msg">Nothing in the catalogue for “${E(query)}”.</div>${versionMode || explicitVersion(query) ? '<div class="fa-note"><button data-fa-import>Import audio you own</button></div>' : '<div class="fa-note"><button data-fa-mb>Search MusicBrainz instead</button></div>'}`);
+      : g.ai?.length && !view ? '' : `<div class="fa-msg">Nothing in the catalogue for “${E(query)}”.</div>${versionMode || explicitVersion(query) ? '<div class="fa-note"><button data-fa-import>Import audio you own</button></div>' : '<div class="fa-note"><button data-fa-mb>Search MusicBrainz instead</button></div>'}`);
     el.__g = g; el.__q = query;
+    if (!view) { known = { query, who: g.top || null }; paintWho(); }
   }
+  let known = null;   // the artist the typed words name
   function skeleton(query) { const el = mount(); if (!el || el.__q === query) return; list = []; el.__q = query; el.innerHTML = '<div class="fa-h"><h3>Catalogue</h3><span>Searching…</span></div>' + '<div class="fa-skel"></div>'.repeat(4); }
   const isCurrent = query => !input || input.value.trim() === query;
   function fallback(query, explicit = false) {
@@ -479,18 +520,18 @@ ${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metada
       fallback(query);   // offline, blocked or rate-limited (Apple allows ~20 searches/min per IP)
     }
   }
-  async function openView(kind, item) {
-    const my = ++token, query = panel?.__q || '';
-    view = { kind, item, query, g: panel?.__g }; shown = 50;
+  async function openView(kind, item, from = null) {
+    const my = ++token, query = panel?.__q || '', was = view;
+    view = { kind, item, query, from }; shown = 50;
     const el = mount(); if (el) el.querySelector('.fa-songs')?.insertAdjacentHTML('afterbegin', '<div class="fa-skel"></div>');
     try {
-      let songs = kind === 'album' ? await itunes({ id: item.id, entity: 'song', limit: 200 }) : await itunes({ term: item.name, entity: 'song', attribute: 'artistTerm', limit: 100 });
+      let songs = kind === 'album' ? await itunes({ id: item.id, entity: 'song', limit: 200 }) : await itunes({ term: item.name, entity: 'song', attribute: 'artistTerm', limit: 200 });
       if (kind === 'album') songs.sort((a, b) => (a.disc || 1) - (b.disc || 1) || (a.no || 0) - (b.no || 0));
-      else songs = tidy(songs, '').filter(s => N(s.artist).includes(N(item.name)));
+      else songs = tidy(songs, '').filter(s => isBy(s, item.name));
       if (my !== token || !isCurrent(query)) return;
-      draw(query, songs, { artists: [], albums: [] }, kind === 'album' ? item.title + ' · ' + item.artist : item.name);
+      draw(query, songs, { artists: [], albums: kind === 'artist' ? groups(songs, '', 20).albums : [] }, kind === 'album' ? item.title + ' · ' + item.artist : item.name);
       panel?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
-    } catch (e) { if (e?.name !== 'AbortError' && my === token) toastMsg('Couldn’t load that ' + kind + '.'); }
+    } catch (e) { if (my !== token) return; view = was; panel?.querySelector('.fa-skel')?.remove(); if (e?.name !== 'AbortError') toastMsg('Couldn’t load that ' + kind + '.'); }
   }
 
   // ---------- Search Soulseek: the typed words, asked of Soulseek itself, whatever the library already has ----------
@@ -502,13 +543,14 @@ ${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metada
     if (bar?.isConnected) return bar;
     const h = host(); if (!h) return null;
     bar = doc.createElement('section'); bar.className = 'fa-slsk';
-    bar.innerHTML = '<button type="button" class="fa-ask" disabled>Search Soulseek</button><p class="fa-msg" role="status" hidden></p><div class="fa-songs"></div><button type="button" class="fa-more" hidden>Show more</button>';
+    bar.innerHTML = '<button type="button" class="fa-ask" disabled>Search Soulseek</button><p class="fa-msg" role="status" hidden></p><button type="button" class="fa-by" hidden></button><div class="fa-songs"></div><button type="button" class="fa-more" hidden>Show more</button>';
     let at = q('#rows')?.closest('table'); while (at && at.parentNode !== h) at = at.parentNode;
     h.insertBefore(bar, at || h.firstChild);
     bar.querySelector('.fa-ask').onclick = () => { if (ask) askSoulseek(ask); };
     bar.querySelector('.fa-songs').onclick = e => { const b = e.target.closest('[data-fs]'), s = b && ask?.found[+b.dataset.fs]; if (s) press(s, { another: true, autoplay: false }); const h = e.target.closest('[data-hear]'), x = h && ask?.found[+h.dataset.hear]; if (x) hear(x); };
     for (const type of ['pointerdown', 'pointerover']) bar.querySelector('.fa-songs').addEventListener(type, e => { const b = e.target.closest('[data-hear],[data-fs]'); const s = b && ask?.found[+(b.dataset.hear ?? b.dataset.fs)]; if (s?.stream) W.AfterhoursOutside?.ready(s.stream); }, { passive: true });
     addEventListener('afterhours:outside', () => { if (ask?.found.some(s => s.stream)) for (const b of ask.el.querySelectorAll('[data-hear]')) { const s = ask.found[+b.dataset.hear], on = s && hearing(s); if (s) { b.textContent = on ? 'Ⅱ' : '▶'; b.setAttribute('aria-label', (on ? 'Pause ' : 'Listen to ') + s.title); } } });
+    bar.querySelector('.fa-by').onclick = () => { if (ask && known?.query === ask.query && known.who && mount()) openView('artist', known.who); };
     bar.querySelector('.fa-more').onclick = () => { if (ask) { ask.shown += 30; paintFound(); } };
     return bar;
   }
@@ -522,7 +564,13 @@ ${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metada
     ask = query ? { el, query, found: [], run: 0, shown: 30 } : null;
     const b = el.querySelector('.fa-ask'), p = el.querySelector('.fa-msg');
     b.disabled = !query; b.innerHTML = query ? `Search Soulseek for <b>“${E(query)}”</b>` : 'Search Soulseek';
-    p.textContent = ''; p.hidden = true; el.querySelector('.fa-songs').replaceChildren(); el.querySelector('.fa-more').hidden = true;
+    p.textContent = ''; p.hidden = true; el.querySelector('.fa-songs').replaceChildren(); el.querySelector('.fa-more').hidden = true; paintWho();
+  }
+  // Soulseek had nothing for an artist's name: their songs, each searched for by itself, are one tap away.
+  function paintWho() {
+    const b = bar?.querySelector('.fa-by'); if (!b) return;
+    const who = ask?.none && known?.query === ask.query ? known.who : null;
+    b.hidden = !who; b.textContent = who ? 'See songs by ' + who.name : '';
   }
   function paintFound() {
     const box = ask.el.querySelector('.fa-songs'), had = box.contains(doc.activeElement) && doc.activeElement.dataset.fs;
@@ -534,7 +582,7 @@ ${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metada
     const T = W.AfterhoursTracker, my = ++a.run, here = () => ask === a && a.run === my;
     const say = m => { const p = a.el.querySelector('.fa-msg'); if (p.textContent !== m) p.textContent = m; p.hidden = !m; };
     if (!T?.cloudState?.().connected) { say('Connect cloud downloads first, then search again.'); return T?.open?.(); }
-    a.found = []; a.shown = 30; paintFound(); say('Searching Soulseek…');
+    a.found = []; a.shown = 30; a.none = false; paintFound(); paintWho(); say('Searching Soulseek…');
     const until = Date.now() + 150000; let shownFor = '';
     while (here() && Date.now() < until) {
       let r = null; try { r = await T.soulseek(a.query); } catch {}
@@ -548,6 +596,7 @@ ${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metada
         await settled(); if (!here()) return;
         if (sig !== shownFor) { shownFor = sig; a.found = items.map(x => ({ title: String(x.title || ''), artist: String(x.artist || ''), album: String(x.album || ''), duration: Number(x.duration) || null, path: String(x.path || ''), listed: a.query, origin: x.origin ? String(x.origin) : '', stream: x.origin && /^https:\/\//.test(x.stream) ? String(x.stream) : '', note: String(x.format || (x.flac ? 'FLAC' : 'MP3 320')) + ' · ' + (x.origin ? String(x.origin) : (Number(x.peers) || 1) + (x.peers > 1 ? ' people have it' : ' person has it')) })); paintFound(); soon(0, 4); }
         if (r.data.state === 'failed') return say('Soulseek did not answer. Tap to search again.');
+        if (r.data.state === 'done') { a.none = !r.data.soulseekDown && !items.some(x => !x.origin); paintWho(); }
         if (r.data.state === 'done') return say(items.length ? r.data.soulseekDown ? 'Soulseek did not answer. These come from the other sources.' : '' : 'Nothing on Soulseek or the other sources for these words. Try fewer words.');
         say('Searching Soulseek…');
       }
@@ -567,7 +616,7 @@ ${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metada
 
   doc.addEventListener('click', e => {
     if (!panel || !panel.contains(e.target)) return;
-    const t = e.target.closest('[data-fa],[data-fa-row],[data-fa-versions],[data-fa-import],[data-fa-artist],[data-fa-album],[data-fa-more],[data-fa-back],[data-fa-mb],[data-fa-deep]');
+    const t = e.target.closest('[data-fa],[data-fa-row],[data-fa-versions],[data-fa-import],[data-fa-artist],[data-fa-album],[data-fa-top],[data-fa-ai],[data-fa-more],[data-fa-back],[data-fa-mb],[data-fa-deep]');
     if (!t) return;
     const d = t.dataset;
     if (d.faImport !== undefined) { e.stopPropagation(); q('#importDialog')?.showModal(); return; }
@@ -577,10 +626,12 @@ ${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metada
       const s = list[+(d.fa ?? d.faRow)]; if (!s) return;
       return press(s, versionMode ? { another: true } : {});
     }
+    if (d.faTop !== undefined) return openView('artist', panel.__g.top);
+    if (d.faAi !== undefined) return openView('artist', panel.__g.ai[+d.faAi]);
     if (d.faArtist !== undefined) return openView('artist', panel.__g.artists[+d.faArtist]);
-    if (d.faAlbum !== undefined) return openView('album', panel.__g.albums[+d.faAlbum]);
+    if (d.faAlbum !== undefined) return openView('album', panel.__g.albums[+d.faAlbum], view);
     if (d.faMore !== undefined) { shown += 30; if (more && !view) return run(panel.__q, FULL); const g = panel.__g; draw(panel.__q, list, g, view ? (view.kind === 'album' ? view.item.title + ' · ' + view.item.artist : view.item.name) : ''); return; }
-    if (d.faBack !== undefined) { const v = view; view = null; shown = 20; return v ? run(v.query) : null; }
+    if (d.faBack !== undefined) { const v = view; if (v?.from) return openView(v.from.kind, v.from.item, v.from.from); view = null; shown = 20; return v ? run(v.query) : null; }
     if (d.faMb !== undefined) return fallback(panel.__q);
   });
   doc.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('.fa-song')) { e.preventDefault(); e.target.click(); } });
@@ -661,5 +712,5 @@ ${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metada
     clearTimeout(timer);
     return run(query);
   }
-  W.AfterhoursFind = { search, versions, clear, _versionKey: versionKey, _sameVersion: sameVersion, get, download, status, have, _ownedCopy: ownedCopy, resolve, wanted: () => ({ ...wanted }), grabbing, _pick: pick, _strip: strip, _preview: preview };
+  W.AfterhoursFind = { search, versions, clear, _versionKey: versionKey, _sameVersion: sameVersion, get, download, status, have, _ownedCopy: ownedCopy, resolve, wanted: () => ({ ...wanted }), grabbing, _pick: pick, _strip: strip, _preview: preview, _artist: artistOf, _asksAI: asksAI };
 })();
