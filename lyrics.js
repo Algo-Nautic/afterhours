@@ -158,7 +158,26 @@
     }
     return Object.fromEntries(Object.entries(out).sort((a, b) => b[1].at - a[1].at).slice(0, keep));
   }
-  const core = { stripTitle, artists, artistMatch, parse, verify, pick, romanize, scriptOf, clampOffset, shiftLines, offsetFor, formatOffset, adopt, OFF_STEP, OFF_MAX };
+  // ---------- search by words ----------
+  // Spelling differs between people ("kyunki", "kyonki"; "aankhon", "ankhon") and between scripts, so both sides are folded.
+  const fold = s => romanize(String(s ?? '')).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/['’]/g, '')
+    .replace(/ee/g, 'i').replace(/oo/g, 'u').replace(/ph/g, 'f').replace(/w/g, 'v').replace(/([\p{L}])\1+/gu, '$1').split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
+  const indexLines = lines => { const at = [], all = []; lines.forEach((l, i) => fold(l).forEach(w => { all.push(w); at.push(i); })); return { lines, all, at }; };
+  // Where the typed words stand together, in their order: {found: share of them, line}. One word in five may be missing or wrong.
+  function matchWords(query, index) {
+    const q = Array.isArray(query) ? query : fold(query), { lines, all, at } = index; let best = null;
+    if (q.length < 2) return null;
+    for (let i = 0; i < all.length; i++) {
+      if (all[i] !== q[0] && all[i] !== q[1]) continue;
+      let p = i, n = 0, last = i;
+      for (const w of q) { for (let j = p; j < Math.min(all.length, p + 3); j++) if (all[j] === w || (w === q[q.length - 1] && w.length > 1 && all[j].startsWith(w))) { n++; last = j; p = j + 1; break; } }
+      if (!best || n > best.n) best = { n, from: at[i], to: at[last] };
+      if (n === q.length) break;
+    }
+    const found = best ? best.n / q.length : 0;
+    return found >= (q.length < 5 ? 1 : .8) ? { found, line: lines.slice(best.from, Math.min(best.to, best.from + 1) + 1).join(' / ').slice(0, 160) } : null;
+  }
+  const core = { fold, indexLines, matchWords, stripTitle, artists, artistMatch, parse, verify, pick, romanize, scriptOf, clampOffset, shiftLines, offsetFor, formatOffset, adopt, OFF_STEP, OFF_MAX };
   if (typeof module !== 'undefined' && module.exports) { module.exports = core; }
   if (typeof document === 'undefined') return;
 
@@ -176,6 +195,23 @@
   }
   async function cget(id) { try { const d = await db(); return await new Promise(r => { const q = d.transaction('lyrics').objectStore('lyrics').get(id); q.onsuccess = () => r(q.result || null); q.onerror = () => r(null); }); } catch { return null; } }
   async function cput(v) { try { const d = await db(); await new Promise(r => { const tx = d.transaction('lyrics', 'readwrite'); tx.objectStore('lyrics').put({ ...v, at: Date.now() }); tx.oncomplete = tx.onerror = r; }); } catch { } }
+
+  // Songs on this device whose lyrics hold the typed words. Nothing is sent anywhere.
+  const indexed = new Map();
+  async function search(text, limit = 5) {
+    const q = fold(text); if (q.length < 2) return [];
+    let rows = [], all = [];
+    try { const d = await db(); rows = await new Promise(r => { const g = d.transaction('lyrics').objectStore('lyrics').getAll(); g.onsuccess = () => r(g.result || []); g.onerror = () => r([]); }); } catch { }
+    try { all = tracks || []; } catch { }
+    const saved = new Map(rows.filter(r => r.synced || r.plain).map(r => [r.id, r])), out = [];
+    for (const t of all) {
+      const c = saved.get(t.id), words = t.demo ? '' : t.lyrics || c?.synced || c?.plain; if (!words) continue;
+      let x = indexed.get(t.id);
+      if (x?.words !== words) { const L = parse(words); x = { words, ...indexLines(L.length ? L.map(l => l.text) : words.split(/\r?\n/).filter(l => l.trim())) }; indexed.set(t.id, x); }
+      const m = matchWords(q, x); if (m) out.push({ track: t, ...m });
+    }
+    return out.sort((a, b) => b.found - a.found).slice(0, limit);
+  }
 
   async function trackDuration(t) {
     if (Number.isFinite(t.duration) && t.duration > 0) return t.duration;
@@ -583,5 +619,5 @@
     }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
-  root.AfterhoursLyrics = { find, optedIn, setOpt, toggleRoman, state: () => ({ script: curScript, roman: romanOn() }), open: () => openPage(), close: () => closePage(), offset: () => offsetOf(cur()), _core: core };
+  root.AfterhoursLyrics = { find, search, optedIn, setOpt, toggleRoman, state: () => ({ script: curScript, roman: romanOn() }), open: () => openPage(), close: () => closePage(), offset: () => offsetOf(cur()), _core: core };
 })(typeof window === 'undefined' ? globalThis : window);

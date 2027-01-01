@@ -213,6 +213,8 @@
   warmSoon(); doc.addEventListener('visibilitychange', () => { if (!doc.hidden) warmSoon(); });
   // One look at a free-text Soulseek search: the first starts it, the next ones read what it has found so far.
   const soulseek = text => cloudPost('/v1/search', { text });
+  // Songs that have these words in their lyrics: {items} (ops-render/lyrics.mjs).
+  const lyrics = text => cloudPost('/v1/lyrics', { text });
   // One song exactly as listed there, or one that has no exact MusicBrainz recording. The answer's number names it in /v1/status.
   const grab = body => cloudPost('/v1/grab', body);
   const cloudState = () => ({ connected: !!importerKey(), cloud, error: cloudErr, sent: sentMap(), reqId });
@@ -605,5 +607,5 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
   }
   if (!mountFeatChip() || !q('#lyricsChip')) { const mo = new MutationObserver(() => { if (q('#lyricsChip') && q('#featuresChip') && q('#lyricsChip').nextElementSibling !== q('#featuresChip')) q('#lyricsChip').after(q('#featuresChip')); if (mountFeatChip() && q('#lyricsChip')) mo.disconnect(); }); mo.observe(doc.body, { childList: true, subtree: true }); setTimeout(() => mo.disconnect(), 15000); }
 
-  W.AfterhoursTracker = { open: openTracker, features: openFeatures, close: closeOverlay, arrived, inLibrary, notify: askNotify, loadHistory: () => loadHist.slice(), kick, warm, soulseek, grab, retry, cloudState, refreshLibrary: () => refresh(true, true) };
+  W.AfterhoursTracker = { open: openTracker, features: openFeatures, close: closeOverlay, arrived, inLibrary, notify: askNotify, loadHistory: () => loadHist.slice(), kick, warm, soulseek, lyrics, grab, retry, cloudState, refreshLibrary: () => refresh(true, true) };
 })();

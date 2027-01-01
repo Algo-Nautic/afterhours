@@ -33,6 +33,7 @@ Live audio analysis routes playback through Web Audio. On iPhone this can stop a
 - **Soundprint:** learns privately which tempo/energy/key moves you finish versus skip by time of day and session flow, and feeds Oracle vibes, Flow, smart shuffle and Radar. It stays silent until there is enough real evidence.
 - **Fast search:** library search matches words in any order across title, artist and album (accents ignored), best match first. Catalogue answers are cached on the device for 3 days, and songs from earlier answers show instantly while a new search loads.
 - **Add music you own:** Add music (or drop files anywhere) takes FLAC, ALAC, WAV, AIFF, MP3 and AAC files you bought or ripped. Tags are read on the device and can be edited, then each file goes to your own importer, which checks it and stores it encrypted in the private vault. Imports appear in the "My imports" playlist and never start a download.
+- **Search by lyrics:** type a line you remember. Songs you own whose lyrics are on this device show at once, then any other song with those words, each with the line that matched.
 - **Search → Soulseek:** searching for a song you do not have shows ranked MusicBrainz matches. "Get" asks for explicit authorization for that exact recording before the private pipeline acquires it.
 - **Lyrics page:** tap any lyric (Now Playing or over the artwork) to open the scrollable page. The current line fills word by word, karaoke-style; word timing is spread across the line's synced time.
 - **Request tracker:** saving a request opens a tracking page (also ✦ → Requests, or tap the Incoming pill) with a live stepper, time since requested, real counts-only pipeline status and every arrival with how long it took. When a song lands you get a banner and, if allowed, a system notification.
@@ -140,6 +141,8 @@ An independent limited FLAC upgrade pass can replace earlier compressed versions
 ## Project documents
 
 [Next session](docs/NEXT-SESSION.md) · [architecture](docs/ARCHITECTURE.md) · [features](docs/FEATURE-INVENTORY.md) · [audit](docs/AUDIT.md) · [bugs](docs/BUG-TRACKER.md) · [24-month roadmap](docs/ROADMAP-24-MONTHS.md) · [test results](docs/TEST-RESULTS.md) · [performance](docs/PERFORMANCE-BASELINE.md)
+
+The side menu lists only the playlists you star (☆ on the Playlists page or on a playlist). Stars are kept on each device.
 
 Favourites and playlists are kept in step between your devices, end-to-end encrypted, once the library is unlocked. Settings shows when they were last saved.
 

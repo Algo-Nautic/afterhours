@@ -73,6 +73,27 @@ const tests={
   broken=true;await p.click('[data-fa-ai="0"]');await p.waitForFunction(()=>/Couldn’t load that artist/.test(document.getElementById('toast').textContent));
   assert.equal(await p.locator('.fa-panel .fa-skel').count(),0);assert(urls.some(u=>u.searchParams.get('attribute')==='artistTerm'&&u.searchParams.get('term')==='Xania Monet'),'their own songs are asked for');
  },
+ async 'search: a remembered line finds the song, yours first, then any other'(p){
+  const asks=[];let status=200;
+  await p.route(u=>u.hostname==='itunes.apple.com',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({results:[{wrapperType:'track',kind:'song',trackName:'Catalogue song',artistName:'Else',collectionName:'C',artistId:1,collectionId:1,trackTimeMillis:60000}]})}));
+  await p.route(u=>u.hostname==='afterhours-https-import.onrender.com',r=>{const h={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'};if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers:h});if(new URL(r.request().url()).pathname!=='/v1/lyrics')return r.fulfill({headers:h,json:{busy:false,queue:[],recentAttempts:[]}});
+   asks.push(r.request().postDataJSON().text);return r.fulfill({status,headers:h,json:status===200?{items:[{title:'Long 02',artist:'Artist 2',album:'x',duration:200,art:'',line:'blue paper boats'},{title:'Harbour <i>',artist:'Ann',album:'Sea',duration:200,art:'',line:'blue paper boats / are sailing home'}]}:{error:'x'}})});
+  await p.evaluate(async()=>{localStorage['afterhours:importer-key-v1']='"synthetic"';const id=T.byTitle('Long 01').id,d=await new Promise(r=>{const q=indexedDB.open('afterhours-lyrics',1);q.onupgradeneeded=()=>q.result.createObjectStore('lyrics',{keyPath:'id'});q.onsuccess=()=>r(q.result)});
+   await new Promise(r=>{const t=d.transaction('lyrics','readwrite');t.objectStore('lyrics').put({id,source:'lrclib',synced:'[00:01.00]Blue paper boats\n[00:04.00]are sailing home',at:Date.now()});t.oncomplete=r});d.close();view='all';render()});
+  const rows=()=>p.locator('.fa-lyr .fa-song'),n=k=>p.waitForFunction(k=>document.querySelectorAll('.fa-lyr .fa-song').length===k,k);
+  await p.fill('#search','paper boats');await n(1);assert.match(await rows().first().innerText(),/Long 01[\s\S]*In your library[\s\S]*Blue paper boats/);await sleep(900);assert.deepEqual(asks,[],'two words are looked up on this device only');
+  await p.fill('#search','blue paper boats');await p.waitForSelector('[data-lyr-ask]');await sleep(900);assert.deepEqual(asks,[],'three words wait for a tap');
+  await p.fill('#search','blue paper boats are sailing');await n(3);assert.deepEqual(asks,['blue paper boats are sailing'],'asked once, when typing stops');
+  assert.deepEqual(await p.locator('.fa-lyr .fa-act').allInnerTexts(),['▶','▶','＋ Get']);assert.match(await rows().nth(2).innerText(),/Harbour <i>/);
+  await p.waitForSelector('.fa-panel .fa-song');assert(await p.evaluate(()=>document.querySelector('.fa-lyr').getBoundingClientRect().bottom<=document.querySelector('.fa-panel').getBoundingClientRect().top),'above the catalogue');
+  if(process.env.SHOTS){await p.screenshot({path:process.env.SHOTS+'/lyrics.png'});await p.setViewportSize({width:390,height:844});await sleep(400);await p.screenshot({path:process.env.SHOTS+'/lyrics-phone.png'});await p.setViewportSize({width:1280,height:800})}
+  await p.click('[data-fl="0"]');await p.waitForFunction(()=>current?.title==='Long 01');
+  await p.evaluate(()=>{document.querySelector('.fa-lyr')});await p.click('[data-fl="2"]');await p.waitForSelector('#faConsent[open]');await p.click('#faConsent [data-no]');
+  await p.fill('#search','play my songs from 2019');await sleep(900);assert.equal(await p.locator('.fa-lyr').count(),0);assert.equal(asks.length,1,'a question about your own history is never sent');
+  status=503;await p.fill('#search','some other words entirely here');await p.waitForFunction(()=>/Try again/.test(document.querySelector('.fa-lyr')?.textContent));
+  status=404;await p.click('[data-lyr-ask]');await p.waitForFunction(()=>document.querySelector('.fa-lyr').textContent==='');
+  await p.fill('#search','');await p.waitForFunction(()=>!document.querySelector('.fa-lyr'));
+ },
  async 'search: the first Soulseek songs show while it goes on looking, and opening the app wakes the importer'(p){
   let done=false,warm=0;const it=(title,o={})=>({title,artist:'B',album:'',duration:60,format:'FLAC',peers:3,path:'x',...o});
   await p.route(u=>u.hostname==='itunes.apple.com',r=>r.abort());
@@ -633,6 +654,20 @@ const tests={
   await p.evaluate(()=>{window.T={byTitle:s=>tracks.find(t=>t.title===s)};settings.shuffle=false;settings.autoNext=true;view='home';render()});await p.click('[data-pin-play="pl:pn1"]');await p.waitForFunction(()=>current?.title==='Long 03'&&audio.currentTime>.3,null,{timeout:9000});await p.evaluate(()=>next());await p.waitForFunction(()=>current?.title==='Long 05',null,{timeout:9000});
   await p.setViewportSize({width:320,height:700});await p.evaluate(()=>{view='home';render();scrollTo(0,0)});assert(await p.evaluate(()=>document.documentElement.scrollWidth<=321),'no sideways scroll at 320 px');if(process.env.SHOTS){await sleep(300);await p.screenshot({path:process.env.SHOTS+'/pins-320.png'})}
   await p.evaluate(()=>{playlists.splice(playlists.findIndex(x=>x.id==='pn1'),1);persist();render()});assert.deepEqual(await names(),['Artist 2','Album 1'],'a deleted playlist vanishes')},
+ async 'stars: the side menu shows only starred playlists, kept after reload'(p){
+  await p.setViewportSize({width:1280,height:800});await p.evaluate(()=>{playlists.push({id:'st1',name:'Late <b>drive</b>',ids:[T.byTitle('Long 03').id]},{id:'st2',name:'Gym',ids:[T.byTitle('Long 05').id]});persist();view='playlists';render()});
+  const menu=()=>p.evaluate(()=>[...document.querySelectorAll('#playlistNav [data-view] span')].map(b=>b.textContent));
+  assert.deepEqual(await menu(),[],'nothing starred, nothing listed');assert.match(await p.textContent('#playlistNav'),/Star a playlist/);
+  await p.click('.cx-tile [data-cx=star][data-pl=st1]');assert.equal(await p.evaluate(()=>view),'playlists','the star does not open the playlist');assert.deepEqual(await menu(),['Late <b>drive</b>']);
+  if(process.env.SHOTS){await sleep(500);await p.screenshot({path:process.env.SHOTS+'/stars-page.png'})}
+  await p.evaluate(()=>{view='pl:st2';render()});await p.click('#cxHeader [data-cx=star]');assert.equal(await p.getAttribute('#cxHeader [data-cx=star]','aria-pressed'),'true');assert.deepEqual(await menu(),['Late <b>drive</b>','Gym']);
+  assert(await p.evaluate(()=>{const y=s=>document.querySelector('#cxHeader '+s).getBoundingClientRect(),a=y('.cx-star'),b=y('[data-cx=head-more]');return b.left>=a.right-16&&Math.abs(a.top+a.height/2-b.top-b.height/2)<4}),'star and ··· share one line');
+  if(process.env.SHOTS){await sleep(500);await p.screenshot({path:process.env.SHOTS+'/stars-list.png'})}
+  await p.click('#cxHeader [data-cx=star]');assert.deepEqual(await menu(),['Late <b>drive</b>']);
+  await p.reload();await p.waitForFunction(()=>document.querySelectorAll('#playlistNav [data-view]').length===1,null,{timeout:30000});assert.deepEqual(await menu(),['Late <b>drive</b>']);
+  await p.setViewportSize({width:390,height:780});await p.evaluate(()=>{view='playlists';render()});const small=await p.evaluate(()=>[...document.querySelectorAll('#cxHeader .cx-star')].filter(b=>{const r=b.getBoundingClientRect();return r.width<44||r.height<44}).length);assert.equal(small,0,'stars are at least 44 px');
+  if(process.env.SHOTS){await sleep(500);await p.screenshot({path:process.env.SHOTS+'/stars-phone.png'})}
+  await p.evaluate(()=>{view='pl:st1';render()});await p.setViewportSize({width:320,height:700});assert(await p.evaluate(()=>document.documentElement.scrollWidth<=321),'no sideways scroll at 320 px');if(process.env.SHOTS){await sleep(500);await p.screenshot({path:process.env.SHOTS+'/stars-320.png'})}},
  async 'rest: a resting song is never picked for you, still plays by hand, and wakes'(p){
   await p.setViewportSize({width:390,height:780});await p.evaluate(()=>{view='all';render();settings.shuffle=true;settings.autoNext=true});
   await p.evaluate(()=>{chosen=T.byTitle('Long 02');trackDialog.showModal()});await p.click('#trackDialog .qt-rest');await p.waitForSelector('#trackDialog [data-rest]');if(process.env.SHOTS){await sleep(300);await p.screenshot({path:process.env.SHOTS+'/rest-menu.png'})}
