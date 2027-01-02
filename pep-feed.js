@@ -19,8 +19,10 @@
  const HOST = 'https://www.youtube-nocookie.com', KEY = 'pep-feed-v1', st = { seen: [], liked: [], bad: [], taste: {}, sound: true, on: true, ...get(KEY, {}) }; for (const k of ['seen', 'liked', 'bad']) if (!Array.isArray(st[k])) st[k] = [];
  const keep = () => save(KEY, st), calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches, byId = new Map(V.map(v => [v.id, v]));
  const poster = v => `https://i.ytimg.com/vi/${v.id}/${v.tall ? 'oar2' : 'hqdefault'}.jpg`, off = () => G.AfterhoursNetwork?.offline() ?? navigator.onLine === false;
- let mood = '', list = [], at = 0, frame = null, state = -1, time = 0, dur = 0, muted = true, began = 0, live = false, turned = false, moving = false, wasOn = false, count = 0, fails = 0, resting = false, wait = 0, hush = 0, refused = false;
- const now = () => list[at];
+ let mood = '', list = [], at = 0, frame = null, state = -1, time = 0, dur = 0, muted = true, began = 0, live = false, turned = false, moving = false, count = 0, fails = 0, resting = false, wait = 0, hush = 0, refused = false;
+ const now = () => list[at], F = G.AfterhoursFocus;
+ // The sound is the feed's while it is open (audio-focus.js): your music waits, and the lock screen and headset move the videos.
+ const own = () => { const v = now(); F.take('pep-feed', { title: v?.title, by: v?.by, art: v && poster(v), quiet: () => tell('pauseVideo'), on: { play: () => { own(); tell('playVideo'); }, pause: () => tell('pauseVideo'), nexttrack: () => go(1), previoustrack: () => go(-1) } }); };
 
  const style = document.createElement('style');
  style.textContent = 'html.pf-on,html.pf-on body{overflow:hidden}#pepFeed{outline:none}#pepFeed[open]{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr)}#pepFeed{overscroll-behavior:none;user-select:none;-webkit-user-select:none}#pepFeed::before{display:none}.pf-haze{position:absolute!important;inset:0;overflow:hidden;pointer-events:none}.pf-glow{position:absolute;inset:-12%;max-width:none;width:124%;height:124%;object-fit:cover;filter:blur(44px) saturate(1.5) brightness(.5);transition:opacity .6s;opacity:.9}'
@@ -59,7 +61,7 @@
  });
  function became(x) {
   const was = state; state = x;
-  if (x === 1) { clearTimeout(wait); fails = 0; if (!live) { live = true; began = Date.now(); } if (resting || !say.hidden && off()) tell('pauseVideo'); if (!audio.paused) G.AfterhoursPlayer.pause(); show(); if (st.sound && muted && !hush && !refused) voice(); }
+  if (x === 1) { clearTimeout(wait); fails = 0; if (!live) { live = true; began = Date.now(); own(); } if (resting || !say.hidden && off()) tell('pauseVideo'); if (!audio.paused || F.owner() !== 'pep-feed') own(); show(); if (st.sound && muted && !hush && !refused) voice(); }
   if (x === 0 && was !== 0 && live) { score(1); st.on ? go(1) : (tell('seekTo', 0, true), tell('playVideo')); }
  }
  // Sound: a phone may refuse it outside a tap on the video itself. Then the picture goes on without it and the button says what to do.
@@ -119,17 +121,16 @@
  const pool = m => m === 'liked' ? st.liked.map(id => byId.get(id)).filter(Boolean) : m === 'long' ? order(V.filter(v => v.long), st) : order(V.filter(v => !v.long && (!m || v.mood === m)), st);
  function load(m, id) { mood = m; list = pool(m); if (id && byId.has(id)) list = [byId.get(id), ...list.filter(v => v.id !== id)]; at = 0; resting = false; rest.hidden = true; say.hidden = true; if (!list.length) { clearTimeout(wait); frame?.remove(); frame = null; state = -1; live = false; time = dur = 0; } lay(); begin(); paint(); }
  function open({ mood: m = '', id } = {}) {
-  if (!D.on()) return; if (!box.open) { wasOn = !audio.paused; G.AfterhoursPepRadio?.stop(); O.close({ back: false }); G.AfterhoursPlayer.pause(); count = 0; fails = 0; muted = true; refused = false; box.showModal(); box.focus({ preventScroll: true }); document.documentElement.classList.add('pf-on'); } load(m, id);
+  if (!D.on()) return; if (!box.open) { own(); G.AfterhoursPepRadio?.stop(); O.close({ back: false }); if (F.waiting() === 'outside') F.forget(); count = 0; fails = 0; muted = true; refused = false; box.showModal(); box.focus({ preventScroll: true }); document.documentElement.classList.add('pf-on'); } load(m, id);
   q('.pf-moods').scrollLeft = 0;
  }
  box.addEventListener('click', e => {
   const m = e.target.closest('[data-pfm]')?.dataset.pfm, k = e.target.closest('[data-pf]')?.dataset.pf; if (m !== undefined) return moving ? undefined : load(m);
   if (k === 'close') shut(); else if (k === 'like') like(); else if (k === 'toggle') toggle(); else if (k === 'sound') sound(); else if (k === 'share') void share(); else if (k === 'next') go(1);
-  else if (k === 'more') { resting = false; rest.hidden = true; begin(); } else if (k === 'mission') { wasOn = false; shut(); D.open('mission'); } else if (k === 'again') { fails = 0; frame?.remove(); frame = null; begin(); }
+  else if (k === 'more') { resting = false; rest.hidden = true; begin(); } else if (k === 'mission') { F.forget(); shut(); D.open('mission'); } else if (k === 'again') { fails = 0; frame?.remove(); frame = null; begin(); }
  });
  line.addEventListener('input', () => { time = +line.value; tell('seekTo', time, true); });
- audio.addEventListener('play', () => { if (box.open && state === 1) tell('pauseVideo'); });
- const leave = () => { document.documentElement.classList.remove('pf-on'); clearTimeout(wait); clearTimeout(hush); clearTimeout(tapTimer); hush = 0; frame?.remove(); frame = null; state = -1; live = false; moving = false; grip = null; box.classList.remove('direct'); D.again(); if (wasOn && audio.paused) G.AfterhoursPlayer.resume(); wasOn = false; };
+ const leave = () => { document.documentElement.classList.remove('pf-on'); clearTimeout(wait); clearTimeout(hush); clearTimeout(tapTimer); hush = 0; frame?.remove(); frame = null; state = -1; live = false; moving = false; grip = null; box.classList.remove('direct'); D.again(); F.give('pep-feed'); };
  const shut = () => { if (box.open) { box.close(); leave(); } }; box.addEventListener('close', () => { if (!box.open) leave(); }); // Escape closes it without us
 
  // ---------- the ways in ----------
