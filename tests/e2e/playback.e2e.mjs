@@ -137,7 +137,7 @@ const tests={
   // Wrong: it stops, is deleted there, and another copy is one tap away.
   await p.click('[data-check="hear"]');await on(true);await p.click('[data-check="drop"]');await p.waitForFunction(()=>/Not the right song/.test(document.querySelector('[data-fa-row="0"]').textContent));await on(false);
   assert.deepEqual(answers,[{requestNumber:'gone1',keep:false}]);assert.equal((await p.locator('[data-fa="0"]').innerText()).trim(),'Try another');
-  await p.click('[data-fa="0"]');await on(true);assert.equal(grabs.length,2);assert.equal(heard.at(-1),key());
+  await p.click('[data-fa="0"]');await on(true);assert.equal(grabs.length,2);for(let i=0;i<50&&heard.at(-1)!==key();i++)await sleep(100);assert.equal(heard.at(-1),key()); // “playing” is said before the sound is asked for
   // Right: also from the player's own window. It goes on playing and does not start again when it lands.
   await p.click('.out-info');await p.click('#outNow [data-act="0"]');await p.waitForFunction(()=>/Encrypting/.test(document.querySelector('[data-fa-row="0"]').textContent));assert.deepEqual(answers.at(-1),{requestNumber:'gone1',keep:true});assert.equal(await p.locator('#outNow [data-act]').count(),0);
   await p.evaluate(()=>{document.querySelector('#outNow').close();stored=true});await p.waitForFunction(()=>/In your library/.test(document.querySelector('[data-fa-row="0"]').textContent),null,{timeout:20000});

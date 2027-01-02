@@ -15,7 +15,7 @@
  // ---------- More ----------
  function groups() {
   const nav = v => D.querySelector(`.sidebar [data-view="${v}"]`), imp = D.querySelector('.sidebar [title="Import playlist"]'), news = $('experienceNew');
-  const music = [entry(nav('drive'), 'Pep talks'), entry(nav('trending'), 'Trending'), entry(nav('podcasts'), 'Podcasts'), entry($('requestsNav'), 'Requests'), news && !news.hidden && entry(news), entry($('importBtn'), 'Add music'), entry(imp, 'Import playlists')];
+  const music = [entry(globalThis.AfterhoursFlowDoor?.button, 'Flow'), entry(nav('drive'), 'Pep talks'), entry(nav('trending'), 'Trending'), entry(nav('podcasts'), 'Podcasts'), entry($('requestsNav'), 'Requests'), news && !news.hidden && entry(news), entry($('importBtn'), 'Add music'), entry(imp, 'Import playlists')];
   const play = [entry($('experienceAsk'), 'Ask'), ...all('.ah-chips>button,.main>.top>button').filter(b => !/^(ahTools|ahDNA|cxMenu|mobileNow|profile|experienceAsk)$/.test(b.id)).map(b => entry(b)), entry($('quickLaunch'), 'Quick Play'), entry($('enterRoom'), 'Listening room'), entry($('hpOpen'), 'Headphones')];
   const know = [entry($('dna'), 'Music DNA'), entry($('labLaunch'), 'Mix lab'), ...all('#experienceLibraryTools button,#auditChipWrap button').filter(b => b !== news).map(b => entry(b)), ...all('.dna-launch>button').map(b => entry(b))];
   const used = new Set(); return [['Find music', music], ['Listen', play], ['Your library', know]].map(([title, l]) => [title, once(l.filter(x => x && x.name && !x.el.disabled)).filter(x => !used.has(x.name.toLowerCase()) && used.add(x.name.toLowerCase()))]).filter(x => x[1].length);

@@ -30,6 +30,7 @@ Included in backups ("Your year" / Settings > Backup) unless marked excluded. Th
 | stats-device-v1 | random UUID identifying this device for sync (not a secret) | no: identity must not move between devices |
 | stats-revision-v1, event-archive-pending-v1, event-archive-ack-v1, library-audit-sync | sync bookkeeping and upload queue | no |
 | queue, last, sleep-v1, dj-settings | transient playback/timer state | no |
+| `flow-feed-v1:<folder>` (no prefix) | Flow: what you watched, tried, solved, answered, saved and noted, your sources and settings | its own backup in Flow → Progress |
 | manifest, remote | media-server URL cache (URL could embed an access token) | no |
 | radar-v1, radar-rels-v1, graph-v1, perf-v1, sonic-library, sonic-failed-v1 | regenerable caches / diagnostics | no |
 
@@ -37,6 +38,8 @@ Included in backups ("Your year" / Settings > Backup) unless marked excluded. Th
 
 ### IndexedDB
 `afterhours-device-credentials` / `device`: only if you tick "Remember this device". Passphrase + token are AES-GCM encrypted with a non-extractable key stored in the same browser profile (bound to the page origin). Never exported by backup. Removed by "Lock & forget this device" or the optional checkbox in Delete local data.
+
+`afterhours-flow` / `files`: videos and captions you added to Flow yourself. Never sent or backed up.
 
 ### Cache Storage / service worker
 `vault-stream-sw.js` streams decrypted audio for playback; decrypted audio is not persisted by this code.
@@ -85,6 +88,9 @@ On by default; turn off with **Settings → Lyrics → Find lyrics automatically
 ### What Apple sees (song videos)
 On unless you turn it off, and off with Reduce Motion or Save Data until you turn it on: the **Video** switch on the cover in Now Playing. While that cover is on screen and a song plays, the browser asks Apple’s public catalogue (`itunes.apple.com`) for its music video: artist, title and your country, from your IP. The clip is loaded from Apple’s video servers. Answers are kept on this device for two to four weeks. With the switch off nothing is asked.
 
+### What YouTube and the Internet Archive see (Flow)
+Nothing until you open Flow. A picture of a YouTube video comes from `i.ytimg.com` when its screen is near; YouTube's player (`youtube-nocookie.com`) loads when you swipe to a YouTube video in Pep, or press play on a LeetCode or design video. When you add a YouTube link, YouTube is asked for its title. Talks come from `archive.org`. Lessons, answers and progress are not sent to anyone. A list you add as a source is read from the address you gave.
+
 ### What NetEase sees (search by lyrics)
 When you type four words or more in Search (three: only after you tap “Search lyrics for these words”), your importer asks NetEase Cloud Music's public search, in China, which songs have those words in their lyrics (`POST /v1/lyrics`, `ops-render/lyrics.mjs`). NetEase sees the typed words from the importer's IP: no account, device id, library or history. Without a connected importer nothing is sent. Questions about your own listening are never sent. The covers in that list load from NetEase's picture server straight to your browser, without a referrer, so that server sees your IP. Lyrics already kept on this device are searched on the device. Answers are kept in the importer's memory for a day and the words are not logged.
 
@@ -99,6 +105,7 @@ Passphrase, GitHub token, remembered-device secret, derived AES keys, decrypted 
 - **Verify backup**: parses a file and round-trips it through an in-memory store; changes nothing.
 - **Restore**: preview first; merges favourites, playlists and recent; replaces settings and preferences; keeps the local journal if it has more plays than the backup; requires a confirm.
 - **Delete local data** (double confirm): removes every `afterhours:*` key except the sync device id. Optional: forget the remembered device. Does not touch the cloud, other devices or the vault.
+- **Erase Flow** (Flow → Progress → settings, one confirm): removes Flow's progress, notes, sources and your own videos from this browser. “Delete local data” above does not touch Flow.
 - **Delete cloud history** (triple confirm, type DELETE): deletes this device's rows in `device_stats`, `play_events`, `device_state`. Does not touch other devices, the vault or local data. If local data still exists the next sync will re-upload it, so delete local first and reload.
 
 ## 6. How to verify
