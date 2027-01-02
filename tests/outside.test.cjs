@@ -23,10 +23,12 @@ assert.deepStrictEqual(pl.map(r => [r.id, r.rank, r.price, r.url, r.link, r.genr
 // new and climbing, against the oldest day of the last week; on the first day nothing is called new
 const at = Date.parse('2027-01-10T12:00:00Z'), R = [{ id: 'a', rank: 1 }, { id: 'b', rank: 2 }, { id: 'c', rank: 3 }], past = { '2026-12-01': { c: 9 }, '2027-01-05': { a: 40, b: 6 }, '2027-01-09': { a: 2, b: 2, c: 3 }, '2027-01-10': {} };
 assert.deepStrictEqual(T.moves(R, past, at), [{ id: 'a', rank: 1, up: 39 }, { id: 'b', rank: 2 }, { id: 'c', rank: 3, fresh: true }]); assert.deepStrictEqual(T.moves(R, { '2027-01-10': {} }, at), R); assert.deepStrictEqual(Object.keys(T.keepDay(R, past, at)).sort(), ['2027-01-05', '2027-01-09', '2027-01-10']);
-// famous now: three of yours, then a big hit; never what you have, turned down or skip; two songs an artist
+// famous now: two of yours, one from abroad, a big hit; never what you have, turned down or skip; two songs an artist
 const on = Date.now(), lib = (id, artist, tags) => ({ id, artist, title: id, vault: { features: { tags } } }), pc = (c, k) => ({ count: c + k, completions: c, skips: k, last: on }), TA = E.build({ library: [lib('a', 'Fav', ['pop']), lib('b', 'Nope', ['rock'])], journal: { tracks: { a: { artist: 'Fav', ...pc(9, 0) }, b: { artist: 'Nope', ...pc(0, 9) } } }, now: on });
 const f = (id, rank, by, genre) => ({ id, rank, title: 'T' + id, by, genre }), here = [f(1, 1, 'Nope', 'Pop'), f(2, 2, 'Big', 'Folk'), f(3, 3, 'P', 'Pop'), f(4, 4, 'P', 'Pop'), f(5, 5, 'P', 'Pop'), f(6, 6, 'Q', 'Pop'), f(7, 7, 'Own', 'Pop'), f(8, 8, 'Fav', 'Folk')], away = [f(3, 1, 'P', 'Pop'), f(9, 2, 'Far', 'Folk')];
 const fam = T.famous(here, away, TA, E, { have: r => r.by === 'Own' }); assert.deepStrictEqual(fam.map(r => r.id), [8, 3, 4, 2, 6, 9]); assert(fam.at(-1).abroad && !fam[1].abroad);
+assert.deepStrictEqual(T.famous([...here, f(10, 9, 'R', 'Pop')], [f(11, 1, 'U', 'Pop'), f(12, 2, 'V', 'Pop'), f(13, 3, 'W', 'Pop')], TA, E).slice(0, 7).map(r => r.id), [8, 3, 11, 2, 4, 6, 12], 'songs from abroad do not crowd out those from here');
+assert.deepStrictEqual(T.famous([f(1, 1, 'Nope, Fav, Z', 'Folk'), f(2, 2, 'Nope, Y, Z', 'Pop')], [], TA, E).map(r => r.id), [1], 'one you like outweighs one you skip');
 assert.deepStrictEqual(T.famous(here, away, null, E, { limit: 3, refused: r => r.id === 2 }).map(r => r.id), [1, 3, 4], 'without a taste: the chart'); assert.deepStrictEqual(T.famous([], [], null, E), []);
 // podcasts
 const ep = (id, day, x) => ({ kind: 'podcast-episode', trackId: id, collectionId: 7, trackName: 'E' + id, episodeUrl: 'https://h.example/' + id, releaseDate: day, trackTimeMillis: 60000, episodeContentType: 'audio', ...x });

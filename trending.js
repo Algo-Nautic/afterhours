@@ -29,14 +29,15 @@
   return rows.map(r => !was ? r : !was[r.id] ? { ...r, fresh: true } : was[r.id] - r.rank >= 10 ? { ...r, up: was[r.id] - r.rank } : r);
  }
  const keepDay = (rows, days, now = Date.now()) => { const from = dayOf(now - 7 * 864e5); return { ...Object.fromEntries(Object.entries(days || {}).filter(([k]) => k >= from)), [dayOf(now)]: Object.fromEntries(rows.map(r => [r.id, r.rank])) }; };
- // Pure. Famous songs you do not have: mostly in your styles or by your artists, and now and then the biggest hits whatever your taste, here and abroad.
+ // Pure. Famous songs you do not have, in turn: two in your styles or by your artists from here, one from abroad, and one of the biggest hits here whatever your taste.
+ // An artist you skip keeps a song out, unless one you like is on it too.
  function famous(here, abroad, T, E, { have = () => false, refused = () => false, limit = 12 } = {}) {
   const said = r => E.credits(r.by, T?.known).map(n => T?.am.get(E.N(n))?.score || 0), fit = r => T ? Math.max(0, ...said(r)) / T.maxA * 2 + E.genre(r.genre, T) : 0;
-  const local = new Set(here.map(r => E.songKey(r.title, r.by))), all = [...here, ...abroad.filter(r => !local.has(E.songKey(r.title, r.by))).map(r => ({ ...r, abroad: true }))].filter(r => Math.min(0, ...said(r)) === 0).map(r => ({ r, f: fit(r) }));
-  const mine = all.filter(x => x.f >= .3).sort((a, b) => b.f - b.r.rank / 200 - (a.f - a.r.rank / 200)).map(x => x.r), big = all.filter(x => !x.r.abroad).map(x => x.r), far = all.filter(x => x.r.abroad).map(x => x.r);
-  const out = [], seen = new Set(), per = new Map(), turn = [mine, mine, mine, big, mine, mine, mine, far];
+  const local = new Set(here.map(r => E.songKey(r.title, r.by))), all = [...here, ...abroad.filter(r => !local.has(E.songKey(r.title, r.by))).map(r => ({ ...r, abroad: true }))].filter(r => { const s = said(r); return Math.max(0, ...s) > 0 || Math.min(0, ...s) === 0; }).map(r => ({ r, f: fit(r) }));
+  const liked = all.filter(x => x.f >= .3).sort((a, b) => b.f - b.r.rank / 200 - (a.f - a.r.rank / 200)).map(x => x.r), near = liked.filter(r => !r.abroad), away = liked.filter(r => r.abroad), big = all.filter(x => !x.r.abroad).map(x => x.r), far = all.filter(x => x.r.abroad).map(x => x.r);
+  const out = [], seen = new Set(), per = new Map(), turn = [near, near, away, big];
   const next = l => { for (let r; (r = l.shift());) { const k = E.songKey(r.title, r.by), a = E.N(E.lead(r.by)); if (seen.has(k) || (per.get(a) || 0) >= 2 || refused(r) || have(r)) continue; seen.add(k); per.set(a, (per.get(a) || 0) + 1); return r; } };
-  for (let i = 0; out.length < limit; i++) { const r = [turn[i % turn.length], mine, big, far].reduce((got, l) => got || next(l), null); if (!r) break; out.push(r); }
+  for (let i = 0; out.length < limit; i++) { const r = [turn[i % turn.length], near, away, big, far].reduce((got, l) => got || next(l), null); if (!r) break; out.push(r); }
   return out;
  }
  function free(data) {
@@ -58,8 +59,9 @@
  const O = G.AfterhoursOutside; if (typeof window === 'undefined' || !O) return;
  let data = get('trending-v1', null), want = get('want-v1', []), tab = 'chart', genre = '', busy = false, failed = false, tried = 0; if (data?.country !== O.country) data = null; let days = get('chart-days-v1', {}); if (!days || typeof days !== 'object' || days.country !== O.country) days = { country: O.country }; if (!Array.isArray(want)) want = [];
  const plays = () => { try { return G.AfterhoursTasteAdapter?.journal()?.tracks; } catch { return null; } };
- let tasteNow = null, tasteAt = 0; // worked out at most once a minute: the shelf is drawn often, also while a song starts
- const taste = () => { if (Date.now() - tasteAt < 6e4) return tasteNow; try { const a = G.AfterhoursTasteAdapter, E = G.AfterhoursTasteEngine, l = a?.library() || []; if (!E || !l.length) return null; tasteNow = E.build({ library: l, journal: a.journal(), key: a.key, liked: a.favorite }); tasteAt = Date.now(); } catch { tasteNow = null; } return tasteNow; };
+ let tasteNow = null, tasteAt = 0, tasteOf = 0; // worked out at most once a minute: the shelf is drawn often, also while a song starts
+ const heard = () => Object.keys(plays() || {}).length, grown = n => Math.abs(heard() - n) > 9; // your history from other devices comes a little later than the songs
+ const taste = () => { if (Date.now() - tasteAt < 6e4 && !grown(tasteOf)) return tasteNow; try { const a = G.AfterhoursTasteAdapter, E = G.AfterhoursTasteEngine, l = a?.library() || []; if (!E || !l.length) return null; tasteNow = E.build({ library: l, journal: a.journal(), key: a.key, liked: a.favorite }); tasteAt = Date.now(); tasteOf = heard(); } catch { tasteNow = null; } return tasteNow; };
  const mine = r => { try { return G.AfterhoursAcquire?.libraryTrack?.({ title: r.title, artist: r.by }) || G.AfterhoursFind?.have({ title: r.title, artist: r.by, album: r.album }) || null; } catch { return null; } };
  const wanted = id => want.some(x => x.id === id), rowsNow = () => order(data?.chart || [], loved(plays()), taste(), G.AfterhoursTasteEngine);
  const APPLE = 'https://itunes.apple.com/', put = x => { data = { country: O.country, chart: [], abroad: [], free: [], ...data, ...x, at: x.chart ? Date.now() : data?.at || Date.now() }; listAt = 0; save('trending-v1', data); again(); };
@@ -146,9 +148,9 @@
  const card = (r, why = '') => `<div class="o-card${O.on(r.id) ? ' on' : ''}"><button type="button" class="o-tap" data-try="${esc(r.id)}" aria-label="${O.playing(r.id) ? 'Pause' : 'Play a preview of'} ${esc(r.title)} by ${esc(r.by)}">${O.cover(r)}<b>${esc(r.title)}</b><small>${r.yours ? '★ ' : ''}${esc(r.by)}</small>${why ? `<small>${esc(why)}</small>` : ''}</button>${canGet(r) && !mine(r) ? getButton(r, 'o-dl') : ''}</div>`;
  const press = (e, rows) => { const g = e.target.closest('[data-get]'); if (g) return void download(rows.find(r => r.id === g.dataset.get)); const b = e.target.closest('[data-try]'); if (b) tryIt(b.dataset.try, rows); };
  // Worked out at most once a minute, and again when the chart changes or you turn a song down.
- let famousNow = [], listAt = 0, listOf = -1; const P = () => G.AfterhoursPicked, place = r => '#' + r.rank + ' in ' + (r.abroad ? 'the US' : O.placeName) + (moved(r) ? ' · ' + moved(r) : '');
+ let famousNow = [], listAt = 0, listOf = -1, listHeard = 0; const P = () => G.AfterhoursPicked, place = r => '#' + r.rank + ' in ' + (r.abroad ? 'the US' : O.placeName) + (moved(r) ? ' · ' + moved(r) : '');
  const turnDown = r => { P()?.refuse(r); listAt = 0; again(); };
- const famousRows = () => { if (Date.now() - listAt > 6e4 || listOf !== tracks.length) { listAt = Date.now(); listOf = tracks.length; famousNow = famous(data?.chart || [], data?.abroad || [], taste(), G.AfterhoursTasteEngine, { have: r => !!mine(r), refused: r => !!P()?.refused(r) }).map(r => ({ ...r, ...(P() && { refuse: () => turnDown(r) }) })); } return famousNow; };
+ const famousRows = () => { if (Date.now() - listAt > 6e4 || listOf !== tracks.length || grown(listHeard)) { listAt = Date.now(); listHeard = heard(); listOf = tracks.length; famousNow = famous(data?.chart || [], data?.abroad || [], taste(), G.AfterhoursTasteEngine, { have: r => !!mine(r), refused: r => !!P()?.refused(r) }).map(r => ({ ...r, ...(P() && { refuse: () => turnDown(r) }) })); } return famousNow; };
  others.push(() => famousNow);
  function paint() {
   if (view !== 'home') return; const rows = famousRows(), s = JSON.stringify(rows.map(r => [r.id, O.playing(r.id), place(r), !!mine(r)])); if (s === sig) return; sig = s; box.hidden = !rows.length;
@@ -157,6 +159,6 @@
  box.addEventListener('click', e => { if (e.target.closest('[data-see]')) return G.AfterhoursConnect.go('trending'); press(e, famousRows()); });
  function again() { try { paint(); if (view === 'trending' || view === 'new') O.paint(); } catch (e) { console.warn('trending', e); } }
  let last = ''; addEventListener('afterhours:outside', e => { const s = e.detail.id + e.detail.playing; if (s !== last) { last = s; again(); } });
- document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); }); setTimeout(refresh, 2500); // after your library has had the connection first
+ document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); }); for (const s of [6, 15]) setTimeout(again, s * 1e3); setTimeout(refresh, 2500); // after your library has had the connection first
  G.AfterhoursTrending = Object.freeze({ paint, refresh, rows: async () => { await refresh(); return [...(data?.chart || []), ...(data?.abroad || [])]; }, card, click: press, source: f => others.push(f), label: r => getState(r).label });
 })(typeof window === 'undefined' ? globalThis : window);
