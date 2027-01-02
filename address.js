@@ -2,7 +2,7 @@
 // address.js: every screen has its own address (#/library, #/artist/Queen), so the browser's Back and Forward move between screens instead of
 // leaving the app, and a reload opens the screen you were on. What follows # never leaves this browser: it is not sent to the server.
 (function (G) {
- const NAMES = { home: '', all: 'library', requestAll: 'collection', available: 'available', lossless: 'flac', unavailable: 'not-available', favorites: 'favorites', recent: 'recent', studio: 'for-you', playlists: 'playlists', trending: 'trending', podcasts: 'podcasts', drive: 'pep-talks' };
+ const NAMES = { home: '', all: 'library', requestAll: 'collection', available: 'available', lossless: 'flac', unavailable: 'not-available', favorites: 'favorites', recent: 'recent', studio: 'for-you', playlists: 'playlists', trending: 'trending', new: 'new-songs', podcasts: 'podcasts', drive: 'pep-talks' };
  const KINDS = { pl: 'playlist', artist: 'artist', album: 'album', show: 'podcast' };
  const flip = o => Object.fromEntries(Object.entries(o).map(([a, b]) => [b, a])), VIEWS = flip(NAMES), OF = flip(KINDS);
  // Pure. 'artist:AC/DC' <-> '#/artist/AC%2FDC'. Home is the plain address. An address that means nothing gives null.
