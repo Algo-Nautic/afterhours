@@ -8,7 +8,7 @@ html.rm body.experience-ready{--ink:#f4f1ea;--text:#f4f1ea;--ink-2:#aca79d;--mut
  html.rm body.experience-ready{background:#0f0f10}
  html.rm body.experience-ready :is(.sidebar,#right,.player){background:#0f0f10!important;border:0!important;box-shadow:none!important}
  /* four places, your playlists, More, Settings */
- .sidebar .nav:is([data-view=favorites],[data-view=recent],[data-view=drive],[data-view=trending],[data-view=podcasts],[title="Import playlist"],#newPlaylist),.sidebar #importBtn,.sidebar .label,.sidebar #requestsNav:has(.req-badge[hidden]){display:none!important}
+ .sidebar .nav:is([data-view=favorites],[data-view=recent],[data-view=drive],[data-view=trending],[data-view=new],[data-view=podcasts],[title="Import playlist"],#newPlaylist),.sidebar #importBtn,.sidebar .label,.sidebar #requestsNav:has(.req-badge[hidden]){display:none!important}
  html.rm .experience-ready .sidebar .nav{min-height:44px;border-radius:var(--r1);background:none!important;color:var(--ink-2)!important;font-size:var(--t3);font-weight:500;transition:color .15s,background .15s}
  html.rm .experience-ready .sidebar .nav i{color:inherit!important}html.rm .experience-ready .sidebar .nav:hover{color:var(--ink)!important;background:var(--surface-1)!important}
  html.rm .experience-ready .sidebar .nav.active{color:var(--ink)!important}
