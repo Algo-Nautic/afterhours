@@ -362,7 +362,8 @@ vec3 scene(vec2 fc){
 .vd.film .vd-ly{top:auto;bottom:calc(215px + env(safe-area-inset-bottom));transform:none!important}
 .vd.film .vd-ln{font-size:clamp(22px,3.4vw,46px);text-shadow:0 2px 6px #000,0 0 30px #000}.vd.film .vd-nx{text-shadow:0 1px 5px #000;opacity:.7}
 .vd.film .vd-title{font-size:clamp(24px,3.4vw,46px)}
-.vd.film-on .vd-auto:not(.vd-vid),.vd.film-on .vd-dots{display:none}@media(max-width:560px){.vd.film-on .vd-dots{display:flex;visibility:hidden}}
+.vd-scene .vd-yt{display:grid;place-items:center;padding:0 8px;border-color:#0000;background:none}.vd-scene .vd-yt[hidden]{display:none}
+.vd.film-on .vd-auto:not(.vd-vid,.vd-yt),.vd.film-on .vd-dots{display:none}@media(max-width:560px){.vd.film-on .vd-dots{display:flex;visibility:hidden}}
 @media(max-aspect-ratio:1/1){.vd-clip{top:42%;bottom:auto;height:auto;aspect-ratio:16/9;translate:0 -50%;-webkit-mask-image:linear-gradient(transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(transparent,#000 7%,#000 93%,transparent)}.vd.film .vd-ly{top:calc(42% + 28vw + 16px);bottom:auto}}
 @media(max-height:480px) and (min-aspect-ratio:1/1){.vd.film .vd-ly{bottom:calc(170px + env(safe-area-inset-bottom))}.vd.film .vd-nx{display:none}}
 @media(prefers-reduced-motion:reduce){.vd-clip{transition:none}}
@@ -407,7 +408,7 @@ vec3 scene(vec2 fc){
      <button class="vd-btn big vd-pp" type="button" aria-label="Play or pause">▶</button>
      <button class="vd-btn vd-next" type="button" aria-label="Next">⏭</button>
     </div>
-    <div class="vd-scene"><span style="display:inline-flex;align-items:center;gap:10px"><button type="button" class="vd-auto" aria-label="Follow song energy and tempo" title="Follow measured song energy and tempo">Auto</button><button type="button" class="vd-auto vd-vid" aria-pressed="false" title="The song's music video instead of a scene">Video</button><span class="vd-sn" aria-live="polite"></span></span><span class="vd-dots"></span></div>
+    <div class="vd-scene"><span style="display:inline-flex;align-items:center;gap:10px"><button type="button" class="vd-auto" aria-label="Follow song energy and tempo" title="Follow measured song energy and tempo">Auto</button><button type="button" class="vd-auto vd-vid" aria-pressed="false" title="The song's music video instead of a scene">Video</button><button type="button" class="vd-auto vd-yt" aria-label="Full video on YouTube" title="Full video on YouTube"></button><span class="vd-sn" aria-live="polite"></span></span><span class="vd-dots"></span></div>
    </div>
   </div>`;
   const q = s => root.querySelector(s);
@@ -422,6 +423,7 @@ vec3 scene(vec2 fc){
    updateTrack();
    showHud();
   };
+  el.yt = q('.vd-yt'); el.yt.innerHTML = window.AfterhoursFullVideo?.icon || ''; el.yt.onclick = e => { e.stopPropagation(); window.AfterhoursFullVideo?.open(); };
   el.vid = q('.vd-vid'); el.vid.hidden = !window.AfterhoursSongVideo;
   el.vid.onclick = e => { e.stopPropagation(); setFilm(!filmOn); showHud(); };
   SCENES.forEach((n, i) => { const b = document.createElement('button'); b.className = 'vd-dot'; b.type = 'button'; b.setAttribute('aria-label', n); b.title = n; b.onclick = e => { e.stopPropagation(); setScene(i); }; el.dots.appendChild(b); });
@@ -558,7 +560,7 @@ vec3 scene(vec2 fc){
   if (film) { const run = !a.paused && !document.hidden; if (run && film.paused) film.play().catch(() => {}); else if (!run && !film.paused) film.pause(); }
  }
  // On a wide screen the video covers the scene, so the scene is not drawn under it.
- const filmCovers = () => !!film?.classList.contains('in') && innerWidth > innerHeight;
+ const filmCovers = () => !!document.querySelector('dialog.fv[open]') || !!film?.classList.contains('in') && innerWidth > innerHeight;
 
  function compile(i) {
   if (progs[i] !== undefined) return progs[i];
@@ -697,6 +699,7 @@ vec3 scene(vec2 fc){
   const t = cur(), id = t?.id ?? null;
   if (id === lastTid && el.title.textContent) return;
   lastTid = id;
+  el.yt.hidden = !window.AfterhoursFullVideo?.able(t);
   el.title.textContent = t?.title || 'Nothing playing';
   el.artist.textContent = t ? [t.artist, t.album].filter(Boolean).join(' · ') : 'Press play to begin';
   el.title.style.animation = 'none'; void el.title.offsetWidth; el.title.style.animation = '';
@@ -811,7 +814,7 @@ vec3 scene(vec2 fc){
 
  // ---------------------------------------------------------------- open/close
  function onKey(e) {
-  if (!opened) return;
+  if (!opened || document.querySelector('dialog.fv[open]')) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (typing(e) && e.target.closest?.('.vd') == null) return;
   const k = e.key; let h = true;

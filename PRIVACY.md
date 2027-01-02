@@ -88,6 +88,9 @@ On by default; turn off with **Settings → Lyrics → Find lyrics automatically
 ### What Apple sees (song videos)
 On unless you turn it off, and off with Reduce Motion or Save Data until you turn it on: the **Video** switch on the cover in Now Playing. While that cover is on screen and a song plays, the browser asks Apple’s public catalogue (`itunes.apple.com`) for its music video: artist, title and your country, from your IP. The clip is loaded from Apple’s video servers. Answers are kept on this device for two to four weeks. With the switch off nothing is asked for the cover. The **Video** button in the full-screen visuals is a choice of its own, off until you press it; while it is on and the visuals are open, the same question is asked.
 
+### What the full video asks
+Nothing until you press the YouTube icon. Then TheAudioDB and Wikidata are asked which video belongs to the song (artist and title for the first, the title for the second, from your IP), YouTube is asked for its name, and its player (`youtube-nocookie.com`) loads. YouTube sees that video and your IP, and may show ads. The answer, or the link you pasted, is kept on this device only.
+
 ### What YouTube and the Internet Archive see (Flow)
 Nothing until you open Flow. A picture of a YouTube video comes from `i.ytimg.com` when its screen is near; YouTube's player (`youtube-nocookie.com`) loads when you swipe to a YouTube video in Pep, or press play on a LeetCode or design video. When you add a YouTube link, YouTube is asked for its title. Talks come from `archive.org`. Lessons, answers and progress are not sent to anyone. A list you add as a source is read from the address you gave.
 
