@@ -364,7 +364,6 @@ vec3 scene(vec2 fc){
 .vd.film .vd-title{font-size:clamp(24px,3.4vw,46px)}
 .vd-scene .vd-yt{display:grid;place-items:center;padding:0 8px;border-color:#0000;background:none}.vd-scene .vd-yt[hidden]{display:none}
 .vd.film-on .vd-auto:not(.vd-vid,.vd-yt),.vd.film-on .vd-dots{display:none}@media(max-width:560px){.vd.film-on .vd-dots{display:flex;visibility:hidden}}
-@media(max-aspect-ratio:1/1){.vd-clip{top:42%;bottom:auto;height:auto;aspect-ratio:16/9;translate:0 -50%;-webkit-mask-image:linear-gradient(transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(transparent,#000 7%,#000 93%,transparent)}.vd.film .vd-ly{top:calc(42% + 28vw + 16px);bottom:auto}}
 @media(max-height:480px) and (min-aspect-ratio:1/1){.vd.film .vd-ly{bottom:calc(170px + env(safe-area-inset-bottom))}.vd.film .vd-nx{display:none}}
 @media(prefers-reduced-motion:reduce){.vd-clip{transition:none}}
 .vd-heart{position:absolute;font-size:28px;pointer-events:none;color:#ff4f87;text-shadow:0 0 20px #ff4f87;animation:vdH 1.1s cubic-bezier(.2,.7,.3,1) forwards;z-index:3}
@@ -559,8 +558,8 @@ vec3 scene(vec2 fc){
   }
   if (film) { const run = !a.paused && !document.hidden; if (run && film.paused) film.play().catch(() => {}); else if (!run && !film.paused) film.pause(); }
  }
- // On a wide screen the video covers the scene, so the scene is not drawn under it.
- const filmCovers = () => !!document.querySelector('dialog.fv[open]') || !!film?.classList.contains('in') && innerWidth > innerHeight;
+ // The video fills the screen, upright too (its sides are cut off there), so the scene is not drawn under it.
+ const filmCovers = () => !!document.querySelector('dialog.fv[open]') || !!film?.classList.contains('in');
 
  function compile(i) {
   if (progs[i] !== undefined) return progs[i];
