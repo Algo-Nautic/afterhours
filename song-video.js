@@ -23,9 +23,9 @@
   const same = r => +(kinds(r.trackName) === kinds(t.title));
   return (Array.isArray(results) ? results : []).filter(r => r?.kind === 'music-video' && clip(r.previewUrl) && (fold(plain(r.trackName)) === title || fold(r.trackName) === full) && names(r.artistName).some(n => by.has(n))).sort((a, b) => same(b) - same(a) || far(a) - far(b)).map(r => clip(r.previewUrl))[0] || '';
  }
- // Pure. For the full-screen visuals: another video by the song's first artist, always the same one for the same song. {url, of: its name}
+ // Pure. For the full-screen visuals: another video by an artist of the song, always the same one for the same song. {url, of: its name}
  function other(results, t) {
-  const by = names(t?.artist)[0], all = by ? (Array.isArray(results) ? results : []).filter(r => r?.kind === 'music-video' && clip(r.previewUrl) && r.trackName && names(r.artistName).includes(by)) : [];
+  const by = names(t?.artist), all = by.length ? (Array.isArray(results) ? results : []).filter(r => r?.kind === 'music-video' && clip(r.previewUrl) && r.trackName && names(r.artistName).some(n => by.includes(n))) : [];
   if (!all.length) return null; let h = 0; for (const c of fold(t.title)) h = (h * 31 + c.codePointAt(0)) % 9973; const r = all[h % all.length]; return { url: clip(r.previewUrl), of: String(r.trackName).slice(0, 120) };
  }
  const ask = (t, country) => 'https://itunes.apple.com/search?' + new URLSearchParams({ term: (String(t.artist).split(/\s*[,;&]\s*/)[0] + ' ' + plain(t.title)).slice(0, 150), entity: 'musicVideo', limit: '25', country });
@@ -39,7 +39,9 @@
  const steady = seen => [...seen].sort((a, b) => b - a)[Math.max(2, Math.floor(seen.length / 5))] || 0;
  // Pure. The size a film of w×h gets so that all of its picture, without its bars (x at each side, y above and below), fits in W×H.
  const fit = (W, H, w, h, x, y) => { const s = Math.min(W / (w * (1 - 2 * x)), H / (h * (1 - 2 * y))); return { w: w * s, h: h * s, seen: { w: w * s * (1 - 2 * x), h: h * s * (1 - 2 * y) } }; };
- if (typeof module !== 'undefined' && module.exports) module.exports = { plain, kinds, names, clip, pick, other, ask, bars, steady, fit };
+ // Pure. Whom to look up: the name as it stands (a band may have an "&" in it), then the first two people in it.
+ const people = s => [...new Set([String(s ?? '').trim(), ...String(s ?? '').split(/\s*(?:,|;|&|\/|\bfeat\.?|\bft\.|\bfeaturing\b|\band\b|\bx\b)\s*/i).slice(0, 2)])].filter(Boolean);
+ if (typeof module !== 'undefined' && module.exports) module.exports = { people, plain, kinds, names, clip, pick, other, ask, bars, steady, fit };
  if (typeof window === 'undefined') return;
 
  const D = document, now = D.getElementById('nowArt'), O = G.AfterhoursOutside; if (!now || !O) return;
@@ -48,20 +50,40 @@
  const wanted = () => { const w = get(WANT, null); return typeof w === 'boolean' ? w : !still.matches && !navigator.connection?.saveData; };
 
  // ---------- which video ----------
- // song → [address or '', when, another video by the artist or null]. A "nothing" from before there was a third part is asked again.
+ // song → [address or '', when, another video by the artist or null]. A "nothing" without the last mark is from an older way of looking and is asked again.
  // What was not found is asked again after two weeks.
- const known = t => { const k = get(KEY, {})?.[t.id]; return Array.isArray(k) && (k[0] || k.length > 2) && Date.now() - k[1] < (k[0] ? 30 : 14) * DAY ? k[0] && clip(k[0]) : null; };
- function keep(t, url, more = null) { const all = get(KEY, {}) || {}; delete all[t.id]; if (url !== null) all[t.id] = [url, Date.now(), more]; for (const k of Object.keys(all).slice(0, -KEEP)) delete all[k]; save(KEY, all); }
+ const known = t => { const k = get(KEY, {})?.[t.id]; return Array.isArray(k) && (k[0] || k[3] === 1) && Date.now() - k[1] < (k[0] ? 30 : 14) * DAY ? k[0] && clip(k[0]) : null; };
+ function keep(t, url, more = null) { const all = get(KEY, {}) || {}; delete all[t.id]; if (url !== null) all[t.id] = [url, Date.now(), more, 1]; for (const k of Object.keys(all).slice(0, -KEEP)) delete all[k]; save(KEY, all); }
  // Asked by the cover and by the full-screen visuals (void.js), often for the same song at once: one question to Apple for both.
  const going = new Map();
  function find(t) { let p = going.get(t.id); if (!p) { p = look(t).finally(() => going.delete(t.id)); going.set(t.id, p); } return p; }
+ // Apple's search answers only a few questions a minute and then refuses for a good while. So the artist is looked up instead: one question
+ // brings all their videos, also those the search leaves out, and the browser keeps the answer for a day. Wikidata knows Apple's number of an artist.
+ const WHO = 'song-video-artists-v1', REST = 'song-video-rest', lists = new Map();
+ async function numbers(t) {
+  const who = people(t.artist), all = get(WHO, {}) || {}, missing = who.filter(n => !(Array.isArray(all[fold(n)]) && Date.now() - all[fold(n)][1] < (all[fold(n)][0].length ? 180 : 14) * DAY));
+  if (missing.length) {
+   const q = 'SELECT ?n ?id ?k WHERE { VALUES ?n { ' + missing.map(n => JSON.stringify(n)).map(n => n + '@en ' + n + '@mul').join(' ') + ' } ?a rdfs:label ?n; wdt:P2850 ?id; wikibase:sitelinks ?k } ORDER BY DESC(?k) LIMIT 30';
+   const rows = (await O.json('https://query.wikidata.org/sparql?' + new URLSearchParams({ format: 'json', query: q })))?.results?.bindings || [];
+   for (const n of missing) { delete all[fold(n)]; all[fold(n)] = [[...new Set(rows.filter(b => fold(b.n?.value) === fold(n) && /^\d{1,15}$/.test(b.id?.value || '')).map(b => b.id.value))].slice(0, 2), Date.now()]; }
+   for (const k of Object.keys(all).slice(0, -KEEP)) delete all[k]; save(WHO, all);
+  }
+  return [...new Set(who.flatMap(n => all[fold(n)]?.[0] || []))].slice(0, 4);
+ }
+ function videos(id) { // kept only while it is good, and only for the last few artists
+  let p = lists.get(id); if (!p) { p = O.json('https://itunes.apple.com/lookup?' + new URLSearchParams({ id, entity: 'musicVideo', limit: '200', country: O.country })).then(r => r?.results || []); p.catch(() => lists.delete(id)); lists.set(id, p); if (lists.size > 12) lists.delete(lists.keys().next().value); } return p;
+ }
  async function look(t) {
   const k = known(t); if (k !== null) return k;
   let more = null, failed = null;
-  for (const c of new Set([O.country, 'us'])) { let r; try { r = (await O.json(ask(t, c)))?.results; } catch (e) { failed = e; continue; } const url = pick(r, t); if (url) { keep(t, url); return url; } more ||= other(r, t); }
-  if (failed) throw failed; // Apple answers only so many questions a minute: nothing is remembered, and it is asked again
-  keep(t, '', more); return '';
+  try { for (const id of await numbers(t)) try { const r = await videos(id), url = pick(r, t); if (url) { keep(t, url); return url; } more ||= other(r, t); } catch (e) { failed = e; } } catch (e) { failed = e; }
+  // The song may stand under somebody else's name, or the artist is not known there: one search.
+  if (Date.now() > (get(REST, 0) || 0)) try { const r = (await O.json(ask(t, O.country)))?.results, url = pick(r, t); if (url) { keep(t, url); return url; } more ||= other(r, t); } catch (e) { failed = e; if (/40[39]|429/.test(e.message)) save(REST, Date.now() + 15 * 60000); } else failed ||= Error('search rests');
+  if (failed && !more) throw failed; // nothing is remembered, and it is asked again
+  keep(t, '', more); if (failed) { const all = get(KEY, {}); all[t.id][1] = Date.now() - 13 * DAY; save(KEY, all); } // not everything was asked: again tomorrow
+  return '';
  }
+
 
 
  // ---------- on the cover ----------

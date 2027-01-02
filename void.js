@@ -583,7 +583,7 @@ vec3 scene(vec2 fc){
   if (t && filmFor !== id && performance.now() >= filmAt) {
    filmFor = id; filmSay = 'Looking for the video'; paintFilm();
    const mine = () => opened && filmOn && filmFor === id && !film;
-   window.AfterhoursSongVideo?.any(t).then(m => { if (!mine()) return; filmOf = m?.of || ''; if (m) showFilm(t, m.url); else { filmSay = 'No video for this song'; paintFilm(); } }, () => { if (mine()) { filmSay = 'Video not available'; filmFor = null; filmAt = performance.now() + 20000; paintFilm(); } }); // no answer: asked again
+   window.AfterhoursSongVideo?.any(t).then(m => { if (!mine()) return; filmOf = m?.of || ''; if (m) showFilm(t, m.url); else { filmSay = 'No video for this song'; paintFilm(); } }, () => { if (mine()) { filmSay = 'Apple is not answering'; filmFor = null; filmAt = performance.now() + 20000; paintFilm(); } }); // no answer: asked again
   }
   if (film) { measure(); layFilm(); const run = !a.paused && !document.hidden; if (run && film.paused) film.play().catch(() => {}); else if (!run && !film.paused) film.pause(); }
  }

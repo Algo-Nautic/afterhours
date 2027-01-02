@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { plain, kinds, clip, pick, other, ask, bars, steady, fit } = require('../song-video.js');
+const { people, plain, kinds, clip, pick, other, ask, bars, steady, fit } = require('../song-video.js');
 const U = n => `https://video-ssl.itunes.apple.com/itunes-assets/${n}.m4v`, v = (trackName, artistName, n, s = 200) => ({ kind: 'music-video', trackName, artistName, previewUrl: U(n), trackTimeMillis: s * 1000 });
 assert.equal(plain('Kesariya (From "Brahmastra")'), 'Kesariya'); assert.equal(plain('Creep - Remastered 2009'), 'Creep'); assert.equal(plain('(Intro)'), '(Intro)');
 assert.equal(kinds('Live Forever'), ''); assert.equal(kinds('Creep (Live)'), 'live'); assert.equal(kinds('Kesariya (Dance Mix)'), 'mix');
@@ -22,4 +22,5 @@ assert.equal(bars(P(8, 84, 8)), .08); assert.equal(bars(P(8, 83, 9)), .09); asse
 assert.equal(bars([...Array(50).keys()].concat([...Array(50).keys()].reverse())), 0, 'a scene that fades to dark');
 assert.equal(steady([0, .1, 0, .08, .1, .08, .1]), .1); assert.equal(steady([.19, .08, .08, .08]), .08, 'once is not enough'); assert.equal(steady([.1, .1]), 0); assert.equal(steady([.13, .13, .13, ...Array(20).fill(.1)]), .1, 'a few dark pictures do not widen it'); assert.equal(steady([]), 0);
 { const near = (a, b) => assert(Math.abs(a - b) < .01, a + ' ' + b), a = fit(390, 844, 1920, 1080, 0, 0); near(a.w, 390); near(a.h, 219.375); const b = fit(390, 844, 1920, 1080, 0, .1); near(b.w, 390); near(b.seen.h, 175.5); const c = fit(1920, 1080, 1920, 1080, .1, 0); near(c.seen.w, 1536); near(c.h, 1080); }
+assert.deepEqual(people('Pritam, Arijit Singh & X'), ['Pritam, Arijit Singh & X', 'Pritam', 'Arijit Singh']); assert.deepEqual(people('Coldplay'), ['Coldplay']); assert.deepEqual(people(null), []);
 console.log('song video: same recording only, Apple addresses only');
