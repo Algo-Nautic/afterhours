@@ -1,7 +1,7 @@
 <!-- Generated from backlog.json by scripts/docs.mjs. Do not edit here. -->
 # Bug tracker
 
-Updated 2027-01-02. 29 fixed, 0 open. “Fixed” means fixed on this branch; nothing is deployed until it is pushed.
+Updated 2027-01-02. 31 fixed, 0 open. “Fixed” means fixed on this branch; nothing is deployed until it is pushed.
 
 | ID | Priority | Status | Problem | Commit |
 |---|---|---|---|---|
@@ -34,6 +34,8 @@ Updated 2027-01-02. 29 fixed, 0 open. “Fixed” means fixed on this branch; no
 | AH-B24 | P1 | done | Letting go after holding a song could start it | this commit |
 | AH-B25 | P2 | done | Flow took a song you queued out again | this commit |
 | AH-B26 | P1 | done | Letting go after holding a song could open the artist or album under the finger | abd50b2 |
+| AH-B30 | P1 | done | A first visit stays half drawn for up to 20 seconds | agent/claude/first-load |
+| AH-B31 | P1 | done | The browser’s Back leaves the app | agent/claude/first-load |
 
 ## AH-B01 Songs jump back or forward and repeat
 
@@ -382,3 +384,27 @@ Updated 2027-01-02. 29 fixed, 0 open. “Fixed” means fixed on this branch; no
 - **Fix:** The guard listens on window, so it runs first
 - **Regression test:** playback.e2e.mjs hold check
 - **Verified:** automated-tested (Chromium); not checked on a real iPhone
+
+## AH-B30 A first visit stays half drawn for up to 20 seconds
+
+- **Severity:** P1 · **Component:** index.html, scripts/stamp.mjs · **Status:** done
+- **Reproduce:** Open the site with an empty cache, or after its files were kept for 10 minutes
+- **Expected:** The page is complete in about a second
+- **Actual:** The page is drawn, but empty and without covers, for 13 to 20 s; a reload is fast
+- **Root cause:** Chrome stops looking ahead for scripts behind a <meta> Content-Security-Policy, so about 120 scripts were fetched one after another
+- **Evidence:** Live site, empty cache: 13.2 to 20.3 s before; the same page with the list 1.2 s
+- **Fix:** The head names every script (preload), made by scripts/stamp.mjs; the order they run in is the same
+- **Regression test:** tests/stamp.test.mjs, tests/e2e/address.e2e.mjs
+- **Verified:** automated-tested
+
+## AH-B31 The browser’s Back leaves the app
+
+- **Severity:** P1 · **Component:** address.js, connect.js · **Status:** done
+- **Reproduce:** Open Library, then press Back in Chrome
+- **Expected:** Back shows the screen before, and a reload stays on the same screen
+- **Actual:** Back left the site, or closed the tab
+- **Root cause:** Screens were never written to the browser’s history
+- **Evidence:** All six browser checks fail on the version before
+- **Fix:** Every screen has an address after #, and the arrow in the app is the same step as the browser’s Back
+- **Regression test:** tests/address.test.cjs, tests/e2e/address.e2e.mjs
+- **Verified:** automated-tested
