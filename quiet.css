@@ -193,3 +193,6 @@ html.rm .cx-tile .cx-star{position:absolute;right:0;bottom:0;z-index:6;width:44p
  .sidebar #playlistNav{order:8;display:block;align-self:stretch;margin-top:var(--s4)}.sidebar #newPlaylist{order:9}.sidebar #quietMoreBtn{order:10;margin-top:var(--s4)}.sidebar #settingsBtn{order:11}
 }
 @media (max-width:720px) and (prefers-reduced-motion:reduce){html.rm body.experience-ready .sidebar{transition:none}}
+/* ---------- ＋ on a song adds it to the queue: always in sight, unlike the heart and ··· beside it ---------- */
+.table .row td.row-end{white-space:nowrap}.table .row [data-action=queue]{min-width:32px;color:var(--ink-2);font-size:18px;line-height:1}.table .row [data-action=queue]:hover{color:var(--ink)}
+@media (max-width:720px){.table .row td.row-end{display:flex;justify-content:flex-end}.table .row td button[data-action=fav]{width:40px!important}.table .row td [data-action=queue]{width:40px;height:44px;display:grid;place-items:center;font-size:22px;font-weight:300}}

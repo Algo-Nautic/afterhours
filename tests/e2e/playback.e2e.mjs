@@ -146,6 +146,33 @@ const tests={
   done=false;await p.evaluate(()=>{AfterhoursOutside.close({back:false});const t=T.byTitle('Long 01');return T.start(t.id,()=>playTrack(t))});await p.click('.fa-ask');await p.click('[data-fs="0"]');await p.waitForSelector('.fa-slsk [data-check="keep"]');
   assert.deepEqual(await p.evaluate(()=>[AfterhoursOutside.state().playing,audio.paused]),[false,false]);assert.equal(grabs.at(-1).hold,true);
  },
+ async 'queue: ＋ on a song puts it at the end of the queue in one tap, starts nothing, and can be undone'(p){
+  await play(p,'Long 05');await p.evaluate(()=>{AfterhoursQueue.set([T.byTitle('Long 01').id]);tracks.find(t=>t.title==='Long 04').unavailable=true;view='all';render()});
+  const q=()=>p.evaluate(()=>queue.map(id=>trackBy(id).title)),plus=t=>p.locator(`#rows [aria-label="Add ${t} to queue"]`);
+  for(const [w,h] of [[1280,800],[390,844],[320,640]]){await p.setViewportSize({width:w,height:h});await sleep(400);await p.evaluate(()=>AfterhoursQueue.set([T.byTitle('Long 01').id]));await plus('Long 03').scrollIntoViewIfNeeded();
+   await p.mouse.move(2,2);await sleep(200);const g=await plus('Long 03').evaluate(b=>{const r=b.getBoundingClientRect(),m=b.nextElementSibling.getBoundingClientRect(),f=b.closest('tr').querySelector('[data-action=fav]').getBoundingClientRect(),t=b.closest('tr').cells[1].getBoundingClientRect();return {seen:getComputedStyle(b).opacity,w:r.width,h:r.height,apart:r.left>=f.right-1&&m.left>=r.right-1,right:m.right,title:t.width,over:document.documentElement.scrollWidth-innerWidth}});
+   assert(g.seen==='1'&&g.apart&&g.right<=w&&g.over<=0&&g.title>140&&(w>720||g.h>=44&&g.w>=40),w+' '+JSON.stringify(g));if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/plus-'+w+'.png'});
+   await plus('Long 03').click();assert.deepEqual(await q(),['Long 01','Long 03']);assert.equal(await p.evaluate(()=>current.title),'Long 05','nothing else starts');
+   await p.click('#cxToast button');assert.deepEqual(await q(),['Long 01'])}
+ },
+ async 'search: “Play when ready” puts a song next once it is kept and stored, and never cuts off the one that is on'(p){
+  let held=null,done=false;const answers=[];
+  await p.route(u=>u.hostname==='itunes.apple.com',r=>r.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{results:[{wrapperType:'track',kind:'song',trackName:'Cat Song',artistName:'Band',collectionName:'Disc',collectionId:1,artistId:2,trackTimeMillis:20000}]}}));
+  await p.route(u=>u.hostname==='afterhours-https-import.onrender.com',r=>{const q=r.request(),h={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*'};if(q.method()==='OPTIONS')return r.fulfill({status:204,headers:h});const at=new URL(q.url()).pathname;
+   if(at==='/v1/grab')return r.fulfill({status:202,headers:h,json:{status:'queued',requestNumber:'gnext',position:1}});
+   if(at==='/v1/keep'){answers.push(q.postDataJSON().keep);held=null;done=true;return r.fulfill({status:202,headers:h,json:{status:'keeping'}})}
+   return r.fulfill({headers:h,json:{busy:false,queue:held||done?[]:['gnext'],held:held?[held]:[],recentAttempts:done?[{requestNumber:'gnext',phase:'published',publishedNumber:903,updatedAt:new Date().toISOString()}]:[]}})});
+  await p.evaluate(()=>{localStorage['afterhours:importer-key-v1']='"synthetic"';localStorage['afterhours:onetap-consent-v1']='1';window.stored=false;
+   window.AfterhoursRefreshLibrary=async()=>{if(!stored)return;const t=T.byTitle('Long 01');if(!tracks.some(x=>x.id==='kept'))tracks=[...tracks,{...t,id:'kept',title:'Cat Song',artist:'Band',vault:{...t.vault,requestNumber:903}}]}});
+  await play(p,'Long 05');await p.evaluate(()=>AfterhoursQueue.set([T.byTitle('Long 02').id]));
+  await p.setViewportSize({width:390,height:844});await p.fill('#search','cat song');await p.click('[data-fa="0"]');const b=p.locator('[data-fa-row="0"] [data-next]');await b.waitFor();
+  const on=()=>b.getAttribute('aria-pressed');assert.equal(await on(),'false');await b.click();assert.equal(await on(),'true');await b.click();assert.equal(await on(),'false','a second tap takes it back');await b.click();
+  await b.scrollIntoViewIfNeeded();if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/ready-390.png'});
+  held={requestNumber:'gnext',state:'ready',hear:'/v1/hear/'+'1'.repeat(64),title:'Cat Song',artist:'Band',duration:20,quality:'FLAC'};await p.click('[data-check="keep"]',{timeout:20000});assert.deepEqual(answers,[true]);
+  assert.deepEqual(await p.evaluate(()=>queue.map(id=>trackBy(id)?.title)),['Long 02'],'not before it is stored');
+  await p.evaluate(()=>{stored=true});await p.waitForFunction(()=>queue[0]==='kept',null,{timeout:20000});
+  assert.deepEqual(await p.evaluate(()=>[queue.map(id=>trackBy(id).title),current.title,audio.paused]),[['Cat Song','Long 02'],'Long 05',false]);
+ },
  async 'search: Soulseek can be asked for the typed words, also for a song you own'(p){
   const found=[{title:'Long 01',artist:'Artist 1',album:'Album 1',duration:60,flac:true,peers:12,path:'Artist 1/Album 1/01 - Long 01.flac'},{title:'Long 01 (Live)',artist:'<b>rips</b>',album:'Bootlegs',duration:64,flac:false,format:'OGG 192',peers:1,path:'rips/Bootlegs/Artist 1 - Long 01 (Live).ogg'},{title:'Long 01',artist:'Open Band',album:'Netlabel',duration:90,flac:true,format:'FLAC',peers:1,origin:'Internet Archive',path:'a/b/c.flac'},...[1,2].map(i=>({title:'Heard '+i,artist:'Open',album:'',duration:20,format:'MP3 320',peers:1,origin:'Audius',path:'h',stream:'https://api.audius.co/v1/tracks/h'+i+'/stream'})),...Array.from({length:38},(_,i)=>({title:'More '+i,artist:'Z',album:'',duration:100+i,format:'MP3 192',peers:1,path:'z'}))],asks=[],sent=[],grabs=[];let old=false;
   await p.route(u=>u.hostname==='itunes.apple.com',r=>r.abort());

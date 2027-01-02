@@ -29,6 +29,6 @@
  $('mobileNow').onclick=openNow;$('mobileMiniOpen').onclick=()=>{if(matchMedia('(max-width:860px)').matches)openNow()};$('closeRight').onclick=closeNow;
  $('expandedPlay').onclick=toggle;$('expandedPrev').onclick=previous;$('expandedNext').onclick=next;$('expandedShuffle').onclick=()=>$('shuffle').click();$('expandedRepeat').onclick=()=>$('repeat').click();$('expandedFavorite').onclick=()=>fav(current);$('expandedSeek').oninput=()=>{if(Number.isFinite(audio.duration))AfterhoursPlayer.seek(+$('expandedSeek').value/1000*audio.duration);};
  document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(drawerOpen)closeDrawer();else if(right.classList.contains('mobile-open'))closeNow()}});small.addEventListener('change',()=>{if(!small.matches){closeDrawer();closeNow();}});
- document.body.addEventListener('click',e=>{if(small.matches&&e.target.closest('#rows [data-id]')&&!e.target.closest('[data-action="fav"],[data-action="more"]'))searchFocused=false;});
+ document.body.addEventListener('click',e=>{if(small.matches&&e.target.closest('#rows [data-id]')&&!e.target.closest('[data-action="fav"],[data-action="queue"],[data-action="more"]'))searchFocused=false;});
  render();now();
 })();

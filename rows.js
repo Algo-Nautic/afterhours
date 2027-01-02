@@ -31,7 +31,7 @@
  css.textContent = `.rw #rows{overflow-anchor:none}.rw #rows .row{content-visibility:visible}
  #rows>.rw-gap{background:repeating-linear-gradient(to var(--rw-to,bottom),transparent 0 calc(var(--rw-h) - 1px),#8882 calc(var(--rw-h) - 1px) var(--rw-h))}
  #rows>.rw-gap>td{padding:0!important;border:0!important;height:0}
- @media (min-width:721px){.rw{table-layout:fixed}.rw td:nth-child(2),.rw td:nth-child(3){overflow-wrap:anywhere}.rw th:nth-child(1){width:var(--rw-n,67px)}.rw th:nth-child(4){width:77px}.rw th:nth-child(5){width:51px}.rw th:nth-child(6){width:46px}.rw th:nth-child(7){width:45px}.rw.cx-edit th:nth-child(7){width:77px}}@media (min-width:1121px){.rw th:nth-child(3){width:23%}}@media (min-width:1400px){.rw th:nth-child(3){width:29%}}
+ @media (min-width:721px){.rw{table-layout:fixed}.rw td:nth-child(2),.rw td:nth-child(3){overflow-wrap:anywhere}.rw th:nth-child(1){width:var(--rw-n,67px)}.rw th:nth-child(4){width:77px}.rw th:nth-child(5){width:51px}.rw th:nth-child(6){width:46px}.rw th:nth-child(7){width:81px}.rw.cx-edit th:nth-child(7){width:113px}}@media (min-width:1121px){.rw th:nth-child(3){width:23%}}@media (min-width:1400px){.rw th:nth-child(3){width:29%}}
  @media (max-width:720px){#rows>.rw-gap{display:block}}`; // desktop columns are fixed: sized by the rows drawn, they would move while you scroll
  D.head.append(css);
  let L = null, m = null, from = 0, to = 0, drawn = new Map(), first = null, last = null, seen = null; // seen: the top row on screen and where it sat
