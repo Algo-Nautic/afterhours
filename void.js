@@ -358,6 +358,14 @@ vec3 scene(vec2 fc){
 .vd-dot{pointer-events:auto;width:30px;height:30px;border:0;background:none;display:grid;place-items:center;cursor:pointer;padding:0}
 .vd-dot::before{content:'';width:8px;height:8px;border-radius:50%;background:#ffffff55;transition:all .3s}
 .vd-dot.on::before{background:#fff;width:22px;border-radius:9px;box-shadow:0 0 12px #fff}
+.vd-clip{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;pointer-events:none;transition:opacity .6s}.vd-clip.in{opacity:1}
+.vd.film .vd-ly{top:auto;bottom:calc(215px + env(safe-area-inset-bottom));transform:none!important}
+.vd.film .vd-ln{font-size:clamp(22px,3.4vw,46px);text-shadow:0 2px 6px #000,0 0 30px #000}.vd.film .vd-nx{text-shadow:0 1px 5px #000;opacity:.7}
+.vd.film .vd-title{font-size:clamp(24px,3.4vw,46px)}
+.vd.film-on .vd-auto:not(.vd-vid),.vd.film-on .vd-dots{display:none}@media(max-width:560px){.vd.film-on .vd-dots{display:flex;visibility:hidden}}
+@media(max-aspect-ratio:1/1){.vd-clip{top:42%;bottom:auto;height:auto;aspect-ratio:16/9;translate:0 -50%;-webkit-mask-image:linear-gradient(transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(transparent,#000 7%,#000 93%,transparent)}.vd.film .vd-ly{top:calc(42% + 28vw + 16px);bottom:auto}}
+@media(max-height:480px) and (min-aspect-ratio:1/1){.vd.film .vd-ly{bottom:calc(170px + env(safe-area-inset-bottom))}.vd.film .vd-nx{display:none}}
+@media(prefers-reduced-motion:reduce){.vd-clip{transition:none}}
 .vd-heart{position:absolute;font-size:28px;pointer-events:none;color:#ff4f87;text-shadow:0 0 20px #ff4f87;animation:vdH 1.1s cubic-bezier(.2,.7,.3,1) forwards;z-index:3}
 @keyframes vdH{0%{opacity:1;transform:translate(-50%,-50%) scale(.3)}20%{transform:translate(-50%,-50%) scale(1.5)}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(var(--s)) rotate(var(--r))}}
 .vd-sname{position:absolute;left:0;right:0;top:46%;text-align:center;font:700 clamp(18px,3vw,34px) 'Space Grotesk',sans-serif;letter-spacing:.4em;text-transform:uppercase;opacity:0;pointer-events:none;text-shadow:0 0 30px #000}
@@ -399,7 +407,7 @@ vec3 scene(vec2 fc){
      <button class="vd-btn big vd-pp" type="button" aria-label="Play or pause">▶</button>
      <button class="vd-btn vd-next" type="button" aria-label="Next">⏭</button>
     </div>
-    <div class="vd-scene"><span style="display:inline-flex;align-items:center;gap:10px"><button type="button" class="vd-auto" aria-label="Follow song energy and tempo" title="Follow measured song energy and tempo">Auto</button><span class="vd-sn"></span></span><span class="vd-dots"></span></div>
+    <div class="vd-scene"><span style="display:inline-flex;align-items:center;gap:10px"><button type="button" class="vd-auto" aria-label="Follow song energy and tempo" title="Follow measured song energy and tempo">Auto</button><button type="button" class="vd-auto vd-vid" aria-pressed="false" title="The song's music video instead of a scene">Video</button><span class="vd-sn" aria-live="polite"></span></span><span class="vd-dots"></span></div>
    </div>
   </div>`;
   const q = s => root.querySelector(s);
@@ -414,6 +422,8 @@ vec3 scene(vec2 fc){
    updateTrack();
    showHud();
   };
+  el.vid = q('.vd-vid'); el.vid.hidden = !window.AfterhoursSongVideo;
+  el.vid.onclick = e => { e.stopPropagation(); setFilm(!filmOn); showHud(); };
   SCENES.forEach((n, i) => { const b = document.createElement('button'); b.className = 'vd-dot'; b.type = 'button'; b.setAttribute('aria-label', n); b.title = n; b.onclick = e => { e.stopPropagation(); setScene(i); }; el.dots.appendChild(b); });
   el.x.onclick = close; el.fs.onclick = toggleFs;
   el.prev.onclick = () => { try { previous(); } catch {} };
@@ -498,6 +508,7 @@ vec3 scene(vec2 fc){
  function setScene(i, silent) {
   sceneIdx = ((i % SCENES.length) + SCENES.length) % SCENES.length;
   if (!silent) {
+   if (filmOn) setFilm(false);
    autoScene = false;
    lsSet(followKey, false);
    lsSet(SCENE_KEY, sceneIdx);
@@ -508,10 +519,46 @@ vec3 scene(vec2 fc){
    d.setAttribute('aria-pressed', String(k === sceneIdx));
   });
   el.auto.setAttribute("aria-pressed", String(autoScene));
-  el.sn.textContent = SCENES[sceneIdx];
+  paintFilm();
   fade = 0;
   if (!silent) { el.sname.textContent = SCENES[sceneIdx]; el.sname.classList.remove('show'); void el.sname.offsetWidth; el.sname.classList.add('show'); }
  }
+
+ // ---------------------------------------------------------------- the music video, a choice of its own beside the scenes
+ // Silent and repeated; the song's own sound goes on. A song without a video shows the scene, and the next one is looked up again.
+ const FILM_KEY = 'afterhours:void-video';
+ let filmOn = lsGet(FILM_KEY, false) === true, film = null, filmFor = null, filmAt = 0, filmTries = 0, filmSay = '';
+ function paintFilm() {
+  if (!root) return;
+  root.classList.toggle('film-on', filmOn); root.classList.toggle('film', !!film?.classList.contains('in'));
+  el.vid.setAttribute('aria-pressed', String(filmOn)); const say = filmOn ? filmSay : SCENES[sceneIdx]; if (el.sn.textContent !== say) el.sn.textContent = say;
+ }
+ function dropFilm() { const v = film; film = null; if (v) { v.pause(); v.remove(); v.removeAttribute('src'); v.load(); } }
+ function setFilm(on) { filmOn = on; lsSet(FILM_KEY, on); dropFilm(); filmFor = null; filmAt = 0; filmSay = ''; if (on) filmStep(true); paintFilm(); }
+ function showFilm(t, url) {
+  const v = document.createElement('video'); film = v; v.className = 'vd-clip'; v.muted = v.defaultMuted = v.loop = v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true'); v.tabIndex = -1; v.disablePictureInPicture = true; v.disableRemotePlayback = true; v.preload = 'auto';
+  v.addEventListener('loadeddata', () => { if (film !== v) return; v.classList.add('in'); filmSay = 'Music video'; paintFilm(); });
+  v.addEventListener('error', () => {
+   if (film !== v) return; dropFilm();
+   if (!(window.AfterhoursNetwork?.offline() ?? navigator.onLine === false)) window.AfterhoursSongVideo.forget(t, filmTries > 0); // moved: looked up once more
+   if (filmTries++) filmSay = 'Video not available'; else { filmFor = null; filmAt = performance.now() + 1500; }
+   paintFilm();
+  });
+  v.src = url; el.fb.after(v);
+ }
+ function filmStep(now) {
+  if (!filmOn || !opened) return;
+  const t = cur(), a = aud(), id = t?.id ?? null;
+  if (filmStep.id !== id) { filmStep.id = id; dropFilm(); filmFor = null; filmTries = 0; filmSay = ''; filmAt = now ? 0 : performance.now() + 1500; paintFilm(); } // the song's sound loads first
+  if (t && filmFor !== id && performance.now() >= filmAt) {
+   filmFor = id; filmSay = 'Looking for the video'; paintFilm();
+   const mine = () => opened && filmOn && filmFor === id && !film;
+   window.AfterhoursSongVideo?.find(t).then(url => { if (!mine()) return; if (url) showFilm(t, url); else { filmSay = 'No video for this song'; paintFilm(); } }, () => { if (mine()) { filmSay = 'Video not available'; paintFilm(); } });
+  }
+  if (film) { const run = !a.paused && !document.hidden; if (run && film.paused) film.play().catch(() => {}); else if (!run && !film.paused) film.pause(); }
+ }
+ // On a wide screen the video covers the scene, so the scene is not drawn under it.
+ const filmCovers = () => !!film?.classList.contains('in') && innerWidth > innerHeight;
 
  function compile(i) {
   if (progs[i] !== undefined) return progs[i];
@@ -739,6 +786,7 @@ vec3 scene(vec2 fc){
   root.style.setProperty('--vh', Math.round(hueCur));
   el.ly.style.transform = 'translateY(-50%) scale(' + (1 + sig.beatPulse * (reduced() ? 0 : .045)).toFixed(4) + ')';
   hudAcc += dt; if (hudAcc < .1) return; hudAcc = 0;
+  filmStep();
   const d = a.duration || cur()?.duration || 0;
   el.bar.style.width = (d ? clamp(a.currentTime / d) * 100 : 0) + '%';
   el.t0.textContent = fmt(a.currentTime); el.t1.textContent = fmt(d);
@@ -754,12 +802,12 @@ vec3 scene(vec2 fc){
   perf(ms);
   resize();
   signals(dt);
-  if (noGL) root.style.setProperty('--vh', Math.round(hueCur)); else draw(dt);
+  if (noGL) root.style.setProperty('--vh', Math.round(hueCur)); else if (!filmCovers()) draw(dt);
   updateHud(dt);
  }
  function start() { if (!raf && opened) { last = 0; raf = requestAnimationFrame(loop); } }
  function stop() { cancelAnimationFrame(raf); raf = 0; }
- function onVis() { if (document.hidden) stop(); else start(); }
+ function onVis() { if (document.hidden) { stop(); film?.pause(); } else start(); }
 
  // ---------------------------------------------------------------- open/close
  function onKey(e) {
@@ -789,7 +837,7 @@ vec3 scene(vec2 fc){
   initGL();
   setScene(sceneIdx, true);
   updateTrack();
-  el.sname.textContent = SCENES[sceneIdx]; el.sname.classList.add('show');
+  if (!filmOn) { el.sname.textContent = SCENES[sceneIdx]; el.sname.classList.add('show'); }
   try { window.AfterhoursHub?.pushOverlay(root, () => { if (opened) close(); }); } catch {}
   requestAnimationFrame(() => root.classList.add('on'));
   document.addEventListener('keydown', onKey, true);
@@ -807,6 +855,7 @@ vec3 scene(vec2 fc){
   document.removeEventListener('visibilitychange', onVis);
   window.removeEventListener('resize', onResize);
   try { if (document.fullscreenElement) document.exitFullscreen?.(); } catch {}
+  dropFilm(); filmFor = null; filmStep.id = undefined;
   const r = root; root = null;
   releaseGL();
   try { window.AfterhoursHub?.popOverlay(r); } catch {}

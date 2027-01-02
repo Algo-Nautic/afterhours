@@ -34,7 +34,10 @@
  // song → [address or '', when]. What was not found is asked again after two weeks.
  const known = t => { const k = get(KEY, {})?.[t.id]; return Array.isArray(k) && Date.now() - k[1] < (k[0] ? 30 : 14) * DAY ? k[0] && clip(k[0]) : null; };
  function keep(t, url) { const all = get(KEY, {}) || {}; delete all[t.id]; if (url !== null) all[t.id] = [url, Date.now()]; for (const k of Object.keys(all).slice(0, -KEEP)) delete all[k]; save(KEY, all); }
- async function find(t) {
+ // Asked by the cover and by the full-screen visuals (void.js), often for the same song at once: one question to Apple for both.
+ const going = new Map();
+ function find(t) { let p = going.get(t.id); if (!p) { p = look(t).finally(() => going.delete(t.id)); going.set(t.id, p); } return p; }
+ async function look(t) {
   const k = known(t); if (k !== null) return k;
   for (const c of new Set([O.country, 'us'])) { const url = pick((await O.json(ask(t, c)))?.results, t); if (url) { keep(t, url); return url; } }
   keep(t, ''); return '';
@@ -77,5 +80,5 @@
  new MutationObserver(l => { if (l.some(m => [...m.addedNodes, ...m.removedNodes].some(n => n !== video && n !== button))) check(); }).observe(now, { childList: true });
  new IntersectionObserver(es => { seen = es.at(-1).isIntersecting; check(); }).observe(now);
  for (const e of ['play', 'pause', 'timeupdate', 'emptied']) audio.addEventListener(e, check); D.addEventListener('visibilitychange', check); still.addEventListener('change', check);
- G.AfterhoursSongVideo = Object.freeze({ state: () => ({ song, url, on: wanted(), playing: !!video && !video.paused, shown: !!video?.classList.contains('in') }) });
+ G.AfterhoursSongVideo = Object.freeze({ find: t => able(t) ? find(t) : Promise.resolve(''), forget: (t, gone) => keep(t, gone ? '' : null), state: () => ({ song, url, on: wanted(), playing: !!video && !video.paused, shown: !!video?.classList.contains('in') }) });
 })(typeof window === 'undefined' ? globalThis : window);
