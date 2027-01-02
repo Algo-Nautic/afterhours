@@ -2087,6 +2087,56 @@
    "evidence": "Automated-tested with a stand-in for the importer",
    "commitReference": "agent/claude/hear-first",
    "blockers": []
+  },
+  {
+   "id": "AH-B30",
+   "type": "bug",
+   "title": "A first visit stays half drawn for up to 20 seconds",
+   "description": "The page is drawn, but empty and without covers, for 13 to 20 s; a reload is fast",
+   "priority": "P1",
+   "component": "index.html, scripts/stamp.mjs",
+   "status": "done",
+   "dependencies": [],
+   "reproduction": "Open the site with an empty cache, or after its files were kept for 10 minutes",
+   "expected": "The page is complete in about a second",
+   "actual": "The page is drawn, but empty and without covers, for 13 to 20 s; a reload is fast",
+   "rootCause": "Chrome stops looking ahead for scripts behind a <meta> Content-Security-Policy, so about 120 scripts were fetched one after another",
+   "implementation": "The head names every script (preload), made by scripts/stamp.mjs; the order they run in is the same",
+   "acceptanceCriteria": [
+    "The page is complete in about a second"
+   ],
+   "testingRequirements": [
+    "tests/stamp.test.mjs, tests/e2e/address.e2e.mjs"
+   ],
+   "evidence": "Live site, empty cache: 13.2 to 20.3 s before; the same page with the list 1.2 s",
+   "verification": "automated-tested",
+   "commitReference": "agent/claude/first-load",
+   "blockers": []
+  },
+  {
+   "id": "AH-B31",
+   "type": "bug",
+   "title": "The browser’s Back leaves the app",
+   "description": "Back left the site, or closed the tab",
+   "priority": "P1",
+   "component": "address.js, connect.js",
+   "status": "done",
+   "dependencies": [],
+   "reproduction": "Open Library, then press Back in Chrome",
+   "expected": "Back shows the screen before, and a reload stays on the same screen",
+   "actual": "Back left the site, or closed the tab",
+   "rootCause": "Screens were never written to the browser’s history",
+   "implementation": "Every screen has an address after #, and the arrow in the app is the same step as the browser’s Back",
+   "acceptanceCriteria": [
+    "Back shows the screen before, and a reload stays on the same screen"
+   ],
+   "testingRequirements": [
+    "tests/address.test.cjs, tests/e2e/address.e2e.mjs"
+   ],
+   "evidence": "All six browser checks fail on the version before",
+   "verification": "automated-tested",
+   "commitReference": "agent/claude/first-load",
+   "blockers": []
   }
  ]
 }
