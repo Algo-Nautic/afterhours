@@ -43,7 +43,7 @@
   const go = d => { if (!can(d)) return false; if (g?.on) g = null; drag(0); const [at, v] = halt(); y = at; leap(d, Math.abs(v) > 1 && Math.sign(v) === -d ? v : -d * size() * PACE * .4); return true; };
   const still = () => { halt(); put(0); g = null; drag(0); clearTimeout(timer); due = false; };
 
-  const begin = (id, x, top, t, target) => { g = { id, x, top, at: t, target, flying: !!run, on: false, l: [[t, top]] }; };
+  const begin = (id, x, top, t, target) => { g = { id, x, top, at: t, target, flying: !!run && Math.abs(run.s.at(run.a.currentTime ?? 0)) > 6, on: false, l: [[t, top]] }; };
   // Returns true while the finger is ours.
   function move(x, top, t, free = true) {
    if (!g) return false; if (!g.on) { const dx = x - g.x, dy = top - g.top; if (Math.hypot(dx, dy) < 3) return false; if (!free || Math.abs(dx) > Math.abs(dy) || scroller(g.target, root, dy < 0)) { g = null; return false; } const [now] = halt(); there(); g.on = true; g.from = now; g.base = g.top + Math.sign(dy) * Math.min(8, Math.abs(dy)); put(now); }
