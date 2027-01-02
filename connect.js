@@ -210,11 +210,11 @@
  function onRender() {
   if (!ready) return;
   try {
-   if (view !== lastView) { if (lastView && !goingBack) { back.push(here?.v === lastView ? here : { v: lastView, q: '' }); if (back.length > 20) back.shift() } goingBack = false; lastView = view; here = null; if (selecting && selView !== view) stopSelect(true) }
+   if (view !== lastView) { const left = lastView && (here?.v === lastView ? here : { v: lastView, q: '' }); if (left && !goingBack) { back.push(left); if (back.length > 20) back.shift() } if (left) window.AfterhoursAddress?.moved(view, left); goingBack = false; lastView = view; here = null; if (selecting && selView !== view) stopSelect(true) }
    if (['home', 'studio'].includes(view)) back.length = 0;
    document.body.dataset.cxView = query() ? 'search' : kind(view);
    decorateRows(); header(); pivots(); emptyState(); sidebar(); shelf(); mobileNav(); selBar(); for (const m of ['Pins', 'OnThisDay', 'TopSongs', 'Rest', 'Outside', 'Trending', 'Podcasts', 'Riffle']) window['Afterhours' + m]?.paint();
-   window.AfterhoursSleeve?.page(); window.AfterhoursQuiet?.mark();
+   window.AfterhoursSleeve?.page(); window.AfterhoursQuiet?.mark(); window.AfterhoursAddress?.paint();
   } catch (e) { console.warn('connect render', e) }
  }
 
@@ -538,7 +538,16 @@
  }
  function goBack() {
   let p = back.pop(); while (p && (p.v === view || (p.v.startsWith('pl:') && !playlistOf(p.v)))) p = back.pop();
-  goingBack = true; try { rowsReach = p?.i >= 0 ? p : null; go(p?.v || 'home', !!p); if (p?.q) { $c('search').value = p.q; render() } } finally { rowsReach = null } if (p) putBack(p);
+  if (p && window.AfterhoursAddress?.previous() === p.v) { back.push(p); return history.back() } // the same step as the browser's own Back
+  goingBack = true; show(p);
+ }
+ // The browser's Back or Forward (address.js). Going back also takes the steps off our own trail.
+ function arrive(p, isBack) {
+  if (isBack) { while (back.length && back.at(-1).v !== p.v) back.pop(); back.pop(); goingBack = p.v !== view }
+  show(p);
+ }
+ function show(p) {
+  const keep = p?.y !== undefined; try { rowsReach = p?.i >= 0 ? p : null; go(p?.v || 'home', keep); if (p?.q) { $c('search').value = p.q; render() } } finally { rowsReach = null } if (keep) putBack(p);
  }
  function mobileNav() {
   const nav = $c('mobileNav'); if (!nav) return; const k = kind(view);
@@ -576,8 +585,8 @@
    local: () => Object.fromEntries(removed),
    apply: v => { const before = removedCount(); removed.clear(); for (const [id, r] of Object.entries(v || {})) if (r && typeof r === 'object') removed.set(id, { ...r, id }); save('removed-songs', [...removed.values()]); rebuild(); if ($c('settings')?.open) paintRemoved(); const n = removedCount() - before; if (n > 0) notify(songs(n) + ' removed on another device') }
   }) || null;
-  if (removedCount()) prune(); render();
+  if (removedCount()) prune(); render(); window.AfterhoursAddress?.start();
  }
- window.AfterhoursConnect = { prune, removeSongs, restoreSongs, render: onRender, now: onNow, queue: onQueue, viewList, title, source, go, openTrack, playNext, notify, setContext, context: () => ctx && { ...ctx } };
+ window.AfterhoursConnect = { prune, removeSongs, restoreSongs, render: onRender, now: onNow, queue: onQueue, viewList, title, source, go, arrive, openTrack, playNext, notify, setContext, context: () => ctx && { ...ctx } };
  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else setTimeout(init, 0);
 })();
