@@ -358,9 +358,11 @@ vec3 scene(vec2 fc){
 .vd-dot{pointer-events:auto;width:30px;height:30px;border:0;background:none;display:grid;place-items:center;cursor:pointer;padding:0}
 .vd-dot::before{content:'';width:8px;height:8px;border-radius:50%;background:#ffffff55;transition:all .3s}
 .vd-dot.on::before{background:#fff;width:22px;border-radius:9px;box-shadow:0 0 12px #fff}
-.vd-clip{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;pointer-events:none;transition:opacity .6s,scale .5s}.vd-clip.in{opacity:1}
+.vd-clip{position:absolute;max-width:none;opacity:0;pointer-events:none;transition:opacity .6s,clip-path .4s}.vd-clip.in{opacity:1}
+.vd .vd-glow{inset:auto;left:50%;top:50%;width:14%;height:14%;object-fit:cover;transform:translate(-50%,-50%) scale(8);filter:blur(4px) saturate(1.25) brightness(.62)}
 .vd.film .vd-ly{top:auto;bottom:calc(215px + env(safe-area-inset-bottom));transform:none!important}
 .vd.film .vd-ln{font-size:clamp(22px,3.4vw,46px);text-shadow:0 2px 6px #000,0 0 30px #000}.vd.film .vd-nx{text-shadow:0 1px 5px #000;opacity:.7}
+.vd.film-tall .vd-ly{top:calc(var(--film,60%) + 16px);bottom:auto}.vd.film .vd-sn{max-width:min(46vw,420px);line-height:1.35}
 .vd.film .vd-title{font-size:clamp(24px,3.4vw,46px)}
 .vd-scene .vd-yt{display:grid;place-items:center;padding:0 8px;border-color:#0000;background:none}.vd-scene .vd-yt[hidden]{display:none}
 .vd.film-on .vd-auto:not(.vd-vid,.vd-yt),.vd.film-on .vd-dots{display:none}@media(max-width:560px){.vd.film-on .vd-dots{display:flex;visibility:hidden}}
@@ -528,15 +530,15 @@ vec3 scene(vec2 fc){
  // ---------------------------------------------------------------- the music video, a choice of its own beside the scenes
  // Silent and repeated; the song's own sound goes on. A song without a video shows the scene, and the next one is looked up again.
  const FILM_KEY = 'afterhours:void-video';
- let filmOn = lsGet(FILM_KEY, false) === true, film = null, filmFor = null, filmAt = 0, filmTries = 0, filmSay = '';
+ let filmOn = lsGet(FILM_KEY, false) === true, film = null, glow = null, filmOf = '', filmFor = null, filmAt = 0, filmTries = 0, filmSay = '';
  function paintFilm() {
   if (!root) return;
   root.classList.toggle('film-on', filmOn); root.classList.toggle('film', !!film?.classList.contains('in'));
   el.vid.setAttribute('aria-pressed', String(filmOn)); const say = filmOn ? filmSay : SCENES[sceneIdx]; if (el.sn.textContent !== say) el.sn.textContent = say;
  }
- function dropFilm() { const v = film; film = null; if (v) { v.pause(); v.remove(); v.removeAttribute('src'); v.load(); } }
+ function dropFilm() { const v = film; film = null; glow?.remove(); glow = null; root?.classList.remove('film-tall'); if (v) { v.pause(); v.remove(); v.removeAttribute('src'); v.load(); } }
  function setFilm(on) { filmOn = on; lsSet(FILM_KEY, on); dropFilm(); filmFor = null; filmAt = 0; filmSay = ''; if (on) filmStep(true); paintFilm(); }
- // Many films carry black bars in the picture itself. They are measured on a tiny copy while it plays, and the film grows until they are outside.
+ // Many films carry black bars in the picture itself. They are measured on a tiny copy while it plays, and cut away.
  const LOOK_W = 128, LOOK_H = 144; let look = null;
  function measure() {
   const v = film, S = window.AfterhoursSongVideo; if (!look || v.readyState < 2 || v.paused) return;
@@ -548,19 +550,31 @@ vec3 scene(vec2 fc){
   } catch { look = null; return; } // not allowed to read it: it stays as it is
   // one small step more than measured, because the edge of a bar is soft
   const edge = (seen, n) => { const b = S.steady(seen); return b ? b + 1 / n : 0; };
-  const z = S.zoom(innerWidth, innerHeight, v.videoWidth, v.videoHeight, edge(look.xs, LOOK_W), edge(look.ys, LOOK_H)), s = z > 1 ? z.toFixed(3) : ''; if (v.style.scale !== s) v.style.scale = s;
+  look.x = edge(look.xs, LOOK_W); look.y = edge(look.ys, LOOK_H);
+ }
+ // The whole picture is always seen, as large as the screen allows. What is left of the screen glows with the same picture.
+ function layFilm() {
+  const v = film; if (!v?.videoWidth) return; const x = look?.x || 0, y = look?.y || 0, W = innerWidth, H = innerHeight, key = [v.videoWidth, v.videoHeight, W, H, x, y].join(); if (v._key === key) return; v._key = key;
+  const f = window.AfterhoursSongVideo.fit(W, H, v.videoWidth, v.videoHeight, x, y), tall = H - f.seen.h > H * .4, mid = tall ? H * .43 : H / 2, px = n => n.toFixed(1) + 'px';
+  Object.assign(v.style, { width: px(f.w), height: px(f.h), left: px((W - f.w) / 2), top: px(mid - f.h / 2), clipPath: x || y ? `inset(${(y * 100).toFixed(2)}% ${(x * 100).toFixed(2)}%)` : '' });
+  root.classList.toggle('film-tall', tall); root.style.setProperty('--film', px(mid + f.seen.h / 2));
+ }
+ let glowAt = 0;
+ function paintGlow(now) {
+  const v = film; if (!glow || v.readyState < 2 || now - glowAt < 50) return; glowAt = now; const x = look?.x || 0, y = look?.y || 0, w = v.videoWidth, h = v.videoHeight;
+  try { glow.getContext('2d').drawImage(v, w * x, h * y, w * (1 - 2 * x), h * (1 - 2 * y), 0, 0, glow.width, glow.height); } catch {}
  }
  function showFilm(t, url, unread) {
   const v = document.createElement('video'); film = v; if (!unread) v.crossOrigin = 'anonymous';
   const c = document.createElement('canvas'); c.width = LOOK_W; c.height = LOOK_H; look = unread ? null : { n: 0, skip: 0, ys: [], xs: [], c: c.getContext('2d', { willReadFrequently: true }) }; v.className = 'vd-clip'; v.muted = v.defaultMuted = v.loop = v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true'); v.tabIndex = -1; v.disablePictureInPicture = true; v.disableRemotePlayback = true; v.preload = 'auto';
-  v.addEventListener('loadeddata', () => { if (film !== v) return; v.classList.add('in'); filmSay = 'Music video'; paintFilm(); });
+  v.addEventListener('loadeddata', () => { if (film !== v) return; layFilm(); v.classList.add('in'); filmSay = filmOf ? 'Other video: ' + filmOf : 'Music video'; paintFilm(); });
   v.addEventListener('error', () => {
    if (film !== v) return; dropFilm(); if (!unread) return showFilm(t, url, true); // perhaps only reading it was refused
    if (!(window.AfterhoursNetwork?.offline() ?? navigator.onLine === false)) window.AfterhoursSongVideo.forget(t, filmTries > 0); // moved: looked up once more
    if (filmTries++) filmSay = 'Video not available'; else { filmFor = null; filmAt = performance.now() + 1500; }
    paintFilm();
   });
-  v.src = url; el.fb.after(v);
+  v.src = url; glow = document.createElement('canvas'); glow.className = 'vd-glow'; glow.width = 64; glow.height = 36; el.fb.after(glow, v);
  }
  function filmStep(now) {
   if (!filmOn || !opened) return;
@@ -569,11 +583,11 @@ vec3 scene(vec2 fc){
   if (t && filmFor !== id && performance.now() >= filmAt) {
    filmFor = id; filmSay = 'Looking for the video'; paintFilm();
    const mine = () => opened && filmOn && filmFor === id && !film;
-   window.AfterhoursSongVideo?.find(t).then(url => { if (!mine()) return; if (url) showFilm(t, url); else { filmSay = 'No video for this song'; paintFilm(); } }, () => { if (mine()) { filmSay = 'Video not available'; paintFilm(); } });
+   window.AfterhoursSongVideo?.any(t).then(m => { if (!mine()) return; filmOf = m?.of || ''; if (m) showFilm(t, m.url); else { filmSay = 'No video for this song'; paintFilm(); } }, () => { if (mine()) { filmSay = 'Video not available'; filmFor = null; filmAt = performance.now() + 20000; paintFilm(); } }); // no answer: asked again
   }
-  if (film) { measure(); const run = !a.paused && !document.hidden; if (run && film.paused) film.play().catch(() => {}); else if (!run && !film.paused) film.pause(); }
+  if (film) { measure(); layFilm(); const run = !a.paused && !document.hidden; if (run && film.paused) film.play().catch(() => {}); else if (!run && !film.paused) film.pause(); }
  }
- // The video fills the screen, upright too (its sides are cut off there), so the scene is not drawn under it.
+ // The video and its glow fill the screen, so the scene is not drawn under them.
  const filmCovers = () => !!document.querySelector('dialog.fv[open]') || !!film?.classList.contains('in');
 
  function compile(i) {
@@ -819,6 +833,7 @@ vec3 scene(vec2 fc){
   perf(ms);
   resize();
   signals(dt);
+  if (film) paintGlow(now);
   if (noGL) root.style.setProperty('--vh', Math.round(hueCur)); else if (!filmCovers()) draw(dt);
   updateHud(dt);
  }
