@@ -1,0 +1,12 @@
+// The most played songs of a country: what is taken from Apple's feed, how long it is kept, and who may ask.
+import assert from 'node:assert/strict';import {parseChart,mostPlayed,isCountry} from '../ops-render/charts.mjs';import {createServer} from '../ops-render/server.mjs';
+const x=(id,o={})=>({id,name:'Song '+id,artistName:'Artist',releaseDate:'2026-09-25',artworkUrl100:'https://is1-ssl.mzstatic.com/a/100x100bb.jpg',url:'https://music.apple.com/in/album/x/1?i='+id,genres:[{name:'Music'},{name:'Pop'}],...o}),feed=(...r)=>({feed:{results:r}});
+assert.deepEqual(parseChart(feed(x('1'),x('2',{name:''}),x('a"b'),x('4',{artworkUrl100:'https://mzstatic.com.evil.example/x',url:'javascript:1',releaseDate:'soon',genres:null}))),[{id:'1',rank:1,title:'Song 1',artist:'Artist',date:'2026-09-25',genre:'Pop',art:'https://is1-ssl.mzstatic.com/a/100x100bb.jpg',link:'https://music.apple.com/in/album/x/1?i=1'},{id:'4',rank:4,title:'Song 4',artist:'Artist',date:'',genre:'',art:'',link:''}]);
+assert.deepEqual(parseChart(null),[]);for(const c of ['IN','ind','../x','',null,7])assert(!isCountry(c));
+let n=0,down=false;const fetchFn=async u=>{n++;assert.equal(String(u),'https://rss.marketingtools.apple.com/api/v2/in/music/most-played/100/songs.json');return down?new Response('',{status:503}):Response.json(feed(x('1')))},t=Date.now();
+await mostPlayed('in',{fetchFn,now:t});await mostPlayed('in',{fetchFn,now:t+36e5});assert.equal(n,1,'kept for hours');down=true;
+assert.equal((await mostPlayed('in',{fetchFn,now:t+4*36e5})).length,1,'an older chart when Apple is down');assert.equal(n,2);await assert.rejects(mostPlayed('in',{fetchFn,now:t+3*864e5}));await assert.rejects(mostPlayed('../in',{fetchFn}));
+const got=[],s=createServer({config:()=>({bearer:'k',allowed:new Set()}),mostPlayed:async c=>{got.push(c);if(c==='zz')throw Error('no');return [{id:'1'}];}});await new Promise(r=>s.listen(0,'127.0.0.1',r));
+const ask=async(b,a='Bearer k')=>{const r=await fetch('http://127.0.0.1:'+s.address().port+'/v1/chart',{method:'POST',headers:{Authorization:a},body:JSON.stringify(b)});return [r.status,await r.json()];};
+try{assert.equal((await ask({country:'in'},'Bearer no'))[0],401);assert.deepEqual(await ask({country:'in'}),[200,{items:[{id:'1'}]}]);assert.equal((await ask({country:'../'}))[0],422);assert.equal((await ask({}))[0],422);assert.equal((await ask({country:'zz'}))[0],503);assert.deepEqual(got,['in','zz']);}finally{s.close();}
+console.log('render-chart ok');

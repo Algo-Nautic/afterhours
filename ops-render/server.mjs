@@ -11,6 +11,7 @@ import {runSoulseekPilot,runSoulseekGrab,searchSoulseek,warmSoulseek,publicItem,
 import {searchOpen,openRequest,openGrab,ORIGINS} from './sources.mjs';
 import {jamendoPick,jamendoStyles} from './jamendo.mjs';
 import {searchLyrics} from './lyrics.mjs';
+import {mostPlayed,isCountry} from './charts.mjs';
 import {safeEqual,validateRequest,downloadExact,receiveExact,testSoulseekServer,validateAudio,limits} from './core.mjs';
 import {parseOwned,prepareOwned,placeOwned,OwnedError,OWNED_MAX_BYTES} from './owned.mjs';
 const here=path.dirname(fileURLToPath(import.meta.url));
@@ -71,7 +72,7 @@ export function createServer(deps={}){
  const warmFn=deps.warm||(deps.runSoulseekPilot?()=>Promise.resolve(false):warmSoulseek);let warmedAt=0;
  let warmOkAt=0;const warm=c=>{if(!c.soulseekUser||!c.soulseekPass)return 'unconfigured';const ready=Date.now()-warmOkAt<200000;try{Promise.resolve(warmFn({username:c.soulseekUser,password:c.soulseekPass})).then(ok=>{if(ok)warmOkAt=Date.now();},()=>{});}catch{}return ready?'ready':'warming';};
  // Free-text searches run beside the queue and are read by asking again, so a phone never waits on one long request.
- const findLyrics=deps.searchLyrics||searchLyrics;
+ const findLyrics=deps.searchLyrics||searchLyrics,findChart=deps.mostPlayed||mostPlayed;
  const searchFn=deps.searchSoulseek||searchSoulseek,searches=new Map();
  // Tests that replace Soulseek never reach the open sources either, unless they bring their own.
  const mocked=!!(deps.searchSoulseek||deps.runSoulseekPilot),none=async()=>{throw Error('No open source has this song');};
@@ -271,7 +272,7 @@ export function createServer(deps={}){
   if(route==='/ui.js'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'application/javascript','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});return res.end(await fs.readFile(path.join(here,'ui.js')));}
   if(route==='/dashboard.css'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'text/css','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});return res.end(await fs.readFile(path.join(here,'dashboard.css')));}
   if(route==='/style.css'&&req.method==='GET'){res.writeHead(200,{'Content-Type':'text/css','Cache-Control':'no-store'});return res.end(await fs.readFile(path.join(here,'style.css')));}
-  if(!((route==='/v1/import'||route==='/v1/register'||route==='/v1/request'||route==='/v1/catalogue'||route==='/v1/soulseek-pilot'||route==='/v1/upload'||route==='/v1/preflight'||route==='/v1/status'||route==='/v1/warm'||route==='/v1/search'||route==='/v1/lyrics'||route==='/v1/grab'||route==='/v1/keep'||route==='/v1/free'||route==='/v1/owned'||route==='/v1/owned-check')&&req.method==='POST'))return json(res,404,{error:'Not found'});
+  if(!((route==='/v1/import'||route==='/v1/register'||route==='/v1/request'||route==='/v1/catalogue'||route==='/v1/soulseek-pilot'||route==='/v1/upload'||route==='/v1/preflight'||route==='/v1/status'||route==='/v1/warm'||route==='/v1/search'||route==='/v1/lyrics'||route==='/v1/chart'||route==='/v1/grab'||route==='/v1/keep'||route==='/v1/free'||route==='/v1/owned'||route==='/v1/owned-check')&&req.method==='POST'))return json(res,404,{error:'Not found'});
   const c=getConfig();if(!c.bearer||!safeEqual(req.headers.authorization,'Bearer '+c.bearer))return json(res,401,{error:'Unauthorized'});
   if(route==='/v1/warm')return json(res,200,{ok:true,soulseek:warm(c),busy,queue:[...queue]});
   if(route==='/v1/search'){
@@ -291,6 +292,12 @@ export function createServer(deps={}){
    let text='';try{text=searchWords((await readBody(req)).text).slice(0,160);}catch{}
    if(text.split(' ').length<2||text.replace(/\s/g,'').length<6)return json(res,422,{error:'Type a few more words of the song'});
    try{return json(res,200,{items:await findLyrics(text)});}catch{return json(res,503,{error:'Lyrics search did not answer'});}
+  }
+  if(route==='/v1/chart'){
+   // What a country plays most (charts.mjs).
+   let country='';try{country=(await readBody(req)).country;}catch{}
+   if(!isCountry(country))return json(res,422,{error:'Name a country by its two letters'});
+   try{return json(res,200,{items:await findChart(country)});}catch{return json(res,503,{error:'The chart did not answer'});}
   }
   if(route==='/v1/status'){
    // User-initiated refresh; the live current-session poll never queries GitHub repeatedly.

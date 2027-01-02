@@ -16,7 +16,7 @@
    const had = m.get(k); if (!had) m.set(k, r); else if (had.clean && !r.clean) m.set(k, r);
   } return [...m.values()].map(({ clean, ...r }) => r);
  }
- // Pure. Charts: what came out in the last year and a half, in a style or by an artist you play. rows: trending.js chart(), with their dates.
+ // Pure. Charts: what came out in the last year and a half, in a style or by an artist you play. rows: trending.js chart() and played().
  function hits(rows, T, E, now = Date.now()) {
   const seen = new Set(), liked = r => E.credits(r.by, T.known).map(a => T.am.get(N(a))?.score || 0);
   return rows.filter(r => r.date && now - r.date < 548 * DAY && r.date <= now + DAY && !ODD.test(r.title)).map(r => { const l = liked(r), g = E.genre(r.genre, T); return { ...r, fit: Math.min(0, ...l) < 0 ? 0 : Math.max(0, ...l) / T.maxA * 2 + g, rank: r.rank }; })
@@ -36,6 +36,7 @@
  const KEY = 'picked-v1', NO = 'picked-no-v1', wait = ms => new Promise(r => setTimeout(r, ms));
  let st = get(KEY, null), no = get(NO, {}), busy = false, tried = 0, failed = false; if (!Array.isArray(st?.kinds) || st.country !== O.country) st = { ids: st?.ids || {}, kinds: [], at: 0 }; if (!no || typeof no !== 'object') no = {};
  const have = r => { try { return !!(G.AfterhoursAcquire?.libraryTrack?.({ title: r.title, artist: r.by }) || G.AfterhoursFind?.have({ title: r.title, artist: r.by, album: r.album })); } catch { return false; } };
+ const refused = r => { const a = N(E.lead(r.by)); return !!no[bare(r.title) + '|' + a] || (no['|' + a] || 0) >= 2; };
  const refuse = r => { const a = N(E.lead(r.by)); no[bare(r.title) + '|' + a] = 1; no['|' + a] = (no['|' + a] || 0) + 1; save(NO, no); document.querySelector('#outNow[open]')?.close(); O.close(); again(); };
  const rows = () => mix(st.kinds, { have, no, lead: E.lead }).map(r => ({ ...r, refuse: () => refuse(r) }));
  const again = () => { if (view === 'new') O.paint(); };
@@ -46,16 +47,16 @@
   return l.map(x => ({ name: text(x.name), match: x.score / top }));
  }
  const best = async name => songs(await O.json('https://itunes.apple.com/search?' + new URLSearchParams({ term: name, media: 'music', entity: 'song', attribute: 'artistTerm', country: O.country, limit: '40' })), name, E.lead);
- const charts = async c => { const f = await O.json(`https://itunes.apple.com/${c}/rss/topsongs/limit=100/json`), at = new Map(list(f?.feed?.entry).map(e => ['ap:' + e.id?.attributes?.['im:id'], Date.parse(e['im:releaseDate']?.label || '') || 0])); return TR.chart(f).map(r => ({ ...r, date: at.get(r.id) || 0 })); };
  async function refresh() {
   if (busy || document.hidden || Date.now() - st.at < DAY || Date.now() - tried < 6e5 || (globalThis.AfterhoursNetwork?.offline() ?? navigator.onLine === false)) return;
   const a = G.AfterhoursTasteAdapter, lib = a?.library?.() || []; if (!lib.length) return; busy = true; tried = Date.now(); failed = false;
   try {
    const T = E.build({ library: lib, journal: a.journal(), key: a.key, liked: a.favorite }), day = Math.floor(Date.now() / DAY), seeds = E.seeds(T.artists, 6, day).map(x => x.name), owned = new Set(tracks.map(t => N(E.lead(t.artist)))), lists = [], like = [], more = [];
-   const got = await Promise.allSettled([...new Set(['us', O.country])].map(charts)), hot = hits(got.flatMap(x => x.status === 'fulfilled' ? x.value : []), T, E).slice(0, 20).map(r => ({ ...r, why: 'Recent hit' }));
+   const famous = TR.rows().catch(() => []); // the charts of Trending; they may take a while, so the rest goes on
    for (const s of seeds) try { lists.push({ seed: s, artists: await near(s) }); } catch {}
    const take = async (name, why, to) => { try { const l = (await best(name)).filter(r => !have(r)).slice(0, 3); to.push(l.map(r => ({ ...r, why }))); } catch {} await wait(900); };
    for (const x of E.neighbours(lists, T, { owned, limit: 8 })) await take(x.name, 'Like ' + x.seeds[0], like); for (const s of seeds.slice(0, 4)) await take(s, 'You play them', more);
+   const hot = hits(await famous, T, E).slice(0, 20).map(r => ({ ...r, why: 'Recent hit' }));
    // one song of each artist first, then the second of each
    const turn = l => [0, 1, 2].flatMap(i => l.map(x => x[i]).filter(Boolean)), kinds = [turn(like), hot, turn(more)];
    if (kinds.some(k => k.length)) { st = { ids: st.ids, country: O.country, kinds, at: like.length ? Date.now() : Date.now() - DAY + 36e5 }; save(KEY, st); } else failed = true;
@@ -63,7 +64,7 @@
  }
  TR.source(rows);
  G.AfterhoursPicked = Object.freeze({
-  refresh, rows, sign: () => [busy, failed, rows().map(r => [r.id, O.playing(r.id), O.on(r.id), TR.label(r)])],
+  refresh, rows, refuse, refused, sign: () => [busy, failed, rows().map(r => [r.id, O.playing(r.id), O.on(r.id), TR.label(r)])],
   html: () => { const l = rows(); return '<section class="nw-picked" aria-labelledby="nwPicked"><h2 id="nwPicked">Picked for you</h2>' + (l.length ? '<div class="o-cards">' + l.map(r => TR.card(r, r.why)).join('') + '</div>' : '<p class="o-sub" role="status">' + (busy ? 'Looking for songs close to yours…' : failed ? 'Couldn’t look for songs right now. It tries again in a while.' : 'Play a few more songs and this fills up.') + '</p>') + '</section>'; },
   click: e => TR.click(e, rows()),
  });

@@ -99,7 +99,7 @@
  fresh.addEventListener('click', e => { if (e.target.closest('[data-new-see]')) return G.AfterhoursConnect?.go('new'); const b = e.target.closest('[data-new],[data-new-all]'); if (!b) return; const i = Math.max(0, news.findIndex(t => t.id === b.dataset.new)); AfterhoursQueue.set(news.slice(i + 1).map(t => t.id)); persist(); renderQueue(); playTrack(news[i]); });
 
  // Home from top to bottom: play now, where you were, what is new, stations, your lists, the world outside, and numbers last.
- const ORDER = ['#pile', '.jb:not(#pileNew)', '#pileNew', '.pins', '.otd', '.dv-home', '#rs', '#cxShelf', '.o-shelf[aria-label^=Trending]', '.o-shelf[aria-label=Podcasts]', '.experience-home-signals', '.dna-launch', '.rest-link', '.rm-tools'];
+ const ORDER = ['#pile', '.jb:not(#pileNew)', '#pileNew', '.pins', '.otd', '.dv-home', '#rs', '#cxShelf', '.o-shelf[aria-label="Famous now"]', '.o-shelf[aria-label=Podcasts]', '.experience-home-signals', '.dna-launch', '.rest-link', '.rm-tools'];
  const main = $('experienceHome');
  function arrange() { const home = $('home'), got = ORDER.map(q => home.querySelector(q)).filter(Boolean); if (got.every((x, i) => x.parentNode === main && (!i || got[i - 1].compareDocumentPosition(x) & 4))) return; for (const x of got) main.append(x); }
  function render() { if (view !== 'home') return; arrange(); paint(false, true); arrivals(); }

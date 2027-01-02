@@ -22,7 +22,7 @@ Taken from the in-app feature list, the module headers and the screens, 26 Decem
 | | YouTube links, bought files | `inhale.js`, `import.js` | partly unit |
 | | Requests and arrivals | `tracker.js` | screen |
 | | Discovery radar | `radar.js`, `discovery.js` | screen |
-| | Trending, previews, songs to buy | `trending.js`, `outside.js` | unit, browser |
+| | Trending, Famous now, previews, songs to buy | `trending.js`, `outside.js`, `ops-render/charts.mjs` | unit, browser |
 | | Music video on the cover in Now Playing | `song-video.js` | unit, browser |
 | | Full music video behind the YouTube icon | `full-video.js` | unit, browser |
 | | Albums as a folder or zip | `import.js` | browser |

@@ -215,6 +215,8 @@
   const soulseek = text => cloudPost('/v1/search', { text });
   // Songs that have these words in their lyrics: {items} (ops-render/lyrics.mjs).
   const lyrics = text => cloudPost('/v1/lyrics', { text });
+  // What a country plays most: {items}, or null without an importer or with an older one (ops-render/charts.mjs).
+  const chart = async country => { if (!importerKey()) return null; const r = await cloudPost('/v1/chart', { country }); return r.status === 200 && Array.isArray(r.data?.items) ? r.data.items : null; };
   // One song exactly as listed there, or one that has no exact MusicBrainz recording. The answer's number names it in /v1/status.
   const grab = body => cloudPost('/v1/grab', body);
   // A song asked for with `hold` waits at the importer until you have heard it: where to hear it, and your answer.
@@ -503,7 +505,7 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
       ['⌫', 'Remove songs from the app', 'Hide any song from Afterhours from its ··· menu or a selection, with Undo. Restore from Settings → Removed songs. Your private vault copy is never deleted.', null, null, 1],
     ]],
     ['New music & podcasts', [
-      ['↗', 'Trending', 'What people buy most where you live, fresh each time you open the app, with artists you play first. Hear 30 seconds, put it on your list, buy the file and add it to your vault. Also full free songs from independent artists on Audius.', null, null],
+      ['↗', 'Trending', 'What people play most where you live, with artists you play first and songs that are new or climbing marked. Famous now on Home shows the ones you do not have. Without your importer it shows what people buy most. Hear 30 seconds, put it on your list, buy the file and add it to your vault. Also full free songs from independent artists on Audius.', null, null],
       ['◉', 'Podcasts', 'Search and follow shows, stream any episode, change the speed, save for offline, and go on where you stopped on any device. New episodes come by themselves.', null, null],
       ['⇪', 'Add whole albums', 'Drop files, a folder or the zip from Bandcamp into Add music. They are stored encrypted in your vault.', null, null]
     ]],
@@ -612,5 +614,5 @@ ${arrived.length ? `<div class="trk-h">Arrived · ${arrived.length}</div>` + arr
   }
   if (!mountFeatChip() || !q('#lyricsChip')) { const mo = new MutationObserver(() => { if (q('#lyricsChip') && q('#featuresChip') && q('#lyricsChip').nextElementSibling !== q('#featuresChip')) q('#lyricsChip').after(q('#featuresChip')); if (mountFeatChip() && q('#lyricsChip')) mo.disconnect(); }); mo.observe(doc.body, { childList: true, subtree: true }); setTimeout(() => mo.disconnect(), 15000); }
 
-  W.AfterhoursTracker = { open: openTracker, features: openFeatures, close: closeOverlay, arrived, inLibrary, notify: askNotify, loadHistory: () => loadHist.slice(), kick, warm, soulseek, lyrics, grab, keep, hearUrl, free, status, retry, cloudState, refreshLibrary: () => refresh(true, true) };
+  W.AfterhoursTracker = { open: openTracker, features: openFeatures, close: closeOverlay, arrived, inLibrary, notify: askNotify, loadHistory: () => loadHist.slice(), kick, warm, soulseek, lyrics, chart, grab, keep, hearUrl, free, status, retry, cloudState, refreshLibrary: () => refresh(true, true) };
 })();

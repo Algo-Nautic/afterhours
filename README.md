@@ -126,6 +126,7 @@ All on-device, all reversible, all in the ✦ orb:
 | `lucid.js`, `lens.js`, `warp.js`, `fx.js` | Lucid shader scenes, Lyric Lens, Time Warp history tunnel, FX Rack (inserts into `AfterhoursSonic.setInsert`) |
 | `karaoke.js`, `karaoke-model.js`, `karaoke-dsp.js`, `karaoke/` | Vocal removal: the network in a worker, moved to with `AfterhoursPlayback.swap` (`AfterhoursBackground.use` on iPhone) and at song start with `AfterhoursKaraoke.ready`; the basic filter through `AfterhoursSonic.setVocal`. Origin and licences: [karaoke/README.md](karaoke/README.md) |
 | `arrived.js` | New songs: a shelf of covers for each day on which songs came |
+| `trending.js`, `ops-render/charts.mjs` | Trending, and Famous now on Home: the most played songs here and in the US that you do not have, mostly in your styles |
 | `picked.js` | Picked for you, on New songs: similar artists, recent hits and more by your favourites, as previews; you choose what to download |
 | `names.js` | Rename: your own title and artist for a song, synced and reversible; the stored song is unchanged |
 | `import.js` | Add music you own: reads ID3/FLAC/MP4 tags on the device, uploads to `/v1/owned` on the importer, skips files already in the vault |
