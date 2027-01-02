@@ -587,6 +587,6 @@
   }) || null;
   if (removedCount()) prune(); render(); window.AfterhoursAddress?.start();
  }
- window.AfterhoursConnect = { prune, removeSongs, restoreSongs, render: onRender, now: onNow, queue: onQueue, viewList, title, source, go, arrive, openTrack, playNext, notify, setContext, context: () => ctx && { ...ctx } };
+ window.AfterhoursConnect = { prune, removeSongs, restoreSongs, render: onRender, now: onNow, queue: onQueue, viewList, title, source, go, arrive, openTrack, playNext, addQueue, notify, setContext, context: () => ctx && { ...ctx } };
  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else setTimeout(init, 0);
 })();

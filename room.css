@@ -165,7 +165,7 @@
  .rm-bar.on{visibility:visible;opacity:1;transform:none;transition-delay:0s}
  .rm-bar b{font:500 17px var(--display);letter-spacing:-.3px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}.rm-bar button{width:44px;height:44px;display:grid;place-items:center;font-size:17px;color:var(--ink)}.rm-bar [data-rm=play]{color:var(--lamp)}.rm-bar button:disabled,.rm-bar.rm-first [data-cx]{visibility:hidden}
  /* an album is read like the back of its sleeve: numbers, not twelve times the same cover */
- .rm .experience-ready[data-cx-view=album] .table .row{grid-template-columns:30px minmax(0,1fr) 44px 40px!important;min-height:58px}
+ .rm .experience-ready[data-cx-view=album] .table .row{grid-template-columns:30px minmax(0,1fr) 40px minmax(40px,auto)!important;min-height:58px}
  .rm .experience-ready[data-cx-view=album] .table .row>td:first-child{display:block;grid-column:1}.rm .experience-ready[data-cx-view=album] .table .row>td:nth-child(2){grid-column:2}.rm .experience-ready[data-cx-view=album] .table .row>td:nth-child(6){grid-column:3}.rm .experience-ready[data-cx-view=album] .table .row>td:nth-child(7){grid-column:4}
  .rm .experience-ready[data-cx-view=album] .table .row>td:first-child button{width:30px;height:44px;font:500 15px 'DM Sans',sans-serif;justify-items:start;color:var(--ink-2);font-variant-numeric:tabular-nums}
  .rm .experience-ready[data-cx-view=album] .table .track .art{display:none}

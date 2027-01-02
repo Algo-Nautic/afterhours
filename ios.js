@@ -75,7 +75,7 @@
   const unhold = () => { clearTimeout(holdT); heldRow?.classList.remove('ah-held'); heldRow = null; };
   D.addEventListener('touchstart', e => {
     if (!small.matches || e.touches.length !== 1) return;
-    const row = e.target.closest?.('#rows tr.row'); if (!row || e.target.closest('button[data-action="fav"],button[data-action="more"],input')) return;
+    const row = e.target.closest?.('#rows tr.row'); if (!row || e.target.closest('button[data-action="fav"],button[data-action="queue"],button[data-action="more"],input')) return;
     unhold(); heldRow = row; hx = e.touches[0].clientX; hy = e.touches[0].clientY;
     holdT = setTimeout(() => { if (heldRow !== row) return; row.classList.add('ah-held'); tick(); swallow = true; setTimeout(() => { row.classList.remove('ah-held'); row.querySelector('button[data-action="more"]')?.click(); }, 120); }, 450);
   }, { passive: true });

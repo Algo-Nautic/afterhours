@@ -53,7 +53,7 @@
 .fa-act.busy{border-color:var(--line,#282830);background:none;color:var(--muted,#9999a7);font-weight:500;position:relative;overflow:hidden}
 .fa-act.busy::after{content:'';position:absolute;left:0;bottom:0;height:2px;width:var(--p,30%);background:var(--accent,#c3ef87);transition:width .6s}
 .fa-act.fail{border-color:#ff8a8a66;color:#ffb3b3;background:none}
-.fa-check{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;padding:2px 0 4px}.fa-check .fa-act{min-height:44px}.fa-wrong{border-color:var(--line,#282830);background:none;color:var(--text,#f3f1f4)}
+.fa-check{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;padding:2px 0 4px}.fa-check .fa-act{min-height:44px}.fa-next[aria-pressed=false],.fa-wrong{border-color:var(--line,#282830);background:none;color:var(--text,#f3f1f4)}
 .fa-albums{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 8px;scroll-snap-type:x mandatory;scrollbar-width:none}.fa-albums::-webkit-scrollbar{display:none}
 .fa-album{flex:0 0 128px;scroll-snap-align:start;cursor:pointer;border:0;background:none;color:inherit;text-align:left;padding:0}
 .fa-album img{width:128px;height:128px;border-radius:10px;object-fit:cover;background:#ffffff12;display:block}
@@ -306,7 +306,7 @@
 
   // another: you may own this song already, but not this version. autoplay: play it the moment it lands.
   // hold: listen first, store it when you say it is the right song.
-  async function get(s, { another = versionKey(s) !== '00000', autoplay = true, hold = false } = {}) {
+  async function get(s, { another = versionKey(s) !== '00000', autoplay = true, hold = false, next = false } = {}) {
     const k = sKey(s), lib = another ? ownedCopy(s) : libraryTrack(s);
     if (lib) { try { playTrack(lib); } catch {} return; }
     if (wanted[k] && !/fail|nomatch/.test(wanted[k].phase)) { if (W.AfterhoursTracker?.open && !wanted[k].id) return; return; }
@@ -314,8 +314,8 @@
     if (!(await consent())) return;
     // Nothing is playing: it is heard at once. A song that is on is never interrupted; ▶ beside it does that.
     if (s.stream && !hearing(s) && (() => { try { return audio.paused; } catch { return false; } })()) hear(s);
-    if ((s.listed || hold) && !noGrab) { wanted[k] = { s, phase: 'sending', at: Date.now(), asked: Date.now(), autoplay, another, grab: { ...grabOf(s), ...(hold && !s.stream ? { hold: true } : {}) } }; saveWanted(); paintRows(); return sendGrab(k); }
-    wanted[k] = { s, phase: 'matching', at: Date.now(), asked: Date.now(), autoplay, another }; saveWanted(); paintRows();
+    if ((s.listed || hold) && !noGrab) { wanted[k] = { s, phase: 'sending', at: Date.now(), asked: Date.now(), autoplay, another, next, grab: { ...grabOf(s), ...(hold && !s.stream ? { hold: true } : {}) } }; saveWanted(); paintRows(); return sendGrab(k); }
+    wanted[k] = { s, phase: 'matching', at: Date.now(), asked: Date.now(), autoplay, another, next }; saveWanted(); paintRows();
     try {
       const m = await resolve(s, another);
       if (!m) {
@@ -325,7 +325,7 @@
       const { r, rel } = m, id = r.id + ':' + rel.id;
       // If an earlier request already brought this recording in, just play it.
       const mine = another ? ownedCopy({ ...r, album: rel.title }) : libraryTrack(r);
-      if (mine) { delete wanted[k]; saveWanted(); if (autoplay) try { playTrack(mine); } catch {} else toastMsg('You already have this one: ' + mine.title); paintRows(); return; }
+      if (mine) { const go = wanted[k]?.next; delete wanted[k]; saveWanted(); if (go) playReady(mine); else if (autoplay) try { playTrack(mine); } catch {} else toastMsg('You already have this one: ' + mine.title); paintRows(); return; }
       const ad = W.AfterhoursDiscoveryAdapter;
       if (!ad) throw Error('Unlock your library first.');
       const journal = ad.journal();
@@ -360,7 +360,7 @@
     if (wanted[k] !== w) return;
     if (r?.status === 404) {
       noGrab = true; delete wanted[k]; saveWanted();
-      if (w.s.listed || w.grab.hold) return get(w.s, { another: w.another, autoplay: w.autoplay });
+      if (w.s.listed || w.grab.hold) return get(w.s, { another: w.another, autoplay: w.autoplay, next: w.next });
       wanted[k] = { s: w.s, phase: 'nomatch', at: Date.now() };
     } else if (r?.status === 200 || r?.status === 202) Object.assign(w, { number: r.data.requestNumber, sentAt: Date.now(), phase: 'queued' }, r.data.publishedNumber ? { done: r.data.publishedNumber } : {});
     else if (r?.status === 401) w.phase = 'nokey';
@@ -395,6 +395,11 @@
     return { phase: c ? 'queued' : 'waking' };
   }
   let lastRefresh = 0;
+  // “Play when ready”: next in the queue, or at once when nothing is on. A song you kept was heard already, so it never starts by itself.
+  function playReady(t, heard) {
+    const quiet = (() => { try { return audio.paused && !W.AfterhoursOutside?.on?.(); } catch { return false; } })();
+    try { if (quiet && !heard) playTrack(t); else W.AfterhoursConnect.playNext(t); } catch { toastMsg('Ready: ' + t.title + ' · tap it to play'); }
+  }
   const lastCloud = () => W.AfterhoursTracker?.cloudState?.().cloud;
   const forgotten = w => { const st = W.AfterhoursTracker?.cloudState?.() || {}, c = st.cloud; return !!c && !st.error && Date.now() - w.sentAt > 30000 && !heldFor(w) && c.job?.requestNumber !== w.number && !(c.queue || []).includes(w.number); };
   const numbered = n => { let rows = []; try { rows = (tracks || []).concat(requestedRows || []); } catch {} return rows.find(x => isOk(x) && Number(x.vault?.requestNumber) === Number(n)) || null; };
@@ -411,7 +416,7 @@
       if (lib) {
         delete wanted[k]; saveWanted(); changed = true;
         const asked = w.asked || w.at, mine = w.autoplay && lastLoadStart <= asked && Date.now() - asked < 20 * 60000;
-        if (mine) { try { playTrack(lib); } catch {} } else toastMsg('Ready: ' + lib.title + ' · tap it to play');
+        if (w.next) playReady(lib, w.kept); else if (mine) { try { playTrack(lib); } catch {} } else toastMsg('Ready: ' + lib.title + ' · tap it to play');
         continue;
       }
       if (!w.id && !w.number || /fail|nomatch|dropping/.test(w.phase)) continue;
@@ -450,10 +455,18 @@
     saveWanted(); paintRows(); W.AfterhoursOutside?.repaint?.(); W.AfterhoursTracker?.kick?.();
   }
   const checkHTML = s => {
-    const k = sKey(s), w = wanted[k]; if (w?.phase !== 'check' || !w.held) return ''; const on = checking(w);
+    const k = sKey(s), w = wanted[k];
+    if (w && !/check|fail|nomatch|nokey|dropping/.test(w.phase)) return `<div class="fa-check"><button type="button" class="fa-act fa-next" data-next="${E(k)}" aria-pressed="${!!w.next}" aria-label="Play ${E(s.title)} when ready">${w.next ? '✓' : '＋'} Play when ready</button></div>`;
+    if (w?.phase !== 'check' || !w.held) return ''; const on = checking(w);
     return `<div class="fa-check" role="group" aria-label="Is this the right song?"><button type="button" class="fa-act" data-check="hear" data-key="${E(k)}" aria-label="${on ? 'Pause' : 'Listen to'} ${E(s.title)}">${on ? 'Ⅱ Pause' : '▶ Listen'}</button><button type="button" class="fa-act lib" data-check="keep" data-key="${E(k)}" aria-label="Keep ${E(s.title)}">Keep it</button><button type="button" class="fa-act fa-wrong" data-check="drop" data-key="${E(k)}" aria-label="Wrong song: ${E(s.title)}">Wrong song</button></div>`;
   };
   W.addEventListener('click', e => {
+    const n = e.target.closest?.('[data-next]');
+    if (n) {
+      e.stopPropagation(); e.preventDefault(); const k = n.dataset.next, w = wanted[k], at = n.closest('.fa-songs'); if (!w) return;
+      w.next = !w.next; saveWanted(); paintRows(); toastMsg(w.next ? (w.grab?.hold ? 'Plays next once you keep it: ' : 'Plays when ready: ') + w.s.title : 'It will not be queued: ' + w.s.title);
+      [...(at?.isConnected ? at : doc).querySelectorAll('[data-next]')].find(b => b.dataset.next === k)?.focus({ preventScroll: true }); return;
+    }
     const b = e.target.closest?.('[data-check]'); if (!b) return; e.stopPropagation(); e.preventDefault();
     const k = b.dataset.key; b.dataset.check === 'hear' ? hearCheck(k) : answer(k, b.dataset.check === 'keep');
   }, true);
@@ -713,7 +726,7 @@ ${versionMode || explicitVersion(query) ? '<div class="fa-note">Catalogue metada
 
   // One tap on a song's button: get it, try again, or show what is missing.
   function press(s, options) {
-    const w = wanted[sKey(s)];
+    const w = wanted[sKey(s)]; if (w?.next) options = { next: true, ...options };   // trying again keeps what you asked for
     if (w?.phase === 'nokey') return W.AfterhoursTracker?.open?.();
     if (w?.phase === 'check') return hearCheck(sKey(s));
     if (w && /fail/.test(w.phase)) { delete wanted[sKey(s)]; saveWanted(); }
