@@ -30,8 +30,26 @@
  const side = D.querySelector('.sidebar'), settings = $('settingsBtn');
  const btn = D.createElement('button'); btn.type = 'button'; btn.className = 'nav'; btn.id = 'quietMoreBtn'; btn.title = 'More'; btn.setAttribute('aria-haspopup', 'dialog'); btn.innerHTML = '<i><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></svg></i><span>More</span>'; btn.onclick = more;
  side && settings && settings.before(btn);
- // On a phone ☰ opens the same list: the four tabs already are the rest of the old menu.
- const phone = matchMedia('(max-width:720px)'); addEventListener('click', e => { if (phone.matches && e.target.closest?.('#cxMenu')) { e.preventDefault(); e.stopImmediatePropagation(); more(); } }, true);
+ // On a phone ☰ opens this same menu from the left (mobile.js). What you pick closes it, and so do ✕, the dark part, Back and a swipe to the left.
+ const shut = () => { if (side?.classList.contains('drawer-open')) $('closeLibraryDrawer').click(); };
+ if (side) {
+  const behind = all('.main,#right,.player,#mobileNav').filter(e => !e.contains(side));
+  // Screens that begin with a cover have no top bar: there ☰ lies on the cover, across from the back arrow.
+  const over = D.createElement('button'); over.type = 'button'; over.id = 'quietMenuBtn'; over.setAttribute('aria-label', 'Open menu'); over.setAttribute('aria-controls', side.id); over.setAttribute('aria-expanded', 'false'); over.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>'; over.onclick = () => $('cxMenu')?.click(); D.querySelector('.main')?.append(over);
+  const hams = () => [$('cxMenu'), over].filter(Boolean), ham = () => hams().find(b => b.checkVisibility());
+  side.addEventListener('click', e => { if (e.target.closest('button') && !e.target.closest('#closeLibraryDrawer')) shut(); }); addEventListener('popstate', shut);
+  let was = false; new MutationObserver(() => {
+   const open = side.classList.contains('drawer-open'); if (open === was) return; was = open; for (const e of behind) e.inert = open; for (const b of hams()) b.setAttribute('aria-expanded', String(open));
+   if (open) side.scrollTop = 0; else if (!D.querySelector('dialog[open]') && (D.activeElement === D.body || side.contains(D.activeElement))) ham()?.focus({ preventScroll: true });
+  }).observe(side, { attributes: true, attributeFilter: ['class'] });
+  let drag = null; const drop = () => { drag = null; side.style.translate = side.style.transition = ''; };
+  side.addEventListener('touchstart', e => { drag = e.touches.length === 1 && side.classList.contains('drawer-open') ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: e.timeStamp, d: 0, on: false } : null; }, { passive: true });
+  side.addEventListener('touchmove', e => {
+   if (!drag) return; const dx = e.touches[0].clientX - drag.x, dy = e.touches[0].clientY - drag.y; if (!drag.on) { if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) return void (drag = null); if (dx > -10) return; drag.on = true; side.style.transition = 'none'; }
+   drag.d = Math.min(0, dx); side.style.translate = drag.d + 'px';
+  }, { passive: true });
+  side.addEventListener('touchend', e => { const g = drag; drop(); if (g?.on && (g.d < -80 || g.d < -30 && -g.d / (e.timeStamp - g.t) > .5)) shut(); }); side.addEventListener('touchcancel', drop);
+ }
  // The place you are in stays marked, also when it is one of the quieter ones.
  const mark = () => { const pls = D.querySelector('.sidebar [data-view="playlists"]'), you = D.querySelector('.sidebar [data-view="studio"]'); if (pls && you && you.previousElementSibling !== pls) you.before(pls); // the same order as the tabs on a phone
   const v = view, hid = /^(drive|trending|new|podcasts)$/.test(v), pl = /^(favorites|recent|playlists)$/.test(v); btn.classList.toggle('active', hid); D.querySelector('.sidebar [data-view="playlists"]')?.classList.toggle('active', pl); };
