@@ -95,6 +95,7 @@ All on-device, all reversible, all in the ✦ orb:
 | `discovery.js` | Public metadata discovery, writer credit exploration and explicitly authorized import requests |
 | `vault.js`, `vault-stream-sw.js` | Authenticated encrypted media retrieval, bounded range streaming and fallback |
 | `device-vault.js` | Device-local encrypted remembered access |
+| `people.js`, `stats-worker/people.js` | One passphrase per person: shared library and importer, separate taste, history, favourites, playlists and sync. Managed in Settings > Library > People; its Worker needs its own D1 database bound as `DB` |
 | `manifest.webmanifest`, `icon-*.png` | Standalone home-screen app metadata |
 | `hub.js` | Shared ✦ launcher and overlay coordination for intelligence modules |
 | `sonic.js`, `ambient.js` | On-device audio analysis (tempo, key, energy), live signal API, music-reactive theming |

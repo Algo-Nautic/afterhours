@@ -65,7 +65,7 @@
  // ---------- settings: names first ----------
  const set = $('settings');
  function fold() {
-  if (!set?.open) return; const t = set.querySelector(':scope>h2'); if (t) t.textContent = 'Settings'; const kids = [...set.children]; let part = null, first = null; const HOME = { tasteHistorySettings: 'Library', clearDemo: 'Library', cxRemovedRow: 'Library' };
+  if (!set?.open) return; const t = set.querySelector(':scope>h2'); if (t) t.textContent = 'Settings'; const kids = [...set.children]; let part = null, first = null; const HOME = { tasteHistorySettings: 'Library', clearDemo: 'Library', cxRemovedRow: 'Library', peopleSettings: 'Library' };
   for (const el of kids) {
    if (el.matches('.close,.qt-part,.st-spines,script,style') || el === set.querySelector(':scope>h2')) { if (el.matches('.qt-part')) part = null; continue; }
    if (el.matches('hr')) { el.remove(); part = null; continue; }

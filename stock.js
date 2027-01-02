@@ -58,7 +58,10 @@
  // One small step at a time: find a song, or look how the one on its way is doing.
  // Songs picked on your other devices count too: the catalogue says when each came.
  const came = () => { const t = today(); try { return (G.AfterhoursVault?.getRequests?.() || []).filter(r => r.open?.addedAt && today(new Date(r.open.addedAt)) === t).length; } catch { return 0; } };
+ // The library is shared: songs nobody asked for come for its owner. Anyone else turns this on themselves.
+ const guest = () => { if (!st.set && G.AfterhoursPeople?.current()) st.n = 0; };
  async function step() {
+  guest();
   const t = today(); if (st.day !== t) { Object.assign(st, { day: t, done: 0, tries: 0 }); save(); }
   if (busy || Date.now() < wait || offline() || D.hidden && !playing() || !TR()?.cloudState?.().connected || !st.going && (!st.n || Math.max(st.done, came()) >= perDay() || st.tries >= perDay() + 4)) return;
   const lib = TA()?.library?.() || []; if (!lib.some(x => x.vault)) return;
@@ -103,12 +106,13 @@
   box.insertBefore(w, before); w.addEventListener('click', e => { const b = e.target.closest('[data-sk]'); if (b) set(b.dataset.sk); });
  }
  function paint() {
+  guest();
   if (!D.getElementById('settings')?.open) return; section(); const w = D.getElementById('skBox'); if (!w) return;
   for (const b of w.querySelectorAll('[data-sk]')) b.setAttribute('aria-checked', String(b.dataset.sk === String(st.n)));
   const s = !st.n ? 'Off.' : !TR()?.cloudState?.().connected ? 'Connect cloud downloads on the Requests page first.' : st.going ? 'Getting ' + st.going.x.title + ' by ' + st.going.x.artist + '.' : st.done >= perDay() && st.day === today() ? 'Done for today: ' + st.done + (st.done === 1 ? ' new song.' : ' new songs.') : note || (st.last ? 'Last: ' + st.last.title + ' by ' + st.last.artist + '.' : 'Looking for the first one.');
   const p = D.getElementById('skState'); if (p.textContent !== s) p.textContent = s;
  }
  function start() { section(); const s = D.getElementById('settings'); if (s) new MutationObserver(paint).observe(s, { attributes: true, attributeFilter: ['open'] }); setTimeout(() => { step(); setInterval(step, 15000); }, 20000); } // the library and the first song go first
- G.AfterhoursStock = Object.freeze({ set, step, status: () => ({ perDay: perDay(), choice: st.n, done: st.done, going: st.going?.x || null, last: st.last, note }) });
+ G.AfterhoursStock = Object.freeze({ set, step, status: () => (guest(), { perDay: perDay(), choice: st.n, done: st.done, going: st.going?.x || null, last: st.last, note }) });
  D.readyState === 'loading' ? D.addEventListener('DOMContentLoaded', start) : setTimeout(start, 0);
 })(typeof window === 'undefined' ? globalThis : window);

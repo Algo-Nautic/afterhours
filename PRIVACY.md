@@ -76,6 +76,16 @@ Origin must be the GitHub Pages origin or localhost:8766 (browser-enforced CORS;
 
 The STATS_BEARER is shared by all your devices, so any of your devices can delete any other device's history if it knows that device's UUID; the UI only ever sends this device's own id.
 
+### People: one passphrase each
+People you let in use a second Worker (`stats-worker/people.js`) with its own database. It holds nothing of yours.
+
+- Each person has their own sync key and their own three tables. Their key cannot reach another person's rows.
+- Their pass (library key, read token, importer key, own sync key) is stored encrypted. The Worker never sees a passphrase, and a pass is found only by an id made from the passphrase.
+- You can show a passphrase again, so you could read that person's history. They should know that.
+- **Limit:** everybody you let in holds the library key, and the encrypted library index still contains your own sync key. Somebody technical could take it out and read your synced history and app keys. Moving that key out of the index, and replacing it, closes this.
+- **Limit:** removing somebody closes the app for them and deletes their history. The read token and importer key are shared, so to shut out somebody who copied them, replace both and press "Update everyone's access".
+- On a shared browser, what it remembers of the other person is kept in the IndexedDB `afterhours-profiles`, readable by anybody who can use that browser profile.
+
 ### What MusicBrainz sees
 Only through your Worker, never from the browser: artist names, recording/release titles and tag words used in lookups, from the Worker's IP with the User-Agent `AfterhoursPersonalMusic/1.0`. No listening counts, timestamps, device ids or secrets.
 

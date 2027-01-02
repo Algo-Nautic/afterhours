@@ -23,7 +23,7 @@
  $x('experienceMemoryDetail').textContent=j.starts?count(j.starts)+(j.starts===1?' play':' plays')+' · View history →':'View your listening history →';}
  // quiet: a song started or played on. The numbers move; the picks and shelves stay as they are.
  function renderExperience(quiet){if(!ready)return;if(quiet===true){memoryLine(journal());return paintNow()}const j=journal(),pool=library(),req=requestedRows.length,available=requestedRows.filter(playable).length,flac=(req?requestedRows:pool).filter(t=>playable(t)&&t.quality==='FLAC').length,h=timeLabel();
- $x('experienceGreeting').textContent=h==='Late night'?'Still up, Jai?':'Good '+h.toLowerCase()+', Jai.';
+ const who=root.AfterhoursPeople?.current()?root.AfterhoursPeople.name():'Jai',to=who&&', '+who;$x('experienceGreeting').textContent=h==='Late night'?'Still up'+to+'?':'Good '+h.toLowerCase()+to+'.';
  $x('home').dataset.hour=h.toLowerCase().replace(' ','-');
  memoryLine(j);
  $x('experienceLibraryValue').textContent=req?(available+' / '+req+' ready'):pool.length+' playable';

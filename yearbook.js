@@ -51,6 +51,8 @@
   'afterhours:stats-revision-v1': ['exclude', null, 'Sync revision counter, meaningless on another device'],
   'afterhours:event-archive-pending-v1': ['exclude', null, 'Unsynced upload queue; the events themselves are in the journal'],
   'afterhours:event-archive-ack-v1': ['exclude', null, 'Upload acknowledgement bookkeeping'],
+  'afterhours:person': ['exclude', null, 'Who is listening in this browser'],
+  'afterhours:pass-v1': ['exclude', null, 'The still-encrypted pass of the person listening here; fetched again with their passphrase'],
   'afterhours:queue': ['exclude', null, 'Transient playback queue'],
   'afterhours:last': ['exclude', null, 'Transient last-track/position state'],
   'afterhours:starred-playlists': ['include', 'replace', 'Playlists you starred for the side menu'],

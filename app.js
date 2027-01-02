@@ -181,20 +181,22 @@ $('serverImport').onclick=async()=>{let url=$('manifest').value.trim();$('import
   dialog.addEventListener('cancel',e=>e.preventDefault());
   let saved=null,refreshTimer=null,refreshing=false;
   const updateAccessNotice=(token)=>{$('vaultAccessNotice').classList.toggle('hide',!token||AfterhoursVault.getCatalogueRepo()!=='afterhours-media')};
-  async function refreshAccess(token,manual=false){if(refreshing||!token)return;refreshing=true;try{const wasLimited=AfterhoursVault.getCatalogueRepo()==='afterhours-media';const stale=AfterhoursVault.isStale(),items=await AfterhoursVault.refresh();if(items){vaultTracks=mapped(items);if(stale&&AfterhoursVault.getPlaylists().length)importMetadata({playlists:AfterhoursVault.getPlaylists()},true);rebuild();window.AfterhoursStats?.configure(AfterhoursVault.getStatsSync());updateAccessNotice(token);if(wasLimited&&AfterhoursVault.getCatalogueRepo()==='afterhours-stream'){setDeviceStatus('Full private library connected.');toast('Full library connected • '+items.length+' tracks');}else if(manual)toast(wasLimited?'Still limited to the original vault. Update token access.':'Library updated • '+items.length+' tracks')}else if(manual)toast('Library is up to date')}catch(e){if([401,403,404].includes(e?.status)&&AfterhoursVault.isStale()){setDeviceStatus('Saved access was refused. Reconnect your private library.');toast('Your saved library access was refused. Reconnect it in Settings.')}if(manual)toast('Could not refresh the library. Try again.')}finally{refreshing=false}}
+  async function refreshAccess(token,manual=false){if(refreshing||!token)return;refreshing=true;try{const wasLimited=AfterhoursVault.getCatalogueRepo()==='afterhours-media';const stale=AfterhoursVault.isStale(),items=await AfterhoursVault.refresh();if(items){vaultTracks=mapped(items);if(stale&&!window.AfterhoursPeople?.current()&&AfterhoursVault.getPlaylists().length)importMetadata({playlists:AfterhoursVault.getPlaylists()},true);rebuild();window.AfterhoursStats?.configure(AfterhoursVault.getStatsSync());updateAccessNotice(token);if(wasLimited&&AfterhoursVault.getCatalogueRepo()==='afterhours-stream'){setDeviceStatus('Full private library connected.');toast('Full library connected • '+items.length+' tracks');}else if(manual)toast(wasLimited?'Still limited to the original vault. Update token access.':'Library updated • '+items.length+' tracks')}else if(manual)toast('Library is up to date')}catch(e){if([401,403,404].includes(e?.status)&&AfterhoursVault.isStale()){setDeviceStatus('Saved access was refused. Reconnect your private library.');toast('Your saved library access was refused. Reconnect it in Settings.')}if(manual)toast('Could not refresh the library. Try again.')}finally{refreshing=false}}
   const setDeviceStatus=(message)=>{$('deviceStatus').textContent=message};
   const openDialog=()=>{if(!dialog.open)dialog.showModal()};
   const mapped=items=>items.map((t,i)=>({id:'vault-'+t.id,title:t.title,artist:t.artist,album:t.album,quality:t.quality,duration:t.duration,art:i%5,vault:t}));
-  async function unlockWith(password,token,remember,automatic=false){
+  // pass: what a person's passphrase opened (people.js); null for the owner.
+  async function unlockWith(password,token,remember,automatic=false,pass=null){
    submit.disabled=true;$('vaultRetry').disabled=true;status.textContent=automatic?'Restoring trusted-device access…':'Unlocking…';
    try{
-    const encrypted=await AfterhoursVault.unlock(vaultUrl,password,token||null,{cached:automatic});
+    const encrypted=await AfterhoursVault.unlock(vaultUrl,pass?pass.key:password,token||null,{cached:automatic,sync:pass?.sync||null});
+    const moved=token&&window.AfterhoursPeople&&await AfterhoursPeople.enter(pass,()=>remember?AfterhoursDevice.save(password,token):AfterhoursDevice.forget());if(moved)return true;
     vaultTracks=mapped(encrypted);
     if(remember&&!automatic){try{await AfterhoursDevice.save(password,token);saved={password,token};setDeviceStatus('Encrypted access remembered on this browser.')}catch{setDeviceStatus('This browser could not remember credentials.');toast('Unlocked; this browser cannot save encrypted credentials.');}}
     else if(!remember){try{await AfterhoursDevice.forget();saved=null}catch{}setDeviceStatus('Access is not remembered.');}
     if(automatic&&remember)setDeviceStatus('Encrypted access remembered on this browser.');
     tokenInput.value='';$('vaultPassword').value='';if(dialog.open)dialog.close();
-    if(token&&AfterhoursVault.getPlaylists().length)importMetadata({playlists:AfterhoursVault.getPlaylists()},true);rebuild();window.AfterhoursStats?.configure(AfterhoursVault.getStatsSync());
+    if(token&&!pass&&AfterhoursVault.getPlaylists().length)importMetadata({playlists:AfterhoursVault.getPlaylists()},true);rebuild();window.AfterhoursStats?.configure(AfterhoursVault.getStatsSync());
     if(refreshTimer)clearInterval(refreshTimer);
     updateAccessNotice(token);$('refreshVaultAccess').onclick=()=>refreshAccess(token,true);window.AfterhoursRefreshLibrary=()=>refreshAccess(token);if(token)refreshTimer=setInterval(()=>{if(!document.hidden)refreshAccess(token)},60000);if(token&&AfterhoursVault.isStale())setTimeout(()=>refreshAccess(token),50);
     if(token&&AfterhoursVault.getCatalogueRepo()==='afterhours-media'){setDeviceStatus('High-resolution vault connected. Add afterhours-stream to the read-only GitHub token to see all new songs.');toast('High-resolution vault connected; extend token access for new songs.')}else if(!automatic)0 /* your songs appearing says it */;
@@ -205,13 +207,19 @@ $('serverImport').onclick=async()=>{let url=$('manifest').value.trim();$('import
   $('fixVaultAccess').onclick=()=>{$('reconnectVault').click()};
   $('reconnectVault').onclick=()=>{$('settings').close();tokenInput.value='';$('vaultPassword').value='';status.textContent='Enter the passphrase and a read-only token to update your library access.';openDialog()};
   $('forgetDevice').onclick=async()=>{
-   try{await AfterhoursDevice.forget();await AfterhoursVault.forgetIndex()}catch{toast('Could not clear saved access. Clear this website’s data in browser settings.');return}
+   try{await AfterhoursDevice.forget();window.AfterhoursPeople?.forgetPass();await AfterhoursVault.forgetIndex()}catch{toast('Could not clear saved access. Clear this website’s data in browser settings.');return}
    AfterhoursVault.lock();location.reload();
   };
-  form.onsubmit=async e=>{e.preventDefault();const password=$('vaultPassword').value;let token=tokenInput.value.trim();if(!token&&window.AfterhoursSealed&&await AfterhoursSealed.available()){try{token=await AfterhoursSealed.open(password)}catch(err){status.textContent=/passphrase/i.test(err.message)?'Wrong passphrase. Try again.':'Could not open the saved library access.';return}}await unlockWith(password,token,$('vaultRemember').checked);};
-  $('vaultRetry').onclick=async()=>{if(saved)await unlockWith(saved.password,saved.token,true,true)};
+  form.onsubmit=async e=>{e.preventDefault();const password=$('vaultPassword').value;let token=tokenInput.value.trim();if(!token&&window.AfterhoursSealed&&await AfterhoursSealed.available()){submit.disabled=true;status.textContent='Unlocking…';try{token=await AfterhoursSealed.open(password)}catch(err){
+    // Not the owner's passphrase: it may be one the owner gave to somebody.
+    let pass=null;if(/passphrase/i.test(err.message)&&window.AfterhoursPeople)try{pass=await AfterhoursPeople.open(password)}catch{submit.disabled=false;status.textContent='Could not check the passphrase. Check your connection and try again.';return}
+    if(pass)return void await unlockWith(password,pass.token,$('vaultRemember').checked,false,pass);
+    submit.disabled=false;status.textContent=/passphrase/i.test(err.message)?'Wrong passphrase. Try again.':'Could not open the saved library access.';return}}window.AfterhoursPeople?.forgetPass();await unlockWith(password,token,$('vaultRemember').checked);};
+  const restore=async()=>{let pass=null;try{pass=await window.AfterhoursPeople?.restore(saved.password)||null}catch{openDialog();status.textContent='Your saved access could not be checked. Try again when you are online.';$('vaultRetry').disabled=false;return}
+   if(pass===null&&window.AfterhoursPeople?.hasPass()){openDialog();status.textContent='This passphrase no longer opens the library.';return}await unlockWith(saved.password,pass?pass.token:saved.token,true,true,pass)};
+  $('vaultRetry').onclick=async()=>{if(saved)await restore()};
   try{saved=await AfterhoursDevice.load()}catch{setDeviceStatus('Saved access is not available in this browser.')}
-  if(saved){$('vaultRetry').hidden=false;await unlockWith(saved.password,saved.token,true,true)}
+  if(saved){$('vaultRetry').hidden=false;await restore()}
   else{setDeviceStatus('Access is not remembered yet.');openDialog()}
  }catch{}
 })();

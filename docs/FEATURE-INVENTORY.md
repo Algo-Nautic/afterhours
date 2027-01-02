@@ -34,6 +34,7 @@ Taken from the in-app feature list, the module headers and the screens, 26 Decem
 | Statistics | Memory, Your year, Taste DNA, Time Warp, Insight | same names | partly unit |
 | Phone look | Now Playing sheet that follows the finger, colour from the cover, one icon set, folding title bar, tools shelf | `room.js`, `room.css` | unit, browser; iPhone not checked yet |
 | Visual | Void, Galaxy, Lucid, Lyric Lens, Stage, Sleeves | same names | screen |
+| People | A passphrase per person, separate taste and history, shared songs and importer | `people.js`, `stats-worker/people.js` | `tests/people-worker.test.mjs`, `tests/people.test.cjs`, `tests/e2e/people.e2e.mjs` |
 | Security | Unlock, remembered device, sealed token, app keys | `sealed-access.js`, `device-vault.js`, `keychain.js` | unlocking used by every browser check |
 | Data | Backup file, restore, delete | `yearbook.js` | unit |
 
