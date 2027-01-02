@@ -80,7 +80,7 @@ The STATS_BEARER is shared by all your devices, so any of your devices can delet
 Only through your Worker, never from the browser: artist names, recording/release titles and tag words used in lookups, from the Worker's IP with the User-Agent `AfterhoursPersonalMusic/1.0`. No listening counts, timestamps, device ids or secrets.
 
 ### What ListenBrainz sees
-The same foundation as MusicBrainz, and also only through your Worker: the public MusicBrainz id of an artist whose similar artists the Discovery Radar looks up (`/v1/related`). Nothing else; answers are cached for a week.
+The same foundation as MusicBrainz. For the Discovery Radar, only through your Worker: the public MusicBrainz id of an artist whose similar artists the Discovery Radar looks up (`/v1/related`). Nothing else; answers are cached for a week.
 
 ### What LRCLIB sees (automatic lyrics)
 On by default; turn off with **Settings → Lyrics → Find lyrics automatically**. When it is on and a track has no lyrics of its own, the browser asks `lrclib.net` for that recording: artist, title, album and duration, sent from your IP with no cookies or referrer. No ids, listening history or secrets. Results (and "not found" markers) are cached in the IndexedDB database `afterhours-lyrics` on this device only; lyrics you paste stay there too. Switch: localStorage `afterhours:lyrics-online` (`0` = off).
@@ -135,5 +135,7 @@ Nothing until you open Pep videos or a page with their pictures. The pictures co
 ## Outside services for trends and podcasts
 
 `trending.js` and `podcasts.js` ask Apple (`itunes.apple.com`) for charts, podcast searches and episode lists, and Audius (`api.audius.co`) for free songs. Each request carries only the region, the words you searched for or the show's number: no cookies, account or listening history. Previews, covers and episodes load from the host that publishes them, which sees your IP address like any podcast app's host does. Followed shows and places in episodes sync encrypted, the same way as removed songs.
+
+**Picked for you** (`picked.js`) works only when you open New songs, at most once a day when it succeeds. Your browser then asks ListenBrainz (`labs.api.listenbrainz.org`) for artists similar to up to six you play, by their public MusicBrainz ids, and Apple for the songs of up to twelve artists by name, and for the charts. Both see your IP address and those artists, but no account, plays or song list. Songs you turn down are kept on this device only.
 
 **Fresh songs for you** sends up to four style names, such as “hiphop”, to your importer, which asks Jamendo for songs of these styles. Your plays stay on the device. Turn it off in Settings.
