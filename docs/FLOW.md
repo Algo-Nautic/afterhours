@@ -20,6 +20,7 @@ A problem never shows its pattern, hints or answer by itself. You write an idea,
 | File | Does |
 | --- | --- |
 | `audio-focus.js` | One owner of the sound (below) |
+| `reel.js` | The swipe, shared with the Pep feed of Drive |
 | `flow-door.js` | Loads Flow on first use, deep links |
 | `flow/core.js` | Rules without a screen: links, sources, recommendations, sessions, reviews, mastery |
 | `flow/feed.js`, `flow/flow.css` | The feed and its players |

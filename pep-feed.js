@@ -10,24 +10,22 @@
   const left = list.filter(v => !(st.bad || []).includes(v.id)).map(v => ({ v, n: (by[v.by] || 0) * .25 + (mood[v.mood] || 0) * .2 + rnd() * 3 - (seen.has(v.id) ? 20 - Math.min(10, seen.get(v.id) / 60) : 0) })).sort((a, b) => b.n - a.n).map(x => x.v), out = [];
   while (left.length) { const i = left.slice(0, 12).findIndex(v => v.by !== out.at(-1)?.by); out.push(left.splice(Math.max(0, i), 1)[0]); } return out;
  }
- // Pure. Where a swipe goes: dy in pixels (up is negative), v in pixels per millisecond, h the height.
- const swipe = (dy, v, h) => Math.abs(dy) < 24 ? 0 : Math.abs(v) > .45 && Math.sign(v) === Math.sign(dy) || Math.abs(dy) > h * .22 ? (dy < 0 ? 1 : -1) : 0;
  const learn = (taste, v, n) => { const t = { by: { ...taste?.by }, mood: { ...taste?.mood } }; t.by[v.by] = clamp((t.by[v.by] || 0) + n); t.mood[v.mood] = clamp((t.mood[v.mood] || 0) + n * .5); return t; };
- if (typeof module !== 'undefined' && module.exports) module.exports = { order, swipe, learn, REST };
+ if (typeof module !== 'undefined' && module.exports) module.exports = { order, learn, REST };
  if (typeof window === 'undefined') return;
- const O = G.AfterhoursOutside, D = G.AfterhoursDrive, T = G.AfterhoursDriveTalks, V = G.AfterhoursPepVideos; if (!O || !D || !T || !V) return;
+ const O = G.AfterhoursOutside, D = G.AfterhoursDrive, T = G.AfterhoursDriveTalks, V = G.AfterhoursPepVideos, R = G.AfterhoursReel; if (!O || !D || !T || !V || !R) return;
  const HOST = 'https://www.youtube-nocookie.com', KEY = 'pep-feed-v1', st = { seen: [], liked: [], bad: [], taste: {}, sound: true, on: true, ...get(KEY, {}) }; for (const k of ['seen', 'liked', 'bad']) if (!Array.isArray(st[k])) st[k] = [];
  const keep = () => save(KEY, st), calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches, byId = new Map(V.map(v => [v.id, v]));
  const poster = v => `https://i.ytimg.com/vi/${v.id}/${v.tall ? 'oar2' : 'hqdefault'}.jpg`, off = () => G.AfterhoursNetwork?.offline() ?? navigator.onLine === false;
- let mood = '', list = [], at = 0, frame = null, state = -1, time = 0, dur = 0, muted = true, began = 0, live = false, turned = false, moving = false, count = 0, fails = 0, resting = false, wait = 0, hush = 0, refused = false;
+ let mood = '', list = [], at = 0, frame = null, state = -1, time = 0, dur = 0, muted = true, began = 0, live = false, turned = false, moving = false, count = 0, fails = 0, resting = false, enough = false, wait = 0, hush = 0, refused = false;
  const now = () => list[at], F = G.AfterhoursFocus;
  // The sound is the feed's while it is open (audio-focus.js): your music waits, and the lock screen and headset move the videos.
  const own = () => { const v = now(); F.take('pep-feed', { title: v?.title, by: v?.by, art: v && poster(v), quiet: () => tell('pauseVideo'), on: { play: () => { own(); tell('playVideo'); }, pause: () => tell('pauseVideo'), nexttrack: () => go(1), previoustrack: () => go(-1) } }); };
 
  const style = document.createElement('style');
- style.textContent = 'html.pf-on,html.pf-on body{overflow:hidden}#pepFeed{outline:none}#pepFeed[open]{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr)}#pepFeed{overscroll-behavior:none;user-select:none;-webkit-user-select:none}#pepFeed::before{display:none}.pf-haze{position:absolute!important;inset:0;overflow:hidden;pointer-events:none}.pf-glow{position:absolute;inset:-12%;max-width:none;width:124%;height:124%;object-fit:cover;filter:blur(44px) saturate(1.5) brightness(.5);transition:opacity .6s;opacity:.9}'
+ style.textContent = 'html.pf-on,html.pf-on body{overflow:hidden}#pepFeed{outline:none}#pepFeed[open]{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr)}#pepFeed{overscroll-behavior:none;user-select:none;-webkit-user-select:none}#pepFeed::before{display:none}.pf-haze{position:absolute!important;inset:0;overflow:hidden;pointer-events:none}.pf-glow{position:absolute;inset:-12%;max-width:none;width:124%;height:124%;object-fit:cover;filter:blur(44px) saturate(1.5) brightness(.5);transition:opacity .6s;opacity:0}.pf-glow.on{opacity:.9}'
   + '.pf-top{display:flex;align-items:center;gap:8px;padding:calc(6px + env(safe-area-inset-top)) 8px 6px 12px}.pf-moods{flex:1;min-width:0;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;-webkit-mask:linear-gradient(90deg,#000 88%,transparent);mask:linear-gradient(90deg,#000 88%,transparent);padding-right:36px}.pf-moods button{flex:none;min-width:0!important;min-height:44px!important;padding:0 12px!important;background:none!important;color:#ffffffa8!important;font-size:15px!important}.pf-moods button[aria-pressed=true]{color:#fff!important;box-shadow:inset 0 -2px #fff;border-radius:0!important}.pf-top>button{flex:none}'
-  + '.pf-stage{position:relative;overflow:hidden;touch-action:none;container-type:size;cursor:pointer}.pf-strip{position:absolute;inset:0;will-change:transform}.pf-slide{position:absolute;inset:0;display:grid;place-items:center}.pf-slide:nth-child(1){transform:translateY(-100%)}.pf-slide:nth-child(3){transform:translateY(100%)}.pf-box{position:relative;overflow:hidden;border-radius:20px;background:#000;height:min(100cqh,100cqw*16/9);aspect-ratio:9/16;box-shadow:0 20px 70px #0009}.wide>.pf-box{width:min(100cqw,100cqh*16/9);height:auto;aspect-ratio:16/9;border-radius:12px}.pf-box img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.pf-box iframe{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;transition:opacity .25s;pointer-events:none}.pf-box iframe.on{opacity:1}#pepFeed.direct .pf-box iframe{pointer-events:auto}'
+  + '.pf-stage{position:relative;overflow:hidden;touch-action:none;container-type:size;cursor:pointer}.pf-strip{position:absolute;inset:0;will-change:transform}.pf-slide{position:absolute;inset:0;display:grid;place-items:center}.pf-live{pointer-events:none}.pf-live .pf-box{background:none;box-shadow:none}.pf-box{position:relative;overflow:hidden;border-radius:20px;background:#000;height:min(100cqh,100cqw*16/9);aspect-ratio:9/16;box-shadow:0 20px 70px #0009}.wide>.pf-box{width:min(100cqw,100cqh*16/9);height:auto;aspect-ratio:16/9;border-radius:12px}.pf-box img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.pf-box iframe{position:absolute;inset:0;width:100%;height:100%;border:0;opacity:0;transition:opacity .18s;pointer-events:none}.pf-box iframe.on{opacity:1}#pepFeed.direct .pf-live .pf-box,#pepFeed.direct .pf-box iframe{pointer-events:auto}'
   + '.pf-foot{padding:10px 16px calc(12px + env(safe-area-inset-bottom));display:grid;grid-template-columns:minmax(0,1fr);gap:6px;max-width:720px;width:100%;margin:0 auto;box-sizing:border-box}.pf-foot h2{margin:0;font:700 20px/1.2 var(--display,"Space Grotesk",sans-serif);letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pf-by{display:flex;justify-content:space-between;gap:12px;margin:0;font-size:14px;color:#ffffffc4}.pf-by span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pf-by a{flex:none;color:inherit;padding:14px 0 14px 20px;margin:-14px 0}.pf-line{display:block;width:100%;height:24px;margin:0;accent-color:#fff}.pf-acts{display:flex;justify-content:space-between;gap:6px}.pf-acts button{flex:1;min-width:0!important;padding:0 8px!important;white-space:nowrap}.pf-acts [data-pf=like][aria-pressed=true]{background:#ff3d5a}.pf-acts .pop{animation:pf-pop .45s cubic-bezier(.2,1.6,.4,1)}@keyframes pf-pop{40%{transform:scale(1.28)}}#pepFeed .pf-sound{background:#fff;color:#111}'
   + '.pf-rest,.pf-say{display:grid;align-content:center;justify-items:center;gap:16px;padding:24px;text-align:center}.pf-stage>.pf-rest,.pf-stage>.pf-say{position:absolute;inset:0;background:#08080ae8;cursor:default}.pf-rest[hidden],.pf-say[hidden]{display:none}.pf-rest b{font:700 clamp(40px,12vw,84px)/.98 var(--display,"Space Grotesk",sans-serif);letter-spacing:-.04em}.pf-rest p,.pf-say p{margin:0;max-width:30ch;color:#ffffffd0;font-size:16px}'
   + '@media(max-width:360px){.pf-foot{padding-left:10px;padding-right:10px}.pf-acts{gap:4px}.pf-acts button{padding:0 2px!important;font-size:13px!important}}@media(orientation:landscape) and (max-height:520px){#pepFeed[open]{grid-template:auto 1fr/1fr minmax(240px,34vw)}.pf-top{grid-column:2;grid-row:1}.pf-stage{grid-column:1;grid-row:1/3}.pf-foot{grid-column:2;grid-row:2;align-content:end}.pf-foot h2{white-space:normal;font-size:17px}.pf-acts{flex-wrap:wrap}.pf-acts button{flex:1 0 30%}}@media(prefers-reduced-motion:reduce){.pf-acts .pop{animation:none}.pf-box iframe{transition:none}}'
@@ -36,11 +34,11 @@
  document.head.append(style);
  const box = document.createElement('dialog'); box.id = 'pepFeed'; box.className = 'dv-full'; box.tabIndex = -1; box.setAttribute('aria-label', 'Motivation videos');
  const chip = (k, n) => `<button type="button" data-pfm="${k}">${esc(n)}</button>`, slide = '<div class="pf-slide"><div class="pf-box"></div></div>';
- box.innerHTML = `<div class="pf-haze"><img class="pf-glow" alt="" referrerpolicy="no-referrer"></div><div class="pf-top"><div class="pf-moods" role="group" aria-label="Which videos">${chip('', 'For you')}${chip('liked', 'Liked')}${Object.entries(T.feel).map(([k, n]) => chip(k, n)).join('')}${chip('long', 'Long ones')}</div><button type="button" data-pf="close" aria-label="Close">✕</button></div>`
-  + `<div class="pf-stage"><div class="pf-strip">${slide.repeat(3)}</div><div class="pf-rest" hidden><b>Now go<br>do it.</b><p></p><button type="button" class="dv-go" data-pf="mission">Start a mission</button><button type="button" data-pf="more">Keep watching</button></div><div class="pf-say" role="status" hidden><p></p><button type="button" class="dv-go" data-pf="again">Try again</button></div></div>`
+ box.innerHTML = `<div class="pf-haze">${'<img class="pf-glow" alt="" referrerpolicy="no-referrer">'.repeat(2)}</div><div class="pf-top"><div class="pf-moods" role="group" aria-label="Which videos">${chip('', 'For you')}${chip('liked', 'Liked')}${Object.entries(T.feel).map(([k, n]) => chip(k, n)).join('')}${chip('long', 'Long ones')}</div><button type="button" data-pf="close" aria-label="Close">✕</button></div>`
+  + `<div class="pf-stage"><div class="pf-strip">${slide.repeat(3)}<div class="pf-slide pf-live"><div class="pf-box"></div></div></div><div class="pf-rest" hidden><b>Now go<br>do it.</b><p></p><button type="button" class="dv-go" data-pf="mission">Start a mission</button><button type="button" data-pf="more">Keep watching</button></div><div class="pf-say" role="status" hidden><p></p><button type="button" class="dv-go" data-pf="again">Try again</button></div></div>`
   + `<div class="pf-foot"><h2 aria-live="polite"></h2><p class="pf-by"><span></span><a target="_blank" rel="noopener">YouTube</a></p><input class="pf-line" type="range" min="0" max="1" step="1" value="0" aria-label="Position"><div class="pf-acts"><button type="button" data-pf="like"></button><button type="button" data-pf="toggle"></button><button type="button" data-pf="sound"></button><button type="button" data-pf="share">Share</button><button type="button" data-pf="next" aria-label="Next video">Next</button></div></div>`;
  document.body.append(box);
- const q = s => box.querySelector(s), strip = q('.pf-strip'), slides = [...box.querySelectorAll('.pf-slide')], stage = q('.pf-stage'), rest = q('.pf-rest'), say = q('.pf-say'), line = q('.pf-line');
+ const q = s => box.querySelector(s), strip = q('.pf-strip'), slides = [...box.querySelectorAll('.pf-slide:not(.pf-live)')], screen = q('.pf-live'), glows = [...box.querySelectorAll('.pf-glow')], words = [q('.pf-foot h2'), q('.pf-by')], stage = q('.pf-stage'), rest = q('.pf-rest'), say = q('.pf-say'), line = q('.pf-line');
 
  // ---------- YouTube's player, spoken to by its own messages, so none of its code runs in this page ----------
  const tell = (func, ...args) => frame?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args, id: 'pep', channel: 'widget' }), HOST);
@@ -49,7 +47,7 @@
   frame = document.createElement('iframe'); const u = new URL(HOST + '/embed/' + v.id); for (const [k, x] of Object.entries({ enablejsapi: 1, ...(plain ? {} : { autoplay: 1, mute: 1, controls: 0 }), playsinline: 1, rel: 0, iv_load_policy: 3, origin: location.origin })) u.searchParams.set(k, x);
   frame.title = 'Video'; frame.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture'; frame.referrerPolicy = 'strict-origin-when-cross-origin'; frame.tabIndex = -1; frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation');
   const me = frame; frame.addEventListener('load', () => { let n = 0; const hello = () => { if (frame !== me || heard || n++ > 20) return; me.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 'pep', channel: 'widget' }), HOST); setTimeout(hello, 250); }; hello(); });
-  heard = false; frame.src = u.href; slides[1].firstChild.append(frame);
+  heard = false; frame.src = u.href; screen.firstChild.append(frame);
  }
  let heard = false;
  addEventListener('message', e => {
@@ -71,39 +69,46 @@
  const plain = () => { const v = now(); if (!v) return; clearTimeout(wait); live = turned = false; state = -1; frame?.remove(); mount(v, true); frame.classList.add('on'); box.classList.add('direct'); toast('Press play on the video. Sound stays on after that.'); paint(); };
  const broken = code => { const v = now(); if (!v) return; if ([2, 100, 101, 150].includes(code)) { st.bad = [v.id, ...st.bad.filter(x => x !== v.id)].slice(0, 200); keep(); } if (++fails > 3) return trouble('The videos don’t load right now.'); pass(v); };
  // Passing one over waits for a swipe that is still going on, and does not count as watched.
- const pass = v => { if (!box.open || now() !== v) return; if (moving || grip) return void setTimeout(pass, 60, v); count--; go(1); };
+ const pass = v => { if (!box.open || now() !== v) return; if (moving || roll.held()) return void setTimeout(pass, 60, v); count--; go(1); };
  const trouble = text => { clearTimeout(wait); q('.pf-say p').textContent = text; say.hidden = false; };
  const show = () => { if (!moving && live) frame?.classList.add('on'); };
 
- // ---------- the strip: the picture of the one before, the player, the picture of the next ----------
+ // ---------- the strip: the pictures of the one before, this one and the next, and over them the player (reel.js moves it) ----------
+ // A swipe turns the three around, so what you see is never loaded again. The player cannot move in the page without starting over,
+ // so it has a place of its own: it leaves with the video it showed and comes back when the next one stands still.
  const pic = (el, v) => { const b = el.firstChild; el.classList.toggle('wide', !!v?.long); let i = b.querySelector('img'); if (!v) return i?.remove(); if (!i) { i = document.createElement('img'); i.alt = ''; i.referrerPolicy = 'no-referrer'; i.draggable = false; b.prepend(i); } const u = poster(v); if (i.getAttribute('src') !== u) i.src = u; };
- function lay() { pic(slides[0], list[at - 1]); pic(slides[1], now()); pic(slides[2], list[at + 1]); strip.style.transform = ''; const v = now(), g = q('.pf-glow'); if (v && g.getAttribute('src') !== poster(v)) g.src = poster(v); const n = list[at + 2]; if (n) new Image().src = poster(n); }
+ const put = (el, n) => { el.style.transform = n ? `translateY(${n * 100}%)` : ''; };
+ const place = () => slides.forEach((e, i) => { put(e, i - 1); e.classList.toggle('now', i === 1); });
+ function light() { const v = now(), on = glows.find(g => g.classList.contains('on')); if (!v || on?.getAttribute('src') === poster(v)) return; const g = glows.find(g => g !== on); g.onload = () => { on?.classList.remove('on'); g.classList.add('on'); }; g.src = poster(v); }
+ function settle() { put(screen, 0); screen.classList.toggle('wide', !!now()?.long); light(); const n = list[at + 2]; if (n) new Image().src = poster(n); }
+ function lay() { roll.still(); moving = false; place(); slides.forEach((e, i) => pic(e, list[at + i - 1])); settle(); }
  function begin() {
   const v = now(); if (!v) return; state = -1; time = dur = 0; live = false; turned = false; clearTimeout(hush); hush = 0; say.hidden = true; frame?.classList.remove('on'); if (off()) return trouble('You’re offline. Videos need a connection.');
   st.seen = [v.id, ...st.seen.filter(x => x !== v.id)].slice(0, 600); keep(); box.classList.remove('direct'); if (frame) tell('loadVideoById', v.id); else mount(v);
   clearTimeout(wait); wait = setTimeout(() => { if (!box.open || live) return; heard ? (tell('playVideo'), paint()) : trouble('YouTube doesn’t answer. Check the connection.'); }, 9000); paint();
  }
  const score = n => { const v = now(); if (v) { st.taste = learn(st.taste, v, n); keep(); } };
- async function go(d, from = 0) {
-  if (moving || resting || !list[at + d]) return slideTo(0, from); if (d > 0 && live && state !== 0 && Date.now() - began < 3000) score(-1); moving = true; at += d; if (d > 0) count++;
-  const stop = d > 0 && count >= REST; if (!stop) begin(); else { clearTimeout(hush); clearTimeout(wait); hush = 0; frame?.classList.remove('on'); tell('pauseVideo'); state = 2; live = turned = false; time = dur = 0; }
-  await slideTo(-d, from); moving = false; lay(); if (!box.open) return; if (stop) { resting = true; count = 0; q('.pf-rest p').textContent = REST + ' videos. That’s plenty of fuel for one thing you’ve been putting off.'; rest.hidden = false; rest.querySelector('button').focus({ preventScroll: true }); } else show(); paint();
+ const go = d => void roll.go(d);
+ // The next one is the current one from here on, and begins to load while it still comes in.
+ function turn(d) {
+  if (d > 0 && live && state !== 0 && Date.now() - began < 3000) score(-1); moving = true; at += d; if (d > 0) count++; d > 0 ? slides.push(slides.shift()) : slides.unshift(slides.pop()); place(); pic(slides[1 + d], list[at + d]); put(screen, -d);
+  if (d > 0 && count >= REST) { enough = true; clearTimeout(hush); clearTimeout(wait); hush = 0; frame?.classList.remove('on'); tell('pauseVideo'); state = 2; live = turned = false; time = dur = 0; paint(); } else begin();
+  if (!calm()) for (const e of words) e.animate([{ opacity: 0, transform: `translateY(${d * 12}px)` }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
  }
- const slideTo = (to, from) => { const h = stage.clientHeight; if (calm() || !to && !from) { strip.style.transform = ''; return Promise.resolve(); } const a = strip.animate([{ transform: `translateY(${from}px)` }, { transform: `translateY(${to * h}px)` }], { duration: to ? 260 : 180, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' }); return a.finished.catch(() => {}).then(() => { strip.style.transform = to ? `translateY(${to * h}px)` : ''; a.cancel(); }); };
+ function arrived() {
+  moving = false; settle(); if (!box.open) return; if (enough) { enough = false; resting = true; count = 0; q('.pf-rest p').textContent = REST + ' videos. That’s plenty of fuel for one thing you’ve been putting off.'; rest.hidden = false; rest.querySelector('button').focus({ preventScroll: true }); } else show(); paint();
+ }
 
  // ---------- fingers, wheel and keys ----------
- let grip = null, tapAt = 0, tapTimer = 0;
+ const roll = R.reel({ root: box, strip, mouse: true, calm, turn, arrived, size: () => stage.clientHeight, can: d => !resting && !enough && !!list[at + d], skip: e => !!e.closest('.pf-moods,input,.pf-rest,.pf-say'), drag: n => { const o = n ? String(Math.max(0, 1 - Math.abs(n) * 2.2)) : ''; for (const e of words) e.style.opacity = o; } });
+ let tapAt = 0, tapTimer = 0;
  const hot = e => e.target.closest('button,a,input,.pf-rest,.pf-say');
- stage.addEventListener('pointerdown', e => { if (hot(e) || moving || e.button) return; grip = { id: e.pointerId, x: e.clientX, y: e.clientY, last: e.clientY, t: e.timeStamp, v: 0, dy: 0 }; try { stage.setPointerCapture(e.pointerId); } catch {} });
- stage.addEventListener('pointermove', e => { if (!grip || e.pointerId !== grip.id) return; const dt = e.timeStamp - grip.t; if (dt > 0) { grip.v = .6 * (e.clientY - grip.last) / dt + .4 * grip.v; grip.last = e.clientY; grip.t = e.timeStamp; } grip.dy = e.clientY - grip.y; const edge = !list[at + (grip.dy < 0 ? 1 : -1)]; if (Math.abs(grip.dy) > 6) strip.style.transform = `translateY(${edge ? grip.dy * .25 : grip.dy}px)`; });
+ stage.addEventListener('click', e => { if (!hot(e)) tap(); });
  // Safari scrolls the page behind a dialog whatever touch-action says, and then takes the finger away from us.
  box.addEventListener('touchmove', e => { if (!e.target.closest?.('.pf-moods,input')) e.preventDefault(); }, { passive: false });
- const drop = e => { if (!grip || e.pointerId !== grip.id) return; const g = grip; grip = null; if (e.type === 'pointercancel') return void slideTo(0, g.dy); if (Math.abs(g.dy) < 10 && Math.abs(e.clientX - g.x) < 10) { strip.style.transform = ''; return tap(); } const held = e.timeStamp - g.t > 90, d = swipe(g.dy, held ? 0 : g.v, stage.clientHeight); d ? go(d, g.dy) : slideTo(0, list[at + (g.dy < 0 ? 1 : -1)] ? g.dy : g.dy * .25); };
- stage.addEventListener('pointerup', drop); stage.addEventListener('pointercancel', drop);
  function tap() { const t = Date.now(); if (t - tapAt < 300) { clearTimeout(tapTimer); tapAt = 0; return like(true); } tapAt = t; if (refused && muted && st.sound && state === 1 && !hush) return voice(true); tapTimer = setTimeout(toggle, 300); } // the first tap on a silent video is for its sound
- let wheelAt = 0; box.addEventListener('wheel', e => { if (e.target.closest('.pf-moods')) return; e.preventDefault(); if (Math.abs(e.deltaY) < 12 || e.timeStamp - wheelAt < 650) return; wheelAt = e.timeStamp; go(e.deltaY > 0 ? 1 : -1); }, { passive: false });
  // On the document: a button that turns grey while a video loads drops the focus, and the keys must go on working.
- document.addEventListener('keydown', e => { if (!box.open) return; e.stopPropagation(); if (e.target.closest('input') && !/^Arrow(Up|Down)$/.test(e.key) || e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key; if (k === 'ArrowDown' || k === 'j') go(1); else if (k === 'ArrowUp' || k === 'k') go(-1); else if (k === ' ' && !e.target.closest('button,a')) toggle(); else if (k === 'l') like(); else if (k === 'm') sound(); else return; e.preventDefault(); }, true);
+ document.addEventListener('keydown', e => { if (!box.open) return; e.stopPropagation(); if (e.target.closest('input') && !/^Arrow(Up|Down)$/.test(e.key) || e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key; if (e.repeat && moving) return e.preventDefault(); if (k === 'ArrowDown' || k === 'j') go(1); else if (k === 'ArrowUp' || k === 'k') go(-1); else if (k === ' ' && !e.target.closest('button,a')) toggle(); else if (k === 'l') like(); else if (k === 'm') sound(); else return; e.preventDefault(); }, true);
  const toggle = () => { if (!box.open || resting) return; state === 1 || state === 3 ? tell('pauseVideo') : tell('playVideo'); };
  function like(only) { const v = now(); if (!v) return; const had = st.liked.includes(v.id); if (had && only) return pop(); st.liked = had ? st.liked.filter(x => x !== v.id) : [v.id, ...st.liked].slice(0, 300); score(had ? -3 : 3); paint(); if (!had) pop(); }
  const pop = () => { const b = q('[data-pf=like]'); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); navigator.vibrate?.(12); };
@@ -119,18 +124,18 @@
   for (const b of box.querySelectorAll('[data-pfm]')) b.setAttribute('aria-pressed', String(b.dataset.pfm === mood));
  }
  const pool = m => m === 'liked' ? st.liked.map(id => byId.get(id)).filter(Boolean) : m === 'long' ? order(V.filter(v => v.long), st) : order(V.filter(v => !v.long && (!m || v.mood === m)), st);
- function load(m, id) { mood = m; list = pool(m); if (id && byId.has(id)) list = [byId.get(id), ...list.filter(v => v.id !== id)]; at = 0; resting = false; rest.hidden = true; say.hidden = true; if (!list.length) { clearTimeout(wait); frame?.remove(); frame = null; state = -1; live = false; time = dur = 0; } lay(); begin(); paint(); }
+ function load(m, id) { mood = m; list = pool(m); if (id && byId.has(id)) list = [byId.get(id), ...list.filter(v => v.id !== id)]; at = 0; resting = enough = false; rest.hidden = true; say.hidden = true; if (!list.length) { clearTimeout(wait); frame?.remove(); frame = null; state = -1; live = false; time = dur = 0; } lay(); begin(); paint(); }
  function open({ mood: m = '', id } = {}) {
   if (!D.on()) return; if (!box.open) { own(); G.AfterhoursPepRadio?.stop(); O.close({ back: false }); if (F.waiting() === 'outside') F.forget(); count = 0; fails = 0; muted = true; refused = false; box.showModal(); box.focus({ preventScroll: true }); document.documentElement.classList.add('pf-on'); } load(m, id);
   q('.pf-moods').scrollLeft = 0;
  }
  box.addEventListener('click', e => {
-  const m = e.target.closest('[data-pfm]')?.dataset.pfm, k = e.target.closest('[data-pf]')?.dataset.pf; if (m !== undefined) return moving ? undefined : load(m);
+  const m = e.target.closest('[data-pfm]')?.dataset.pfm, k = e.target.closest('[data-pf]')?.dataset.pf; if (m !== undefined) return load(m);
   if (k === 'close') shut(); else if (k === 'like') like(); else if (k === 'toggle') toggle(); else if (k === 'sound') sound(); else if (k === 'share') void share(); else if (k === 'next') go(1);
   else if (k === 'more') { resting = false; rest.hidden = true; begin(); } else if (k === 'mission') { F.forget(); shut(); D.open('mission'); } else if (k === 'again') { fails = 0; frame?.remove(); frame = null; begin(); }
  });
  line.addEventListener('input', () => { time = +line.value; tell('seekTo', time, true); });
- const leave = () => { document.documentElement.classList.remove('pf-on'); clearTimeout(wait); clearTimeout(hush); clearTimeout(tapTimer); hush = 0; frame?.remove(); frame = null; state = -1; live = false; moving = false; grip = null; box.classList.remove('direct'); D.again(); F.give('pep-feed'); };
+ const leave = () => { document.documentElement.classList.remove('pf-on'); clearTimeout(wait); clearTimeout(hush); clearTimeout(tapTimer); hush = 0; frame?.remove(); frame = null; state = -1; live = false; moving = enough = false; roll.still(); box.classList.remove('direct'); D.again(); F.give('pep-feed'); };
  const shut = () => { if (box.open) { box.close(); leave(); } }; box.addEventListener('close', () => { if (!box.open) leave(); }); // Escape closes it without us
 
  // ---------- the ways in ----------
