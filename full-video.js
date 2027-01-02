@@ -80,7 +80,8 @@
  box.addEventListener('close', () => { ask++; unmount(); pic.replaceChildren(); F.give(ME); });
  box.addEventListener('keydown', e => { if (e.key !== 'Escape') e.stopPropagation(); }); // not for the player's shortcuts
  q('.fv-x').addEventListener('click', () => box.close()); other.addEventListener('click', () => { foot(true); field.focus(); });
- form.addEventListener('submit', e => { e.preventDefault(); const x = idOf(field.value); if (!x) { toast('That is not a YouTube video link'); return field.focus(); } keep(song, x, true); ask++; field.value = ''; mount(x); });
+ form.noValidate = true; field.addEventListener('input', () => field.setCustomValidity('')); // said at the field: a toast would be under this window
+ form.addEventListener('submit', e => { e.preventDefault(); const x = idOf(field.value); if (!x) { field.setCustomValidity('That is not a YouTube video link'); return field.reportValidity(); } keep(song, x, true); ask++; field.value = ''; mount(x); });
 
  // ---------- the icon ----------
  const button = D.createElement('button'); button.type = 'button'; button.className = 'fv-open'; button.innerHTML = ICON; button.title = 'Full video on YouTube'; button.setAttribute('aria-label', 'Full video on YouTube');
