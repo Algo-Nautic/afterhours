@@ -49,23 +49,25 @@
  }
  // The next video gets its first bytes while you watch this one, so a swipe starts at once. Not when saving data.
  function warm(x) { const v = pool.find(p => !p.dataset.id); if (!v || !x?.ia && !x?.url || saver() || offline()) return; v.dataset.id = x.id; v.preload = 'metadata'; v.muted = true; v.src = x.ia ? `https://archive.org/download/${x.ia}/${x.ia}.mp4` : x.url; v.load(); }
- const cool = not => { for (const v of pool) if (v.dataset.id && v.dataset.id !== not) wash(v); };
+ const cool = not => { for (const v of pool) if (v.dataset.id && v.dataset.id !== not && !leaving.some(p => p.el === v)) wash(v); };
  // YouTube's own player in its own frame, asked by messages. Nothing is laid over it and its controls stay: those are its rules.
+ // Fingers go through it to the feed, or a swipe over the picture would be lost in it. It takes them itself only when you tapped and the
+ // phone refused (then a tap inside it is what helps), in full screen, and when asked to under More. Never because it loads slowly.
  const YT = 'https://www.youtube-nocookie.com';
  function tube(x, spot, hear, auto) {
-  const s = { at: placeOf(x), dur: x.secs, state: -1, muted: !sound, rate: st.rate }; let up = false, dead = false, knock = 0, refused = false, told = 0;
+  const s = { at: placeOf(x), dur: x.secs, state: -1, muted: !sound, rate: st.rate }; let up = false, dead = false, knock = 0, refused = false, told = 0, asked = false;
   // A phone may refuse a start with sound that no tap asked for. Then it plays without, and the sound button says so.
   const silent = () => { if (dead || s.state === 1 || s.state === 3 || s.muted) return; refused = s.muted = true; told = NOW(); cmd('mute'); cmd('playVideo'); hear('refused'); };
   const q = new URLSearchParams({ enablejsapi: '1', playsinline: '1', rel: '0', autoplay: '1', origin: location.origin, start: String(Math.floor(s.at)), ...(sound ? {} : { mute: '1' }), ...(st.captions ? { cc_load_policy: '1' } : {}), ...(x.list ? { list: x.list, listType: 'playlist' } : {}) });
-  const f = h('iframe', { src: `${YT}/embed/${x.list ? 'videoseries' : x.yt}?${q}`, title: x.title, allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin' }); spot.append(f);
+  const f = h('iframe', { src: `${YT}/embed/${x.list ? 'videoseries' : x.yt}?${q}`, title: x.title, allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin' }); spot.append(f); const own = on => f.classList.toggle('own', on); const stuck = ms => setTimeout(() => { if (!dead && s.state !== 1 && s.state !== 3) { own(true); hear('press'); } }, ms); if (!auto) stuck(4000);
   const post = m => { try { f.contentWindow?.postMessage(JSON.stringify({ id: 'flow', channel: 'widget', ...m }), YT); } catch {} }, cmd = (func, ...args) => post({ event: 'command', func, args });
   const listen = e => {
    if (e.source !== f.contentWindow || e.origin !== YT) return; let m; try { m = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch { return; } if (!m || typeof m !== 'object') return;
    if (!up) { up = true; clearInterval(knock); if (auto) setTimeout(silent, 1800); for (const n of ['onStateChange', 'onError']) cmd('addEventListener', n); if (s.rate !== 1) cmd('setPlaybackRate', s.rate); } if (m.event === 'onError') return hear('error', +m.info); const i = m.info; if (!i || typeof i !== 'object') return; const was = s.state, mute = s.muted;
    if (Number.isFinite(i.currentTime)) s.at = i.currentTime; if (i.duration > 0) s.dur = i.duration; if (typeof i.muted === 'boolean' && NOW() - told > 700) s.muted = i.muted; /* a report from before your tap must not undo it */ if (i.playbackRate > 0) s.rate = i.playbackRate; if (Number.isInteger(i.playerState)) s.state = i.playerState;
-   if (s.state !== was) hear(s.state === 0 ? 'ended' : s.state === 1 ? 'playing' : s.state === 2 ? 'pause' : 'waiting'); else if (s.muted !== mute) hear('volumechange'); else hear('time');
+   if (s.state !== was && s.state === 1 && !asked) own(false); if (s.state !== was) hear(s.state === 0 ? 'ended' : s.state === 1 ? 'playing' : s.state === 2 ? 'pause' : 'waiting'); else if (s.muted !== mute) hear('volumechange'); else hear('time');
   }; addEventListener('message', listen); knock = setInterval(() => post({ event: 'listening' }), 400); f.addEventListener('load', () => post({ event: 'listening' }));
-  return { el: f, tube: true, captions: true, play: () => cmd('playVideo'), pause: () => cmd('pauseVideo'), seek: t => { s.at = Math.max(0, t); cmd('seekTo', s.at, true); hear('time'); }, rate: r => { s.rate = r; cmd('setPlaybackRate', r); }, refused: () => refused, mute: m => { refused = false; told = NOW(); s.muted = m; cmd(m ? 'mute' : 'unMute'); }, at: () => s.at, length: () => s.dur, playing: () => s.state === 1 || s.state === 3, waiting: () => s.state === 3, muted: () => s.muted, cc: null, pip: null, inPip: () => false, end() { if (dead) return; dead = true; clearInterval(knock); removeEventListener('message', listen); f.remove(); } };
+  return { el: f, tube: true, captions: true, play: () => { cmd('playVideo'); stuck(1200); }, pause: () => cmd('pauseVideo'), seek: t => { s.at = Math.max(0, t); cmd('seekTo', s.at, true); hear('time'); }, rate: r => { s.rate = r; cmd('setPlaybackRate', r); }, refused: () => refused, mute: m => { const was = s.state; refused = false; told = NOW(); s.muted = m; cmd(m ? 'mute' : 'unMute'); if (!m && was === 1) stuck(900); }, hand() { asked = true; own(true); }, at: () => s.at, length: () => s.dur, playing: () => s.state === 1 || s.state === 3, waiting: () => s.state === 3, muted: () => s.muted, cc: null, pip: null, inPip: () => false, end() { if (dead) return; dead = true; clearInterval(knock); removeEventListener('message', listen); f.remove(); } };
  }
 
  // ---------- the frame ----------
@@ -76,7 +78,7 @@
  const TABS = [['foryou', 'For you'], ['pep', 'Pep'], ['dsa', 'LeetCode'], ['design', 'System Design']];
  const tabs = h('div', { class: 'ff-tabs', role: 'tablist', 'aria-label': 'Channel' }, TABS.map(([k, n]) => h('button', { type: 'button', role: 'tab', 'data-ch': k, onclick: () => channel(k) }, n)));
  const second = h('div', { class: 'ff-second' }), top = h('header', { class: 'ff-top' }, h('div', { class: 'ff-bar' }, btn('Back to music', 'close', () => close()), tabs, btn('Your progress', 'me', () => G.AfterhoursFlowYou.open())), second);
- const list = h('div', { class: 'ff-feed', tabindex: '0', 'aria-label': 'Feed. Arrow down for the next one' }), line = h('input', { type: 'range', class: 'ff-range', min: '0', max: '1', step: '0.1', value: '0', 'aria-label': 'Position' }), bubble = h('output', { class: 'ff-time', 'aria-hidden': 'true' }), foot = h('div', { class: 'ff-foot', hidden: true }, line, bubble), timebar = h('i', { class: 'ff-session', 'aria-hidden': 'true' }), live = h('p', { class: 'ff-live', role: 'status' }), told_ = h('p', { class: 'ff-told', 'aria-live': 'polite' });
+ const track = h('div', { class: 'ff-track' }), list = h('div', { class: 'ff-feed', tabindex: '0', 'aria-label': 'Feed. Arrow down for the next one' }, track), line = h('input', { type: 'range', class: 'ff-range', min: '0', max: '1', step: '0.1', value: '0', 'aria-label': 'Position' }), bubble = h('output', { class: 'ff-time', 'aria-hidden': 'true' }), foot = h('div', { class: 'ff-foot', hidden: true }, line, bubble), timebar = h('i', { class: 'ff-session', 'aria-hidden': 'true' }), live = h('p', { class: 'ff-live', role: 'status' }), told_ = h('p', { class: 'ff-told', 'aria-live': 'polite' });
  const box = h('dialog', { id: 'flowFeed', class: 'ff', 'aria-label': 'Flow' }, list, top, timebar, foot, live, told_); D.body.append(box);
  // A sheet over the feed: details, notes, progress. A dialog of its own, so focus and Escape are right by themselves.
  const sheetBody = h('div', { class: 'ff-sheet-body' }), sheetTitle = h('h2', { id: 'ffSheetTitle' }), sheet = h('dialog', { class: 'ff-sheet', 'aria-labelledby': 'ffSheetTitle' }, h('header', null, sheetTitle, btn('Close', 'close', () => sheet.close())), sheetBody); D.body.append(sheet); let sheetEnd = null;
@@ -84,19 +86,19 @@
  sheet.addEventListener('close', () => { const f = sheetEnd; sheetEnd = null; f?.(); sheetBody.replaceChildren(); list.focus({ preventScroll: true }); again(); }); sheet.addEventListener('click', e => { if (e.target === sheet) sheet.close(); }); sheet.addEventListener('keydown', e => e.stopPropagation());
 
  // ---------- the list ----------
- let feed = [], at = -1, sound = true, player = null, live_ = null, seed = 1, session = null, opened = false, calmT = 0, fire = false, aim = -1, aimed = 0, holding = false, pushed = false;
- const shells = () => list.children, cur = () => feed[at], known = new Map(); // index → what mount() made
+ let feed = [], at = -1, sound = true, player = null, live_ = null, seed = 1, session = null, opened = false, calmT = 0, fire = false, holding = false, pushed = false, turnedAt = 0, later = false, leaving = [];
+ const shells = () => track.children, cur = () => feed[at], known = new Map(); // index → what mount() made
  function fillUp(n = 12) {
   const more = fire ? [] : C.plan({ items: items(), state: st, channel: st.channel, mode: session.mode, now: NOW(), seed: seed + feed.length, n, before: feed, pep: pepOn() }); if (!feed.length && more[0]?.yt && more[0].channel === 'pep') { const i = more.findIndex(x => x.ia), talk = i < 0 && C.plan({ items: items().filter(x => x.ia && !st.hidden[x.id] && (!st.pepTopic || x.topic === st.pepTopic)), state: st, channel: 'pep', mode: session.mode, now: NOW(), seed, n: 1, before: [], pep: true }).find(x => x.ia); if (i > 0) more.unshift(...more.splice(i, 1)); else if (talk) more.unshift(talk); } for (const x of more) push(x); // begin with one that may start by itself
   if (!more.length && feed.at(-1)?.kind !== 'end') push({ id: 'end', kind: 'end', channel: '', why: '' });
  }
- const push = (x, i = feed.length) => { const e = h('section', { class: 'ff-slide k-' + x.kind + (/quiz|end/.test(x.kind) || x.kind === 'design' && !x.sim.live ? ' untimed' : '') }); feed.splice(i, 0, x); list.insertBefore(e, shells()[i] || null); };
+ const push = (x, i = feed.length) => { const e = h('section', { class: 'ff-slide k-' + x.kind + (/quiz|end/.test(x.kind) || x.kind === 'design' && !x.sim.live ? ' untimed' : '') }); e.hidden = true; feed.splice(i, 0, x); track.insertBefore(e, shells()[i] || null); };
  function start(first) {
-  leave(); for (const k of [...known.keys()]) unmount(k); feed = []; at = -1; list.replaceChildren(); list.scrollTop = 0; seed = (NOW() / 1000) | 0; if (!session || session.mode !== st.mode) session = { mode: st.mode, from: NOW(), spent: 0, learned: 0, asked: 0, right: 0, over: false };
+  leave(); for (const k of [...known.keys()]) unmount(k); feed = []; at = -1; reel.still(); track.replaceChildren(); seed = (NOW() / 1000) | 0; if (!session || session.mode !== st.mode) session = { mode: st.mode, from: NOW(), spent: 0, learned: 0, asked: 0, right: 0, over: false };
   if (fire) { const f = items().filter(x => x.channel === 'pep' && !st.hidden[x.id] && (x.fire || x.mine)), by = x => st.seen[x.id]?.at || 0; f.sort((a, b) => by(a) - by(b) || C.key(NOW()).split('').reduce((n, c) => n * 31 + c.charCodeAt(0) | 0, a.id.length) - C.key(NOW()).split('').reduce((n, c) => n * 31 + c.charCodeAt(0) | 0, b.id.length)); const i = f.findIndex(x => !x.yt && !x.list); if (i > 0) f.unshift(...f.splice(i, 1)); for (const x of f.slice(0, 60)) push({ ...x, why: '' }); }
-  else { if (first) push({ ...first, why: first.why || '' }); fillUp(); } paintTop(); go(0, true);
+  else { if (first) push({ ...first, why: first.why || '' }); fillUp(); } paintTop(); go(0);
  }
- function channel(k) { if (fire || st.channel !== k || session?.mode === 'pep') { fire = false; if (st.mode === 'pep' && k !== 'pep') st.mode = 'open'; st.channel = k; keep(); start(); } else list.scrollTo({ top: 0, behavior: still.matches ? 'instant' : 'smooth' }); }
+ function channel(k) { if (fire || st.channel !== k || session?.mode === 'pep') { fire = false; if (st.mode === 'pep' && k !== 'pep') st.mode = 'open'; st.channel = k; keep(); start(); } else go(0); }
  function paintTop() {
   for (const b of tabs.children) { const on = b.dataset.ch === (st.mode === 'pep' ? 'pep' : st.channel); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; if (b.dataset.ch === 'pep') b.hidden = !pepOn(); if (on && opened) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
   const pep = st.channel === 'pep' || st.mode === 'pep', n = second.scrollLeft;
@@ -120,22 +122,31 @@
  function unmount(i) { known.get(i)?.end?.(); known.delete(i); shells()[i]?.replaceChildren(); }
  const around = i => { for (const k of [...known.keys()]) if (Math.abs(k - i) > 1) unmount(k); for (const k of [i, i + 1, i - 1]) mount(k); };
  const screenOf = () => known.get(at)?.stage?.querySelector('.ff-screen');
- function leave() { if (player) { note(); const p = player; player = null; p.end(); } known.get(at)?.sleep?.(); live_ = null; }
- // You are on screen i now.
- function go(i, now) {
-  i = Math.max(0, Math.min(feed.length - 1, i)); aim = now ? -1 : i; if (!now) aimed = NOW(); if (now || Math.abs(list.scrollTop - i * list.clientHeight) > 2) { if (now) { if (list.scrollTop !== i * list.clientHeight) list.scrollTo({ top: i * list.clientHeight, behavior: 'instant' }); } else return list.scrollTo({ top: i * list.clientHeight, behavior: still.matches ? 'instant' : 'smooth' }); } if (i === at) return;
-  leave(); at = i; around(i); [...shells()].forEach((e, k) => { e.inert = k !== i; }); const x = cur(), m = known.get(i); set(told_, x?.title || x?.q?.q || 'The end'); if (!x) return;
-  if (x.kind !== 'end' && x.kind !== 'quiz') { const s = st.seen[x.id] ||= { n: 0, at: 0 }; s.n++; s.at = NOW(); keep(true); } m.live?.(); live_ = m.line?.() || null; if (feed.length - i < 5 && cur().kind !== 'end' && !session.over) fillUp(8);
-  box.classList.toggle('ff-tube', !!(x.yt || x.list)); if (x.kind === 'video' && (!(x.yt || x.list) || x.channel === 'pep') && !saver()) begin(true); again(); calm();
-  clearTimeout(go.t); go.t = setTimeout(() => { const n = feed[at + 1]; if (box.open && n?.kind === 'video') warm(n); }, 1500);
+ // soft: you swiped on. It falls silent at once and keeps its last picture until it is out of sight.
+ const gone = () => { for (const p of leaving.splice(0)) p.end(); };
+ function leave(soft) { gone(); if (player) { note(); const p = player; player = null; if (soft) { p.pause(); leaving.push(p); } else p.end(); } known.get(at)?.sleep?.(); live_ = null; }
+ const place = () => [...shells()].forEach((e, k) => { const near = Math.abs(k - at) <= 1; e.hidden = !near; if (near) e.style.transform = k === at ? '' : `translateY(${(k - at) * 100}%)`; e.inert = k !== at; });
+ // To screen i: one further moves the strip (reel.js), anything else is simply there.
+ function go(i) { i = Math.max(0, Math.min(feed.length - 1, i)); if (i === at) return; if (at >= 0 && Math.abs(i - at) === 1) return void reel.go(i - at); reel.still(); turnTo(i); arrived(); }
+ // Screen i is the one you are on from here, while it still comes in. What can wait for it to stand still does: arrived().
+ function turnTo(i, soft) {
+  const quick = soft && NOW() - turnedAt < 260; turnedAt = NOW(); leave(soft); at = i; if (feed.length - i < 3) more_(); mount(i); place(); shells()[i].classList.remove('on', 'busy'); const x = cur(), m = known.get(i); set(told_, x?.title || x?.q?.q || 'The end'); if (!x) return;
+  if (x.kind !== 'end' && x.kind !== 'quiz') { const s = st.seen[x.id] ||= { n: 0, at: 0 }; s.n++; s.at = NOW(); keep(true); } m.live?.(); live_ = m.line?.() || null;
+  box.classList.toggle('ff-tube', !!(x.yt || x.list)); later = x.kind === 'video' && (!(x.yt || x.list) || x.channel === 'pep') && !saver(); if (later && !quick) { if (soft && (x.yt || x.list)) requestAnimationFrame(() => requestAnimationFrame(() => { if (later && at === i && box.open) begin(true); })); /* making that player is slow: the motion goes first */ else begin(true); } again(); calm();
  }
+ const more_ = () => { if (cur() && cur().kind !== 'end' && !session.over) fillUp(8); };
+ function arrived() {
+  gone(); if (!box.open || at < 0) return; if (feed.length - at < 5) more_(); around(at); place(); if (later) { later = false; begin(true); }
+  const far = feed[at + 2]; if (far?.kind === 'video' && poster(far) && !saver()) new Image().src = poster(far); clearTimeout(go.t); go.t = setTimeout(() => { const n = feed[at + 1]; if (box.open && n?.kind === 'video') warm(n); }, 1500);
+ }
+ const reel = G.AfterhoursReel.reel({ root: list, strip: track, size: () => list.clientHeight, can: d => !!feed[at + d], turn: d => turnTo(at + d, true), arrived, calm: () => still.matches, skip: e => !!e.closest('input,textarea,select') });
  // auto: it starts because you swiped, not because you pressed play.
  function begin(auto = false) {
-  const x = cur(); if (x?.kind !== 'video' || player) return; const spot = screenOf(); if (!spot) return; const msg = t => { const p = shells()[at].querySelector('.ff-msg'); p.hidden = !t; set(p, t || ''); }; if (offline() && !x.own) return msg('You’re offline. Videos need a connection; lessons don’t.'); msg(''); if (!(x.yt || x.list)) cool(x.id);
+  const x = cur(); if (x?.kind !== 'video' || player) return; later = false; leaving = leaving.filter(p => p.id !== x.id || void p.end()); const spot = screenOf(); if (!spot) return; const msg = t => { const p = shells()[at].querySelector('.ff-msg'); p.hidden = !t; set(p, t || ''); }; if (offline() && !x.own) return msg('You’re offline. Videos need a connection; lessons don’t.'); msg(''); if (!(x.yt || x.list)) cool(x.id);
   let told = 0; const make = x.yt || x.list ? tube : direct; const p = make(x, spot, (e, code) => { if (player !== p) return; const s = shells()[at]; s.classList.toggle('on', p.playing()); s.classList.toggle('busy', p.waiting());
    if (e === 'error') { s.classList.remove('on', 'busy'); msg(offline() ? 'You’re offline. Videos need a connection; lessons don’t.' : x.own ? 'This file is not in this browser any more.' : /^(101|150|153)$/.test(code) ? 'Its maker lets it play on YouTube only.' : 'This video didn’t load. Swipe on, or open it at its source under More.'); player = null; p.end(); X.give('flow', { resume: true }); again(); return; }
-   if (e === 'silenced' || e === 'blocked') { if (e === 'silenced') sound = false; else s.classList.remove('on'); again(); } if (e === 'refused') again(); if (p.tube && e === 'volumechange' && !p.refused()) sound = !p.muted();
-   if (e !== 'time') { own(); again(); calm(); } else { scrub(); if (NOW() - told > 5000) { told = NOW(); note(); } } if (e === 'ended') { note(true); s.classList.remove('on'); if (fire) go(at + 1); } }, auto); player = p; p.mute(!sound); p.rate(st.rate); if (!p.tube) p.play();
+   if (e === 'silenced' || e === 'blocked') { if (e === 'silenced') sound = false; else s.classList.remove('on'); again(); } if (e === 'press') say('Press play on the video'); if (e === 'refused') again(); if (p.tube && e === 'volumechange' && !p.refused()) sound = !p.muted();
+   if (e !== 'time') { own(); again(); calm(); } else { scrub(); if (NOW() - told > 5000) { told = NOW(); note(); } } if (e === 'ended') { note(true); s.classList.remove('on'); if (fire) go(at + 1); } }, auto); p.id = x.id; player = p; p.mute(!sound); p.rate(st.rate); if (!p.tube) p.play();
  }
  const note = ended => { const x = cur(); if (!player || x?.kind !== 'video') return; const t = player.at(), d = player.length(), s = st.seen[x.id] ||= { n: 1, at: NOW() }; if (!(d > 0) || !Number.isFinite(t) || !ended && t < 3) return; s.at = NOW(); s.dur = Math.round(d); if (ended || t > d * .93) { s.done = NOW(); delete s.pos; } else if (t > 10) s.pos = Math.floor(t); if (x.ia) W()?.mark?.(x.ia, s.pos || 0, s.dur); keep(true); };
 
@@ -161,7 +172,7 @@
  const forget = (x, text) => { st.hidden[x.id] = NOW(); keep(); sheet.close(); say(text); const i = at; if (feed[i + 1]) go(i + 1); };
  function more(x) {
   const l = [[x.kind === 'video' && x.own ? '' : 'Share', () => { sheet.close(); void share(x); }]];
-  if (x.kind === 'video') l.push(['Full screen', () => { sheet.close(); full(); }], [player?.pip ? 'Picture in picture' : '', () => { sheet.close(); Promise.resolve(player.pip()).catch(() => say('Picture in picture isn’t possible here')); }], [player?.captions || x.yt || x.list ? (st.captions ? 'Captions off' : 'Captions on') : '', () => { st.captions = !st.captions; keep(); sheet.close(); if (player?.cc) player.cc(st.captions); else if (player?.tube) { note(); player.end(); player = null; begin(); } }]);
+  if (x.kind === 'video') l.push(['Full screen', () => { sheet.close(); full(); }], [player?.pip ? 'Picture in picture' : '', () => { sheet.close(); Promise.resolve(player.pip()).catch(() => say('Picture in picture isn’t possible here')); }], [player?.captions || x.yt || x.list ? (st.captions ? 'Captions off' : 'Captions on') : '', () => { st.captions = !st.captions; keep(); sheet.close(); if (player?.cc) player.cc(st.captions); else if (player?.tube) { note(); player.end(); player = null; begin(); } }], [player?.hand ? 'Use YouTube’s own buttons' : '', () => { sheet.close(); player?.hand(); say('The video takes your taps now. Swipe beside it'); }]);
   l.push(['Not interested', () => forget(x, 'You won’t see this again')]); if (x.kind === 'video') l.push([st.seen[x.id]?.done ? 'Mark as not watched' : 'Mark as watched', () => { const s = st.seen[x.id]; if (s.done) delete s.done; else { s.done = NOW(); delete s.pos; } keep(); sheet.close(); }]);
   show(x.title, [h('div', { class: 'ff-list' }, l.filter(a => a[0]).map(([n, f]) => h('button', { type: 'button', onclick: f }, h('b', null, n))), source(x) && x.kind === 'video' ? h('a', { href: source(x), target: '_blank', rel: 'noopener noreferrer' }, h('b', null, x.ia ? 'Open on the Internet Archive' : x.yt || x.list ? 'Open on YouTube' : 'Open its source')) : null), x.ia ? h('p', { class: 'ff-small' }, 'TED, via the Internet Archive · CC BY-NC-ND') : null], { small: true });
  }
@@ -175,14 +186,12 @@
 
  // ---------- fingers and keys ----------
  let tapT = 0, tapAt = 0; list.addEventListener('click', e => {
-  const x = cur(), on = e.target.closest('.ff-stage'); if (!on || !x || e.target.closest('button,a,input,iframe')) return; if (x.yt || x.list) { if (!player) begin(); return; } const t = e.timeStamp; if (t - tapAt < 300) { clearTimeout(tapT); tapAt = 0; return bookmark(x, [e.clientX, e.clientY]); } tapAt = t; clearTimeout(tapT); tapT = setTimeout(toggle, 230); // wait for a second tap: it saves
+  const x = cur(), on = e.target.closest('.ff-stage'); if (!on || !x || e.target.closest('button,a,input,iframe')) return; if (!player) return begin(); const t = e.timeStamp; if (t - tapAt < 300) { clearTimeout(tapT); tapAt = 0; return bookmark(x, [e.clientX, e.clientY]); } tapAt = t; clearTimeout(tapT); tapT = setTimeout(toggle, 230); // wait for a second tap: it saves
  });
- const step = d => go((aim >= 0 ? aim : at) + d); let settle = 0; const land = () => { clearTimeout(settle); if (!box.open || !list.clientHeight || at < 0) return; if (aim >= 0 && Math.round(list.scrollTop / list.clientHeight) !== aim && NOW() - aimed < 1200) { settle = setTimeout(land, 110); return; } go(Math.round(list.scrollTop / list.clientHeight), true); };
- list.addEventListener('scroll', () => { clearTimeout(settle); settle = setTimeout(land, 110); }, { passive: true }); list.addEventListener('scrollend', () => { if (aim < 0 || Math.round(list.scrollTop / list.clientHeight) === aim) if (Math.abs(list.scrollTop - Math.round(list.scrollTop / list.clientHeight) * list.clientHeight) < 2) land(); });
- // Turning the phone keeps you on the same one.
- new ResizeObserver(() => { if (box.open && at >= 0) { clearTimeout(settle); list.scrollTo({ top: at * list.clientHeight, behavior: 'instant' }); } }).observe(list); for (const e of ['pointermove', 'pointerdown', 'keydown']) box.addEventListener(e, () => { touched = NOW(); if (e !== 'pointerdown') calm(); else setTimeout(calm, 0); }, { passive: true }); let touched = NOW();
+ const step = d => go(at + d);
+ for (const e of ['pointermove', 'pointerdown', 'keydown']) box.addEventListener(e, () => { touched = NOW(); if (e !== 'pointerdown') calm(); else setTimeout(calm, 0); }, { passive: true }); let touched = NOW();
  box.addEventListener('keydown', e => {
-  if (e.key !== 'Escape') e.stopPropagation(); if (e.altKey || e.ctrlKey || e.metaKey) return; const t = e.target, typing = t.matches('input:not([type=range]),textarea,select'), onLine = t === line; if (typing) return;
+  if (e.key !== 'Escape') e.stopPropagation(); if (e.altKey || e.ctrlKey || e.metaKey) return; if (e.repeat && reel.moving() && /^(Arrow(Up|Down)|Page(Up|Down)|[jk])$/.test(e.key) && !e.target.matches('input,textarea,select')) return e.preventDefault(); const t = e.target, typing = t.matches('input:not([type=range]),textarea,select'), onLine = t === line; if (typing) return;
   if (t.getAttribute('role') === 'tab' && /^Arrow(Left|Right)$/.test(e.key)) { const l = [...tabs.children].filter(b => !b.hidden), n = l[(l.indexOf(t) + (e.key === 'ArrowRight' ? 1 : -1) + l.length) % l.length]; e.preventDefault(); n.focus(); n.click(); return; }
   if (t.type === 'range' && /^(Arrow|Home|End|Page)/.test(e.key)) return; const press = t.closest('button,a') && (e.key === ' ' || e.key === 'Enter'); if (press) return;
   const does = { ArrowDown: () => step(1), ArrowUp: () => step(-1), PageDown: () => step(1), PageUp: () => step(-1), j: () => step(1), k: () => step(-1), ' ': toggle, ArrowLeft: () => jump(-5), ArrowRight: () => jump(5), s: () => cur().kind !== 'end' && cur().kind !== 'quiz' && bookmark(cur()), m: () => hearing(!sound), f: full, n: () => cur().kind !== 'end' && cur().kind !== 'quiz' && G.AfterhoursFlowStudy.notes(cur()) }[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (does) { e.preventDefault(); does(); }
@@ -191,7 +200,7 @@
  // ---------- time: what you learned today, and the end of a session ----------
  setInterval(() => {
   if (!box.open || D.hidden) return; const x = cur(), busy = player?.playing() || NOW() - touched < 60000; if (!busy || !session) return; const d = today(); d.secs++; session.spent++; if (x && x.channel && x.channel !== 'pep') { d.learn++; session.learned++; } keep(true); if (session.spent % 10 === 0) flush();
-  const m = C.MODES[session.mode].mins * 60; timebar.style.transform = `scaleX(${m ? Math.min(1, session.spent / m) : 0})`; if (m && session.spent >= m && !session.over && !sheet.open) { session.over = true; for (let i = feed.length - 1; i > at; i--) { unmount(i); shells()[i].remove(); feed.pop(); } push({ id: 'end', kind: 'end', channel: '', why: '' }); mount(at + 1); shells()[at + 1].inert = true; say('Time’s up. Finish this one, the summary is next'); }
+  const m = C.MODES[session.mode].mins * 60; timebar.style.transform = `scaleX(${m ? Math.min(1, session.spent / m) : 0})`; if (m && session.spent >= m && !session.over && !sheet.open) { session.over = true; for (let i = feed.length - 1; i > at; i--) { unmount(i); shells()[i].remove(); feed.pop(); } push({ id: 'end', kind: 'end', channel: '', why: '' }); mount(at + 1); place(); say('Time’s up. Finish this one, the summary is next'); }
  }, 1000);
  function ending() {
   const s = session, mins = Math.round(s.spent / 60), over = s.over, due = st.mode === 'review', text = [mins >= 1 ? mins + (mins === 1 ? ' minute' : ' minutes') : '', s.asked ? s.right + ' of ' + s.asked + ' questions right' : ''].filter(Boolean).join(', ');
@@ -207,7 +216,7 @@
  }
  // Everything happens at once, inside the tap: only then may a phone let the music go on.
  function close({ back = true, resume = true } = {}) {
-  if (!box.open) return; if (sheet.open) sheet.close(); if (D.fullscreenElement) void D.exitFullscreen().catch(() => {}); leave(); X.give('flow', { resume }); clearTimeout(go.t); clearTimeout(calmT); clearTimeout(tapT); for (const k of [...known.keys()]) unmount(k); cool(''); feed = []; at = -1; list.replaceChildren(); box.close(); D.documentElement.classList.remove('ff-open'); flush(); if (pushed && back) { pushed = false; history.back(); } G.AfterhoursDrive?.again?.();
+  if (!box.open) return; if (sheet.open) sheet.close(); if (D.fullscreenElement) void D.exitFullscreen().catch(() => {}); leave(); X.give('flow', { resume }); clearTimeout(go.t); clearTimeout(calmT); clearTimeout(tapT); for (const k of [...known.keys()]) unmount(k); cool(''); feed = []; at = -1; reel.still(); track.replaceChildren(); box.close(); D.documentElement.classList.remove('ff-open'); flush(); if (pushed && back) { pushed = false; history.back(); } G.AfterhoursDrive?.again?.();
  }
  box.addEventListener('cancel', e => { e.preventDefault(); close(); }); addEventListener('popstate', () => { if (!pushed) return; if (sheet.open) { sheet.close(); history.pushState({ ...history.state, flow: 1 }, ''); return; } pushed = false; close({ back: false }); });
  // Hidden: a silent video only costs battery, and one you hear stops like a phone expects, unless it is in its own little window.
