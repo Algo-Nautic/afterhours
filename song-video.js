@@ -22,7 +22,7 @@
   return (Array.isArray(results) ? results : []).filter(r => r?.kind === 'music-video' && clip(r.previewUrl) && (fold(plain(r.trackName)) === title || fold(r.trackName) === full) && kinds(r.trackName) === kinds(t.title) && names(r.artistName).some(n => by.has(n))).sort((a, b) => far(a) - far(b)).map(r => clip(r.previewUrl))[0] || '';
  }
  const ask = (t, country) => 'https://itunes.apple.com/search?' + new URLSearchParams({ term: (String(t.artist).split(/\s*[,;&]\s*/)[0] + ' ' + plain(t.title)).slice(0, 150), entity: 'musicVideo', limit: '25', country });
- if (typeof module !== 'undefined' && module.exports) module.exports = { plain, kinds, clip, pick, ask };
+ if (typeof module !== 'undefined' && module.exports) module.exports = { plain, kinds, names, clip, pick, ask };
  if (typeof window === 'undefined') return;
 
  const D = document, now = D.getElementById('nowArt'), O = G.AfterhoursOutside; if (!now || !O) return;
@@ -80,5 +80,5 @@
  new MutationObserver(l => { if (l.some(m => [...m.addedNodes, ...m.removedNodes].some(n => n !== video && n !== button))) check(); }).observe(now, { childList: true });
  new IntersectionObserver(es => { seen = es.at(-1).isIntersecting; check(); }).observe(now);
  for (const e of ['play', 'pause', 'timeupdate', 'emptied']) audio.addEventListener(e, check); D.addEventListener('visibilitychange', check); still.addEventListener('change', check);
- G.AfterhoursSongVideo = Object.freeze({ find: t => able(t) ? find(t) : Promise.resolve(''), forget: (t, gone) => keep(t, gone ? '' : null), state: () => ({ song, url, on: wanted(), playing: !!video && !video.paused, shown: !!video?.classList.contains('in') }) });
+ G.AfterhoursSongVideo = Object.freeze({ rules: { plain, kinds, names }, find: t => able(t) ? find(t) : Promise.resolve(''), forget: (t, gone) => keep(t, gone ? '' : null), state: () => ({ song, url, on: wanted(), playing: !!video && !video.paused, shown: !!video?.classList.contains('in') }) });
 })(typeof window === 'undefined' ? globalThis : window);

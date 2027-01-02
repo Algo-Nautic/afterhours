@@ -1,0 +1,14 @@
+const assert = require('node:assert/strict');
+const { idOf, pick } = require('../full-video.js');
+const A = 'AAAAAAAAAAA', B = 'BBBBBBBBBBB', v = (id, title, by) => ({ id, title, by });
+for (const s of ['https://www.youtube.com/watch?v=' + A + '&t=3', 'youtu.be/' + A + '?si=x', 'https://m.youtube.com/shorts/' + A, 'https://music.youtube.com/watch?v=' + A, 'http://www.youtube.com/watch?v=' + A]) assert.equal(idOf(s), A, s);
+for (const s of ['', null, 'hello', 'https://evil.test/watch?v=' + A, 'https://youtube.com.evil.test/watch?v=' + A, 'https://youtu.be/short', 'javascript:1']) assert.equal(idOf(s), '', String(s));
+const t = { title: 'Blinding Lights', artist: 'The Weeknd' };
+assert.equal(pick([v(A, 'Blinding Lights', 'The Weeknd - Topic'), v(B, 'The Weeknd - Blinding Lights (Official Video)', 'TheWeekndVEVO')], t), B);
+assert.equal(pick([v(A, 'The Weeknd - Blinding Lights (Official Audio)', 'TheWeekndVEVO')], t), '', 'a still picture');
+assert.equal(pick([v(A, 'The Weeknd - Blinding Lights (Live)', 'TheWeekndVEVO'), v(B, 'Blinding Lights karaoke', 'x')], t), '');
+assert.equal(pick([v(A, 'Oasis - Live Forever (Official Video)', 'OasisVEVO')], { title: 'Live Forever', artist: 'Oasis' }), A);
+assert.equal(pick([v(A, 'TLC - Creep', 'TLCVEVO'), v(B, 'Radiohead - Creep', 'Radiohead')], { title: 'Creep - Remastered 2009', artist: 'Radiohead' }), B);
+assert.equal(pick([v(A, '"Tum Hi Ho" Aashiqui 2 Full Song With Lyrics', 'T-Series')], { title: 'Tum Hi Ho (From "Aashiqui 2")', artist: 'Arijit Singh' }), A);
+assert.equal(pick([v('bad', 'Creep', 'Radiohead')], { title: 'Creep', artist: 'Radiohead' }), ''); assert.equal(pick(null, t), ''); assert.equal(pick([], null), '');
+console.log('full video: links, and the right one of several');

@@ -24,6 +24,7 @@ Taken from the in-app feature list, the module headers and the screens, 26 Decem
 | | Discovery radar | `radar.js`, `discovery.js` | screen |
 | | Trending, previews, songs to buy | `trending.js`, `outside.js` | unit, browser |
 | | Music video on the cover in Now Playing | `song-video.js` | unit, browser |
+| | Full music video behind the YouTube icon | `full-video.js` | unit, browser |
 | | Albums as a folder or zip | `import.js` | browser |
 | Podcasts | Search, follow, stream, go on, save offline | `podcasts.js`, `outside.js` | unit, browser |
 | Choosing music | Flow, Journey, DJ, mixes, Soundprint, Foresight, Vibe Pad | same names | partly unit |
