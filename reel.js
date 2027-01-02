@@ -8,8 +8,8 @@
  const resist = (y, h) => Math.sign(y) * h * .42 * (1 - 1 / (Math.abs(y) / h * 1.3 + 1));
  // Pure. Where a let-go strip goes: y its place, dy what this finger moved, v its speed (up is negative), h the height. 1 is the next, -1 the one before.
  function decide(y, dy, v, h) {
-  if (Math.abs(dy) < 16) v = 0; if (Math.abs(v) > .3) { if (Math.sign(v) !== Math.sign(dy) || Math.sign(y) === -Math.sign(v) && Math.abs(y) > h * .5) return 0; return v < 0 ? 1 : -1; }
-  return Math.abs(y) > h * .2 && Math.sign(y) === Math.sign(dy) ? (y < 0 ? 1 : -1) : 0;
+  if (Math.abs(dy) < 16) v = 0; const fast = Math.abs(v) > .25; if (fast ? Math.sign(v) !== Math.sign(dy) : Math.abs(dy) < h * .15) return 0;
+  return Math.sign(y) === -Math.sign(dy) && Math.abs(y) > h * .5 ? 0 : dy < 0 ? 1 : -1;
  }
  // Pure. A spring without bounce from y, already moving at v, to 0.
  function spring(y, v, h) {
