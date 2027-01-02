@@ -1,5 +1,5 @@
 'use strict';
-const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), { order, swipe, learn } = require('../pep-feed.js'), { PEP } = require('../pep-videos.js'), { FEEL } = require('../drive-talks.js');
+const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), { order, learn } = require('../pep-feed.js'), { decide } = require('../reel.js'), swipe = (dy, v, h) => decide(dy, dy, v, h), { PEP } = require('../pep-videos.js'), { FEEL } = require('../drive-talks.js');
 assert(PEP.length >= 700); assert.equal(new Set(PEP.map(v => v.id)).size, PEP.length, 'no video twice');
 for (const v of PEP) { assert(/^[\w-]{11}$/.test(v.id)); assert(FEEL[v.mood] && v.title && v.by, v.id); assert(!/suicid|overdose/i.test(v.title), v.title); }
 for (const m of Object.keys(FEEL)) assert(PEP.filter(v => v.mood === m && !v.long).length >= 20, m);

@@ -18,6 +18,7 @@ if(on('video'))show(await run('the music video on the cover',['tests/e2e/song-vi
 if(on('drive'))show(await run('Drive: words, missions, walk-out, letters, videos',['tests/e2e/drive.e2e.mjs']));
 if(on('flow'))show(await run('Flow: feed, sound, lessons, progress, sources',['tests/e2e/flow.e2e.mjs']));
 if(on('feed'))show(await run('The video feed: swipes, sound, refusals, every screen size',['tests/e2e/feed.e2e.mjs']));
+if(on('reel'))show(await run('The swipe of both feeds: real touches, quick flicks, a slow phone, wheels',['tests/e2e/reel.e2e.mjs']));
 if(on('radar'))show(await run('discovery follows your taste',['tests/e2e/radar.e2e.mjs']));
 if(on('karaoke'))show(await run('karaoke, live and on the iPhone path',['tests/e2e/karaoke.e2e.mjs']));
 if(on('chaos')){const r=await run('random commands and failures',['tests/e2e/chaos.e2e.mjs']);show(r);if(r.ok)console.log(r.out.trim().split('\n').map(l=>'     '+l).join('\n'))}

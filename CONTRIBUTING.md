@@ -28,6 +28,7 @@ Afterhours is a static, mobile-first private music player. Production is the `ma
 | Listening insights and smart UI | `studio.js`, `studio.css` |
 | Public-metadata discovery | `discovery.js` |
 | Who has the sound: music, talks, videos | `audio-focus.js` |
+| Swiping in full-screen feeds | `reel.js` (used by `pep-feed.js` and `flow/feed.js`) |
 | Flow: pep, LeetCode and system-design feed | `flow-door.js`, `flow/`, `scripts/flow-videos.mjs` |
 | Listening synchronization | `stats.js`, `stats-worker/` |
 | Encrypted range streaming | `vault.js`, `vault-stream-sw.js`, `device-vault.js` |
