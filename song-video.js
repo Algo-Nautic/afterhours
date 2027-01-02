@@ -22,7 +22,17 @@
   return (Array.isArray(results) ? results : []).filter(r => r?.kind === 'music-video' && clip(r.previewUrl) && (fold(plain(r.trackName)) === title || fold(r.trackName) === full) && kinds(r.trackName) === kinds(t.title) && names(r.artistName).some(n => by.has(n))).sort((a, b) => far(a) - far(b)).map(r => clip(r.previewUrl))[0] || '';
  }
  const ask = (t, country) => 'https://itunes.apple.com/search?' + new URLSearchParams({ term: (String(t.artist).split(/\s*[,;&]\s*/)[0] + ' ' + plain(t.title)).slice(0, 150), entity: 'musicVideo', limit: '25', country });
- if (typeof module !== 'undefined' && module.exports) module.exports = { plain, kinds, names, clip, pick, ask };
+ // Pure. Black bars that are part of one picture of a film, as a share of its height (or width). light: 0-255, each row's average (or
+ // column's). A real bar is black, ends sharply and is the same on both sides; anything else, or more than a fifth, is a dark scene.
+ function bars(light) {
+  const side = l => { let n = 0; while (n < l.length && l[n] <= 10) n++; return n && l[n + 1] >= l[n - 1] + 8 ? n : 0; }, a = side([...light]), b = side([...light].reverse()), n = Math.max(a, b) / (light.length || 1);
+  return a && b && Math.abs(a - b) <= 1 && n <= .2 ? n : 0;
+ }
+ // Pure. Some films change shape from scene to scene: the largest bar that was there at least three times counts, so none comes back.
+ const steady = seen => [...seen].sort((a, b) => b - a)[2] || 0;
+ // Pure. How much larger a film that covers W×H must be for its bars (x at each side, y above and below) to fall outside.
+ const zoom = (W, H, w, h, x, y) => W > 0 && H > 0 && w > 0 && h > 0 ? Math.max(1, Math.max(W / (w * (1 - 2 * x)), H / (h * (1 - 2 * y))) / Math.max(W / w, H / h)) : 1;
+ if (typeof module !== 'undefined' && module.exports) module.exports = { plain, kinds, names, clip, pick, ask, bars, steady, zoom };
  if (typeof window === 'undefined') return;
 
  const D = document, now = D.getElementById('nowArt'), O = G.AfterhoursOutside; if (!now || !O) return;
@@ -80,5 +90,5 @@
  new MutationObserver(l => { if (l.some(m => [...m.addedNodes, ...m.removedNodes].some(n => n !== video && n !== button))) check(); }).observe(now, { childList: true });
  new IntersectionObserver(es => { seen = es.at(-1).isIntersecting; check(); }).observe(now);
  for (const e of ['play', 'pause', 'timeupdate', 'emptied']) audio.addEventListener(e, check); D.addEventListener('visibilitychange', check); still.addEventListener('change', check);
- G.AfterhoursSongVideo = Object.freeze({ rules: { plain, kinds, names }, find: t => able(t) ? find(t) : Promise.resolve(''), forget: (t, gone) => keep(t, gone ? '' : null), state: () => ({ song, url, on: wanted(), playing: !!video && !video.paused, shown: !!video?.classList.contains('in') }) });
+ G.AfterhoursSongVideo = Object.freeze({ rules: { plain, kinds, names }, bars, steady, zoom, find: t => able(t) ? find(t) : Promise.resolve(''), forget: (t, gone) => keep(t, gone ? '' : null), state: () => ({ song, url, on: wanted(), playing: !!video && !video.paused, shown: !!video?.classList.contains('in') }) });
 })(typeof window === 'undefined' ? globalThis : window);
