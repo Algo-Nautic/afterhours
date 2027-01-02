@@ -2,7 +2,8 @@
 // song-video.js: the music video of the song that is on, without sound, moving where its cover is. Apple's public catalogue has a
 // 30-second piece of many official videos; it is repeated while the song plays. Nothing here touches the song's audio element.
 //  - asked for only while the cover can be seen and the song has already been heard for a moment, so it never delays the sound;
-//  - only the same recording counts: a remix, a live version or another artist's song of the same name is not shown;
+//  - the same recording comes first; without one, another version of the song by the same artist does, because the video is silent.
+//    Another artist's song of the same name is never shown;
 //  - a switch on the cover turns it off and on; off, nothing is asked. Until you choose, it stays off with Reduce Motion or Save Data.
 (function (G) {
  const fold = s => String(s ?? '').normalize('NFKD').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
@@ -19,7 +20,13 @@
  function pick(results, t) {
   const title = fold(plain(t?.title)), full = fold(t?.title), by = new Set([...names(t?.artist), ...names(FEAT.exec(t?.title || '')?.[1])]); if (!title || !by.size) return '';
   const far = r => t.duration > 0 && r.trackTimeMillis > 0 ? Math.abs(r.trackTimeMillis / 1000 - t.duration) : 999;
-  return (Array.isArray(results) ? results : []).filter(r => r?.kind === 'music-video' && clip(r.previewUrl) && (fold(plain(r.trackName)) === title || fold(r.trackName) === full) && kinds(r.trackName) === kinds(t.title) && names(r.artistName).some(n => by.has(n))).sort((a, b) => far(a) - far(b)).map(r => clip(r.previewUrl))[0] || '';
+  const same = r => +(kinds(r.trackName) === kinds(t.title));
+  return (Array.isArray(results) ? results : []).filter(r => r?.kind === 'music-video' && clip(r.previewUrl) && (fold(plain(r.trackName)) === title || fold(r.trackName) === full) && names(r.artistName).some(n => by.has(n))).sort((a, b) => same(b) - same(a) || far(a) - far(b)).map(r => clip(r.previewUrl))[0] || '';
+ }
+ // Pure. For the full-screen visuals: another video by the song's first artist, always the same one for the same song. {url, of: its name}
+ function other(results, t) {
+  const by = names(t?.artist)[0], all = by ? (Array.isArray(results) ? results : []).filter(r => r?.kind === 'music-video' && clip(r.previewUrl) && r.trackName && names(r.artistName).includes(by)) : [];
+  if (!all.length) return null; let h = 0; for (const c of fold(t.title)) h = (h * 31 + c.codePointAt(0)) % 9973; const r = all[h % all.length]; return { url: clip(r.previewUrl), of: String(r.trackName).slice(0, 120) };
  }
  const ask = (t, country) => 'https://itunes.apple.com/search?' + new URLSearchParams({ term: (String(t.artist).split(/\s*[,;&]\s*/)[0] + ' ' + plain(t.title)).slice(0, 150), entity: 'musicVideo', limit: '25', country });
  // Pure. Black bars that are part of one picture of a film, as a share of its height (or width). light: 0-255, each row's average (or
@@ -28,11 +35,11 @@
   const side = l => { let n = 0; while (n < l.length && l[n] <= 10) n++; return n && l[n + 1] >= l[n - 1] + 8 ? n : 0; }, a = side([...light]), b = side([...light].reverse()), n = Math.max(a, b) / (light.length || 1);
   return a && b && Math.abs(a - b) <= 1 && n <= .2 ? n : 0;
  }
- // Pure. Some films change shape from scene to scene: the largest bar that was there at least three times counts, so none comes back.
- const steady = seen => [...seen].sort((a, b) => b - a)[2] || 0;
- // Pure. How much larger a film that covers W×H must be for its bars (x at each side, y above and below) to fall outside.
- const zoom = (W, H, w, h, x, y) => W > 0 && H > 0 && w > 0 && h > 0 ? Math.max(1, Math.max(W / (w * (1 - 2 * x)), H / (h * (1 - 2 * y))) / Math.max(W / w, H / h)) : 1;
- if (typeof module !== 'undefined' && module.exports) module.exports = { plain, kinds, names, clip, pick, ask, bars, steady, zoom };
+ // Pure. Some films change shape from scene to scene: the largest bar that was there at least three times and in a fifth of what was seen counts.
+ const steady = seen => [...seen].sort((a, b) => b - a)[Math.max(2, Math.floor(seen.length / 5))] || 0;
+ // Pure. The size a film of w×h gets so that all of its picture, without its bars (x at each side, y above and below), fits in W×H.
+ const fit = (W, H, w, h, x, y) => { const s = Math.min(W / (w * (1 - 2 * x)), H / (h * (1 - 2 * y))); return { w: w * s, h: h * s, seen: { w: w * s * (1 - 2 * x), h: h * s * (1 - 2 * y) } }; };
+ if (typeof module !== 'undefined' && module.exports) module.exports = { plain, kinds, names, clip, pick, other, ask, bars, steady, fit };
  if (typeof window === 'undefined') return;
 
  const D = document, now = D.getElementById('nowArt'), O = G.AfterhoursOutside; if (!now || !O) return;
@@ -41,17 +48,21 @@
  const wanted = () => { const w = get(WANT, null); return typeof w === 'boolean' ? w : !still.matches && !navigator.connection?.saveData; };
 
  // ---------- which video ----------
- // song → [address or '', when]. What was not found is asked again after two weeks.
- const known = t => { const k = get(KEY, {})?.[t.id]; return Array.isArray(k) && Date.now() - k[1] < (k[0] ? 30 : 14) * DAY ? k[0] && clip(k[0]) : null; };
- function keep(t, url) { const all = get(KEY, {}) || {}; delete all[t.id]; if (url !== null) all[t.id] = [url, Date.now()]; for (const k of Object.keys(all).slice(0, -KEEP)) delete all[k]; save(KEY, all); }
+ // song → [address or '', when, another video by the artist or null]. A "nothing" from before there was a third part is asked again.
+ // What was not found is asked again after two weeks.
+ const known = t => { const k = get(KEY, {})?.[t.id]; return Array.isArray(k) && (k[0] || k.length > 2) && Date.now() - k[1] < (k[0] ? 30 : 14) * DAY ? k[0] && clip(k[0]) : null; };
+ function keep(t, url, more = null) { const all = get(KEY, {}) || {}; delete all[t.id]; if (url !== null) all[t.id] = [url, Date.now(), more]; for (const k of Object.keys(all).slice(0, -KEEP)) delete all[k]; save(KEY, all); }
  // Asked by the cover and by the full-screen visuals (void.js), often for the same song at once: one question to Apple for both.
  const going = new Map();
  function find(t) { let p = going.get(t.id); if (!p) { p = look(t).finally(() => going.delete(t.id)); going.set(t.id, p); } return p; }
  async function look(t) {
   const k = known(t); if (k !== null) return k;
-  for (const c of new Set([O.country, 'us'])) { const url = pick((await O.json(ask(t, c)))?.results, t); if (url) { keep(t, url); return url; } }
-  keep(t, ''); return '';
+  let more = null, failed = null;
+  for (const c of new Set([O.country, 'us'])) { let r; try { r = (await O.json(ask(t, c)))?.results; } catch (e) { failed = e; continue; } const url = pick(r, t); if (url) { keep(t, url); return url; } more ||= other(r, t); }
+  if (failed) throw failed; // Apple answers only so many questions a minute: nothing is remembered, and it is asked again
+  keep(t, '', more); return '';
  }
+
 
  // ---------- on the cover ----------
  const style = D.createElement('style');
@@ -90,5 +101,7 @@
  new MutationObserver(l => { if (l.some(m => [...m.addedNodes, ...m.removedNodes].some(n => n !== video && n !== button))) check(); }).observe(now, { childList: true });
  new IntersectionObserver(es => { seen = es.at(-1).isIntersecting; check(); }).observe(now);
  for (const e of ['play', 'pause', 'timeupdate', 'emptied']) audio.addEventListener(e, check); D.addEventListener('visibilitychange', check); still.addEventListener('change', check);
- G.AfterhoursSongVideo = Object.freeze({ rules: { plain, kinds, names }, bars, steady, zoom, find: t => able(t) ? find(t) : Promise.resolve(''), forget: (t, gone) => keep(t, gone ? '' : null), state: () => ({ song, url, on: wanted(), playing: !!video && !video.paused, shown: !!video?.classList.contains('in') }) });
+ G.AfterhoursSongVideo = Object.freeze({ rules: { plain, kinds, names }, bars, steady, fit, find: t => able(t) ? find(t) : Promise.resolve(''),
+  // the song's own video, or another by its artist: {url, of}, or null
+  any: async t => { if (!able(t)) return null; const url = await find(t); if (url) return { url, of: '' }; const m = get(KEY, {})?.[t.id]?.[2]; return m && clip(m.url) ? { url: clip(m.url), of: String(m.of || '') } : null; }, forget: (t, gone) => keep(t, gone ? '' : null), state: () => ({ song, url, on: wanted(), playing: !!video && !video.paused, shown: !!video?.classList.contains('in') }) });
 })(typeof window === 'undefined' ? globalThis : window);
