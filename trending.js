@@ -44,6 +44,7 @@
  }
  function toggleWant(r) { want = wanted(r.id) ? want.filter(x => x.id !== r.id) : [{ id: r.id, kind: r.kind, rank: r.rank, title: r.title, by: r.by, album: r.album, genre: r.genre, price: r.price, art: r.art, url: r.url, link: r.link }, ...want].slice(0, MAX_WANT); save('want-v1', want); again(); }
  // Download: only chart songs, which have a known recording to look for. Free Audius songs play in full where they are.
+ const others = []; // songs shown on other pages, such as Picked for you
  const looking = new Set(), canGet = r => r.kind === 'preview' && !!G.AfterhoursFind?.download;
  const getState = r => looking.has(r.id) ? { label: 'Finding…', cls: 'busy' } : G.AfterhoursFind?.status(r.id) || { label: '⤓', cls: '' };
  const getName = (r, s) => s.label === '⤓' ? 'Download ' + r.title + ' by ' + r.by : r.title + ': ' + (s.error || s.label);
@@ -59,7 +60,7 @@
  }
  // Progress changes every few seconds: only the buttons are touched, so the list keeps its place and the finger its target.
  function syncGets() {
-  const all = new Map([...(data?.chart || []), ...want].map(r => [r.id, r])); let landed = false;
+  const all = new Map([...others.flatMap(f => f()), ...(data?.chart || []), ...want].map(r => [r.id, r])); let landed = false;
   for (const b of document.querySelectorAll('[data-get]')) { const r = all.get(b.dataset.get); if (!r) continue; const s = getState(r); if (b.textContent === s.label) continue; if (s.label === '⤓' && mine(r)) { landed = true; continue; }
    b.textContent = s.label; b.classList.toggle('busy', s.cls === 'busy'); b.classList.toggle('fail', s.cls === 'fail'); b.setAttribute('aria-label', getName(r, s)); b.title = s.error || 'Download'; }
   if (landed) again(); O.repaint();
@@ -67,7 +68,7 @@
  addEventListener('afterhours:find', syncGets);
  // The iTunes Store sells the file itself; a Music subscription would not give you one.
  const shop = r => { try { const u = new URL(r.link); u.searchParams.set('app', 'itunes'); return u.href; } catch { return ''; } };
- const actions = r => () => mine(r) ? [{ label: '▶ Play yours', main: true, run: () => playMine(r) }] : [canGet(r) && { label: getState(r).label === '⤓' ? '⤓ Download' : getState(r).label, main: true, run: () => download(r) }, r.link && (r.kind === 'preview' ? { label: 'Buy' + (r.price ? ' · ' + r.price : ''), href: shop(r) } : { label: 'Open on Audius', href: r.link, main: true }), { label: wanted(r.id) ? '♥︎ On your list' : '♡ Want it', run: () => toggleWant(r) }, { label: '＋ Add the file', run: () => addFile() }].filter(Boolean);
+ const actions = r => () => mine(r) ? [{ label: '▶ Play yours', main: true, run: () => playMine(r) }] : [canGet(r) && { label: getState(r).label === '⤓' ? '⤓ Download' : getState(r).label, main: true, run: () => download(r) }, r.link && (r.kind === 'preview' ? { label: 'Buy' + (r.price ? ' · ' + r.price : ''), href: shop(r) } : { label: 'Open on Audius', href: r.link, main: true }), { label: wanted(r.id) ? '♥︎ On your list' : '♡ Want it', run: () => toggleWant(r) }, r.refuse && { label: 'Not for me', run: r.refuse }, { label: '＋ Add the file', run: () => addFile() }].filter(Boolean);
  const itemOf = r => ({ ...r, note: r.kind === 'preview' ? '30-second preview' : 'Full song, free on Audius', actions: actions(r) });
  const playMine = r => { const t = mine(r); if (t) { O.close({ back: false }); playTrack(t); } };
  const addFile = () => { document.querySelector('#outNow[open]')?.close(); const d = document.getElementById('importDialog'); if (d && !d.open) d.showModal(); };
@@ -98,14 +99,16 @@
  O.page('trending', { title: () => 'Trending', draw, click });
  const home = document.getElementById('experienceHome'), box = document.createElement('section'); box.className = 'o-shelf'; box.hidden = true; box.setAttribute('aria-label', 'Trending');
  box.innerHTML = '<div class="o-head"><h2>Trending</h2><button type="button" data-see>See all</button></div><div class="o-cards"></div>'; const pins = home?.querySelector('.pins'); pins ? pins.after(box) : home?.append(box); let sig = '';
+ const card = (r, why = '') => `<div class="o-card${O.on(r.id) ? ' on' : ''}"><button type="button" class="o-tap" data-try="${esc(r.id)}" aria-label="${O.playing(r.id) ? 'Pause' : 'Play a preview of'} ${esc(r.title)} by ${esc(r.by)}">${O.cover(r)}<b>${esc(r.title)}</b><small>${r.yours ? '★ ' : ''}${esc(r.by)}</small>${why ? `<small>${esc(why)}</small>` : ''}</button>${canGet(r) && !mine(r) ? getButton(r, 'o-dl') : ''}</div>`;
+ const press = (e, rows) => { const g = e.target.closest('[data-get]'); if (g) return void download(rows.find(r => r.id === g.dataset.get)); const b = e.target.closest('[data-try]'); if (b) tryIt(b.dataset.try, rows); };
  function paint() {
   if (view !== 'home') return; const rows = rowsNow().slice(0, 12), s = JSON.stringify(rows.map(r => [r.id, O.playing(r.id), r.yours > 0, !!mine(r)])); if (s === sig) return; sig = s; box.hidden = !rows.length;
   box.querySelector('h2').textContent = 'Trending in ' + O.placeName;
-  box.querySelector('.o-cards').innerHTML = rows.map(r => `<div class="o-card${O.on(r.id) ? ' on' : ''}"><button type="button" class="o-tap" data-try="${esc(r.id)}" aria-label="${O.playing(r.id) ? 'Pause' : 'Play a preview of'} ${esc(r.title)} by ${esc(r.by)}">${O.cover(r)}<b>${esc(r.title)}</b><small>${r.yours ? '★ ' : ''}${esc(r.by)}</small></button>${canGet(r) && !mine(r) ? getButton(r, 'o-dl') : ''}</div>`).join('');
+  box.querySelector('.o-cards').innerHTML = rows.map(r => card(r)).join('');
  }
- box.addEventListener('click', e => { if (e.target.closest('[data-see]')) return G.AfterhoursConnect.go('trending'); const g = e.target.closest('[data-get]'); if (g) return void download(rowsNow().find(r => r.id === g.dataset.get)); const b = e.target.closest('[data-try]'); if (b) tryIt(b.dataset.try, rowsNow().slice(0, 12)); });
- function again() { try { paint(); if (view === 'trending') O.paint(); } catch (e) { console.warn('trending', e); } }
+ box.addEventListener('click', e => { if (e.target.closest('[data-see]')) return G.AfterhoursConnect.go('trending'); press(e, rowsNow().slice(0, 12)); });
+ function again() { try { paint(); if (view === 'trending' || view === 'new') O.paint(); } catch (e) { console.warn('trending', e); } }
  let last = ''; addEventListener('afterhours:outside', e => { const s = e.detail.id + e.detail.playing; if (s !== last) { last = s; again(); } });
  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); }); setTimeout(refresh, 2500); // after your library has had the connection first
- G.AfterhoursTrending = Object.freeze({ paint, refresh });
+ G.AfterhoursTrending = Object.freeze({ paint, refresh, chart, card, click: press, source: f => others.push(f), label: r => getState(r).label });
 })(typeof window === 'undefined' ? globalThis : window);

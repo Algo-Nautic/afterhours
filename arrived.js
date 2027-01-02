@@ -19,7 +19,7 @@
  if (typeof module !== 'undefined' && module.exports) module.exports = { when, byDay, label };
  if (typeof window === 'undefined') return;
  const O = G.AfterhoursOutside, D = document; if (!O) return;
- const style = D.createElement('style'); style.textContent = '.nw-day{margin-top:var(--s5)}.nw-day h2{display:flex;align-items:baseline;gap:var(--s2);margin:0 0 var(--s3)}.nw-day h2 small{font-weight:400;color:var(--ink-2);font-size:var(--t-s)}'; D.head.append(style);
+ const style = D.createElement('style'); style.textContent = '.nw-day,.nw-picked{margin-top:var(--s5)}:is(.nw-day,.nw-picked) h2{display:flex;align-items:baseline;gap:var(--s2);margin:0 0 var(--s3)}.nw-day h2 small{font-weight:400;color:var(--ink-2);font-size:var(--t-s)}'; D.head.append(style);
  let days = [], sig = '';
  const requests = () => G.AfterhoursVault?.getRequests?.() || [];
  function read() { const by = new Map(); for (const t of tracks) if (t.vault?.requestNumber && playable(t) && !by.has(Number(t.vault.requestNumber))) by.set(Number(t.vault.requestNumber), t); return byDay(requests(), r => by.get(Number(r.number))); }
@@ -30,14 +30,14 @@
   return s.going ? 'Getting ' + s.going.title + ' by ' + s.going.artist + '.' : more > 0 ? 'Up to ' + more + ' more today, while Afterhours is open.' : 'All ' + n + ' songs picked for today are here.';
  }
  function draw(el) {
-  days = read(); const text = line(), now = JSON.stringify([text, day(Date.now()), days.map(d => [d.day, d.songs.map(t => [t.id, t.title, t.artist])])]); if (el.firstChild && sig === now) return; sig = now;
-  const at = [...el.querySelectorAll('.jb-row')].map(r => r.scrollLeft);
-  el.innerHTML = '<h1>New songs</h1><p class="o-sub">' + esc(text) + '</p>' + (days.length ? days.map((d, i) => '<section class="nw-day" aria-labelledby="nw' + i + '"><h2 id="nw' + i + '">' + esc(label(d.day)) + '<small>' + d.songs.length + (d.songs.length === 1 ? ' song' : ' songs') + '</small></h2><div class="jb-row">'
+  G.AfterhoursPicked?.refresh(); days = read(); const text = line(), P = G.AfterhoursPicked, now = JSON.stringify([text, P?.sign(), day(Date.now()), days.map(d => [d.day, d.songs.map(t => [t.id, t.title, t.artist])])]); if (el.firstChild && sig === now) return; sig = now;
+  const ROWS = '.jb-row,.o-cards', at = [...el.querySelectorAll(ROWS)].map(r => r.scrollLeft);
+  el.innerHTML = '<h1>New songs</h1><p class="o-sub">' + esc(text) + '</p>' + (P?.html() || '') + (days.length ? days.map((d, i) => '<section class="nw-day" aria-labelledby="nw' + i + '"><h2 id="nw' + i + '">' + esc(label(d.day)) + '<small>' + d.songs.length + (d.songs.length === 1 ? ' song' : ' songs') + '</small></h2><div class="jb-row">'
    + d.songs.map(t => '<div class="jb-card"><button type="button" class="jb-open" data-arrived="' + esc(t.id) + '" aria-label="Play ' + esc(t.title) + ' by ' + esc(t.artist || '') + '">' + art(t) + '<b>' + esc(t.title) + '</b><small>' + esc(t.artist || '') + '</small></button></div>').join('') + '</div></section>').join('') : '<p class="o-sub">No new songs yet.</p>');
-  if (at.length) el.querySelectorAll('.jb-row').forEach((r, i) => { r.scrollLeft = at[i] || 0; });
+  if (at.length) el.querySelectorAll(ROWS).forEach((r, i) => { r.scrollLeft = at[i] || 0; });
  }
  // A tap plays that song, then the ones that came before it.
- function click(e) { const b = e.target.closest('[data-arrived]'); if (!b) return; const all = days.flatMap(d => d.songs), i = all.findIndex(t => t.id === b.dataset.arrived); if (i < 0) return; AfterhoursQueue.set(all.slice(i + 1).map(t => t.id)); persist(); renderQueue(); playTrack(all[i]); }
+ function click(e) { if (e.target.closest('.nw-picked')) return G.AfterhoursPicked.click(e); const b = e.target.closest('[data-arrived]'); if (!b) return; const all = days.flatMap(d => d.songs), i = all.findIndex(t => t.id === b.dataset.arrived); if (i < 0) return; AfterhoursQueue.set(all.slice(i + 1).map(t => t.id)); persist(); renderQueue(); playTrack(all[i]); }
  O.page('new', { title: () => 'New songs', draw, click });
  D.querySelector('.sidebar [data-view="trending"]')?.insertAdjacentHTML('beforebegin', '<button class="nav" data-view="new" title="New songs"><i>✦</i><span>New songs</span></button>');
  setInterval(() => { if (!D.hidden && view === 'new') O.paint(); }, 5000);
