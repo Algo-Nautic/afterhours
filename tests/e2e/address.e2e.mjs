@@ -7,6 +7,7 @@ const tests={
  async 'Back and Forward move between screens and the music goes on'(p){
   await p.evaluate(()=>{const t=T.byTitle('Long 00');return T.start(t.id,()=>playTrack(t))});
   await side(p,'all');await at(p,'all');assert.equal(await hash(p),'#/library');await side(p,'studio');await at(p,'studio');assert.equal(await hash(p),'#/for-you');await go(p,'artist:Artist 1');
+  await go(p,'new');assert.equal(await hash(p),'#/new-songs');await p.goBack();await at(p,'artist:Artist 1');
   await p.goBack();await at(p,'studio');await p.goBack();await at(p,'all');await p.goBack();await at(p,'home');assert.equal(await hash(p),'');
   await p.goForward();await at(p,'all');await p.goForward();await at(p,'studio');await p.goForward();await at(p,'artist:Artist 1');assert.equal(await hash(p),'#/artist/Artist%201');
   assert(await p.evaluate(()=>!audio.paused&&current.title==='Long 00'),'still playing')},
@@ -19,6 +20,7 @@ const tests={
  async 'a reload opens the same screen, also a playlist, and a playlist that is gone leads Home'(p){
   await side(p,'all');const id=await p.evaluate(()=>{playlists.push({id:'keep-me',name:'Keep',ids:[]});persist();return 'keep-me'});await go(p,'pl:'+id);assert.equal(await hash(p),'#/playlist/keep-me');
   await p.reload();await at(p,'pl:'+id);await p.goBack();await at(p,'all');await p.goForward();await at(p,'pl:'+id);
+  await go(p,'new');await p.reload();await at(p,'new');await p.waitForFunction(()=>document.querySelector('#outPage h1')?.textContent==='New songs');await p.goBack();await at(p,'pl:'+id);
   await go(p,'all');await p.evaluate(()=>{playlists.splice(playlists.findIndex(x=>x.id==='keep-me'),1);persist()});await p.goBack();await at(p,'home');assert.equal(await hash(p),'')},
  async 'an address typed by hand works, and nonsense does nothing'(p){
   await p.evaluate(()=>{location.hash='#/favorites'});await at(p,'favorites');await p.evaluate(()=>{location.hash='#/nowhere'});await sleep(200);assert.equal(await p.evaluate(()=>view),'favorites')},

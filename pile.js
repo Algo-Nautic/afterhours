@@ -96,7 +96,7 @@
   if (view !== 'home') return; news = (G.AfterhoursOracle?.newArrivals?.() || []).slice(0, 12); const s = news.map(t => t.id + t.title).join(); if (s === newSig) return; newSig = s; fresh.hidden = !news.length;
   fresh.querySelector('.jb-row').innerHTML = news.map(t => `<div class="jb-card"><button type="button" class="jb-open" data-new="${esc(t.id)}" aria-label="Play ${esc(t.title)} by ${esc(t.artist || '')}">${art(t)}<b>${esc(t.title)}</b><small>${esc(t.artist || '')}</small></button></div>`).join('');
  }
- fresh.addEventListener('click', e => { const b = e.target.closest('[data-new],[data-new-all]'); if (!b) return; const i = Math.max(0, news.findIndex(t => t.id === b.dataset.new)); AfterhoursQueue.set(news.slice(i + 1).map(t => t.id)); persist(); renderQueue(); playTrack(news[i]); });
+ fresh.addEventListener('click', e => { if (e.target.closest('[data-new-see]')) return G.AfterhoursConnect?.go('new'); const b = e.target.closest('[data-new],[data-new-all]'); if (!b) return; const i = Math.max(0, news.findIndex(t => t.id === b.dataset.new)); AfterhoursQueue.set(news.slice(i + 1).map(t => t.id)); persist(); renderQueue(); playTrack(news[i]); });
 
  // Home from top to bottom: play now, where you were, what is new, stations, your lists, the world outside, and numbers last.
  const ORDER = ['#pile', '.jb:not(#pileNew)', '#pileNew', '.pins', '.otd', '.dv-home', '#rs', '#cxShelf', '.o-shelf[aria-label^=Trending]', '.o-shelf[aria-label=Podcasts]', '.experience-home-signals', '.dna-launch', '.rest-link', '.rm-tools'];
