@@ -28,6 +28,7 @@
  function arrive(p, back) { moving = true; try { C().arrive(p, back); } finally { moving = false; } if (view !== p.v && !waiting) write('replace', { ...mine(), v: view, n: depth }, view); }
  addEventListener('popstate', () => {
   if (!on) return; const s = mine(), v = s?.v || toView(location.hash); if (!v) return;
+  if (s && s.n === depth) return; // the same screen: a step something else added, like Flow, which closes itself
   for (const d of document.querySelectorAll('dialog[open]')) if (d.id !== 'vaultDialog') d.close(); // a menu belongs to the screen you leave
   const n = s ? s.n : depth + 1, back = n < depth; depth = n; waiting = null; if (!s) write('replace', { v, n, prev: view }, v); // typed into the address bar
   arrive(s?.p || { v }, back);
