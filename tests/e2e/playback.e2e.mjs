@@ -147,8 +147,9 @@ const tests={
   assert.deepEqual(await p.evaluate(()=>[AfterhoursOutside.state().playing,audio.paused]),[false,false]);assert.equal(grabs.at(-1).hold,true);
  },
  async 'queue: ＋ on a song puts it at the end of the queue in one tap, starts nothing, and can be undone'(p){
-  await play(p,'Long 05');await p.evaluate(()=>{AfterhoursQueue.set([T.byTitle('Long 01').id]);tracks.find(t=>t.title==='Long 04').unavailable=true;view='all';render()});
+  await play(p,'Long 05');await p.evaluate(()=>{AfterhoursQueue.set([T.byTitle('Long 01').id]);tracks=[...tracks,{id:'gone',title:'Gone',artist:'X',album:'',quality:'',duration:60}];view='all';render()});
   const q=()=>p.evaluate(()=>queue.map(id=>trackBy(id).title)),plus=t=>p.locator(`#rows [aria-label="Add ${t} to queue"]`);
+  assert.equal(await p.locator('#rows tr[data-id=gone]').count(),1);assert.equal(await plus('Gone').count(),0,'a song that cannot play has none');
   for(const [w,h] of [[1280,800],[390,844],[320,640]]){await p.setViewportSize({width:w,height:h});await sleep(400);await p.evaluate(()=>AfterhoursQueue.set([T.byTitle('Long 01').id]));await plus('Long 03').scrollIntoViewIfNeeded();
    await p.mouse.move(2,2);await sleep(200);const g=await plus('Long 03').evaluate(b=>{const r=b.getBoundingClientRect(),m=b.nextElementSibling.getBoundingClientRect(),f=b.closest('tr').querySelector('[data-action=fav]').getBoundingClientRect(),t=b.closest('tr').cells[1].getBoundingClientRect();return {seen:getComputedStyle(b).opacity,w:r.width,h:r.height,apart:r.left>=f.right-1&&m.left>=r.right-1,right:m.right,title:t.width,over:document.documentElement.scrollWidth-innerWidth}});
    assert(g.seen==='1'&&g.apart&&g.right<=w&&g.over<=0&&g.title>140&&(w>720||g.h>=44&&g.w>=40),w+' '+JSON.stringify(g));if(process.env.SHOTS)await p.screenshot({path:process.env.SHOTS+'/plus-'+w+'.png'});
